@@ -207,17 +207,38 @@ async function launch() {
   await cdp.evaluate(probe);
 }
 
+/** Closes the window the way a user does; resolves how long Komori took to exit, in ms. */
 async function closeApp() {
   const pid = app.pid;
-  cdp?.close();
+  const started = Date.now();
+  // The page stays attached while it closes, so its warnings still arrive.
   await windows().command(`close ${pid}`);
   for (let i = 0; i < 150 && alive(pid); i++) await delay(100);
+  const elapsed = Date.now() - started;
+  cdp?.close();
   if (alive(pid)) {
     process.kill(pid);
     throw new Error("Komori did not exit after its window was closed.");
   }
   // WebView2 releases its user data folder a moment after the app exits.
   await delay(1500);
+  return elapsed;
+}
+
+/** The page's console warnings and errors from now on, as they arrive. */
+async function pageWarnings() {
+  const since = Date.now();
+  const warnings = [];
+  cdp.on((method, params) => {
+    if (
+      method === "Runtime.consoleAPICalled" &&
+      (params.type === "warning" || params.type === "error") &&
+      params.timestamp >= since
+    )
+      warnings.push(params.args.map((arg) => arg.value ?? arg.description).join(" "));
+  });
+  await cdp.send("Runtime.enable");
+  return warnings;
 }
 
 // ---------- reader helpers ----------
@@ -577,21 +598,39 @@ scenario("close-reopen", async () => {
 
   // Continuous: closed right after a scroll stops, before its settle debounce.
   const continuous = "close and reopen continuous";
+  const id = bookId["S05-flow-paginated"];
   const opened = await open("S05-flow-paginated", { readerViewMode: "continuous" });
+  const warnings = await pageWarnings();
   await scroll(500, 6);
   // Closed as soon as the scroll stops, inside the 250 ms settle debounce.
   await evaluate("__readerReal.still()");
-  const point = await firstVisible();
+  const { point, settling } = await evaluate(
+    "({ point: __readerReal.firstVisible(), settling: __readerReal.state().settling })",
+  );
   check(continuous, "the scroll moved the reading point", after(point, opened.first), at(point));
-  await closeApp();
+  const closed = await closeApp();
+  // How the close went, which tells a slow or failed save from a missed debounce.
+  const closing =
+    `closed ${settling ? "inside" : "after"} the settle debounce, exited in ${closed} ms` +
+    (warnings.length ? `, page warned: ${warnings.join("; ").slice(0, 300)}` : "");
   await launch();
-  await evaluate(`__readerReal.open(${JSON.stringify(bookId["S05-flow-paginated"])})`);
+  // Read before the book opens again, so a position not saved is told from one not restored.
+  const stored = await cdp.invoke("get_reading_position", { id });
+  await evaluate(`__readerReal.open(${JSON.stringify(id)})`);
   const back = await reopened();
   // Within a few lines: the Reader's own first visible point may be a partly shown line apart.
+  const near = (p) => p?.section === point.section && Math.abs(p.offset - point.offset) <= 400;
+  const storedPoint = await evaluate(`__readerReal.locatorPoint(${JSON.stringify(stored)})`);
+  check(
+    continuous,
+    "saves where the scroll stopped",
+    near(storedPoint),
+    `${at(point)} -> ${at(storedPoint)} ${JSON.stringify(stored)}; ${closing}`,
+  );
   check(
     continuous,
     "reopens where the scroll stopped",
-    back.first?.section === point.section && Math.abs(back.first.offset - point.offset) <= 400,
+    near(back.first),
     `${at(point)} -> ${at(back.first)}`,
   );
 });

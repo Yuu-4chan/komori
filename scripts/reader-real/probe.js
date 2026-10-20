@@ -239,18 +239,19 @@
     return markers;
   };
 
-  /** The character the published locator names: its section and text offset. */
-  R.publishedPoint = () => {
-    const a = R.adapter();
-    const published = a?.published;
-    const view = views(a).find((v) => v.section?.index === published?.spineIndex);
+  /** The character a locator names, while its section is displayed: section and text offset. */
+  R.locatorPoint = (locator) => {
+    const view = views(R.adapter()).find((v) => v.section?.index === locator?.spineIndex);
     if (!view) return null;
     const total = indexOf(view.contents.document).total;
     return {
-      section: published.spineIndex,
-      offset: Math.min(total - 1, Math.round(published.progress * total)),
+      section: locator.spineIndex,
+      offset: Math.min(total - 1, Math.round(locator.progress * total)),
     };
   };
+
+  /** The character the published locator names. */
+  R.publishedPoint = () => R.locatorPoint(R.adapter()?.published);
 
   R.state = () => {
     const a = R.adapter();
@@ -260,6 +261,8 @@
       adapter: !!a,
       ready: !!a?.ready,
       busy: !!(a?.turnPending || a?.layoutPending),
+      // A continuous scroll's settle debounce has not run yet.
+      settling: a?.scrollTimer !== undefined,
       published: a?.published ? { ...a.published } : null,
       fixedLayout: a?.fixedLayout ?? null,
       continuous: a?.continuous ?? null,
