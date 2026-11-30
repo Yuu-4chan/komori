@@ -486,6 +486,13 @@ export function MobileReader({
       selectionRef.current = () => {};
     };
   }, [selectionRef]);
+  // A page turn leaves the selection behind with its page, so the toolbar never acts on text
+  // that is no longer shown.
+  useEffect(() => {
+    if (!turning || !selected) return;
+    selected.document.getSelection()?.removeAllRanges();
+    setSelected(null);
+  }, [turning, selected]);
   const act = (action: SelectionAction | "search") => {
     if (!selected) return;
     setSelected(null);
@@ -517,6 +524,8 @@ export function MobileReader({
   useEffect(() => {
     if (!shown || !ready || turning) return;
     let current = true;
+    // Until the shown page's place answers, the button has no page to act on.
+    setPlace(null);
     void capture.current().then(
       (next) => {
         if (current) setPlace(next);
@@ -570,6 +579,10 @@ export function MobileReader({
     goToPosition: (locator) => {
       if (locator) onGoToPosition(locator, () => {});
       else onGoToOffset(0, () => {});
+    },
+    onChanged: () => {
+      bookmarks.refresh();
+      tools.notes.notes.refresh();
     },
   });
 
@@ -785,6 +798,7 @@ export function MobileReader({
           chapterPercent,
           disabled: !total || turning,
           onDrag: setDragged,
+          onCancel: () => setDragged(null),
           onCommit: () => {
             if (dragged === null) return;
             setChaptersOpen(false);
@@ -890,6 +904,8 @@ function ChaptersSheet({
     chapterPercent: number | null;
     disabled: boolean;
     onDrag: (at: number) => void;
+    /** A drag the system took over: the slider goes back to the book's place. */
+    onCancel: () => void;
     onCommit: () => void;
   };
 }) {
@@ -980,6 +996,7 @@ function ChaptersSheet({
             min={0}
             onChange={(event) => position.onDrag(Number(event.currentTarget.value))}
             onKeyUp={position.onCommit}
+            onPointerCancel={position.onCancel}
             onPointerUp={position.onCommit}
             step={1}
             type="range"

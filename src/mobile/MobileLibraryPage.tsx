@@ -68,7 +68,7 @@ import {
   sortBooks,
   type LibraryPlace,
 } from "../features/library/libraryView";
-import { useSelection } from "../features/selection/useSelection";
+import { orderSelected, useSelection } from "../features/selection/useSelection";
 import { failureText } from "../i18n/failure";
 import { i18n, useI18n } from "../i18n/i18n";
 import { MobilePageHeader } from "./MobileShell";
@@ -184,20 +184,25 @@ function LibraryContent({ group }: { group: string | null }) {
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [info, setInfo] = useState<LibraryBook | null>(null);
   const requests = useRef(0);
+  // The listing running now, if any.
+  const listingNow = useRef<number | null>(null);
   const importVersion = useRef(imports.version);
   importVersion.current = imports.version;
 
   const refresh = useCallback(async () => {
     const request = ++requests.current;
     const version = importVersion.current;
+    listingNow.current = request;
     try {
       const books = await listLibrary();
+      if (request === listingNow.current) listingNow.current = null;
       if (request !== requests.current) return false;
       libraryCache.setBooks(books);
       libraryCache.setImportVersion(version);
       setListing({ status: "ready", books });
       return true;
     } catch (error) {
+      if (request === listingNow.current) listingNow.current = null;
       if (request === requests.current)
         setListing((current) => ({
           status: "error",
@@ -207,6 +212,23 @@ function LibraryContent({ group }: { group: string | null }) {
       return false;
     }
   }, []);
+
+  // Books removed here leave the listing and the one the next showing paints from. A listing
+  // running now may have been answered before they were removed, so it is run again.
+  const dropBooks = useCallback(
+    (ids: ReadonlySet<string>) => {
+      if (ids.size === 0) return;
+      const outdated = listingNow.current !== null;
+      ++requests.current;
+      libraryCache.dropBooks(ids);
+      setListing((current) => ({
+        ...current,
+        books: current.books.filter((book) => !ids.has(book.id)),
+      }));
+      if (outdated) void refresh();
+    },
+    [refresh],
+  );
 
   // Import results show while the Library is open and are cleared once it is left.
   const { view: viewImports } = imports;
@@ -311,7 +333,9 @@ function LibraryContent({ group }: { group: string | null }) {
   const items = useMemo<Item[]>(() => {
     if (!complete) return [];
     // Until the pairing is read, the PC's copies wait, so they never show as the phone's.
-    if (link === null) return allBooks.filter((book) => !book.fromPc).map(phoneItem);
+    // Unpaired, they keep only their records, for pairing the same PC again.
+    if (link === null || !link.paired)
+      return allBooks.filter((book) => !book.fromPc).map(phoneItem);
     if (!pcActive) return allBooks.map(phoneItem);
     return mergePcLibrary(allBooks, pcEntries);
   }, [allBooks, complete, link, pcActive, pcEntries]);
@@ -434,17 +458,19 @@ function LibraryContent({ group }: { group: string | null }) {
     (section: ItemSection) => {
       const groupKeys = section.items.map(itemKey);
       if (!selecting) enter();
-      if (selecting && groupKeys.every((key) => selection.selectedIds.has(key)))
-        replace([...selection.selectedIds].filter((key) => !groupKeys.includes(key)));
-      else add(groupKeys);
+      if (selecting && groupKeys.every((key) => selection.selectedIds.has(key))) {
+        const group = new Set(groupKeys);
+        replace([...selection.selectedIds].filter((key) => !group.has(key)));
+      } else add(groupKeys);
     },
     [add, enter, replace, selecting, selection.selectedIds],
   );
   // The selected books in the order shown; any selected book no longer shown follows.
   const chosen = useMemo(() => {
+    const ordered = orderSelected(shownKeys, keys, selection.selectedIds);
+    if (ordered.length === 0) return [];
     const byKey = new Map(items.map((item) => [itemKey(item), item]));
-    const order = [...shownKeys, ...keys.filter((key) => !shownKeys.includes(key))];
-    return order.flatMap((key) => (selection.selectedIds.has(key) ? (byKey.get(key) ?? []) : []));
+    return ordered.flatMap((key) => byKey.get(key) ?? []);
   }, [items, keys, selection.selectedIds, shownKeys]);
   const chosenOwn = useMemo(
     () => chosen.flatMap((item) => (item.kind === "phone" ? [item.book] : [])),
@@ -593,10 +619,7 @@ function LibraryContent({ group }: { group: string | null }) {
         const removed = new Set(
           results.flatMap((result) => (result.status === "removed" ? [result.id] : [])),
         );
-        setListing((current) => ({
-          ...current,
-          books: current.books.filter((book) => !removed.has(book.id)),
-        }));
+        dropBooks(removed);
         const failed = results.find((result) => result.status !== "removed");
         if (failed) {
           setBulkError(failureText(failed.message ?? t("library.noRemovalResult"), t));
@@ -631,7 +654,9 @@ function LibraryContent({ group }: { group: string | null }) {
   // Each PC book is kept here, one after another.
   async function keepChosen(entries: PcEntry[]) {
     cancel();
-    for (const entry of entries) await pcActions.keep(entry);
+    for (const entry of entries) await pcActions.keep(entry, false);
+    // The copies made just now take the PC's places in one sync.
+    if (entries.some((entry) => entry.pc.localId === null)) await autoSync();
   }
 
   /**
@@ -656,7 +681,8 @@ function LibraryContent({ group }: { group: string | null }) {
     }
     setRenameError(null);
     try {
-      if (own.length) await renameBookGroup(own);
+      // The PC's first: when it refuses, the phone's books keep the name too, so the group
+      // does not split.
       if (onPc.length) {
         try {
           await renamePcGroup(onPc);
@@ -664,6 +690,7 @@ function LibraryContent({ group }: { group: string | null }) {
           throw new Error(t(pcErrorKey(error), { name: pcName }));
         }
       }
+      if (own.length) await renameBookGroup(own);
       await refresh();
       if (onPc.length) await relistPc();
       navigate(groupPageLink(`${kind}:${name}`), { replace: true });
@@ -709,10 +736,7 @@ function LibraryContent({ group }: { group: string | null }) {
     setRemoveError(null);
     try {
       if (!(await removeBook(book.id))) throw new Error(t("library.notInLibrary"));
-      setListing((current) => ({
-        ...current,
-        books: current.books.filter((each) => each.id !== book.id),
-      }));
+      dropBooks(new Set([book.id]));
       setRemoving(null);
     } catch (error) {
       setRemoveError(errorMessage(error));
@@ -899,6 +923,12 @@ function LibraryContent({ group }: { group: string | null }) {
             <NoticeClose onClose={pcActions.dismissProblem} />
           </div>
         ) : null}
+        {listing.status === "error" && items.length > 0 ? (
+          <div className="library-notice" role="alert">
+            <span>{t("library.unavailable")}</span>
+            <Button onClick={() => void refresh()}>{t("common.tryAgain")}</Button>
+          </div>
+        ) : null}
       </div>
 
       {items.length === 0 ? (
@@ -1057,7 +1087,9 @@ function LibraryContent({ group }: { group: string | null }) {
             <div className="mobile-missing__book">
               <BookCover book={missing} size="small" />
               <div>
-                <strong>{missing.title ?? missing.fileName}</strong>
+                <strong lang={missing.title ? (missing.language ?? undefined) : undefined}>
+                  {missing.title ?? missing.fileName}
+                </strong>
                 <span>
                   {t(
                     missing.availability === "missing"

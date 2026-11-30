@@ -209,3 +209,104 @@ describe("Statistics tiles", () => {
     expect(hint?.body).toMatch(/-webkit-line-clamp:\s*2;/);
   });
 });
+
+describe("custom properties", () => {
+  // Every style sheet, including ones this file does not list above.
+  const everySheet = import.meta.glob<string>("../**/*.css", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  // Set from script, on the element or an ancestor, rather than in a sheet.
+  const fromScript = new Set([
+    "--border-subtle",
+    "--contents-depth",
+    "--keyboard-inset",
+    "--popup-font",
+    "--preview-accent",
+    "--preview-background",
+    "--preview-card",
+    "--preview-muted",
+    "--preview-surface",
+    "--preview-text",
+    "--pull-down",
+    "--pull-shown",
+    "--pull-turn",
+    "--reader-scroll-along",
+    "--reader-scroll-thumb",
+    "--swatch-color",
+  ]);
+
+  it("uses only properties a sheet or script defines where a var() has no fallback", () => {
+    const clean = Object.values(everySheet).map((css) => css.replace(/\/\*[\s\S]*?\*\//g, ""));
+    const defined = new Set(
+      clean.flatMap((css) => [...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])),
+    );
+    const undefinedUses = clean
+      .flatMap((css) => [...css.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].map((m) => m[1]!))
+      .filter((name) => !defined.has(name) && !fromScript.has(name));
+    expect([...new Set(undefinedUses)]).toEqual([]);
+  });
+});
+
+describe("the phone's lookup popup", () => {
+  it("is styled for the phone in the Reader too, which is outside the phone's shell", () => {
+    const popupRules = rules(mobileReader).filter(({ selector }) =>
+      /\.(reader-lookup|lookup-entry__actions)\b/.test(selector),
+    );
+    expect(popupRules.length).toBeGreaterThan(0);
+    for (const { selector } of popupRules)
+      expect(selector, selector).toMatch(/:is\(\.mobile-shell, \.reader-shell--mobile\)/);
+  });
+});
+
+describe("the phone's touch targets", () => {
+  const phone = [...rules(mobile), ...rules(mobileReader)];
+  const rem = (value: string) =>
+    [...value.matchAll(/(-?[\d.]+)(rem|px)/g)].reduce(
+      (sum, [, number, unit]) => sum + Number(number) / (unit === "px" ? 16 : 1),
+      0,
+    );
+  /** A selector list's selectors, split at its own commas, not those inside `:is()`. */
+  const selectors = (list: string) => {
+    const parts = [""];
+    let depth = 0;
+    for (const char of list) {
+      depth += char === "(" ? 1 : char === ")" ? -1 : 0;
+      if (char === "," && depth === 0) parts.push("");
+      else parts[parts.length - 1] += char;
+    }
+    return parts.map((part) => part.trim().replace(/\s+/g, " "));
+  };
+  /** The drawn height a rule gives, in rem: `calc(a - b)` counts as a − b. */
+  const height = (body: string) => {
+    const value = /(?:^|[;\s])(?:min-)?height:\s*([^;]+);/.exec(body)?.[1];
+    if (!value) return null;
+    const calc = /calc\(\s*([\d.]+rem)\s*-\s*([\d.]+px)\s*\)/.exec(value);
+    return calc ? rem(calc[1]!) - rem(calc[2]!) : rem(value);
+  };
+  // What each enlarged control's hit area adds above and below.
+  const hitAreas = new Map<string, number>();
+  for (const { selector, body } of phone) {
+    const inset = /inset:\s*(-[\d.]+rem)/.exec(body)?.[1];
+    if (!inset || !/content:\s*""/.test(body)) continue;
+    for (const part of selectors(selector))
+      if (part.endsWith("::after")) hitAreas.set(part.replace(/::after$/, ""), -rem(inset));
+  }
+  const controls =
+    /(\.button|\.icon-button|\.anki-action|\.dictionary-audio-button|source-chip|__close|__action|__copy|__clear|__filter|__badge|__session|__nav|\.mobile-choice)(\.[\w-]+)?$/;
+
+  it("gives every control drawn smaller than the phone's a touch of its size", () => {
+    const small = phone.flatMap(({ selector, body }) =>
+      selectors(selector)
+        .filter((part) => controls.test(part))
+        .map((part) => ({ part, drawn: height(body) }))
+        .filter(({ drawn }) => drawn !== null && drawn < 2.75),
+    );
+    expect(small.length).toBeGreaterThan(0);
+    const short = small.filter(
+      ({ part, drawn }) => drawn! + 2 * (hitAreas.get(part) ?? 0) < 2.75 - 0.001,
+    );
+    expect(short).toEqual([]);
+  });
+});

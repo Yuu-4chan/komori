@@ -1,6 +1,6 @@
 import { i18n } from "../../i18n/i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { normalizeBookmarkLocator } from "./bookmarks";
+import { GoneError, normalizeBookmarkLocator } from "./bookmarks";
 import type { ReaderBookmarkLocator } from "./renderer";
 
 export const noteTextLimit = 4096;
@@ -101,11 +101,11 @@ export function noteStore(catalogId: string): NoteStore {
     async edit(noteId, body) {
       if (!uuid.test(noteId) || !noteBodyValid(body)) throw Error(i18n().t("notes.invalidBody"));
       if ((await request("edit_reader_note", { noteId, body })) !== true)
-        throw Error(i18n().t("notes.gone"));
+        throw new GoneError(i18n().t("notes.gone"));
     },
     async remove(noteId) {
       if (!uuid.test(noteId) || (await request("remove_reader_note", { noteId })) !== true)
-        throw Error(i18n().t("notes.gone"));
+        throw new GoneError(i18n().t("notes.gone"));
     },
   };
 }

@@ -1,7 +1,9 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import native from "../../../src-tauri/src/devices.rs?raw";
+import apiSource from "./devicesApi.ts?raw";
 import * as api from "./devicesApi";
 import { DevicesSettings } from "./DevicesSettings";
 
@@ -115,5 +117,75 @@ describe("Settings > Devices", () => {
     await userEvent.type(port, "40000{Enter}");
     expect(api.setDevicesPort).toHaveBeenCalledWith(40_000);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  });
+
+  it("shows a phone that pairs while the page is open, and stops listening on leaving", async () => {
+    let changed: () => void = () => {};
+    const unlisten = vi.fn();
+    vi.mocked(api.onDevicesChanged).mockImplementationOnce(async (callback) => {
+      changed = callback;
+      return unlisten;
+    });
+    vi.mocked(api.getDevices).mockResolvedValueOnce({ ...listening, devices: [] });
+    const { unmount } = render(<DevicesSettings />);
+    expect(await screen.findByText("No phones paired")).toBeTruthy();
+
+    vi.mocked(api.getDevices).mockResolvedValueOnce({
+      ...listening,
+      code: null,
+      pairingLocked: true,
+      devices: [listening.devices[0]],
+    });
+    await act(async () => changed());
+    expect(await screen.findByText("Galaxy S24")).toBeTruthy();
+    expect(screen.queryByText("No phones paired")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Pairing stopped after too many wrong codes. Press New code to pair a phone.",
+    );
+
+    unmount();
+    await waitFor(() => expect(unlisten).toHaveBeenCalledTimes(1));
+  });
+
+  it("says when the devices could not be read, and reads them again on Try again", async () => {
+    vi.mocked(api.getDevices).mockRejectedValueOnce(new Error("read")).mockResolvedValue(listening);
+    render(<DevicesSettings />);
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Devices could not be loaded.");
+    expect(screen.queryByText("Galaxy S24")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Galaxy S24")).toBeTruthy();
+    expect(screen.getByText("Pixel 8")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("says when a change could not be saved, and keeps the setting as it was", async () => {
+    vi.mocked(api.getDevices).mockResolvedValue({
+      ...listening,
+      allowed: false,
+      code: null,
+      status: "off",
+    });
+    vi.mocked(api.setDevicesAllowed).mockRejectedValueOnce(new Error("save"));
+    render(<DevicesSettings />);
+
+    const allow = await screen.findByRole("button", { name: "Allow phones to connect" });
+    await waitFor(() => expect((allow as HTMLButtonElement).disabled).toBe(false));
+    expect(allow.getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(allow);
+    expect(api.setDevicesAllowed).toHaveBeenCalledWith(true);
+    expect((await screen.findByRole("alert")).textContent).toBe("The change could not be saved.");
+    expect(allow.getAttribute("aria-pressed")).toBe("false");
+    expect((allow as HTMLButtonElement).disabled).toBe(false);
+    // The page still shows the devices it read; only a failed read offers Try again.
+    expect(screen.getByText("Galaxy S24")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("listens for the same event native code sends when phones change", () => {
+    const event = native.match(/const DEVICES_EVENT: &str = "([^"]+)";/)?.[1];
+    expect(event).toBe("devices-changed");
+    expect(apiSource).toContain(`listen("${event}", changed)`);
   });
 });

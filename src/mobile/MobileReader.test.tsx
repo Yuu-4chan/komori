@@ -225,7 +225,7 @@ function reader({
   const selectionRef = { current: (_document: Document) => {} };
   const lookup = { open: false, closedAt: () => lookupClosedAt, back: vi.fn() };
   const store = preferences ? { load: async () => preferences, save: vi.fn(async () => {}) } : null;
-  render(
+  const view = (turning: boolean) => (
     <AppearanceProvider store={store}>
       <PhoneReader
         {...props}
@@ -254,12 +254,15 @@ function reader({
         speed={speed}
         tools={tools}
         touchRef={touchRef}
-        turning={false}
+        turning={turning}
         viewportRef={{ current: viewport }}
       />
-    </AppearanceProvider>,
+    </AppearanceProvider>
   );
-  return { ...props, viewport, touchRef, selectionRef, tools, lookup };
+  const { rerender } = render(view(false));
+  /** The page starts or ends turning. */
+  const turn = (turning: boolean) => rerender(view(turning));
+  return { ...props, viewport, touchRef, selectionRef, tools, lookup, turn };
 }
 
 /** Waits for saved preferences to apply and the Reader to show. */
@@ -444,6 +447,22 @@ describe("the Reader by touch", () => {
     const { viewport, onTurn } = reader({ lookupClosedAt: Number.POSITIVE_INFINITY });
     tap(viewport, 950);
     expect(onTurn).not.toHaveBeenCalled();
+  });
+
+  it("turns the page on a tap well after a lookup closed, not on one just after", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    try {
+      const justAfter = reader({ lookupClosedAt: 9_900 });
+      tap(justAfter.viewport, 950);
+      expect(justAfter.onTurn).not.toHaveBeenCalled();
+      cleanup();
+      document.body.replaceChildren();
+      const wellAfter = reader({ lookupClosedAt: 9_600 });
+      tap(wellAfter.viewport, 950);
+      expect(wellAfter.onTurn).toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("turns the chapter after Chapter swipe threshold swipes in a row at its edge", async () => {
@@ -675,6 +694,37 @@ describe("the Reader by touch", () => {
     expect(onTurn).toHaveBeenCalledWith("advance");
   });
 
+  it("places a touch on a book page in a frame by the frame's place on the screen", () => {
+    const { touchRef, onTurn, onLookUp } = reader();
+    // The page's frame starts 400 px from the left and 50 px from the top.
+    const frame = { getBoundingClientRect: () => new DOMRect(400, 50, 600, 800) };
+    const page = {
+      ownerDocument: { defaultView: { frameElement: frame }, getSelection: () => null },
+    };
+    const touchAt = (x: number, y: number) => {
+      const event = (type: string) => {
+        const each = Object.assign(new Event(type), {
+          touches: type === "touchstart" ? [{ clientX: x, clientY: y }] : [],
+          changedTouches: [{ clientX: x, clientY: y }],
+        }) as unknown as TouchEvent;
+        Object.defineProperty(each, "target", { value: page });
+        return each;
+      };
+      const [start, end] = [event("touchstart"), event("touchend")];
+      act(() => {
+        touchRef.current(start);
+        touchRef.current(end);
+      });
+    };
+    onLookUp.mockReturnValueOnce(true);
+    touchAt(550, 250);
+    expect(onLookUp).toHaveBeenCalledWith(950, 300);
+    expect(onTurn).not.toHaveBeenCalled();
+    // 550 px into the frame is the screen's right side, which turns the page on.
+    touchAt(550, 250);
+    expect(onTurn).toHaveBeenCalledWith("advance");
+  });
+
   it("shows in its footer and status what the footer choices show", async () => {
     reader({
       preferences: {
@@ -830,6 +880,37 @@ describe("the Reader by touch", () => {
     expect(screen.queryByRole("banner")).toBeNull();
   });
 
+  it("puts the slider back on the book's place when a drag is cancelled", async () => {
+    const { viewport, onGoToOffset } = reader();
+    tap(viewport, 500);
+    await userEvent.click(await screen.findByRole("button", { name: "Contents" }));
+    const sheet = screen.getByRole("dialog", { name: "Chapters" });
+    const panel = sheet.querySelector<HTMLElement>(".mobile-chapters__now")!;
+    const slider = within(panel).getByRole("slider", { name: "Position in the book" });
+    fireEvent.change(slider, { target: { value: "6000" } });
+    expect(within(panel).getByText("Third")).toBeTruthy();
+    fireEvent.pointerCancel(slider);
+    expect(within(panel).getByText("Second")).toBeTruthy();
+    expect(within(panel).getByText("25%")).toBeTruthy();
+    expect((slider as HTMLInputElement).value).toBe("3500");
+    fireEvent.pointerUp(slider);
+    expect(onGoToOffset).not.toHaveBeenCalled();
+  });
+
+  it("keeps the bookmark button off until the shown page's place answers", async () => {
+    const { viewport, captureBookmark } = reader();
+    tap(viewport, 500);
+    const add = await screen.findByRole("button", { name: "Bookmark this page" });
+    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(screen.getByRole("button", { name: "Hide reader controls" }));
+    expect(screen.queryByRole("banner")).toBeNull();
+    captureBookmark.mockRejectedValue(new Error("no place"));
+    tap(viewport, 500);
+    const again = await screen.findByRole("button", { name: "Bookmark this page" });
+    await act(async () => {});
+    expect((again as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("bookmarks the page, or removes its bookmark", async () => {
     const plain = reader();
     tap(plain.viewport, 500);
@@ -948,6 +1029,66 @@ describe("the Reader by touch", () => {
     clear();
     act(() => selectionRef.current(page));
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  });
+
+  it("searches the book for the selected text from the toolbar's Search", async () => {
+    const { selectionRef, tools } = reader();
+    const { page } = selectingPage("羅生門");
+    act(() => selectionRef.current(page));
+    const toolbar = await screen.findByRole("toolbar", { name: "Text" });
+    await userEvent.click(within(toolbar).getByRole("button", { name: "Search" }));
+    const sheet = screen.getByRole("dialog", { name: "Search" });
+    expect((within(sheet).getByRole("searchbox") as HTMLInputElement).value).toBe("羅生門");
+    await waitFor(() => expect(tools.search.onSearch).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(vi.mocked(tools.search.onSearch).mock.calls[0])).toContain("羅生門");
+    expect(await within(sheet).findByRole("button", { name: /^Jump to match 1/ })).toBeTruthy();
+    // The selection goes, so the toolbar does not come back over the sheet.
+    expect(page.getSelection()?.rangeCount ?? 0).toBe(0);
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("drops the selection and its toolbar when the page turns", async () => {
+    const { selectionRef, onSelectionAction, turn } = reader();
+    const { page } = selectingPage("羅生門");
+    act(() => selectionRef.current(page));
+    await screen.findByRole("toolbar", { name: "Text" });
+    turn(true);
+    turn(false);
+    await act(async () => {});
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(page.getSelection()?.rangeCount ?? 0).toBe(0);
+    expect(onSelectionAction).not.toHaveBeenCalled();
+  });
+
+  it("acts on a touch on the selection toolbar's icons without letting the touch become a tap", async () => {
+    const { selectionRef, onSelectionAction, tools } = reader();
+    const { page } = selectingPage("羅生門");
+    act(() => selectionRef.current(page));
+    const toolbar = await screen.findByRole("toolbar", { name: "Text" });
+    const highlight = within(toolbar)
+      .getByRole("button", { name: "Highlight" })
+      .querySelector("svg") as SVGElement;
+    // The toolbar cancels the touch, so no click follows to clear the selection.
+    expect(fireEvent.touchStart(highlight, { touches: [{ clientX: 1, clientY: 1 }] })).toBe(false);
+    expect(fireEvent.touchEnd(highlight, { changedTouches: [{ clientX: 1, clientY: 1 }] })).toBe(
+      false,
+    );
+    expect(onSelectionAction).toHaveBeenCalledTimes(1);
+    expect(onSelectionAction).toHaveBeenCalledWith("highlight", page, undefined);
+
+    act(() => selectionRef.current(page));
+    const again = await screen.findByRole("toolbar", { name: "Text" });
+    const search = within(again)
+      .getByRole("button", { name: "Search" })
+      .querySelector("svg") as SVGElement;
+    fireEvent.touchStart(search, { touches: [{ clientX: 1, clientY: 1 }] });
+    expect(fireEvent.touchEnd(search, { changedTouches: [{ clientX: 1, clientY: 1 }] })).toBe(
+      false,
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Search" });
+    expect((within(sheet).getByRole("searchbox") as HTMLInputElement).value).toBe("羅生門");
+    expect(tools.search.onSearch).toHaveBeenCalledWith("羅生門", "book", expect.any(AbortSignal));
+    expect(onSelectionAction).toHaveBeenCalledTimes(1);
   });
 
   it("offers Edit note and Delete on a saved passage a long press selects", async () => {

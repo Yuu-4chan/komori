@@ -231,6 +231,33 @@ pub(crate) fn remove_dictionary_packs(cache: &Path) {
     }
 }
 
+/// Removes the partial downloads that book downloads cut short left in `books` (a PC books
+/// folder: one folder per book), as when Android ends Komori mid-download. Run at start, before
+/// any download can begin.
+pub(crate) fn remove_partial_books(books: &Path) {
+    let Ok(folders) = std::fs::read_dir(books) else {
+        return;
+    };
+    for folder in folders.flatten() {
+        if !folder.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let Ok(files) = std::fs::read_dir(folder.path()) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let partial = Path::new(&file.file_name())
+                .extension()
+                .is_some_and(|extension| extension == "part");
+            if partial && file.file_type().is_ok_and(|kind| kind.is_file()) {
+                let _ = std::fs::remove_file(file.path());
+            }
+        }
+        // Empty only when the download never finished.
+        let _ = std::fs::remove_dir(folder.path());
+    }
+}
+
 /// The bytes the files under `path` take, or 0 when it does not exist.
 pub(crate) fn size_of(path: &Path) -> u64 {
     let Ok(metadata) = std::fs::symlink_metadata(path) else {
@@ -269,6 +296,7 @@ mod tests {
             language: None,
             characters: None,
             words: None,
+            imported_at: None,
         }
     }
 
@@ -416,5 +444,25 @@ xx",
         assert_eq!(left, ["other.part", "pc-covers"]);
         assert!(cache.join("pc-covers").join("a-1").exists());
         remove_dictionary_packs(&cache.join("missing"));
+    }
+
+    #[test]
+    fn book_downloads_cut_short_are_removed_and_nothing_else() {
+        let directory = tempdir().unwrap();
+        let books = directory.path();
+        let (cut, whole) = (books.join("cut"), books.join("whole"));
+        std::fs::create_dir_all(&cut).unwrap();
+        std::fs::create_dir_all(&whole).unwrap();
+        std::fs::write(cut.join("Book.part"), b"partial").unwrap();
+        std::fs::write(whole.join("Other.part"), b"partial").unwrap();
+        std::fs::write(whole.join("Other.epub"), b"whole").unwrap();
+        std::fs::write(books.join("loose.part"), b"kept").unwrap();
+
+        remove_partial_books(books);
+        assert!(!cut.exists());
+        assert!(!whole.join("Other.part").exists());
+        assert!(whole.join("Other.epub").exists());
+        assert!(books.join("loose.part").exists());
+        remove_partial_books(&books.join("missing"));
     }
 }

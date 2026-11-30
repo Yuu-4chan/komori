@@ -40,7 +40,7 @@ pub(crate) struct CoverImage {
 
 /// The URL the webview loads a book's thumbnail from; the revision changes with the cover.
 /// Where the phone's webview loads a cover of the paired PC's book.
-#[cfg(mobile)]
+#[cfg(any(mobile, test))]
 pub(crate) fn pc_cover_url(id: &str, revision: i64) -> String {
     format!("http://{SCHEME}.localhost/pc/{id}/{revision}")
 }

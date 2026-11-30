@@ -44,15 +44,7 @@ mod unavailable {
             self
         }
 
-        pub(crate) fn set_parent<W>(self, _parent: &W) -> Self {
-            self
-        }
-
         pub(crate) async fn pick_file(self) -> Option<FileHandle> {
-            None
-        }
-
-        pub(crate) async fn pick_folder(self) -> Option<FileHandle> {
             None
         }
 

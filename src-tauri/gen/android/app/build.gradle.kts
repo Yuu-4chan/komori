@@ -19,6 +19,8 @@ android {
     namespace = "app.komori.reader"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+        manifestPlaceholders["activityLabel"] = "@string/main_activity_title"
         applicationId = "app.komori.reader"
         minSdk = 29
         targetSdk = 36
@@ -46,6 +48,14 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            // KOMORI_TEST_BUILD=1 installs beside the release app, with its own data and name.
+            // (`this.` keeps it from the Tauri CLI, which rewrites `applicationIdSuffix` lines
+            // from `bundle.android.debugApplicationIdSuffix`.)
+            if (System.getenv("KOMORI_TEST_BUILD") == "1") {
+                this.applicationIdSuffix = ".test"
+                manifestPlaceholders["appLabel"] = "Komori Test"
+                manifestPlaceholders["activityLabel"] = "Komori Test"
+            }
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true

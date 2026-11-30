@@ -169,7 +169,9 @@ pub(crate) fn save_device(connection: &Connection, device: &ReadingDevice) -> Re
         .map_err(storage_error)
 }
 
-/// One session as the Reader records it. Times are Unix milliseconds.
+/// One session as the Reader records it. Times are Unix milliseconds. Like its adjustment and
+/// device, it refuses fields it does not know, as the Reader and backups send it too (never a
+/// book's path), so a field added to any of them needs a new sync protocol.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReadingSession {

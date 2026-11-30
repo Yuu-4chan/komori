@@ -34,13 +34,17 @@ describe("MobileSystem", () => {
     render(<MobileSystem />);
     expect(autoSync).toHaveBeenCalledTimes(1);
 
+    // The place read last is saved before the sync sends it: the sync waits for the save.
+    let saved = (_done: boolean) => {};
+    vi.mocked(flushPendingWrites).mockReturnValueOnce(
+      new Promise<boolean>((resolve) => (saved = resolve)),
+    );
     await show("hidden");
     expect(flushPendingWrites).toHaveBeenCalledTimes(1);
+    await act(async () => {});
+    expect(autoSync).toHaveBeenCalledTimes(1);
+    await act(async () => saved(true));
     expect(autoSync).toHaveBeenCalledTimes(2);
-    // The place read last is saved before the sync sends it.
-    expect(vi.mocked(flushPendingWrites).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(autoSync).mock.invocationCallOrder[1]!,
-    );
 
     await show("visible");
     expect(flushPendingWrites).toHaveBeenCalledTimes(1);

@@ -19,21 +19,29 @@ import { useBackCloser } from "./system";
 
 /**
  * The open book's part in syncing with the PC: the place it was read to on both sides since
- * they last synced, which the Reader asks about once the book shows; the PC's place, which an
- * open book follows when a sync brings it; and a sync on leaving the book.
+ * they last synced, which the Reader asks about once the book first shows and after a sync;
+ * the PC's place, which an open book follows when a sync brings it; its bookmarks and notes,
+ * read again when a sync changed the phone's; and a sync on leaving the book.
  */
 export function useReaderSync({
   bookId,
   ready,
   goToPosition,
+  onChanged,
 }: {
   bookId: string | null;
   ready: boolean;
   goToPosition: (locator: ReaderLocator | null) => void;
+  /** A sync changed the phone's books: the open one's bookmarks and notes are read again. */
+  onChanged: () => void;
 }) {
   const [conflict, setConflict] = useState<PcConflict | null>(null);
   const go = useRef(goToPosition);
   go.current = goToPosition;
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
+  // The book asked about once shown; a reflow (an Appearance change) shows it again.
+  const asked = useRef<string | null>(null);
 
   const check = useCallback(() => {
     if (!bookId) return;
@@ -44,8 +52,10 @@ export function useReaderSync({
   }, [bookId]);
 
   useEffect(() => {
-    if (ready) check();
-  }, [ready, check]);
+    if (!ready || !bookId || asked.current === bookId) return;
+    asked.current = bookId;
+    check();
+  }, [ready, bookId, check]);
 
   useEffect(() => {
     if (!bookId) return;
@@ -53,7 +63,11 @@ export function useReaderSync({
       if (result.moved.includes(bookId))
         void readerPositionStore(bookId)
           .load()
-          .then((locator) => go.current(locator));
+          .then(
+            (locator) => go.current(locator),
+            () => {},
+          );
+      if (result.changed) changed.current();
       check();
     });
   }, [bookId, check]);
@@ -107,7 +121,7 @@ function readAt(at: string | null): string | null {
 /**
  * Asks where to continue a book read on the PC and on this phone since they last synced: each
  * side's chapter, how far and when, the later one marked. Back or tapping outside asks again
- * the next time the book opens.
+ * the next time the book opens or syncs.
  */
 export function ContinueFromDialog({
   conflict,

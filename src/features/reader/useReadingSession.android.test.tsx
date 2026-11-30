@@ -55,6 +55,13 @@ it("counts the session while the phone shows the page, and stops while it is hid
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ activeMs: 2000 }));
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(hook.result.current.readingMs()).toBe(2000);
+
+  // Shown again, it counts on from where it stopped.
+  visibility.mockReturnValue("visible");
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  hook.rerender({ current: 1400 });
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(hook.result.current.readingMs()).toBe(5000);
   visibility.mockRestore();
   hook.unmount();
 });

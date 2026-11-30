@@ -44,7 +44,8 @@ vi.mock("../features/library/libraryApi", async (importOriginal) => {
 });
 
 const { MobileSettingsPage } = await import("./MobileSettingsPage");
-const { saveStartupPreferences } = await import("../features/startup/startupApi");
+const { getStartupPreferences, saveStartupPreferences } =
+  await import("../features/startup/startupApi");
 const { openExternalLink } = await import("../features/dictionary/dictionaryApi");
 const { UpdatesProvider } = await import("../features/updates/updates");
 
@@ -94,12 +95,13 @@ describe("Settings on the phone", () => {
     expect(saveStartupPreferences).toHaveBeenCalledWith({ restoreLastBook: false });
     await waitFor(() => expect(restore.getAttribute("aria-pressed")).toBe("false"));
     cleanup();
+    const reads = vi.mocked(getStartupPreferences).mock.calls.length;
     settings("general");
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Restore last book" }).getAttribute("aria-pressed"),
-      ).toBe("false"),
-    );
+    // Off until the saved choice is read too, so wait for it to be read.
+    const again = screen.getByRole("button", { name: "Restore last book" }) as HTMLButtonElement;
+    await waitFor(() => expect(getStartupPreferences).toHaveBeenCalledTimes(reads + 1));
+    await waitFor(() => expect(again.disabled).toBe(false));
+    expect(again.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("adds book folders as the PC does, whose new books Komori imports", async () => {

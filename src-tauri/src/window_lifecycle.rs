@@ -290,6 +290,8 @@ pub(crate) fn install(app: &AppHandle, database: &std::path::Path) {
         database: Mutex::new(Some(database.to_path_buf())),
         ..Lifecycle::default()
     });
+    // Only the desktop can start hidden in the tray.
+    #[cfg_attr(mobile, allow(unused_variables))]
     let tray = ensure_tray(
         app,
         crate::startup::load(database)

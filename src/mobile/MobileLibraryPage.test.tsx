@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 
 import { AppearanceProvider } from "../features/appearance/AppearanceProvider";
+import type { AppearancePreferencesStore } from "../features/appearance/appearancePreferences";
 import {
   editBooks,
   getLibraryBook,
@@ -73,10 +74,13 @@ function ReaderRoute() {
   return <p>Reading {useParams().id}</p>;
 }
 
-function library(books: LibraryBook[] = [reading, finished, gone]) {
+function library(
+  books: LibraryBook[] = [reading, finished, gone],
+  store: AppearancePreferencesStore | null = null,
+) {
   vi.mocked(listLibrary).mockResolvedValue(books);
   render(
-    <AppearanceProvider store={null}>
+    <AppearanceProvider store={store}>
       <MemoryRouter>
         <Routes>
           <Route element={<MobileLibraryPage />} path="/" />
@@ -259,6 +263,42 @@ describe("selecting books on the phone", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
+  it("keeps a removed book gone on the Library's next showing, and from a listing already running", async () => {
+    library();
+    await longPress(await tile("羅生門"), () => tile("羅生門"));
+    // A listing that started before the removal answers with the book still in it.
+    let answer: (books: LibraryBook[]) => void = () => {};
+    vi.mocked(listLibrary).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    act(
+      () =>
+        void window.dispatchEvent(
+          new CustomEvent(pcSynced, { detail: { changed: true, moved: [] } }),
+        ),
+    );
+    // Once removed, the catalog lists the others.
+    vi.mocked(listLibrary).mockResolvedValue([finished, gone]);
+    await userEvent.click(bar().getByRole("button", { name: "Remove" }));
+    const confirm = screen.getByRole("alertdialog", { name: "Remove 1 book from Komori?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Remove book" }));
+    await waitFor(() =>
+      expect(titles(screen.getByRole("region", { name: "All" }))).not.toContain("羅生門"),
+    );
+    await act(async () => answer([reading, finished, gone]));
+    // The listing is run again, now without the book.
+    await waitFor(() => expect(listLibrary).toHaveBeenCalledTimes(3));
+    expect(titles(screen.getByRole("region", { name: "All" }))).not.toContain("羅生門");
+
+    // Another showing (a group page, Back, another tab) paints from what this one left.
+    cleanup();
+    vi.mocked(listLibrary).mockClear();
+    library([reading, finished, gone]);
+    const books = await allBooks();
+    expect(titles(books)).not.toContain("羅生門");
+    expect(listLibrary).not.toHaveBeenCalled();
+  });
+
   it("offers Relink and Remove for a book whose file is gone, and selects it on a long press", async () => {
     library();
     await userEvent.click(await tile("人間失格"));
@@ -296,6 +336,25 @@ describe("the phone Library's listing", () => {
     expect(scanLibraryFolders).toHaveBeenCalledTimes(1);
   });
 
+  it("says when listing the books again fails, keeping them, and tries again", async () => {
+    library();
+    const books = await allBooks();
+    await waitFor(() => expect(titles(books)).toHaveLength(3));
+    vi.mocked(listLibrary).mockRejectedValueOnce(new Error("disk"));
+    act(
+      () =>
+        void window.dispatchEvent(
+          new CustomEvent(pcSynced, { detail: { changed: true, moved: [] } }),
+        ),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Library unavailable");
+    expect(titles(books)).toHaveLength(3);
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(titles(books)).toHaveLength(3);
+  });
+
   it("lists the catalog whole again after a sync that changed the phone's books", async () => {
     library();
     await waitFor(async () => expect(titles(await allBooks())).toHaveLength(3));
@@ -318,7 +377,8 @@ describe("the phone Library's listing", () => {
 
 describe("the phone Library's view", () => {
   it("filters by status, sorts either way and shows a list, saved as chosen", async () => {
-    library();
+    const store = { load: vi.fn(async () => ({})), save: vi.fn(async () => {}) };
+    library(undefined, store);
     const books = await allBooks();
     await waitFor(() => expect(titles(books)).toHaveLength(3));
     expect(screen.getByRole("button", { name: "Library view" }).className).not.toContain(
@@ -351,6 +411,15 @@ describe("the phone Library's view", () => {
     );
     expect(books.querySelectorAll(".mobile-book-row")).toHaveLength(3);
     expect(books.querySelector(".mobile-tile")).toBeNull();
+    await waitFor(() =>
+      expect(store.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          libraryView: "list",
+          librarySortReversed: true,
+          libraryFilter: "all",
+        }),
+      ),
+    );
   });
 
   it("shows the characters read beside each book's percentage, short on a tile", async () => {
@@ -367,6 +436,16 @@ describe("the phone Library's view", () => {
     expect(books.textContent).not.toContain("漱石全集");
   });
 
+  it("gives the book's title and author on its tile the book's language", async () => {
+    library([reading, { ...gone, author: null, language: null } as LibraryBook]);
+    const rashomon = (await tile("羅生門")) as HTMLElement;
+    expect(rashomon.querySelector(".mobile-tile__title")!.getAttribute("lang")).toBe("ja");
+    expect(rashomon.querySelector(".mobile-tile__author")!.getAttribute("lang")).toBe("ja");
+    const missing = (await tile("人間失格")) as HTMLElement;
+    expect(missing.querySelector(".mobile-tile__title")!.hasAttribute("lang")).toBe(false);
+    expect(missing.querySelector(".mobile-tile__author")!.hasAttribute("lang")).toBe(false);
+  });
+
   it("shows Information for one selected book, whose series opens the series' page", async () => {
     library();
     await longPress(await tile("こころ"), () => tile("こころ"));
@@ -377,8 +456,17 @@ describe("the phone Library's view", () => {
 
     await userEvent.click(bar().getByRole("button", { name: "Information" }));
     const sheet = within(screen.getByRole("dialog", { name: "Information" }));
-    expect(sheet.getByText("夏目漱石")).toBeTruthy();
+    // The book's own words carry its language, so a CJK title takes its glyphs, as in the Reader.
+    expect(
+      screen.getByRole("dialog", { name: "Information" }).querySelector("strong")!.textContent,
+    ).toBe("こころ");
+    expect(screen.getByRole("dialog", { name: "Information" }).querySelector("strong")!.lang).toBe(
+      "ja",
+    );
+    expect(sheet.getByText("夏目漱石").getAttribute("lang")).toBe("ja");
+    expect(sheet.getByText("漱石全集").getAttribute("lang")).toBe("ja");
     expect(sheet.getByText("Japanese")).toBeTruthy();
+    expect(sheet.getByText("Japanese").hasAttribute("lang")).toBe(false);
     expect(sheet.getByText("Completed · 10,000 / 10,000 characters")).toBeTruthy();
     // Its length is the one its progress counts.
     expect(sheet.getByText("Characters").nextElementSibling!.textContent).toBe("10,000");

@@ -1,6 +1,7 @@
 import { i18n, type MessageKey } from "../../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
 import { registerWindowFlush } from "../../app/windowLifecycle";
+import { GoneError } from "./bookmarks";
 import {
   noteBodyValid,
   visibleNotes,
@@ -25,11 +26,15 @@ export function useNotes(store?: NoteStore) {
     error: "",
     notice: "",
   });
-  const session = useRef<{ store?: NoteStore; active: boolean; pending?: Promise<boolean> } | null>(
-    null,
-  );
+  const session = useRef<{
+    store?: NoteStore;
+    active: boolean;
+    pending?: Promise<boolean>;
+    /** Actions started, so a reading again knows one ran meanwhile. */
+    actions: number;
+  } | null>(null);
   useEffect(() => {
-    const current: NonNullable<typeof session.current> = { store, active: true };
+    const current: NonNullable<typeof session.current> = { store, active: true, actions: 0 };
     session.current = current;
     const stopFlush = registerWindowFlush(async () => {
       await current.pending;
@@ -72,9 +77,30 @@ export function useNotes(store?: NoteStore) {
           error: "",
           notice: "",
         };
+  // Reads the notes again, keeping the list shown meanwhile; after any action running, and
+  // again when one ran while they were read.
+  async function refresh() {
+    const current = session.current;
+    if (!store || current?.store !== store) return;
+    while (current.active) {
+      // Checked and counted in one step, so no action starts unseen before the reading.
+      if (current.pending) {
+        await current.pending;
+        continue;
+      }
+      const started = current.actions;
+      const items = await store.load().catch(() => null);
+      if (!current.active || items === null) return;
+      if (current.pending || current.actions !== started) continue;
+      setState((state) => ({ ...state, items, status: "ready", error: "" }));
+      return;
+    }
+  }
   function run(
     action: (store: NoteStore) => Promise<(items: ReaderNote[]) => ReaderNote[]>,
     notice: MessageKey,
+    // The note acted on, which leaves the list when the store no longer holds it.
+    id?: string,
   ): Promise<boolean> {
     const current = session.current;
     if (
@@ -85,6 +111,7 @@ export function useNotes(store?: NoteStore) {
       visible.status !== "ready"
     )
       return Promise.resolve(false);
+    current.actions += 1;
     setState((state) => ({ ...state, busy: true, error: "", notice: "" }));
     const pending = (async () => {
       try {
@@ -96,6 +123,10 @@ export function useNotes(store?: NoteStore) {
         if (current.active)
           setState((state) => ({
             ...state,
+            items:
+              error instanceof GoneError && id
+                ? state.items.filter((item) => item.id !== id)
+                : state.items,
             error: error instanceof Error ? error.message : i18n().t("notes.saveFailed"),
           }));
         return false;
@@ -119,6 +150,8 @@ export function useNotes(store?: NoteStore) {
     retry: () => {
       if (!session.current?.pending) setReload((count) => count + 1);
     },
+    /** Reads the notes again, as a sync changed them, keeping those shown meanwhile. */
+    refresh: () => void refresh(),
     /** An empty body saves a highlight: the passage marked without a note. */
     create: (place: NotePassage, body: string) => {
       body = body.trim();
@@ -132,16 +165,24 @@ export function useNotes(store?: NoteStore) {
       );
     },
     edit: (id: string, body: string) =>
-      run(async (store) => {
-        body = body.trim();
-        if (!noteBodyValid(body)) throw Error(i18n().t("notes.invalidBody"));
-        await store.edit(id, body);
-        return (items) => items.map((item) => (item.id === id ? { ...item, body } : item));
-      }, "notes.updated"),
+      run(
+        async (store) => {
+          body = body.trim();
+          if (!noteBodyValid(body)) throw Error(i18n().t("notes.invalidBody"));
+          await store.edit(id, body);
+          return (items) => items.map((item) => (item.id === id ? { ...item, body } : item));
+        },
+        "notes.updated",
+        id,
+      ),
     remove: (id: string) =>
-      run(async (store) => {
-        await store.remove(id);
-        return (items) => items.filter((item) => item.id !== id);
-      }, "notes.removed"),
+      run(
+        async (store) => {
+          await store.remove(id);
+          return (items) => items.filter((item) => item.id !== id);
+        },
+        "notes.removed",
+        id,
+      ),
   };
 }

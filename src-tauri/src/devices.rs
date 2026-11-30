@@ -858,7 +858,8 @@ fn sync_push(
             .into_iter()
             .find(|phone| phone.id == device)
             .ok_or_else(|| "The phone is no longer paired.".to_owned())?;
-        let answer = crate::sync::push(&mut connection, &own, &phone, &push)?;
+        let answer = crate::sync::push(&mut connection, &own, &phone, &push)?
+            .for_phone(request.reads(protocol::READS_REFUSED_ITEMS));
         let at = now(&connection)?;
         shared.update(|settings| {
             if let Some(known) = settings.devices.iter_mut().find(|known| known.id == device) {

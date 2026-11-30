@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -169,6 +169,57 @@ describe("Sync on the phone", () => {
         "The PC stopped pairing after too many wrong codes. Press New code on the PC.",
       ),
     );
+  });
+
+  it("shows the latest check, not an earlier one that answers late", async () => {
+    vi.mocked(api.getPcLink).mockResolvedValue(paired);
+    vi.mocked(api.setPcAddress).mockResolvedValue({ ...paired, address: "192.168.0.22" });
+    vi.mocked(api.listPcDictionaries).mockResolvedValue([]);
+    let late = (_answer: Awaited<ReturnType<typeof api.checkPc>>) => {};
+    vi.mocked(api.checkPc)
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+      .mockResolvedValue({ status: "connected", name: "KOMORI-PC" });
+    sync();
+
+    const address = await screen.findByLabelText("Address");
+    await waitFor(() => expect(api.checkPc).toHaveBeenCalledTimes(1));
+    await userEvent.clear(address);
+    await userEvent.type(address, "192.168.0.22");
+    await userEvent.tab();
+    expect(await screen.findByText("Connected to KOMORI-PC")).toBeTruthy();
+    await act(async () => late({ status: "unreachable", name: "KOMORI-PC" }));
+    expect(screen.getByText("Connected to KOMORI-PC")).toBeTruthy();
+    expect(screen.queryByText(/The PC isn't answering/)).toBeNull();
+  });
+
+  it("pairs on Enter only with a whole code and an address", async () => {
+    vi.mocked(api.getPcLink).mockResolvedValue({ ...unpaired, address: "192.168.0.10" });
+    vi.mocked(api.pairPc).mockResolvedValue(paired);
+    vi.mocked(api.checkPc).mockResolvedValue({ status: "connected", name: "KOMORI-PC" });
+    vi.mocked(api.listPcDictionaries).mockResolvedValue([]);
+    sync();
+
+    const code = await screen.findByLabelText("Pairing code");
+    await userEvent.type(code, "4829{Enter}");
+    expect(api.pairPc).not.toHaveBeenCalled();
+    await userEvent.type(code, "13{Enter}");
+    expect(api.pairPc).toHaveBeenCalledOnce();
+    expect(api.pairPc).toHaveBeenCalledWith("192.168.0.10", 39_217, "482913");
+  });
+
+  it("opens Unpair without an earlier, unrelated failure's error", async () => {
+    vi.mocked(api.getPcLink).mockResolvedValue(paired);
+    vi.mocked(api.checkPc).mockResolvedValue({ status: "connected", name: "KOMORI-PC" });
+    vi.mocked(api.listPcDictionaries).mockResolvedValue([dictionary]);
+    vi.mocked(api.copyPcDictionary).mockRejectedValue("unreachable");
+    sync();
+
+    const list = await screen.findByRole("region", { name: "Dictionaries on KOMORI-PC" });
+    await userEvent.click(within(list).getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Unpair this phone" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Unpair from KOMORI-PC?" });
+    expect(within(dialog).queryByRole("alert")).toBeNull();
   });
 
   it("follows the PC to a new address, and unpairs after asking", async () => {

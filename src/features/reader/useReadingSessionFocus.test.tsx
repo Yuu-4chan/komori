@@ -190,9 +190,10 @@ it.each(["auto", "first-read"] as const)(
 );
 it("stops counting after the idle minutes without progress and drops that stretch", async () => {
   vi.useFakeTimers();
+  const save = vi.fn(async (_session: ReadingSession) => {});
   const hook = renderHook(
     ({ current }) =>
-      useReadingSession(factory, true, progress(current), false, undefined, {
+      useReadingSession(factory, true, progress(current), false, save, {
         enabled: true,
         start: "auto",
         jumpLimit: 0,
@@ -205,6 +206,11 @@ it("stops counting after the idle minutes without progress and drops that stretc
   hook.rerender({ current: 1200 });
   await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
   expect(hook.result.current.readingMs()).toBe(10_000);
+  // The stop saves what was read before the idle stretch, and only that.
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ activeMs: 10_000 }));
+  const saves = save.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
+  expect(save).toHaveBeenCalledTimes(saves);
   hook.unmount();
   await act(async () => {});
 });

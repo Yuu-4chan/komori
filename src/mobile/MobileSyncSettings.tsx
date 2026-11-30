@@ -4,7 +4,7 @@ import {
   DownloadSimpleIcon,
   MonitorIcon,
 } from "@phosphor-icons/react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
@@ -85,24 +85,32 @@ export function MobileSyncSettings() {
   }, [show]);
 
   const paired = link?.paired ?? false;
+  // Only the latest check shows: an earlier one answering late never overwrites it.
+  const checks = useRef(0);
   const check = useCallback(async () => {
+    const current = ++checks.current;
     setStatus({ kind: "checking" });
     try {
       const answer = await checkPc();
+      if (current !== checks.current) return;
       if (answer.status !== "connected") {
         setStatus({ kind: "problem", message: pcErrorKey(answer.status) });
         return;
       }
       setStatus({ kind: "connected", name: answer.name ?? "" });
-      setDictionaries(await listPcDictionaries());
+      const listed = await listPcDictionaries();
+      if (current === checks.current) setDictionaries(listed);
     } catch (error) {
-      setStatus({ kind: "problem", message: pcErrorKey(error) });
+      if (current === checks.current) setStatus({ kind: "problem", message: pcErrorKey(error) });
     }
   }, []);
 
   useEffect(() => {
     if (paired) void check();
-    else setDictionaries(null);
+    else {
+      checks.current += 1;
+      setDictionaries(null);
+    }
   }, [paired, check]);
 
   // What the PC's books and covers take here, read from the phone alone.
@@ -174,6 +182,8 @@ export function MobileSyncSettings() {
       setBusy(false);
     }
   }
+
+  const canPair = !!link && !busy && code.replace(/\D/g, "").length === 6 && !!address.trim();
 
   async function pair() {
     const value = Number(port);
@@ -281,16 +291,11 @@ export function MobileSyncSettings() {
                   maxLength={7}
                   onChange={(event) => setCode(event.target.value.replace(/[^\d ]/g, ""))}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void pair();
+                    if (event.key === "Enter" && canPair) void pair();
                   }}
                   value={code}
                 />
-                <Button
-                  disabled={
-                    !link || busy || code.replace(/\D/g, "").length !== 6 || !address.trim()
-                  }
-                  onClick={() => void pair()}
-                >
+                <Button disabled={!canPair} onClick={() => void pair()}>
                   {busy ? t("sync.pairing") : t("sync.pair")}
                 </Button>
               </span>
@@ -445,7 +450,11 @@ export function MobileSyncSettings() {
           <button
             className="mobile-sync__unpair"
             disabled={busy}
-            onClick={() => setUnpairing(true)}
+            onClick={() => {
+              // The dialog shows only what unpairing answers.
+              setProblem(null);
+              setUnpairing(true);
+            }}
             type="button"
           >
             {t("sync.unpair")}
