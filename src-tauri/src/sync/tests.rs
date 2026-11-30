@@ -582,8 +582,59 @@ fn a_session_changed_on_both_sides_keeps_the_version_of_the_device_that_read_it(
     };
     assert_eq!(on(&sides.pc, ID_A).session.units_read, 600);
     assert_eq!(on(&sides.phone, ID_A).session.units_read, 600);
+    // The PC's correction goes with its version: the phone's, which read on, has none.
+    assert_eq!(on(&sides.pc, ID_A).adjustment, SessionAdjustment::default());
+    assert_eq!(
+        on(&sides.phone, ID_A).adjustment,
+        SessionAdjustment::default()
+    );
     assert_eq!(on(&sides.phone, ID_B).session.ended_at, T + 300_000);
     assert_eq!(on(&sides.pc, ID_B).session.ended_at, T + 300_000);
+}
+
+#[test]
+fn a_daily_activity_correction_made_on_one_side_reaches_the_other() {
+    let mut sides = sides();
+    reading_sessions::save_to(&sides.phone, BOOK, &session(ID_A, T)).unwrap();
+    reading_sessions::save_to(&sides.pc, BOOK, &session(ID_B, T + 5)).unwrap();
+    sync(&mut sides);
+    // As the Daily activity editor stores a correction.
+    let correct = |connection: &Connection, id: &str, units: i64, active: i64| {
+        connection
+            .execute(
+                "UPDATE reading_sessions SET units_adjustment = ?1, active_adjustment = ?2 WHERE id = ?3",
+                params![units, active, id],
+            )
+            .unwrap();
+    };
+    let on = |connection: &Connection, id: &str| {
+        reading_sessions::list_from(connection)
+            .unwrap()
+            .into_iter()
+            .find(|stored| stored.session.id == id)
+            .unwrap()
+            .adjustment
+    };
+    correct(&sides.pc, ID_A, -100, 1_000);
+    correct(&sides.phone, ID_B, 50, -2_000);
+    sync(&mut sides);
+    let pc_made = SessionAdjustment {
+        units_delta: -100,
+        active_ms_delta: 1_000,
+    };
+    let phone_made = SessionAdjustment {
+        units_delta: 50,
+        active_ms_delta: -2_000,
+    };
+    assert_eq!(on(&sides.phone, ID_A), pc_made);
+    assert_eq!(on(&sides.pc, ID_A), pc_made);
+    assert_eq!(on(&sides.pc, ID_B), phone_made);
+    assert_eq!(on(&sides.phone, ID_B), phone_made);
+
+    // Undoing it crosses too.
+    correct(&sides.pc, ID_A, 0, 0);
+    sync(&mut sides);
+    assert_eq!(on(&sides.phone, ID_A), SessionAdjustment::default());
 }
 
 #[test]
@@ -762,4 +813,53 @@ fn an_item_deleted_on_both_sides_is_forgotten() {
         .query_row("SELECT count(*) FROM sync_items", [], |row| row.get(0))
         .unwrap();
     assert_eq!(recorded, 0);
+}
+
+/// The push answer as a phone on Komori 2.3.0 reads it (`git show v2.3.0:src-tauri/src/sync.rs`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PushResponseV230 {
+    refused: Vec<String>,
+}
+
+#[test]
+fn a_phone_on_2_3_0_reads_every_push_answer_and_a_newer_one_its_refused_items() {
+    let answer = PushResponse {
+        refused: vec![BOOK.into()],
+        refused_items: vec!["x".into()],
+    };
+    let old = serde_json::to_string(&answer.clone().for_phone(false)).unwrap();
+    let read: PushResponseV230 = serde_json::from_str(&old).expect("2.3.0 reads it");
+    assert_eq!(read.refused, [BOOK]);
+    let new: PushResponse =
+        serde_json::from_str(&serde_json::to_string(&answer.for_phone(true)).unwrap()).unwrap();
+    assert_eq!(new.refused_items, ["x"]);
+
+    // Fields a newer PC adds to its answers are passed over.
+    let pushed: PushResponse =
+        serde_json::from_str(r#"{"refused":[],"refusedItems":[],"later":1}"#).unwrap();
+    assert_eq!(pushed, PushResponse::default());
+    let sides = sides();
+    add_bookmark(&sides.pc, BOOK, ID_A, 1, "Mark");
+    add_note(&sides.pc, BOOK, ID_B, "A note");
+    reading_sessions::save_to(&sides.pc, BOOK, &session(ID_C, T)).unwrap();
+    let pulled = pull(
+        &sides.pc,
+        &own(),
+        &[phone_device()],
+        &pull_request(&sides.phone),
+    )
+    .unwrap();
+    let mut value = serde_json::to_value(&pulled).unwrap();
+    value["later"] = 1.into();
+    let read_session = &mut value["sessions"][0];
+    read_session["later"] = 1.into();
+    let book = &mut value["books"][0];
+    book["later"] = 1.into();
+    book["bookmarks"][0]["later"] = 1.into();
+    book["notes"][0]["later"] = 1.into();
+    book["reading"]["later"] = 1.into();
+    let read: PullResponse = serde_json::from_value(value).unwrap();
+    assert_eq!(read.books, pulled.books);
+    assert_eq!(read.sessions, pulled.sessions);
 }

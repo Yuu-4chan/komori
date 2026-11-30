@@ -57,6 +57,10 @@ export const libraryCache = {
     stale = true;
   },
   stale: () => stale,
+  /** Books removed by the page showing the listing, which the next showing must not show. */
+  dropBooks(ids: ReadonlySet<string>) {
+    books = books?.filter((book) => !ids.has(book.id)) ?? null;
+  },
   /** A book opened in the Reader, which the phone's Library reads again on its return. */
   touch(id: string) {
     touched.add(id);

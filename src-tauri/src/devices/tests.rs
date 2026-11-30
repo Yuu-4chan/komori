@@ -315,6 +315,26 @@ fn a_paired_phone_syncs_its_reading_and_the_pc_notes_when() {
         .all(|stored| stored.device.as_deref() == Some(pairing.device.as_str())));
     assert!(pc.shared.last_synced()[0].is_some());
 
+    // This phone names `refusedItems` as read, so the PC says which bookmarks it did not store.
+    let refused = crate::sync::PushRequest {
+        bookmarks: vec![crate::sync::SyncBookmark {
+            id: "not-an-id".into(),
+            book_id: book.id.clone(),
+            locator: crate::bookmarks::BookmarkLocator {
+                spine_index: 1,
+                section_key: "0123abcd".into(),
+                progress: 0.5,
+                content_key: "a".repeat(64),
+            },
+            label: "Mark".into(),
+            excerpt: String::new(),
+            created_at: "2026-11-30T00:00:00.000Z".into(),
+        }],
+        ..Default::default()
+    };
+    let answer = run(client.sync_push(&refused)).unwrap();
+    assert_eq!(answer.refused_items, ["not-an-id"]);
+
     // Only a paired phone may sync, and only it may send that much.
     let unpaired = Client::new("127.0.0.1", pc.port, Some(pairing.fingerprint), None).unwrap();
     assert_eq!(

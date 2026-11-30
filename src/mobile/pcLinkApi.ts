@@ -68,6 +68,8 @@ export interface PcBook {
   /** Its characters and words, when the PC sends them. */
   characters?: number | null;
   words?: number | null;
+  /** When the PC added it to its Library, when the PC sends it. */
+  importedAt?: string | null;
   /** The copy's catalog ID on this phone, once it was opened here. */
   localId: string | null;
   /** Whether the copy's file is on this phone now. */
@@ -227,7 +229,7 @@ export function asLibraryBook(book: PcBook): LibraryBook {
     title: book.title,
     author: book.author,
     fileName: book.fileName,
-    importedAt: "",
+    importedAt: book.importedAt ?? "",
     availability: "available",
     hasCover: book.cover !== null,
     coverUrl: book.coverUrl,

@@ -39,8 +39,15 @@ const SAME_PLACE: f64 = 0.001;
 const MAX_TITLE: usize = 4096;
 
 /// Where a book is: its place in the Reader and its whole-book progress. Neither means unread.
+///
+/// What the PC answers (the pull's books, places, bookmarks, notes and sessions, and the push's
+/// answer) ignores fields it does not know, so a newer PC may add one an older phone can do
+/// without. A field the phone must not miss needs a new protocol, and one an older phone would
+/// misread is sent only to a phone that names it in `protocol::READS_HEADER`. What only the PC
+/// reads (the pull and push requests) still refuses unknown fields, and so do a session's own
+/// record, adjustment and device (`reading_sessions`), which the Reader and backups send too.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Reading {
     pub(crate) position: Option<ReadingPosition>,
     pub(crate) progress: Option<BookProgress>,
@@ -77,7 +84,7 @@ impl Reading {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SyncBookmark {
     pub(crate) id: String,
     pub(crate) book_id: String,
@@ -108,7 +115,7 @@ impl SyncBookmark {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SyncNote {
     pub(crate) id: String,
     pub(crate) book_id: String,
@@ -142,7 +149,7 @@ impl SyncNote {
 
 /// A reading session with its book and the device that read it (none: the one that keeps it).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SyncSession {
     pub(crate) book_id: String,
     pub(crate) book_title: Option<String>,
@@ -195,7 +202,7 @@ impl SyncSession {
 
 /// A PC book's state as the PC holds it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct BookState {
     pub(crate) id: String,
     pub(crate) reading: Reading,
@@ -213,7 +220,7 @@ pub(crate) struct PullRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct PullResponse {
     /// The PC's own device ID, which its sessions carry.
     pub(crate) device: String,
@@ -259,15 +266,26 @@ impl PushRequest {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct PushResponse {
     /// Books whose place moved on the PC since the pull; the next sync merges them again.
     pub(crate) refused: Vec<String>,
     /// Bookmarks and notes the PC did not store, as their book is full there or the place is
     /// bookmarked already; the phone does not count them as held by both sides. Left out when
-    /// empty, as an earlier phone reads no such field.
+    /// empty, and for a phone that does not read it (`for_phone`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) refused_items: Vec<String>,
+}
+
+impl PushResponse {
+    /// The answer as a phone reads it: one on 2.3.0 refuses `refusedItems`, so it gets none and
+    /// counts those items as stored, as it always did.
+    pub(crate) fn for_phone(mut self, reads_refused_items: bool) -> Self {
+        if !reads_refused_items {
+            self.refused_items.clear();
+        }
+        self
+    }
 }
 
 fn digest(parts: &[&str]) -> String {

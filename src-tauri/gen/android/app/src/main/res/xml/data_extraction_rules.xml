@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Komori's data, the PC pairing included, stays on this phone: no cloud backup and no
-     device-to-device transfer. Backups are Komori's own, chosen in Settings. -->
+     device-to-device transfer. -->
 <data-extraction-rules>
   <cloud-backup>
     <exclude domain="root" path="." />

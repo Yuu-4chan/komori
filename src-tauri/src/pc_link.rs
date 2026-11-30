@@ -5,13 +5,20 @@
 //! A PC book opened here is downloaded into Komori's cache and imported like any other book;
 //! only the one opened last stays there. Keep on this phone moves it into Komori's own storage.
 //! Each copy keeps its catalog record (and so its reading state) for the PC's next sync, and is
-//! listed once, as the PC's book. Unpairing removes the PC's books from the phone, and what the last
-//! sync saw, so pairing again combines both sides. `sync_pc` syncs the reading state (`sync`).
+//! listed once, as the PC's book. Unpairing removes the PC's books' files from the phone, its
+//! listing and what the last sync saw; each copy's record stays, with its place, bookmarks and
+//! notes, so pairing the same PC again combines both sides and sends what had not synced yet.
+//! Pairing another PC removes those records. `sync_pc` syncs the reading state (`sync`).
+//! Pairing, unpairing, syncing and settling a place run one at a time (`SYNCING`).
+#![cfg_attr(not(mobile), allow(dead_code))]
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
 };
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -29,7 +36,7 @@ use crate::pc_listing;
 
 const RECORD: &str = "pc-link";
 const TRANSFER_EVENT: &str = "pc-transfer";
-const PC_BOOKS: &str = "pc-books";
+pub(crate) const PC_BOOKS: &str = "pc-books";
 const PC_COVERS: &str = "pc-covers";
 /// Tells the Library a PC cover is now on the phone.
 const COVER_EVENT: &str = "pc-cover";
@@ -47,6 +54,9 @@ struct Link {
     device_id: Option<String>,
     #[serde(default)]
     last_synced: Option<String>,
+    /// After unpairing, the fingerprint of the PC whose copies' records stay here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    former: Option<String>,
 }
 
 fn on() -> bool {
@@ -64,6 +74,7 @@ impl Default for Link {
             token: None,
             device_id: None,
             last_synced: None,
+            former: None,
         }
     }
 }
@@ -72,6 +83,13 @@ impl Link {
     fn pinned(&self) -> Option<([u8; 32], Vec<u8>)> {
         let fingerprint = decode(self.fingerprint.as_deref()?)?.try_into().ok()?;
         Some((fingerprint, decode(self.token.as_deref()?)?))
+    }
+
+    /// Whether this is still the pairing `other` was read under.
+    fn same_pairing(&self, other: &Self) -> bool {
+        self.pinned().is_some()
+            && self.fingerprint == other.fingerprint
+            && self.device_id == other.device_id
     }
 
     fn client(&self) -> Result<Client, String> {
@@ -279,6 +297,7 @@ pub async fn set_pc_address(
 /// Pairs with the PC at `address:port` using the code it shows.
 #[tauri::command]
 pub async fn pair_pc(
+    app: AppHandle,
     catalog: State<'_, CatalogState>,
     address: String,
     port: u16,
@@ -304,32 +323,105 @@ pub async fn pair_pc(
     if code.len() != 6 {
         return Err(LinkError::WrongCode.code());
     }
+    let _exclusive = SYNCING.lock().await;
+    #[cfg(mobile)]
     let device = crate::android::device_name().await;
+    #[cfg(not(mobile))]
+    let device = String::new();
     let pairing = Client::new(&address, port, None, None)
         .map_err(|error| error.code())?
         .pair(&code, &device)
         .await
         .map_err(|error| error.code())?;
+    let roots = [directory(&app, false)?, directory(&app, true)?];
     blocking(move || {
         let connection = open_catalog(&database)?;
-        let mut link = load(&connection)?;
-        link.pc_name = Some(pairing.pc_name);
-        link.fingerprint = Some(encode(&pairing.fingerprint));
-        link.token = Some(encode(&pairing.token));
-        link.device_id = Some(pairing.device);
-        link.sync_on = true;
-        save(&connection, &link)?;
-        Ok(LinkView::from(&link))
+        adopt_pairing(
+            &connection,
+            &roots,
+            NewPairing {
+                pc_name: pairing.pc_name,
+                fingerprint: encode(&pairing.fingerprint),
+                token: encode(&pairing.token),
+                device: pairing.device,
+            },
+        )
     })
     .await
+    .inspect(|_| {
+        let _ = app.emit(crate::book_details::DETAILS_EVENT, ());
+    })
 }
 
-/// Forgets the PC: tells it to forget this phone when it can, and removes its books here.
+/// A pairing the PC just agreed to.
+struct NewPairing {
+    pc_name: String,
+    fingerprint: String,
+    token: String,
+    device: String,
+}
+
+/// Saves a new pairing. Copies left by unpairing another PC go now, files and records.
+fn adopt_pairing(
+    connection: &Connection,
+    roots: &[PathBuf],
+    pairing: NewPairing,
+) -> Result<LinkView, String> {
+    let mut link = load(connection)?;
+    if link
+        .former
+        .as_ref()
+        .is_some_and(|former| *former != pairing.fingerprint)
+    {
+        remove_copies(connection, roots)?;
+        crate::sync::forget(connection)?;
+    }
+    link.former = None;
+    link.pc_name = Some(pairing.pc_name);
+    link.fingerprint = Some(pairing.fingerprint);
+    link.token = Some(pairing.token);
+    link.device_id = Some(pairing.device);
+    link.sync_on = true;
+    save(connection, &link)?;
+    Ok(LinkView::from(&link))
+}
+
+/// The PC books' copies here: catalog ID and file.
+fn copies(connection: &Connection) -> Result<Vec<(String, String)>, String> {
+    ensure_table(connection)?;
+    connection
+        .prepare(
+            "SELECT pc_books.book_id, books.source_path
+               FROM pc_books JOIN books ON books.id = pc_books.book_id",
+        )
+        .and_then(|mut statement| {
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<Result<_, _>>()
+        })
+        .map_err(storage_error)
+}
+
+/// Removes every PC book's copy here, files and records.
+fn remove_copies(connection: &Connection, roots: &[PathBuf]) -> Result<(), String> {
+    for (book, source) in copies(connection)? {
+        remove_owned_file(roots, Path::new(&source));
+        crate::library::remove_book_from_catalog(connection, &book)?;
+    }
+    connection
+        .execute("DELETE FROM pc_books", [])
+        .map_err(storage_error)?;
+    Ok(())
+}
+
+/// Forgets the PC: tells it to forget this phone when it can, and removes its books' files here.
+/// Waits for a sync that is running, so that it cannot record what it saw after this.
 #[tauri::command]
 pub async fn unpair_pc(
     app: AppHandle,
     catalog: State<'_, CatalogState>,
 ) -> Result<LinkView, String> {
+    let _exclusive = SYNCING.lock().await;
     let database = catalog_path(&catalog);
     let link = {
         let database = database.clone();
@@ -347,33 +439,11 @@ pub async fn unpair_pc(
         .ok();
     blocking(move || {
         let connection = open_catalog(&database)?;
-        ensure_table(&connection)?;
-        let books: Vec<String> = connection
-            .prepare("SELECT book_id FROM pc_books")
-            .and_then(|mut statement| {
-                statement
-                    .query_map([], |row| row.get(0))?
-                    .collect::<Result<_, _>>()
-            })
-            .map_err(storage_error)?;
-        for book in books {
-            crate::library::remove_book_from_catalog(&connection, &book)?;
+        let view = forget_pairing(&connection, &roots)?;
+        if let Some(covers) = covers {
+            let _ = std::fs::remove_dir_all(covers);
         }
-        connection
-            .execute("DELETE FROM pc_books", [])
-            .map_err(storage_error)?;
-        crate::sync::forget(&connection)?;
-        pc_listing::forget(&connection)?;
-        for root in roots.iter().chain(covers.iter()) {
-            let _ = std::fs::remove_dir_all(root);
-        }
-        let link = Link {
-            address: link.address,
-            port: link.port,
-            ..Link::default()
-        };
-        save(&connection, &link)?;
-        Ok(LinkView::from(&link))
+        Ok(view)
     })
     .await
     .inspect(|_| {
@@ -381,7 +451,32 @@ pub async fn unpair_pc(
     })
 }
 
-/// One sync at a time: leaving the Reader while one runs waits for it, then syncs again.
+/// Unpairing here: the PC's books' files, its listing and what the last sync saw go. Each copy
+/// keeps its record (its place, bookmarks and notes) for pairing the same PC again, whose first
+/// sync then combines both sides.
+fn forget_pairing(connection: &Connection, roots: &[PathBuf]) -> Result<LinkView, String> {
+    let link = load(connection)?;
+    for (_, source) in copies(connection)? {
+        remove_owned_file(roots, Path::new(&source));
+    }
+    connection
+        .execute("UPDATE pc_books SET kept = 0", [])
+        .map_err(storage_error)?;
+    crate::sync::forget(connection)?;
+    pc_listing::forget(connection)?;
+    let link = Link {
+        address: link.address,
+        port: link.port,
+        // A link already unpaired keeps naming the PC its copies came from.
+        former: link.fingerprint.or(link.former),
+        ..Link::default()
+    };
+    save(connection, &link)?;
+    Ok(LinkView::from(&link))
+}
+
+/// One sync at a time: leaving the Reader while one runs waits for it, then syncs again. Pairing,
+/// unpairing and settling a place wait for it too.
 static SYNCING: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
 
 #[derive(Debug, Serialize)]
@@ -434,21 +529,22 @@ pub async fn sync_pc(
         .map_err(|error| error.code())?;
     let changed = plan.changes_phone();
     let sent = plan.pushes();
-    let (link, moved) = blocking(move || {
+    let finished = blocking(move || {
         let mut connection = open_catalog(&database)?;
-        let moved = crate::sync::finish(&mut connection, &plan, &answer)?;
-        let mut link = load(&connection)?;
-        link.last_synced = Some(
-            connection
-                .query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| {
-                    row.get(0)
-                })
-                .map_err(storage_error)?,
-        );
-        save(&connection, &link)?;
-        Ok((LinkView::from(&link), moved))
+        finish_paired(&mut connection, &link, &plan, &answer)
     })
     .await?;
+    let (link, moved) = match finished {
+        Finished::Synced(link, moved) => (link, moved),
+        Finished::Unpaired(link) => {
+            return Ok(SyncResult {
+                link,
+                changed: false,
+                sent,
+                moved: Vec::new(),
+            })
+        }
+    };
     if changed {
         let _ = app.emit(crate::book_details::DETAILS_EVENT, ());
     }
@@ -458,6 +554,36 @@ pub async fn sync_pc(
         sent,
         moved,
     })
+}
+
+enum Finished {
+    Synced(LinkView, Vec<String>),
+    /// The pairing the sync ran under is gone; nothing was written.
+    Unpaired(LinkView),
+}
+
+/// Writes the phone's side of a sync and when it synced, unless the pairing it ran under is gone:
+/// what it saw must not outlive the unpairing.
+fn finish_paired(
+    connection: &mut Connection,
+    started: &Link,
+    plan: &crate::sync::Plan,
+    answer: &crate::sync::PushResponse,
+) -> Result<Finished, String> {
+    let mut link = load(connection)?;
+    if !link.same_pairing(started) {
+        return Ok(Finished::Unpaired(LinkView::from(&link)));
+    }
+    let moved = crate::sync::finish(connection, plan, answer)?;
+    link.last_synced = Some(
+        connection
+            .query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| {
+                row.get(0)
+            })
+            .map_err(storage_error)?,
+    );
+    save(connection, &link)?;
+    Ok(Finished::Synced(LinkView::from(&link), moved))
 }
 
 /// The book's place on the PC and here, when both changed since they last synced.
@@ -483,6 +609,8 @@ pub async fn resolve_pc_conflict(
     id: String,
     keep: String,
 ) -> Result<bool, String> {
+    // A sync running now records the conflict again when it ends; the choice comes after it.
+    let _exclusive = SYNCING.lock().await;
     let database = catalog_path(&catalog);
     blocking(move || {
         if uuid::Uuid::parse_str(&id).is_err() || !matches!(keep.as_str(), "pc" | "phone") {
@@ -733,7 +861,7 @@ async fn run_covers(app: AppHandle) {
 
 /// Keeps a cover from the PC in the cache: its type on the first line, then the image.
 fn store_cover(cache: &Path, file: &Path, mime: &str, bytes: &[u8]) -> bool {
-    if !mime.starts_with("image/") {
+    if !cover_type(mime) {
         return false;
     }
     let _ = std::fs::create_dir_all(cache);
@@ -817,6 +945,9 @@ async fn fetch_book(
     if uuid::Uuid::parse_str(id).is_err() {
         return Err(LinkError::NotFound.code());
     }
+    // Opening and keeping one book at once download it once, into one `.part` file.
+    let fetching = fetching(id);
+    let _fetching = fetching.lock().await;
     let (link, copy) = {
         let (database, id) = (database.to_owned(), id.to_owned());
         blocking(move || {
@@ -890,6 +1021,18 @@ async fn fetch_book(
         Ok(book)
     })
     .await
+}
+
+/// The PC books being downloaded, each fetched by one command at a time.
+static FETCHING: std::sync::LazyLock<
+    std::sync::Mutex<HashMap<String, Arc<tauri::async_runtime::Mutex<()>>>>,
+> = std::sync::LazyLock::new(Default::default);
+
+fn fetching(id: &str) -> Arc<tauri::async_runtime::Mutex<()>> {
+    let mut fetching = FETCHING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    Arc::clone(fetching.entry(id.to_owned()).or_default())
 }
 
 /// Removes the cached files of every PC book but `except`; their records stay.
@@ -995,7 +1138,12 @@ pub async fn change_pc_books(
     if change == crate::devices::protocol::BookChange::Remove {
         let roots = [directory(&app, false)?, directory(&app, true)?];
         let removed = changed.clone();
+        // Books being imported hold their permission before their record is written.
+        let write_lock = Arc::clone(&catalog.write_lock);
         blocking(move || {
+            let _writing = write_lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             let connection = open_catalog(&database)?;
             for id in &removed {
                 let Some(copy) = copy_of(&connection, id)? else {
@@ -1176,6 +1324,343 @@ pub(crate) fn pc_cover(app: &AppHandle, id: &str, revision: i64) -> Option<Cover
 fn split_cover(stored: &[u8]) -> Option<(String, Vec<u8>)> {
     let line = stored.iter().position(|&byte| byte == b'\n')?;
     let mime = std::str::from_utf8(&stored[..line]).ok()?.to_owned();
-    mime.starts_with("image/")
-        .then(|| (mime, stored[line + 1..].to_vec()))
+    cover_type(&mime).then(|| (mime, stored[line + 1..].to_vec()))
+}
+
+/// A cover from the PC is an image, never SVG, which can carry script.
+fn cover_type(mime: &str) -> bool {
+    let mime = mime.to_ascii_lowercase();
+    mime.starts_with("image/") && !mime.contains("svg")
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::{params, Connection};
+    use tempfile::{tempdir, TempDir};
+
+    use super::*;
+    use crate::bookmarks::BookmarkLocator;
+    use crate::reading_sessions::ReadingDevice;
+    use crate::sync::{plan, pull, pull_request, push, Plan, PushResponse};
+
+    const BOOK: &str = "11111111-1111-4111-8111-111111111111";
+    const PC_DEVICE: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const PHONE_DEVICE: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const NOTE: &str = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const BOOKMARK: &str = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+
+    struct Sides {
+        directory: TempDir,
+        pc: Connection,
+        phone: Connection,
+    }
+
+    impl Sides {
+        fn roots(&self) -> [PathBuf; 2] {
+            [
+                self.directory.path().join("cache"),
+                self.directory.path().join("kept"),
+            ]
+        }
+
+        fn file(&self) -> PathBuf {
+            self.directory
+                .path()
+                .join("kept")
+                .join(BOOK)
+                .join("book.epub")
+        }
+    }
+
+    /// A PC holding `BOOK`, and a phone paired with it holding a kept copy of it.
+    fn sides() -> Sides {
+        let directory = tempdir().unwrap();
+        let pc = open_catalog(&directory.path().join("pc.sqlite3")).unwrap();
+        let phone = open_catalog(&directory.path().join("phone.sqlite3")).unwrap();
+        let sides = Sides {
+            directory,
+            pc,
+            phone,
+        };
+        add_book(&sides.pc, BOOK, "pc.epub");
+        let file = sides.file();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"epub").unwrap();
+        let file = file.canonicalize().unwrap();
+        add_book(&sides.phone, BOOK, &file.to_string_lossy());
+        ensure_table(&sides.phone).unwrap();
+        sides
+            .phone
+            .execute(
+                "INSERT INTO pc_books (book_id, pc_book, kept) VALUES (?1, ?1, 1)",
+                [BOOK],
+            )
+            .unwrap();
+        pair(&sides.phone, &fingerprint(1));
+        sides
+    }
+
+    /// A PC's certificate fingerprint as the link keeps it.
+    fn fingerprint(pc: u8) -> String {
+        encode(&[pc; 32])
+    }
+
+    fn pair(phone: &Connection, fingerprint: &str) {
+        adopt_pairing(
+            phone,
+            &[],
+            NewPairing {
+                pc_name: "KOMORI-PC".into(),
+                fingerprint: fingerprint.into(),
+                token: encode(b"token"),
+                device: PHONE_DEVICE.into(),
+            },
+        )
+        .unwrap();
+    }
+
+    fn add_book(connection: &Connection, id: &str, source: &str) {
+        connection
+            .execute(
+                "INSERT INTO books (id, source_path, file_name, title) VALUES (?1, ?2, 'book.epub', 'Book')",
+                params![id, source],
+            )
+            .unwrap();
+    }
+
+    fn locator() -> String {
+        BookmarkLocator {
+            spine_index: 2,
+            section_key: "0123abcd".into(),
+            progress: 0.25,
+            content_key: "a".repeat(64),
+        }
+        .canonical()
+        .unwrap()
+    }
+
+    fn add_bookmark(connection: &Connection) {
+        connection
+            .execute(
+                "INSERT INTO bookmarks (id, book_id, locator, label, excerpt) VALUES (?1, ?2, ?3, 'Mark', 'Excerpt')",
+                params![BOOKMARK, BOOK, locator()],
+            )
+            .unwrap();
+    }
+
+    fn add_note(connection: &Connection) {
+        connection
+            .execute(
+                "INSERT INTO reader_notes (id, book_id, locator, passage, body) VALUES (?1, ?2, ?3, 'A passage', 'Read offline')",
+                params![NOTE, BOOK, locator()],
+            )
+            .unwrap();
+    }
+
+    fn count(connection: &Connection, table: &str) -> i64 {
+        connection
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    }
+
+    /// The pull, plan and push of a sync, as `sync_pc` runs them before writing the phone's side.
+    fn pushed(sides: &mut Sides) -> (Plan, PushResponse) {
+        let device = |id: &str, name: &str| ReadingDevice {
+            id: id.into(),
+            name: name.into(),
+        };
+        let request = pull_request(&sides.phone);
+        let pulled = pull(
+            &sides.pc,
+            &device(PC_DEVICE, "KOMORI-PC"),
+            &[device(PHONE_DEVICE, "Galaxy")],
+            &request,
+        )
+        .unwrap();
+        let plan = plan(&sides.phone, PHONE_DEVICE, &pulled).unwrap();
+        let answer = push(
+            &mut sides.pc,
+            PC_DEVICE,
+            &device(PHONE_DEVICE, "Galaxy"),
+            &plan.push,
+        )
+        .unwrap();
+        (plan, answer)
+    }
+
+    fn sync(sides: &mut Sides) {
+        let started = load(&sides.phone).unwrap();
+        let (plan, answer) = pushed(sides);
+        assert!(matches!(
+            finish_paired(&mut sides.phone, &started, &plan, &answer).unwrap(),
+            Finished::Synced(..)
+        ));
+    }
+
+    #[test]
+    fn a_sync_that_ends_after_an_unpairing_records_nothing() {
+        let mut sides = sides();
+        add_bookmark(&sides.pc);
+        let started = load(&sides.phone).unwrap();
+        let (plan, answer) = pushed(&mut sides);
+        let roots = sides.roots();
+        forget_pairing(&sides.phone, &roots).unwrap();
+        assert!(matches!(
+            finish_paired(&mut sides.phone, &started, &plan, &answer).unwrap(),
+            Finished::Unpaired(..)
+        ));
+        for table in ["sync_books", "sync_items", "sync_conflicts", "bookmarks"] {
+            assert_eq!(count(&sides.phone, table), 0, "{table}");
+        }
+        let link = load(&sides.phone).unwrap();
+        assert!(link.pinned().is_none() && link.last_synced.is_none());
+
+        // Pairing again combines both sides: the PC keeps its bookmark, and the phone takes it.
+        pair(&sides.phone, &fingerprint(1));
+        sync(&mut sides);
+        assert_eq!(count(&sides.pc, "bookmarks"), 1);
+        assert_eq!(count(&sides.phone, "bookmarks"), 1);
+    }
+
+    #[test]
+    fn unpairing_and_pairing_the_same_pc_again_sends_what_had_not_synced() {
+        let mut sides = sides();
+        sync(&mut sides);
+        add_note(&sides.phone);
+        let roots = sides.roots();
+        forget_pairing(&sides.phone, &roots).unwrap();
+        assert!(!sides.file().exists(), "the copy's file goes");
+        assert_eq!(count(&sides.phone, "sync_items"), 0);
+        assert_eq!(
+            count(&sides.phone, "pc_books"),
+            1,
+            "the copy's record stays"
+        );
+        assert_eq!(count(&sides.phone, "reader_notes"), 1);
+
+        pair(&sides.phone, &fingerprint(1));
+        sync(&mut sides);
+        assert_eq!(
+            count(&sides.pc, "reader_notes"),
+            1,
+            "the note reaches the PC"
+        );
+        assert_eq!(count(&sides.phone, "reader_notes"), 1);
+    }
+
+    #[test]
+    fn pairing_another_pc_removes_the_former_pcs_copies() {
+        let sides = sides();
+        add_note(&sides.phone);
+        let roots = sides.roots();
+        forget_pairing(&sides.phone, &roots).unwrap();
+        // Unpairing twice still names the PC the copies came from.
+        forget_pairing(&sides.phone, &roots).unwrap();
+        assert_eq!(
+            load(&sides.phone).unwrap().former.as_deref(),
+            Some(fingerprint(1).as_str())
+        );
+        pair(&sides.phone, &fingerprint(2));
+        for table in ["pc_books", "reader_notes", "books"] {
+            assert_eq!(count(&sides.phone, table), 0, "{table}");
+        }
+        assert!(load(&sides.phone).unwrap().former.is_none());
+    }
+
+    /// The commands that read or write the pairing or what a sync saw wait for a running sync.
+    #[test]
+    fn pairing_unpairing_and_settling_a_place_wait_for_a_running_sync() {
+        let source = include_str!("pc_link.rs");
+        for command in ["pair_pc", "unpair_pc", "sync_pc", "resolve_pc_conflict"] {
+            let start = source
+                .find(&format!("pub async fn {command}("))
+                .unwrap_or_else(|| panic!("{command}"));
+            let end = start + source[start..].find("\n}\n").unwrap();
+            assert!(
+                source[start..end].contains("SYNCING.lock().await"),
+                "{command} takes SYNCING"
+            );
+        }
+    }
+
+    /// A cover from the PC that is SVG is neither kept nor served from the cache.
+    #[test]
+    fn svg_covers_from_the_pc_are_refused() {
+        let folder = tempdir().unwrap();
+        let file = folder.path().join("cover");
+        assert!(!store_cover(
+            folder.path(),
+            &file,
+            "image/svg+xml",
+            b"<svg/>"
+        ));
+        assert!(!store_cover(
+            folder.path(),
+            &file,
+            "IMAGE/SVG+XML",
+            b"<svg/>"
+        ));
+        assert!(!file.exists());
+        assert!(split_cover(
+            b"image/svg+xml
+<svg/>"
+        )
+        .is_none());
+        assert!(store_cover(folder.path(), &file, "image/webp", b"RIFF"));
+        assert_eq!(
+            split_cover(&std::fs::read(&file).unwrap()),
+            Some(("image/webp".to_owned(), b"RIFF".to_vec()))
+        );
+    }
+
+    /// Opening and keeping one PC book at once share its lock, so it downloads once; other
+    /// books do not wait.
+    #[test]
+    fn one_pc_book_is_fetched_by_one_command_at_a_time() {
+        let book = "0f8c3c2e-8f0a-4f43-9a51-3f2b9a6f1d20";
+        let other = "6b1e0c55-4a5c-4d7e-8f3e-2c9d0a1b2c3d";
+        assert!(Arc::ptr_eq(&fetching(book), &fetching(book)));
+        assert!(!Arc::ptr_eq(&fetching(book), &fetching(other)));
+        let held = fetching(book);
+        let _held = held.try_lock().unwrap();
+        assert!(fetching(book).try_lock().is_err());
+        assert!(fetching(other).try_lock().is_ok());
+        let source = include_str!("pc_link.rs");
+        let start = source.find("async fn fetch_book(").unwrap();
+        let end = start
+            + source[start..]
+                .find(
+                    "
+}
+",
+                )
+                .unwrap();
+        assert!(source[start..end].contains("fetching.lock().await"));
+    }
+
+    /// Removing PC books releases unlinked permissions only while no import is writing, so a
+    /// picked book's permission is not given back before its record exists.
+    #[test]
+    fn removing_pc_books_waits_for_the_catalog_writer() {
+        let source = include_str!("pc_link.rs");
+        let start = source.find("pub async fn change_pc_books(").unwrap();
+        let end = start
+            + source[start..]
+                .find(
+                    "
+}
+",
+                )
+                .unwrap();
+        let body = &source[start..end];
+        let lock = body
+            .find(
+                "write_lock
+                .lock()",
+            )
+            .unwrap();
+        assert!(lock < body.find("release_unlinked").unwrap());
+    }
 }

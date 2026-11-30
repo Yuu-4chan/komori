@@ -1,7 +1,7 @@
 import { i18n, type MessageKey } from "../../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
 
-import { bookmarkTextValid, type BookmarkStore, type ReaderBookmark } from "./bookmarks";
+import { bookmarkTextValid, GoneError, type BookmarkStore, type ReaderBookmark } from "./bookmarks";
 import type { ReaderBookmarkPlace } from "./renderer";
 
 interface State {
@@ -23,9 +23,21 @@ export function useBookmarks(store?: BookmarkStore) {
     error: "",
     notice: "",
   });
-  const session = useRef<{ store?: BookmarkStore; active: boolean; busy: boolean } | null>(null);
+  const session = useRef<{
+    store?: BookmarkStore;
+    active: boolean;
+    busy: boolean;
+    /** The action running, if any, and how many started, for a reading again to wait on. */
+    pending?: Promise<void>;
+    actions: number;
+  } | null>(null);
   useEffect(() => {
-    const current = { store, active: true, busy: false };
+    const current: NonNullable<typeof session.current> = {
+      store,
+      active: true,
+      busy: false,
+      actions: 0,
+    };
     session.current = current;
     setState({
       store,
@@ -65,12 +77,34 @@ export function useBookmarks(store?: BookmarkStore) {
           notice: "",
         };
 
+  // Reads the bookmarks again, keeping the list shown meanwhile; after any action running, and
+  // again when one ran while they were read.
+  async function refresh() {
+    const current = session.current;
+    if (!store || current?.store !== store) return;
+    while (current.active) {
+      // Checked and counted in one step, so no action starts unseen before the reading.
+      if (current.pending) {
+        await current.pending;
+        continue;
+      }
+      const started = current.actions;
+      const items = await store.load().catch(() => null);
+      if (!current.active || items === null) return;
+      if (current.busy || current.actions !== started) continue;
+      setState((state) => ({ ...state, items, status: "ready", error: "" }));
+      return;
+    }
+  }
+
   async function run(
     action: (
       store: BookmarkStore,
       active: () => boolean,
     ) => Promise<{ items?: ReaderBookmark[]; notice: MessageKey }>,
     feedback?: (message: string) => void,
+    // The bookmark acted on, which leaves the list when the store no longer holds it.
+    id?: string,
   ): Promise<boolean> {
     const current = session.current;
     if (
@@ -82,6 +116,9 @@ export function useBookmarks(store?: BookmarkStore) {
     )
       return false;
     current.busy = true;
+    current.actions += 1;
+    let settle = () => {};
+    current.pending = new Promise<void>((resolve) => (settle = resolve));
     setState((state) => ({ ...state, busy: true, error: "", notice: "" }));
     try {
       const result = await action(store, () => current.active);
@@ -97,11 +134,15 @@ export function useBookmarks(store?: BookmarkStore) {
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : i18n().t("bookmarks.saveFailed");
+      if (current.active && error instanceof GoneError && id)
+        setState((state) => ({ ...state, items: state.items.filter((item) => item.id !== id) }));
       if (current.active && feedback) feedback(message);
       else if (current.active) setState((state) => ({ ...state, error: message }));
       return false;
     } finally {
       current.busy = false;
+      current.pending = undefined;
+      settle();
       if (current.active) setState((state) => ({ ...state, busy: false }));
     }
   }
@@ -111,6 +152,8 @@ export function useBookmarks(store?: BookmarkStore) {
     retry: () => {
       if (!session.current?.busy) setReload((count) => count + 1);
     },
+    /** Reads the bookmarks again, as a sync changed them, keeping those shown meanwhile. */
+    refresh: () => void refresh(),
     create: (
       capture: () => Promise<ReaderBookmarkPlace | null>,
       label: string,
@@ -131,22 +174,30 @@ export function useBookmarks(store?: BookmarkStore) {
         };
       }, feedback),
     rename: (id: string, label: string) =>
-      run(async (store) => {
-        label = label.trim();
-        if (!bookmarkTextValid(label, 80)) throw Error(i18n().t("bookmarks.invalidLabel"));
-        await store.rename(id, label);
-        return {
-          items: visible.items.map((item) => (item.id === id ? { ...item, label } : item)),
-          notice: "bookmarks.renamed",
-        };
-      }),
+      run(
+        async (store) => {
+          label = label.trim();
+          if (!bookmarkTextValid(label, 80)) throw Error(i18n().t("bookmarks.invalidLabel"));
+          await store.rename(id, label);
+          return {
+            items: visible.items.map((item) => (item.id === id ? { ...item, label } : item)),
+            notice: "bookmarks.renamed",
+          };
+        },
+        undefined,
+        id,
+      ),
     remove: (id: string) =>
-      run(async (store) => {
-        await store.remove(id);
-        return {
-          items: visible.items.filter((item) => item.id !== id),
-          notice: "bookmarks.removed",
-        };
-      }),
+      run(
+        async (store) => {
+          await store.remove(id);
+          return {
+            items: visible.items.filter((item) => item.id !== id),
+            notice: "bookmarks.removed",
+          };
+        },
+        undefined,
+        id,
+      ),
   };
 }

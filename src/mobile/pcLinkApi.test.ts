@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pcSession } from "./pcLibrarySession";
-import type { PcSync } from "./pcLinkApi";
+import { sortBooks } from "../features/library/libraryView";
+import type { PcBook, PcSync } from "./pcLinkApi";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => false }));
 
-const { syncPc } = await import("./pcLinkApi");
+const { asLibraryBook, syncPc } = await import("./pcLinkApi");
 
 const quiet: PcSync = {
   address: "192.168.0.10",
@@ -37,5 +38,38 @@ describe("a sync with the PC", () => {
       expect(invoke).toHaveBeenLastCalledWith("sync_pc");
       expect(pcSession.get().listedAt === 0).toBe(stale);
     }
+  });
+});
+
+describe("the PC's books in the phone's Library", () => {
+  const book = (id: string, title: string, importedAt?: string): PcBook => ({
+    id,
+    title,
+    author: null,
+    fileName: `${id}.epub`,
+    size: 1,
+    cover: null,
+    coverUrl: null,
+    progress: null,
+    lastReadAt: null,
+    series: null,
+    seriesIndex: null,
+    language: null,
+    localId: null,
+    onPhone: false,
+    kept: false,
+    ...(importedAt === undefined ? {} : { importedAt }),
+  });
+
+  it("are ordered by when the PC added them, and by title from a PC that does not say", () => {
+    const books = [
+      book("a", "Alpha", "2026-01-05T00:00:00.000Z"),
+      book("b", "Beta", "2026-11-05T00:00:00.000Z"),
+    ].map(asLibraryBook);
+    expect(sortBooks(books, "added", false).map((each) => each.title)).toEqual(["Beta", "Alpha"]);
+    expect(sortBooks(books, "added", true).map((each) => each.title)).toEqual(["Alpha", "Beta"]);
+    const older = [book("b", "Beta"), book("a", "Alpha")].map(asLibraryBook);
+    expect(older.map((each) => each.importedAt)).toEqual(["", ""]);
+    expect(sortBooks(older, "added", false).map((each) => each.title)).toEqual(["Alpha", "Beta"]);
   });
 });

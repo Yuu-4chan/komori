@@ -15,7 +15,16 @@ pub(crate) struct Request {
     pub(crate) method: String,
     pub(crate) path: String,
     pub(crate) authorization: Option<String>,
+    /// The answer fields the phone said it reads (`protocol::READS_HEADER`).
+    pub(crate) reads: Vec<String>,
     pub(crate) body: Vec<u8>,
+}
+
+impl Request {
+    /// Whether the phone said it reads this answer field.
+    pub(crate) fn reads(&self, field: &str) -> bool {
+        self.reads.iter().any(|each| each == field)
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -56,6 +65,7 @@ pub(crate) fn read_request(
     }
     let mut length = 0usize;
     let mut authorization = None;
+    let mut reads = Vec::new();
     for line in lines.filter(|line| !line.is_empty()) {
         let (name, value) = line.split_once(':').ok_or(ReadError::Malformed)?;
         let value = value.trim();
@@ -66,6 +76,15 @@ pub(crate) fn read_request(
             return Err(ReadError::Malformed);
         } else if name.eq_ignore_ascii_case("authorization") {
             authorization = value.strip_prefix("Bearer ").map(str::to_owned);
+        } else if name.eq_ignore_ascii_case(super::protocol::READS_HEADER) {
+            reads.extend(
+                value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|field| !field.is_empty())
+                    .take(32)
+                    .map(str::to_owned),
+            );
         }
     }
     if length > BODY_LIMIT && length > body_limit(method, path, authorization.as_deref()) {
@@ -79,6 +98,7 @@ pub(crate) fn read_request(
         method: method.to_owned(),
         path: path.to_owned(),
         authorization,
+        reads,
         body,
     })
 }
@@ -158,6 +178,14 @@ mod tests {
         assert_eq!(request.path, "/v1/pair/start");
         assert_eq!(request.authorization.as_deref(), Some("abc"));
         assert_eq!(request.body, b"{}");
+        assert!(request.reads.is_empty());
+
+        // The answer fields the phone reads, as it names them.
+        let mut input: &[u8] =
+            b"POST /v1/sync/push HTTP/1.1\r\nkomori-reads: refusedItems, later\r\n\r\n";
+        let request = read_request(&mut input, SMALL).unwrap();
+        assert!(request.reads("refusedItems") && request.reads("later"));
+        assert!(!request.reads("other"));
     }
 
     #[test]

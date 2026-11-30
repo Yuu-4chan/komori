@@ -623,6 +623,13 @@
     inset 0 1px 0 var(--border-soft);
 }
 
+/* The line's gap stays under the icon, on the start side. */
+:root[dir="rtl"] .mobile-row + .mobile-row {
+  box-shadow:
+    inset -3.625rem 1px 0 var(--surface-card),
+    inset 0 1px 0 var(--border-soft);
+}
+
 .mobile-row__icon {
   width: 2rem;
   height: 2rem;
@@ -702,7 +709,7 @@
 }
 
 .mobile-settings .anki-settings .settings-row > div > span,
-.mobile-settings .anki-settings .settings-note,
+.mobile-settings .anki-settings .settings-note:not([role="status"]),
 .mobile-settings--library .settings-row > div > span {
   display: none;
 }
@@ -1762,7 +1769,7 @@ button.mobile-group-heading {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--surface-card);
   border: 1px solid var(--border-soft);
   border-radius: 0.375rem;
@@ -1834,7 +1841,7 @@ button.mobile-group-heading {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: none;
   border: 0;
   font: inherit;
@@ -1932,4 +1939,39 @@ button.mobile-group-heading .mobile-select-mark {
 
 .mobile-selection-bar__action--danger {
   color: var(--danger);
+}
+
+/* Controls drawn smaller than the phone's own (--mobile-control) take a touch that size, so
+   a near miss does not reach the cover or row they sit on. */
+:where(
+  .mobile-pc-tile__badge,
+  .dictionary-source-chip,
+  .mobile-sync__copy,
+  .mobile-shell .dictionary-search__clear,
+  .mobile-sync__pair .button,
+  .mobile-sync__status .button,
+  .mobile-books-heading__filter,
+  .mobile-pc-status__action,
+  .mobile-choice
+) {
+  position: relative;
+}
+
+.mobile-pc-tile__badge::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem;
+}
+
+.dictionary-source-chip::after,
+.mobile-sync__copy::after,
+.mobile-shell .dictionary-search__clear::after,
+.mobile-sync__pair .button::after,
+.mobile-sync__status .button::after,
+.mobile-books-heading__filter::after,
+.mobile-pc-status__action::after,
+.mobile-choice::after {
+  content: "";
+  position: absolute;
+  inset: -0.375rem;
 }

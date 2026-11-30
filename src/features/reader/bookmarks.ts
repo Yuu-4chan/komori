@@ -4,6 +4,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { normalizeReaderLocator } from "./readingPosition";
 import type { ReaderBookmarkLocator, ReaderBookmarkPlace } from "./renderer";
 
+/** A bookmark or note the store no longer holds, as a sync from the PC removed it. */
+export class GoneError extends Error {}
+
 export interface ReaderBookmark extends ReaderBookmarkPlace {
   id: string;
   label: string;
@@ -90,11 +93,11 @@ export function bookmarkStore(catalogId: string): BookmarkStore {
       if (!uuid.test(bookmarkId) || !bookmarkTextValid(label, 80))
         throw Error(i18n().t("bookmarks.labelTooLong"));
       if ((await request("rename_bookmark", { bookmarkId, label })) !== true)
-        throw Error(i18n().t("bookmarks.gone"));
+        throw new GoneError(i18n().t("bookmarks.gone"));
     },
     async remove(bookmarkId) {
       if (!uuid.test(bookmarkId) || (await request("remove_bookmark", { bookmarkId })) !== true)
-        throw Error(i18n().t("bookmarks.gone"));
+        throw new GoneError(i18n().t("bookmarks.gone"));
     },
   };
 }

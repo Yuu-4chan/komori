@@ -397,6 +397,10 @@ impl Client {
     ) -> Result<crate::sync::PushResponse, LinkError> {
         self.json(
             self.request(reqwest::Method::POST, "/v1/sync/push")
+                .header(
+                    super::protocol::READS_HEADER,
+                    super::protocol::READS_REFUSED_ITEMS,
+                )
                 .json(request)
                 .timeout(SYNCING),
         )

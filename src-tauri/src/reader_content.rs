@@ -162,7 +162,8 @@ fn content_diagnostic(id: Option<Uuid>, status: &ContentStatus) -> String {
 
 impl ReaderArchives {
     /// An ID the Reader opens `path` by for the rest of this run, outside the catalog; the same
-    /// path keeps its ID.
+    /// path keeps its ID. Only the desktop opens files by path.
+    #[cfg(desktop)]
     pub(crate) fn open_file(&self, path: String) -> Uuid {
         let mut files = self.0.files.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((id, _)) = files.iter().find(|(_, known)| **known == path) {

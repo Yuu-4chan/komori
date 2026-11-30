@@ -144,7 +144,7 @@ function titles(region: HTMLElement) {
 function tile(region: HTMLElement, title: string) {
   return [...region.querySelectorAll(".mobile-tile__title")]
     .find((each) => each.textContent === title)!
-    .closest("button")!;
+    .closest<HTMLElement>("a, button")!;
 }
 
 beforeEach(() => {
@@ -431,6 +431,12 @@ describe("the Library on a phone paired with a PC", () => {
     expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sync now" })).toBeNull();
     expect(api.listPcLibrary).not.toHaveBeenCalled();
+    cleanup();
+
+    // Unpaired, a copy keeps only its record, for pairing the same PC again: it is not listed.
+    library({ ...paired, paired: false, pcName: null });
+    await waitFor(async () => expect(titles(await allBooks())).toEqual(["羅生門"]));
+    expect(api.listPcLibrary).not.toHaveBeenCalled();
   });
 
   it("opens a book tapped once it is here, and keeps one from its badge", async () => {
@@ -463,6 +469,59 @@ describe("the Library on a phone paired with a PC", () => {
     expect(api.autoSync).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.autoSync).mock.invocationCallOrder[0]).toBeGreaterThan(
       vi.mocked(api.openPcBook).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("keeps a book whose download ends after another was opened, without opening it", async () => {
+    library(paired);
+    let done: (id: string) => void = () => {};
+    vi.mocked(api.openPcBook).mockImplementationOnce(
+      () => new Promise<string>((resolve) => (done = resolve)),
+    );
+    const books = await allBooks();
+    await waitFor(() => expect(titles(books)).toHaveLength(3));
+    await userEvent.click(tile(books, "それから"));
+    // While it downloads, the reader opens the phone's own book.
+    await userEvent.click(tile(books, "羅生門"));
+    expect(await screen.findByText("Reading phone-1")).toBeTruthy();
+    await act(async () => done("phone-9"));
+    await waitFor(() => expect(api.autoSync).toHaveBeenCalled());
+    expect(screen.getByText("Reading phone-1")).toBeTruthy();
+    cleanup();
+
+    // A second PC book tapped meanwhile is the one that opens, whichever arrives last.
+    library(paired);
+    let first: (id: string) => void = () => {};
+    vi.mocked(api.openPcBook)
+      .mockImplementationOnce(() => new Promise<string>((resolve) => (first = resolve)))
+      .mockResolvedValueOnce("phone-2");
+    const again = await allBooks();
+    await waitFor(() => expect(titles(again)).toHaveLength(3));
+    await userEvent.click(tile(again, "それから"));
+    await userEvent.click(tile(again, "三四郎"));
+    expect(await screen.findByText("Reading phone-2")).toBeTruthy();
+    await act(async () => first("phone-9"));
+    expect(screen.getByText("Reading phone-2")).toBeTruthy();
+  });
+
+  it("syncs once after keeping several of the PC's books", async () => {
+    const other: api.PcBook = { ...remote, id: "pc-3", title: "門" };
+    vi.mocked(api.usePcLink).mockReturnValue(paired);
+    vi.mocked(listLibrary).mockResolvedValue([own, copied]);
+    vi.mocked(api.listPcLibrary).mockResolvedValue([remote, kept, other]);
+    vi.mocked(api.keepPcBook).mockResolvedValueOnce("phone-8").mockResolvedValueOnce("phone-9");
+    page();
+    const books = await allBooks();
+    await waitFor(() => expect(titles(books)).toHaveLength(4));
+    vi.mocked(api.autoSync).mockClear();
+    fireEvent.contextMenu(tile(books, "それから"));
+    fireEvent.click(tile(books, "それから"));
+    await userEvent.click(tile(books, "門"));
+    await userEvent.click(screen.getByRole("button", { name: "Keep on this phone" }));
+    await waitFor(() => expect(api.keepPcBook).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.autoSync).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.autoSync).mock.invocationCallOrder[0]).toBeGreaterThan(
+      vi.mocked(api.keepPcBook).mock.invocationCallOrder[1],
     );
   });
 
@@ -620,6 +679,8 @@ describe("the Library on a phone paired with a PC", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Group name" }), " 2{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not rename the group");
     expect(screen.getByRole("heading", { level: 1, name: "New Saga" })).toBeTruthy();
+    // The phone's books keep the name too, so the series does not split.
+    expect(renameBookGroup).toHaveBeenCalledTimes(1);
   });
 
   it("marks the PC's books completed or unread and removes them from the PC's Library", async () => {

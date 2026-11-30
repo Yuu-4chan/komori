@@ -2128,7 +2128,7 @@
 }
 .reader-image-card:hover {
   border-color: var(--border-accent);
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--shadow-sm);
 }
 /* The image the docked viewer shows. */
 .reader-image-card--current,

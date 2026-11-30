@@ -253,6 +253,8 @@ export function LibraryItem({
   const selected = selecting && actions.isSelected(key);
   const longPress = useLongPress(() => onSelect(key));
   const available = item.kind === "pc" || book.availability === "available";
+  // The book's own language picks the title's glyphs, as in the Reader.
+  const lang = book.language ?? undefined;
   const className = [
     view === "grid" ? "mobile-tile" : "mobile-book-row",
     available ? "" : "mobile-tile--missing",
@@ -275,8 +277,10 @@ export function LibraryItem({
         ) : null}
       </BookCover>
       <span className="mobile-book-copy">
-        <strong className="mobile-tile__title">{book.title ?? t("library.untitled")}</strong>
-        <span className="mobile-tile__author">
+        <strong className="mobile-tile__title" lang={book.title ? lang : undefined}>
+          {book.title ?? t("library.untitled")}
+        </strong>
+        <span className="mobile-tile__author" lang={available && book.author ? lang : undefined}>
           {available
             ? (book.author ?? t("libraryCard.unknownAuthor"))
             : t(book.availability === "missing" ? "libraryCard.missing" : "libraryCard.unreadable")}
@@ -632,7 +636,11 @@ export function BookInfoSheet({
     rows.push({
       key: "author",
       label: t("libraryToolbar.sort.author"),
-      value: book.author ?? t("libraryCard.unknownAuthor"),
+      value: book.author ? (
+        <span lang={book.language ?? undefined}>{book.author}</span>
+      ) : (
+        t("libraryCard.unknownAuthor")
+      ),
     });
     if (book.series) {
       const series = book.series;
@@ -645,7 +653,7 @@ export function BookInfoSheet({
             onClick={() => onOpenSeries(series)}
             type="button"
           >
-            {series}
+            <span lang={book.language ?? undefined}>{series}</span>
             <CaretRightIcon aria-hidden="true" className="flip-rtl" weight="bold" />
           </button>
         ),
@@ -705,7 +713,9 @@ export function BookInfoSheet({
         <div className="mobile-book-info">
           <div className="mobile-book-info__book">
             <BookCover book={book} size="small" />
-            <strong>{book.title ?? t("library.untitled")}</strong>
+            <strong lang={book.title ? (book.language ?? undefined) : undefined}>
+              {book.title ?? t("library.untitled")}
+            </strong>
           </div>
           <dl className="mobile-book-info__rows">
             {rows.map((row) => (

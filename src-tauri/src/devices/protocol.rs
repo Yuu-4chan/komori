@@ -14,6 +14,12 @@ use spake2::{Ed25519Group, Identity, Password, Spake2};
 
 /// The protocol version; a phone and a PC that disagree refuse each other. 2 added syncing.
 pub(crate) const PROTOCOL: u32 = 2;
+/// The answer fields a phone reads beyond its protocol's, named in this request header (comma
+/// separated). An older PC ignores the header; an older phone sends none, so the PC leaves those
+/// fields out of its answers to it.
+pub(crate) const READS_HEADER: &str = "Komori-Reads";
+/// The push answer's `refusedItems` (first in 2.3.1; a 2.3.0 phone refuses an answer with it).
+pub(crate) const READS_REFUSED_ITEMS: &str = "refusedItems";
 /// The port the PC listens on unless the reader changes it.
 pub(crate) const DEFAULT_PORT: u16 = 7461;
 /// Wrong codes before the PC stops pairing until it makes a new code.
@@ -86,6 +92,10 @@ pub(crate) struct RemoteBook {
     pub(crate) characters: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) words: Option<i64>,
+    /// When the PC added it to its Library, for the phone's Date added; none from a PC that does
+    /// not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) imported_at: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

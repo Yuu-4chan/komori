@@ -44,9 +44,12 @@ it("follows native move/scale reporting, ignores stale dimensions and releases s
 });
 
 it("reports unavailable dimensions after a native failure and without a native application", async () => {
-  vi.mocked(invoke).mockRejectedValue(Error("unavailable"));
+  vi.mocked(invoke).mockResolvedValue({ width: 1920, height: 1080 });
   const first = renderHook(useReaderMonitor);
-  await act(async () => {});
+  await waitFor(() => expect(first.result.current).toEqual({ width: 1920, height: 1080 }));
+  // A failure after a size was known drops it rather than keeping a size that may be wrong.
+  vi.mocked(invoke).mockRejectedValue(Error("unavailable"));
+  await act(async () => watches.callbacks[0]());
   expect(first.result.current).toBeNull();
   first.unmount();
   vi.mocked(isTauri).mockReturnValue(false);

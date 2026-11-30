@@ -195,6 +195,7 @@ type PickedBook = PathBuf;
 type PickedBook = crate::android::Document;
 
 /// A file picker on top of Komori's window, which waits for it, so it can't end up lost behind.
+#[cfg(desktop)]
 pub(crate) fn window_picker(app: &AppHandle) -> crate::file_dialog::AsyncFileDialog {
     let picker = crate::file_dialog::AsyncFileDialog::new();
     match app.get_webview_window("main") {
@@ -875,6 +876,7 @@ pub(crate) fn remote_books(
                 language: book.language,
                 characters: book.characters,
                 words: book.words,
+                imported_at: Some(book.imported_at),
             })
         })
         .collect())
@@ -883,7 +885,7 @@ pub(crate) fn remote_books(
 /// Imports the EPUB at `path`, a file in Komori's own storage, and returns its catalog ID,
 /// whether it was just added or already listed. A new book takes `id` when given: a PC book's
 /// copy keeps the PC's catalog ID, so its reading state syncs under the same IDs.
-#[cfg(mobile)]
+#[cfg(any(mobile, test))]
 pub(crate) fn import_file(
     connection: &mut Connection,
     path: &Path,
@@ -1831,6 +1833,15 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(first["characters"], 1200);
         assert!(first.get("words").is_none(), "an unknown count is left out");
+        // The import date goes with each book, for the phone's Date added.
+        let imported: String = connection
+            .query_row(
+                "SELECT imported_at FROM books WHERE title = 'First'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(first["importedAt"], imported);
         // A listing from a PC that does not send them reads as unknown.
         let older: crate::devices::protocol::RemoteBook =
             serde_json::from_value(serde_json::json!({
@@ -1840,6 +1851,7 @@ pub(crate) mod tests {
             }))
             .unwrap();
         assert_eq!((older.characters, older.words), (None, None));
+        assert_eq!(older.imported_at, None);
     }
 
     #[test]
@@ -2600,6 +2612,7 @@ pub(crate) mod tests {
             language: None,
             characters: None,
             words: None,
+            imported_at: None,
         }
     }
 

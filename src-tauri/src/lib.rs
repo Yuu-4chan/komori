@@ -29,7 +29,7 @@ mod library_drop;
 mod library_folders;
 #[cfg(desktop)]
 mod opened_files;
-#[cfg(mobile)]
+#[cfg(any(mobile, test))]
 mod pc_link;
 #[cfg(any(mobile, test))]
 mod pc_listing;
@@ -113,6 +113,14 @@ pub fn run() {
                 pc_listing::remove_dictionary_packs(&cache);
                 // An update's APK is spent once Komori starts again, updated or not.
                 updates::remove_downloads(&cache);
+            }
+            // So does a PC book's download, in the cache or in the kept books.
+            #[cfg(mobile)]
+            for root in [app.path().app_cache_dir(), app.path().app_data_dir()]
+                .into_iter()
+                .flatten()
+            {
+                pc_listing::remove_partial_books(&root.join(pc_link::PC_BOOKS));
             }
             app.manage(library_drop::LibraryDropState::default());
             library_drop::install(&window);

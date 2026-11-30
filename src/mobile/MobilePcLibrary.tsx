@@ -1,6 +1,6 @@
 import { ArrowsClockwiseIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import type { LibraryBook } from "../features/library/libraryApi";
 import {
@@ -147,12 +147,24 @@ export function usePcLibrary(active: boolean, early = false) {
   };
 }
 
+// The latest PC book asked to open, on any screen: only it opens once downloaded.
+let latestOpen = 0;
+
 /**
  * Opening, keeping and removing PC books on the phone, with each download's progress and the
- * last problem.
+ * last problem. A book whose download ends after the reader moved on (another book opened, the
+ * page left) stays on the phone without opening.
  */
 export function usePcBookActions() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const here = useRef(location.key);
+  here.current = location.key;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => void (mounted.current = false);
+  }, []);
   // Books downloading, by PC book ID, with how much has arrived.
   const [saving, setSaving] = useState<Record<string, number>>({});
   const [problem, setProblem] = useState<MessageKey | null>(null);
@@ -171,7 +183,7 @@ export function usePcBookActions() {
   }, []);
 
   const download = useCallback(
-    async (entry: PcEntry, action: (book: PcBook) => Promise<string>) => {
+    async (entry: PcEntry, action: (book: PcBook) => Promise<string>, sync = true) => {
       const { id } = entry.pc;
       if (downloading.current.has(id)) return null;
       downloading.current.add(id);
@@ -180,7 +192,7 @@ export function usePcBookActions() {
       try {
         const local = await action(entry.pc);
         // A copy made just now has no place yet: a sync brings the PC's before it opens.
-        if (entry.pc.localId === null) await autoSync();
+        if (sync && entry.pc.localId === null) await autoSync();
         return local;
       } catch (error) {
         setProblem(pcErrorKey(error));
@@ -195,15 +207,19 @@ export function usePcBookActions() {
 
   const open = useCallback(
     async (entry: PcEntry) => {
+      const mine = ++latestOpen;
+      const from = here.current;
       const local = await download(entry, openPcBook);
-      if (local) navigate(`/reader/${local}`);
+      if (local && mine === latestOpen && mounted.current && here.current === from)
+        navigate(`/reader/${local}`);
     },
     [download, navigate],
   );
 
+  // Several kept at once sync once, after the last (`sync` false, then `autoSync`).
   const keep = useCallback(
-    async (entry: PcEntry) => {
-      if (await download(entry, keepPcBook)) await relistCopies();
+    async (entry: PcEntry, sync = true) => {
+      if (await download(entry, keepPcBook, sync)) await relistCopies();
     },
     [download],
   );

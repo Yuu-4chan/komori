@@ -73,5 +73,21 @@ describe("topmost popup commands", () => {
     expect(
       popupShortcut(new WheelEvent("wheel", { altKey: true, ctrlKey: true, deltaY: 100 })),
     ).toBe(false);
+    // Typing in a field, in the popup or out of it, is the field's own.
+    button.disabled = false;
+    const field = document.createElement("input");
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    root.append(field);
+    document.body.append(editable);
+    for (const target of [field, editable]) {
+      let handled: boolean | undefined;
+      target.addEventListener("keydown", (event) => (handled = popupShortcut(event)));
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { altKey: true, key: "e", bubbles: true, cancelable: true }),
+      );
+      expect(handled).toBe(false);
+    }
+    expect(button.onclick).not.toHaveBeenCalled();
   });
 });

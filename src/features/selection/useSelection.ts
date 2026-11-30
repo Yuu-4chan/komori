@@ -49,3 +49,17 @@ export function useSelection<Id extends string | number>(availableIds: Id[]) {
     toggle,
   };
 }
+
+/**
+ * The selected IDs in the order shown, then any selected but no longer shown in their order in
+ * `all`. Linear in the IDs, so a Library of thousands keeps up with each keystroke and tap.
+ */
+export function orderSelected<Id>(
+  shown: readonly Id[],
+  all: readonly Id[],
+  selected: ReadonlySet<Id>,
+): Id[] {
+  if (selected.size === 0) return [];
+  const shownSet = new Set(shown);
+  return [...shown, ...all.filter((id) => !shownSet.has(id))].filter((id) => selected.has(id));
+}

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppearanceProvider } from "../features/appearance/AppearanceProvider";
 import * as api from "../features/anki/ankiApi";
+import mobileCss from "./mobile.css?raw";
 
 vi.mock("../app/platform", () => ({ isAndroid: true }));
 vi.mock("../features/dictionary/dictionaryApi", () => ({
@@ -16,6 +17,7 @@ vi.mock("../features/anki/ankiApi", async (importOriginal) => ({
   cachedAnki: vi.fn(),
   discoverAnki: vi.fn(),
   pendingRequests: vi.fn(async () => []),
+  checkNote: vi.fn(),
   allowAnkiDroid: vi.fn(),
   openAnkiDroidStore: vi.fn(async () => {}),
 }));
@@ -99,5 +101,29 @@ describe("Anki on the phone", () => {
     expect(screen.getByText("Open AnkiDroid once to finish setting it up.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText("Connected to AnkiDroid")).toBeTruthy();
+  });
+
+  it("shows what checking an interrupted request found, and that they could not be read", async () => {
+    // The phone's own rules, which hide the PC's explanations.
+    const style = document.createElement("style");
+    style.textContent = mobileCss;
+    document.head.append(style);
+    try {
+      vi.mocked(api.pendingRequests).mockResolvedValueOnce([
+        { requestId: "r1", model: "Lapis", expression: "猫" },
+      ]);
+      vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "uncertain" } as never);
+      settings("anki");
+      await userEvent.click(await screen.findByRole("button", { name: "Check outcome for 猫" }));
+      const status = await screen.findByText(/^Still uncertain./);
+      expect(status).toBeVisible();
+      cleanup();
+
+      vi.mocked(api.pendingRequests).mockRejectedValueOnce(Error("failed"));
+      settings("anki");
+      expect(await screen.findByText("Interrupted requests could not be loaded.")).toBeVisible();
+    } finally {
+      style.remove();
+    }
   });
 });
