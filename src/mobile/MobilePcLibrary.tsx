@@ -147,8 +147,9 @@ export function usePcLibrary(active: boolean, early = false) {
   };
 }
 
-// The latest PC book asked to open, on any screen: only it opens once downloaded.
-let latestOpen = 0;
+// The PC book asked to open last, on any screen: only it opens once downloaded. A second tap
+// on a book downloading still opens it, by the first tap's download.
+let latestOpen: string | null = null;
 
 /**
  * Opening, keeping and removing PC books on the phone, with each download's progress and the
@@ -207,10 +208,11 @@ export function usePcBookActions() {
 
   const open = useCallback(
     async (entry: PcEntry) => {
-      const mine = ++latestOpen;
+      const { id } = entry.pc;
+      latestOpen = id;
       const from = here.current;
       const local = await download(entry, openPcBook);
-      if (local && mine === latestOpen && mounted.current && here.current === from)
+      if (local && latestOpen === id && mounted.current && here.current === from)
         navigate(`/reader/${local}`);
     },
     [download, navigate],

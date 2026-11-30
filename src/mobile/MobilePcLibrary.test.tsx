@@ -504,6 +504,21 @@ describe("the Library on a phone paired with a PC", () => {
     expect(screen.getByText("Reading phone-2")).toBeTruthy();
   });
 
+  it("opens a PC book tapped again while it downloads", async () => {
+    library(paired);
+    let done: (id: string) => void = () => {};
+    vi.mocked(api.openPcBook).mockImplementationOnce(
+      () => new Promise<string>((resolve) => (done = resolve)),
+    );
+    const books = await allBooks();
+    await waitFor(() => expect(titles(books)).toHaveLength(3));
+    await userEvent.click(tile(books, "それから"));
+    await userEvent.click(tile(books, "それから"));
+    expect(api.openPcBook).toHaveBeenCalledTimes(1);
+    await act(async () => done("phone-9"));
+    expect(await screen.findByText("Reading phone-9")).toBeTruthy();
+  });
+
   it("syncs once after keeping several of the PC's books", async () => {
     const other: api.PcBook = { ...remote, id: "pc-3", title: "門" };
     vi.mocked(api.usePcLink).mockReturnValue(paired);
