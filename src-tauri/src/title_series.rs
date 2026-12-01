@@ -758,11 +758,11 @@ fn numbers(title: &str) -> Vec<Number> {
 fn kanji_value(kanji: &str) -> Option<f64> {
     if !kanji.contains(['十', '百']) {
         // Written digit by digit: `一〇`, `二五`.
-        let value = kanji.chars().try_fold(0, |value, character| {
+        let value = kanji.chars().try_fold(0usize, |value, character| {
             "〇一二三四五六七八九"
                 .chars()
                 .position(|c| c == character)
-                .map(|digit| value * 10 + digit)
+                .and_then(|digit| value.checked_mul(10)?.checked_add(digit))
         })?;
         return (value > 0 && value < 1000).then_some(value as f64);
     }
@@ -1573,6 +1573,10 @@ mod tests {
             named(&["Dear I Hope", "Dear V Day", "物語 全三巻", "物語 全五巻"]),
             vec![None, None, None, None]
         );
+        // Kanji digits past any volume are no number, however many there are.
+        let long = format!("物語{}巻", "九".repeat(40));
+        assert_eq!(kanji_value(&"九".repeat(40)), None);
+        assert_eq!(named(&[&long, &long]), vec![None, None]);
     }
 
     #[test]

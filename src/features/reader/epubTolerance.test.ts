@@ -638,4 +638,37 @@ describe("archive reads with the pinned EPUB.js engine", () => {
       ),
     ).rejects.toThrow(EpubResourceLimit);
   });
+
+  it("treats a chapter named .html like any other chapter", async () => {
+    const notice = (output: string) => {
+      const page = new DOMParser().parseFromString(output, "application/xhtml+xml");
+      return page.documentElement.hasAttribute("data-komori-unreadable")
+        ? page.body?.textContent
+        : undefined;
+    };
+    const named = await open(
+      await epub({}, { more: { "two.html": chapter, "three.HTM": chapter } }),
+    );
+    expect(await shown(named, 1)).toContain("Text");
+    expect(notice(await shown(named, 2))).toBeUndefined();
+    const damaged = await open(await epub({}, { more: { "two.html": chapter } }), limits, {
+      "OPS/two.html": 422,
+    });
+    expect(notice(await shown(damaged, 1))).toBe("This chapter could not be shown.");
+    const { zip } = new EpubArchive();
+    await zip.loadAsync(await epub({}, { more: { "two.html": chapter } }));
+    zip.remove("OPS/two.html");
+    const lacking = await open(
+      (await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" })) as Uint8Array,
+    );
+    expect(notice(await shown(lacking, 1))).toBe("This chapter could not be shown.");
+    await expect(
+      open(
+        await epub(
+          {},
+          { more: { "two.html": chapter.replace("Text", "a".repeat(2 * 1024 * 1024)) } },
+        ),
+      ),
+    ).rejects.toThrow(EpubResourceLimit);
+  });
 });

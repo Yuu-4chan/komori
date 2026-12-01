@@ -369,8 +369,18 @@ export function installEpubTolerance(
       book.replacements = unlessDestroyed(() => replaceAssetsOnDemand(book, limited.reserve));
     archive.request = async (url, type) => {
       const extension = url.split(".").at(-1);
-      const kind = type === "xml" ? extension : (type ?? extension);
-      if (kind !== "opf" && kind !== "ncx" && kind !== "xhtml" && kind !== "svg")
+      const named = extension?.toLowerCase();
+      // Many converters name XHTML chapters `.html`; EPUB.js parses those as HTML, which
+      // this keeps, with the same size limit and unreadable page as any other chapter.
+      const kind = type === "xml" ? named : (type ?? named);
+      if (
+        kind !== "opf" &&
+        kind !== "ncx" &&
+        kind !== "xhtml" &&
+        kind !== "svg" &&
+        kind !== "html" &&
+        kind !== "htm"
+      )
         return limited?.request(url, type ?? extension) ?? request(url, type);
       // Check the declared size before reading, then the actual UTF-8 bytes.
       const entry = archive.zip?.file(decodeURIComponent(url.replace(/^\//, "")));
@@ -379,9 +389,12 @@ export function installEpubTolerance(
       try {
         const text = await archive.getText(url);
         if (text === undefined) throw new InvalidEpubDocument();
-        document = parseEpubXml(text, kind);
+        document =
+          kind === "html" || kind === "htm"
+            ? new DOMParser().parseFromString(text, "text/html")
+            : parseEpubXml(text, kind);
       } catch (error) {
-        if (!(error instanceof InvalidEpubDocument) || (kind !== "xhtml" && kind !== "svg"))
+        if (!(error instanceof InvalidEpubDocument) || kind === "opf" || kind === "ncx")
           throw error;
         let inSpine = false;
         book.spine?.each?.((section) => {

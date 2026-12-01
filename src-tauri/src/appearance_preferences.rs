@@ -25,7 +25,7 @@ use crate::reader_fonts::FontChoice;
 use crate::word_audio::AudioSource;
 
 /// The languages lookups deinflect and choose dictionaries for (`dictionary::language`).
-const LOOKUP_LANGUAGES: [&str; 23] = [
+pub(crate) const LOOKUP_LANGUAGES: [&str; 23] = [
     "ja", "en", "fr", "pt", "it", "es", "ko", "zh", "de", "ru", "nl", "pl", "sv", "nb", "da", "fi",
     "el", "tr", "ar", "hi", "th", "vi", "id",
 ];

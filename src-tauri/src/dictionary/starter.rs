@@ -16,7 +16,25 @@ use super::{
 };
 
 const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
-const MAX_EXPANDED: u64 = 2 * 1024 * 1024 * 1024;
+/// How long one download may take.
+const MAX_DOWNLOAD_TIME: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// What a downloaded archive may hold before it is imported: Jiten's has no pinned hash, so these
+/// are its only bounds.
+#[derive(Clone, Copy)]
+struct Limits {
+    download: u64,
+    entries: usize,
+    expanded: u64,
+    entry: u64,
+}
+
+const LIMITS: Limits = Limits {
+    download: MAX_DOWNLOAD,
+    entries: 20_000,
+    expanded: 2 * 1024 * 1024 * 1024,
+    entry: 512 * 1024 * 1024,
+};
 /// The largest saved status: one small record per source.
 const MAX_JOURNAL: u64 = 512 * 1024;
 const EVENT: &str = "starter-dictionaries-changed";
@@ -898,7 +916,7 @@ fn install(
     file.sync_all().map_err(|_| FAILURE)?;
     drop(file);
     progress(Phase::Verifying, 0, None);
-    verify(&stage.0, s)?;
+    verify(&stage.0, s, LIMITS)?;
     progress(Phase::Importing, 0, None);
     let _writing = lock.lock().map_err(|_| "Could not save this dictionary.")?;
     let mut connection =
@@ -910,10 +928,10 @@ fn install(
     }
 }
 
-fn verify(path: &Path, s: &Source) -> Result<(), String> {
+fn verify(path: &Path, s: &Source, limits: Limits) -> Result<(), String> {
     safe(path, false)?;
     let mut file = File::open(path).map_err(|_| FAILURE)?;
-    if file.metadata().map_err(|_| FAILURE)?.len() > MAX_DOWNLOAD {
+    if file.metadata().map_err(|_| FAILURE)?.len() > limits.download {
         return Err(FAILURE.into());
     }
     if let Some(expected) = s.hash {
@@ -933,7 +951,7 @@ fn verify(path: &Path, s: &Source) -> Result<(), String> {
     // Strict CRC checking for downloaded archives; legacy manual archives retain their reader.
     let mut zip =
         zip::ZipArchive::new(File::open(path).map_err(|_| FAILURE)?).map_err(|_| FAILURE)?;
-    if zip.len() > 20_000 {
+    if zip.len() > limits.entries {
         return Err(FAILURE.into());
     }
     let mut total = 0u64;
@@ -941,8 +959,8 @@ fn verify(path: &Path, s: &Source) -> Result<(), String> {
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|_| FAILURE)?;
         total = total.checked_add(entry.size()).ok_or(FAILURE)?;
-        if total > MAX_EXPANDED
-            || entry.size() > 512 * 1024 * 1024
+        if total > limits.expanded
+            || entry.size() > limits.entry
             || !names.insert(entry.name().to_owned())
         {
             return Err(FAILURE.into());
@@ -959,6 +977,66 @@ fn verify(path: &Path, s: &Source) -> Result<(), String> {
         return Err(FAILURE.into());
     }
     Ok(())
+}
+
+/// What one answer to a download request allows: a 302 to an allowed place, on the first request
+/// only, or a 200 whose body is read.
+#[derive(Debug, PartialEq)]
+enum Answer {
+    Follow(String),
+    Read(Body),
+}
+
+fn answer(
+    s: &Source,
+    hop: usize,
+    status: u16,
+    location: Option<&str>,
+    length: Option<u64>,
+) -> Result<Answer, String> {
+    match status {
+        302 if hop == 0 => location
+            .filter(|next| allowed_redirect(s, next))
+            .map(|next| Answer::Follow(next.to_owned()))
+            .ok_or_else(|| FAILURE.into()),
+        200 => Body::new(length).map(Answer::Read),
+        _ => Err(FAILURE.into()),
+    }
+}
+
+/// The bounds of a download's body: a declared length of 1 byte to [`MAX_DOWNLOAD`], never more
+/// than it declares or than that limit, all of it, and no longer than [`MAX_DOWNLOAD_TIME`].
+#[derive(Debug, PartialEq)]
+struct Body {
+    total: Option<u64>,
+    received: u64,
+}
+
+impl Body {
+    fn new(total: Option<u64>) -> Result<Self, String> {
+        if total.is_some_and(|size| size == 0 || size > MAX_DOWNLOAD) {
+            return Err(FAILURE.into());
+        }
+        Ok(Self { total, received: 0 })
+    }
+
+    fn add(&mut self, length: usize, elapsed: std::time::Duration) -> Result<(), String> {
+        self.received += length as u64;
+        if elapsed > MAX_DOWNLOAD_TIME
+            || self.received > MAX_DOWNLOAD
+            || self.total.is_some_and(|size| self.received > size)
+        {
+            return Err(FAILURE.into());
+        }
+        Ok(())
+    }
+
+    fn end(&self) -> Result<(), String> {
+        if self.received == 0 || self.total.is_some_and(|size| self.received != size) {
+            return Err(FAILURE.into());
+        }
+        Ok(())
+    }
 }
 
 // GitHub releases may redirect once to their repository-specific signed asset path, and Hugging
@@ -1074,30 +1152,22 @@ fn fetch(s: &Source, file: &mut File, progress: Progress<'_>) -> Result<(), Stri
             {
                 return Err(FAILURE.into());
             }
-            let status = header(request.0, WINHTTP_QUERY_STATUS_CODE).ok_or(FAILURE)?;
-            if status == "302" && hop == 0 {
-                let next = header(request.0, WINHTTP_QUERY_LOCATION).ok_or(FAILURE)?;
-                if !allowed_redirect(s, &next) {
-                    return Err(FAILURE.into());
-                }
-                url = next;
-                continue;
-            }
-            if status != "200" {
-                return Err(FAILURE.into());
-            }
-            let total = header(request.0, WINHTTP_QUERY_CONTENT_LENGTH)
+            let status = header(request.0, WINHTTP_QUERY_STATUS_CODE)
+                .and_then(|text| text.parse::<u16>().ok())
+                .ok_or(FAILURE)?;
+            let location = header(request.0, WINHTTP_QUERY_LOCATION);
+            let length = header(request.0, WINHTTP_QUERY_CONTENT_LENGTH)
                 .map(|text| text.parse::<u64>().map_err(|_| FAILURE))
                 .transpose()?;
-            if total.is_some_and(|size| size == 0 || size > MAX_DOWNLOAD) {
-                return Err(FAILURE.into());
-            }
-            let mut received = 0u64;
+            let mut body = match answer(s, hop, status, location.as_deref(), length)? {
+                Answer::Follow(next) => {
+                    url = next;
+                    continue;
+                }
+                Answer::Read(body) => body,
+            };
             let mut announced = 0u64;
             loop {
-                if started.elapsed().as_secs() > 600 {
-                    return Err(FAILURE.into());
-                }
                 let mut buffer = [0u8; 32768];
                 let mut read = 0;
                 if WinHttpReadData(
@@ -1112,21 +1182,16 @@ fn fetch(s: &Source, file: &mut File, progress: Progress<'_>) -> Result<(), Stri
                 if read == 0 {
                     break;
                 }
-                received += read as u64;
-                if received > MAX_DOWNLOAD || total.is_some_and(|size| received > size) {
-                    return Err(FAILURE.into());
-                }
+                body.add(read as usize, started.elapsed())?;
                 file.write_all(&buffer[..read as usize])
                     .map_err(|_| FAILURE)?;
-                if received - announced >= 256 * 1024 {
-                    progress(Phase::Downloading, received, total);
-                    announced = received;
+                if body.received - announced >= 256 * 1024 {
+                    progress(Phase::Downloading, body.received, body.total);
+                    announced = body.received;
                 }
             }
-            if received == 0 || total.is_some_and(|size| received != size) {
-                return Err(FAILURE.into());
-            }
-            progress(Phase::Downloading, received, total);
+            body.end()?;
+            progress(Phase::Downloading, body.received, body.total);
             return Ok(());
         }
     }
@@ -1137,7 +1202,7 @@ fn fetch(s: &Source, file: &mut File, progress: Progress<'_>) -> Result<(), Stri
 /// redirect, the same limits, and progress every 256 KiB.
 #[cfg(not(windows))]
 fn fetch(s: &Source, file: &mut File, progress: Progress<'_>) -> Result<(), String> {
-    use reqwest::{header::LOCATION, redirect::Policy, StatusCode};
+    use reqwest::{header::LOCATION, redirect::Policy};
     use std::time::{Duration, Instant};
     let client = crate::http::builder()
         .connect_timeout(Duration::from_secs(10))
@@ -1150,45 +1215,35 @@ fn fetch(s: &Source, file: &mut File, progress: Progress<'_>) -> Result<(), Stri
         let mut url = s.url.to_owned();
         for hop in 0..=1 {
             let mut response = client.get(&url).send().await.map_err(|_| FAILURE)?;
-            if response.status() == StatusCode::FOUND && hop == 0 {
-                let next = response
-                    .headers()
-                    .get(LOCATION)
-                    .and_then(|location| location.to_str().ok())
-                    .ok_or(FAILURE)?;
-                if !allowed_redirect(s, next) {
-                    return Err(FAILURE.into());
+            let location = response
+                .headers()
+                .get(LOCATION)
+                .and_then(|location| location.to_str().ok());
+            let answer = answer(
+                s,
+                hop,
+                response.status().as_u16(),
+                location,
+                response.content_length(),
+            )?;
+            let mut body = match answer {
+                Answer::Follow(next) => {
+                    url = next;
+                    continue;
                 }
-                url = next.to_owned();
-                continue;
-            }
-            if response.status() != StatusCode::OK {
-                return Err(FAILURE.into());
-            }
-            let total = response.content_length();
-            if total.is_some_and(|size| size == 0 || size > MAX_DOWNLOAD) {
-                return Err(FAILURE.into());
-            }
-            let mut received = 0u64;
+                Answer::Read(body) => body,
+            };
             let mut announced = 0u64;
             while let Some(chunk) = response.chunk().await.map_err(|_| FAILURE)? {
-                if started.elapsed().as_secs() > 600 {
-                    return Err(FAILURE.into());
-                }
-                received += chunk.len() as u64;
-                if received > MAX_DOWNLOAD || total.is_some_and(|size| received > size) {
-                    return Err(FAILURE.into());
-                }
+                body.add(chunk.len(), started.elapsed())?;
                 file.write_all(&chunk).map_err(|_| FAILURE)?;
-                if received - announced >= 256 * 1024 {
-                    progress(Phase::Downloading, received, total);
-                    announced = received;
+                if body.received - announced >= 256 * 1024 {
+                    progress(Phase::Downloading, body.received, body.total);
+                    announced = body.received;
                 }
             }
-            if received == 0 || total.is_some_and(|size| received != size) {
-                return Err(FAILURE.into());
-            }
-            progress(Phase::Downloading, received, total);
+            body.end()?;
+            progress(Phase::Downloading, body.received, body.total);
             return Ok(());
         }
         Err(FAILURE.into())
@@ -1240,11 +1295,11 @@ mod tests {
 
     #[test]
     fn every_lookup_language_has_a_pinned_wiktionary_dictionary_and_ids_are_unique() {
-        for language in ["ja", "en", "fr", "pt", "it", "es", "ko", "zh", "de", "ru"] {
+        for language in crate::appearance_preferences::LOOKUP_LANGUAGES {
             assert!(
-                SOURCES
-                    .iter()
-                    .any(|s| s.language == language && s.bank == BankKind::Term),
+                SOURCES.iter().any(|s| s.language == language
+                    && s.bank == BankKind::Term
+                    && s.hash.is_some()),
                 "{language}"
             );
         }
@@ -1263,6 +1318,61 @@ mod tests {
         // Every status fits what a restart reads back.
         let journal = Journal::default();
         assert!((serde_json::to_vec(&journal).unwrap().len() as u64) < MAX_JOURNAL);
+    }
+
+    #[test]
+    fn a_download_follows_one_allowed_redirect_and_reads_only_a_bounded_200() {
+        let github = &SOURCES[0];
+        let asset = "https://release-assets.githubusercontent.com/github-production-release-asset/744330420/0b6c2a0e-1f7b-4c8e-9a52-3d1e5f6a7b8c?sig=1";
+        assert!(allowed_redirect(github, asset));
+        let read = |total| Ok(Answer::Read(Body { total, received: 0 }));
+        // One 302 to an allowed place, on the first request only.
+        assert_eq!(
+            answer(github, 0, 302, Some(asset), None),
+            Ok(Answer::Follow(asset.into()))
+        );
+        assert!(answer(github, 1, 302, Some(asset), None).is_err());
+        assert!(answer(github, 0, 302, Some("https://evil.example/a.zip"), None).is_err());
+        assert!(answer(github, 0, 302, None, None).is_err());
+        assert!(answer(&SOURCES[2], 0, 302, Some(asset), None).is_err());
+        // Another redirect or status is refused; a 200 reads a length up to the limit, or none.
+        for status in [301, 303, 307, 308, 204, 206, 404, 500] {
+            assert!(
+                answer(github, 0, status, Some(asset), Some(1)).is_err(),
+                "{status}"
+            );
+        }
+        assert_eq!(answer(github, 1, 200, None, Some(1)), read(Some(1)));
+        assert_eq!(answer(github, 0, 200, None, None), read(None));
+        assert_eq!(
+            answer(github, 0, 200, None, Some(MAX_DOWNLOAD)),
+            read(Some(MAX_DOWNLOAD))
+        );
+        assert!(answer(github, 0, 200, None, Some(0)).is_err());
+        assert!(answer(github, 0, 200, None, Some(MAX_DOWNLOAD + 1)).is_err());
+    }
+
+    #[test]
+    fn a_download_body_is_all_it_declares_within_the_limits() {
+        let second = std::time::Duration::from_secs(1);
+        // All of a declared length.
+        let mut body = Body::new(Some(10)).unwrap();
+        body.add(4, second).unwrap();
+        assert!(body.end().is_err());
+        body.add(6, second).unwrap();
+        body.end().unwrap();
+        assert!(body.add(1, second).is_err());
+        // Nothing is never a download.
+        assert!(Body::new(None).unwrap().end().is_err());
+        // Without a length, up to the limit.
+        let mut body = Body::new(None).unwrap();
+        body.add(MAX_DOWNLOAD as usize, second).unwrap();
+        body.end().unwrap();
+        assert!(body.add(1, second).is_err());
+        // And no longer than the time a download may take.
+        let mut body = Body::new(None).unwrap();
+        body.add(1, MAX_DOWNLOAD_TIME).unwrap();
+        assert!(body.add(1, MAX_DOWNLOAD_TIME + second).is_err());
     }
 
     #[test]
@@ -1453,22 +1563,152 @@ mod tests {
         let file = dir.path().join("test.zip");
         let bytes = archive("Jitendex fixture", false, false);
         fs::write(&file, &bytes).unwrap();
-        assert!(verify(&file, &SOURCES[0]).is_err()); // wrong pinned SHA-256
-        assert!(verify(&file, &fixture()).is_ok());
+        assert!(verify(&file, &SOURCES[0], LIMITS).is_err()); // wrong pinned SHA-256
+        assert!(verify(&file, &fixture(), LIMITS).is_ok());
         let mut corrupt = bytes.clone();
         let start = corrupt.windows(7).position(|w| w == b"to read").unwrap();
         corrupt[start] = b'X';
         fs::write(&file, corrupt).unwrap();
-        assert!(verify(&file, &fixture()).is_err());
+        assert!(verify(&file, &fixture(), LIMITS).is_err());
         fs::write(&file, archive("Jiten", false, false)).unwrap();
-        assert!(verify(&file, &SOURCES[2]).is_err());
+        assert!(verify(&file, &SOURCES[2], LIMITS).is_err());
         fs::write(&file, archive("Jiten", true, false)).unwrap();
-        assert!(verify(&file, &SOURCES[2]).is_ok());
-        File::create(&file)
-            .unwrap()
-            .set_len(MAX_DOWNLOAD + 1)
-            .unwrap();
-        assert!(verify(&file, &fixture()).is_err());
+        assert!(verify(&file, &SOURCES[2], LIMITS).is_ok());
+    }
+
+    /// An archive of the given entries, each stored as it is.
+    fn stored(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        for (name, contents) in entries {
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(contents).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    /// Replaces every `from` in `bytes` (the local header's and the central directory's copy)
+    /// with `to`, which is as long.
+    fn patch(bytes: &mut [u8], from: &[u8], to: &[u8]) {
+        let mut patched = 0;
+        for at in 0..=bytes.len() - from.len() {
+            if &bytes[at..at + from.len()] == from {
+                bytes[at..at + from.len()].copy_from_slice(to);
+                patched += 1;
+            }
+        }
+        assert_eq!(patched, 2);
+    }
+
+    #[test]
+    fn each_archive_limit_refuses_only_past_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("test.zip");
+        let check = |bytes: &[u8], limits: Limits| {
+            fs::write(&file, bytes).unwrap();
+            verify(&file, &fixture(), limits)
+        };
+        // A valid archive, padded with an entry that is no bank, is refused only by its size.
+        let index = br#"{"title":"Jitendex fixture","revision":"test","format":3}"#;
+        let bank = br#"[["read","read","","",1,["to read"],1,""]]"#;
+        let padding = vec![b' '; 4096];
+        let bytes = stored(&[
+            ("index.json", index),
+            ("term_bank_1.json", bank),
+            ("padding.txt", &padding),
+        ]);
+        let size = bytes.len() as u64;
+        assert!(check(
+            &bytes,
+            Limits {
+                download: size,
+                ..LIMITS
+            }
+        )
+        .is_ok());
+        assert!(check(
+            &bytes,
+            Limits {
+                download: size - 1,
+                ..LIMITS
+            }
+        )
+        .is_err());
+        // The number of entries, their declared total, and the largest entry.
+        assert!(check(
+            &bytes,
+            Limits {
+                entries: 3,
+                ..LIMITS
+            }
+        )
+        .is_ok());
+        assert!(check(
+            &bytes,
+            Limits {
+                entries: 2,
+                ..LIMITS
+            }
+        )
+        .is_err());
+        let total = (index.len() + bank.len() + padding.len()) as u64;
+        assert!(check(
+            &bytes,
+            Limits {
+                expanded: total,
+                ..LIMITS
+            }
+        )
+        .is_ok());
+        assert!(check(
+            &bytes,
+            Limits {
+                expanded: total - 1,
+                ..LIMITS
+            }
+        )
+        .is_err());
+        let largest = padding.len() as u64;
+        assert!(check(
+            &bytes,
+            Limits {
+                entry: largest,
+                ..LIMITS
+            }
+        )
+        .is_ok());
+        assert!(check(
+            &bytes,
+            Limits {
+                entry: largest - 1,
+                ..LIMITS
+            }
+        )
+        .is_err());
+        // Two entries of one name are one to the ZIP reader (the later one), for this check and
+        // the import alike, so the check of repeated names cannot refuse them; were the reader
+        // to keep both, it would, and this would fail.
+        let mut twice = stored(&[
+            ("index.json", index),
+            ("term_bank_1.json", bank),
+            ("term_bank_2.json", bank),
+        ]);
+        patch(&mut twice, b"term_bank_2.json", b"term_bank_1.json");
+        assert_eq!(zip::ZipArchive::new(Cursor::new(&twice)).unwrap().len(), 2);
+        assert!(check(&twice, LIMITS).is_ok());
+        // An entry shorter than it declares: its last byte is taken from it, declared as before.
+        let mut short = stored(&[
+            ("index.json", index),
+            ("term_bank_1.json", bank),
+            ("padding.txt", &padding),
+        ]);
+        let declared = (padding.len() as u32).to_le_bytes();
+        let fewer = (padding.len() as u32 - 1).to_le_bytes();
+        let compressed_and_size = [declared, declared].concat();
+        let stored_shorter = [fewer, declared].concat();
+        patch(&mut short, &compressed_and_size, &stored_shorter);
+        assert!(check(&short, LIMITS).is_err());
     }
 
     #[test]
@@ -1536,7 +1776,7 @@ mod tests {
             ..SOURCES[3]
         };
         fs::write(&file, archive("KANJIDIC fixture", false, false)).unwrap();
-        assert!(verify(&file, &kanji).is_err());
+        assert!(verify(&file, &kanji, LIMITS).is_err());
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         let options = SimpleFileOptions::default();
         zip.start_file("index.json", options).unwrap();
@@ -1546,7 +1786,7 @@ mod tests {
         zip.write_all(r#"[["読","ドク","よ.む","",["read"],{}]]"#.as_bytes())
             .unwrap();
         fs::write(&file, zip.finish().unwrap().into_inner()).unwrap();
-        assert!(verify(&file, &kanji).is_ok());
+        assert!(verify(&file, &kanji, LIMITS).is_ok());
     }
 
     #[test]

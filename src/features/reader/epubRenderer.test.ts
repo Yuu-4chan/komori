@@ -6,7 +6,7 @@ import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prepareReaderContent } from "./contentApi";
-import { displayedTextOffset, epubRendererFactory } from "./epubRenderer";
+import { cssImports, displayedTextOffset, epubRendererFactory } from "./epubRenderer";
 import { EpubResourceLimit, InvalidEpubDocument } from "./epubTolerance";
 import { NativeZip } from "./nativeArchive";
 import { svgPageDocument } from "./svgPage";
@@ -8774,6 +8774,56 @@ describe("EPUB.js renderer adapter", () => {
       renderer.dispose();
     });
 
+    it("styles a section quickly whatever its stylesheets hold", async () => {
+      // Each of 31 stylesheets imports the next twice, which would expand 2^30 times.
+      const { book } = mockBook();
+      book.archive.request.mockImplementation((async (path: string) => {
+        const level = /^\/Styles\/s(\d+)\.css$/.exec(path)?.[1];
+        if (level !== undefined) {
+          const next = Number(level) + 1;
+          return next > 30
+            ? `.deepest { font-weight: bold }`
+            : `@import "s${next}.css"; @import url(s${next}.css); .s${level} { font-weight: bold }`;
+        }
+        return path.endsWith(".xhtml") ? book.load(path) : null;
+      }) as never);
+      const renderer = epubRendererFactory(id)();
+      await renderer.mount(
+        document.createElement("div"),
+        new AbortController().signal,
+        vi.fn(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { fontSize: 16, fontWeight: 700 },
+      );
+      const hook = fontSizeHook(book);
+      const bookRules = (target: Document) => weightStyle(target)!.split("\n").slice(2);
+
+      const chain = document.implementation.createHTMLDocument();
+      chain.head.innerHTML =
+        '<style>.own { font-weight: bold }</style><link rel="stylesheet" href="../Styles/s0.css"/>';
+      let started = performance.now();
+      await hook(chain, { url: "/Text/one.xhtml" });
+      expect(performance.now() - started).toBeLessThan(2000);
+      const rules = bookRules(chain);
+      // Past the depth and the budget, the rest of the book's CSS adds nothing.
+      expect(rules.length).toBeGreaterThan(1000);
+      expect(rules.length).toBeLessThan(10_000);
+      expect(rules.some((rule) => rule.includes(".deepest"))).toBe(false);
+      expect(rules[0]).toBe(".own { font-weight: 1000; }");
+
+      // An import left open, with a long run after it, does not stall the scan.
+      const open = document.implementation.createHTMLDocument();
+      open.head.innerHTML = `<style>.before { font-weight: bold } @import url(${" ".repeat(20_000)}</style>`;
+      started = performance.now();
+      await hook(open, { url: "/Text/two.xhtml" });
+      expect(performance.now() - started).toBeLessThan(500);
+      expect(bookRules(open)).toEqual([".before { font-weight: 1000; }"]);
+      renderer.dispose();
+    });
+
     it("leaves the book's weights alone by default", async () => {
       const { book } = mockBook();
       const renderer = epubRendererFactory(id)();
@@ -12248,5 +12298,39 @@ describe("the displayed text offset of a page edge", () => {
     ).toBe(12_040);
     expect(frame.probes.count).toBeLessThan(60);
     frame.remove();
+  });
+});
+
+describe("the stylesheets CSS imports", () => {
+  it("finds each import's target and media, outside comments", () => {
+    expect(
+      cssImports(`@import "a.css"; @import 'b.css' print;
+        @import url(c.css) screen and (min-width: 1px); @import url( "d.css" );
+        /* @import "hidden.css"; */ @import url('e.css');
+        @import"no-space.css"; @import url(bad"quote.css); @import ;`),
+    ).toEqual([
+      { href: "a.css", media: "" },
+      { href: "b.css", media: "print" },
+      { href: "c.css", media: "screen and (min-width: 1px)" },
+      { href: "d.css", media: "" },
+      { href: "e.css", media: "" },
+    ]);
+    expect(cssImports(`@import "a.css"; /* @import "b.css";`)).toEqual([
+      { href: "a.css", media: "" },
+    ]);
+    expect(cssImports(`@IMPORT "a.css"`)).toEqual([]);
+  });
+
+  it("scans hostile text in linear time", () => {
+    for (const text of [
+      "@import url(" + " ".repeat(20_000),
+      "@import 'a' ".repeat(40_000),
+      "/* ".repeat(40_000),
+      "@import url(" + " ".repeat(200_000) + "a.css)" + " ".repeat(200_000) + ";",
+    ]) {
+      const started = performance.now();
+      cssImports(text);
+      expect(performance.now() - started).toBeLessThan(200);
+    }
   });
 });

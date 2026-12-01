@@ -96,6 +96,113 @@ fn gives_no_thumbnail_for_what_it_cannot_read() {
     assert!(thumbnail(&no_container.finish().unwrap().into_inner()).is_none());
 }
 
+/// An EPUB whose `candidates` manifest items all name a cover image: `z.bin` itself, or
+/// `z<N>.bin` each when `distinct`, or with `wrapper_images` a page holding that many
+/// `<img src="z.bin"/>`. Every `.bin` is 32 MiB of zeros, about 32 KB compressed, and no image.
+fn hostile(candidates: usize, distinct: bool, wrapper_images: usize) -> Vec<u8> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    zip.start_file("mimetype", options).unwrap();
+    zip.write_all(b"application/epub+zip").unwrap();
+    zip.start_file("META-INF/container.xml", options).unwrap();
+    zip.write_all(CONTAINER.as_bytes()).unwrap();
+    let target = |index: usize| match (wrapper_images > 0, distinct) {
+        (true, _) => "c.xhtml".to_string(),
+        (false, true) => format!("z{index}.bin"),
+        (false, false) => "z.bin".to_string(),
+    };
+    let media = if wrapper_images > 0 {
+        "application/xhtml+xml"
+    } else {
+        "image/png"
+    };
+    let items: String = (0..candidates)
+        .map(|index| {
+            format!(
+                r#"<item id="c{index}" href="{}" media-type="{media}" properties="cover-image"/>"#,
+                target(index)
+            )
+        })
+        .collect();
+    let package = format!(
+        r#"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title></metadata>
+  <manifest><item id="text" href="text.xhtml" media-type="application/xhtml+xml"/>{items}</manifest>
+  <spine><itemref idref="text"/></spine>
+</package>"#
+    );
+    zip.start_file("OEBPS/content.opf", options).unwrap();
+    zip.write_all(package.as_bytes()).unwrap();
+    zip.start_file("OEBPS/text.xhtml", options).unwrap();
+    zip.write_all(b"<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>Text</p></body></html>")
+        .unwrap();
+    if wrapper_images > 0 {
+        let images = "<img src=\"z.bin\"/>".repeat(wrapper_images);
+        zip.start_file("OEBPS/c.xhtml", options).unwrap();
+        write!(
+            zip,
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>{images}</body></html>"
+        )
+        .unwrap();
+    }
+    let zeros = vec![0u8; 1024 * 1024];
+    let names: Vec<String> = if distinct {
+        (0..candidates).map(target).collect()
+    } else {
+        vec!["z.bin".into()]
+    };
+    for name in names {
+        zip.start_file(format!("OEBPS/{name}"), options).unwrap();
+        for _ in 0..32 {
+            zip.write_all(&zeros).unwrap();
+        }
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+#[test]
+fn bounds_the_work_of_a_hostile_cover_search() {
+    for (label, book) in [
+        ("40 candidates naming one entry", hostile(40, false, 0)),
+        ("40 candidates naming 40 entries", hostile(40, true, 0)),
+        ("4 candidates x 40 wrapper images", hostile(4, false, 40)),
+    ] {
+        let started = std::time::Instant::now();
+        assert!(komori_thumbnails::cover_thumbnail(Cursor::new(&book), 96).is_none());
+        let seconds = started.elapsed().as_secs_f64();
+        assert!(seconds < 1.0, "{label}: {seconds:.2} s");
+    }
+}
+
+/// Clears the UTF-8 flag (bit 11) on every local and central header, as tools that write UTF-8
+/// names without the flag do.
+fn clear_utf8_flags(bytes: &mut [u8]) -> usize {
+    let mut cleared = 0;
+    for at in 0..bytes.len().saturating_sub(10) {
+        let flags = match &bytes[at..at + 4] {
+            [0x50, 0x4b, 0x03, 0x04] => at + 6,
+            [0x50, 0x4b, 0x01, 0x02] => at + 8,
+            _ => continue,
+        };
+        if bytes[flags + 1] & 0x08 != 0 {
+            bytes[flags + 1] &= !0x08;
+            cleared += 1;
+        }
+    }
+    cleared
+}
+
+#[test]
+fn finds_a_cover_named_in_utf8_without_the_utf8_flag() {
+    let cover = cover_png();
+    let flagged = epub(Some(("表紙.png", &cover)));
+    assert!(komori_thumbnails::cover_thumbnail(Cursor::new(&flagged), 96).is_some());
+    let mut unflagged = flagged.clone();
+    assert!(clear_utf8_flags(&mut unflagged) >= 2);
+    assert!(komori_thumbnails::cover_thumbnail(Cursor::new(&unflagged), 96).is_some());
+}
+
 #[cfg(windows)]
 mod dll {
     use std::{ffi::c_void, path::PathBuf, ptr::null_mut};

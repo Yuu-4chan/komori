@@ -7,7 +7,6 @@ use crate::failure;
 use crate::phone_update;
 use serde::Serialize;
 use std::sync::Mutex;
-#[cfg(mobile)]
 use std::time::Duration;
 #[cfg(mobile)]
 use tauri::Manager;
@@ -17,6 +16,12 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// Release notes longer than this are cut; the full changelog stays on the release page.
 const NOTES_LIMIT: usize = 20_000;
+/// How long the PC's check may take, and its download of an installer, so a connection that
+/// stalls fails the check or the install instead of leaving it pending.
+#[cfg(desktop)]
+const CHECK_TIME: Duration = Duration::from_secs(30);
+#[cfg(desktop)]
+const DOWNLOAD_TIME: Duration = Duration::from_secs(15 * 60);
 
 /// The update the last check found, kept so installing never trusts a frontend-supplied version:
 /// the PC's updater's, or the version of the release the phone's APK comes from.
@@ -48,8 +53,15 @@ pub async fn check_for_update(
     app: AppHandle,
     state: State<'_, UpdateState>,
 ) -> Result<Option<AvailableUpdate>, String> {
-    let updater = app.updater().map_err(|_| failure::UPDATE_CHECK)?;
-    let update = updater.check().await.map_err(|_| failure::UPDATE_CHECK)?;
+    let updater = app
+        .updater_builder()
+        .timeout(CHECK_TIME)
+        .build()
+        .map_err(|_| failure::UPDATE_CHECK)?;
+    let mut update = updater.check().await.map_err(|_| failure::UPDATE_CHECK)?;
+    if let Some(update) = update.as_mut() {
+        update.timeout = Some(DOWNLOAD_TIME);
+    }
     let available = update.as_ref().map(|update| AvailableUpdate {
         version: update.version.clone(),
         current_version: update.current_version.clone(),

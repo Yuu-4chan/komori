@@ -5,18 +5,22 @@
 //! for Chinese, Japanese, and Korean books, words for the rest.
 
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, HashSet},
     io::{Read, Seek},
 };
 
 use roxmltree::{Document, Node};
 use zip::ZipArchive;
 
-use super::{cover::archive_path_candidates, entry_exists, read_entry_flexible};
+use super::{
+    cover::archive_path_candidates,
+    package::{read_index, Budget, Entries, ReadFailure},
+};
 
 // A content document over this is not counted; real chapters are far smaller.
 const MAX_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
 // The most content text one book may decompress for counting, so an archive can't stall it.
+// Every byte decompressed counts, whether or not its document could then be read.
 const MAX_BOOK_TEXT_BYTES: usize = 512 * 1024 * 1024;
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -270,9 +274,23 @@ fn text_language(language: &str) -> Option<&'static str> {
 /// Chinese, Japanese, or Korean, otherwise its words; neither without readable text.
 pub(super) fn text_statistics<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
+    entries: &Entries,
     package_path: &str,
     document: &Document<'_>,
 ) -> (Option<TextStatistics>, Option<i64>) {
+    let mut budget = Budget::new(MAX_BOOK_TEXT_BYTES);
+    let counter = count_spine(archive, entries, package_path, document, &mut budget);
+    let words = counter.words();
+    (counter.statistics(), words)
+}
+
+fn count_spine<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    entries: &Entries,
+    package_path: &str,
+    document: &Document<'_>,
+    budget: &mut Budget,
+) -> TextCounter {
     let base = package_path.rsplit_once('/').map_or("", |(base, _)| base);
     let manifest: HashMap<&str, (&str, &str)> = document
         .descendants()
@@ -288,7 +306,8 @@ pub(super) fn text_statistics<R: Read + Seek>(
         })
         .collect();
     let mut counter = TextCounter::default();
-    let mut budget = MAX_BOOK_TEXT_BYTES;
+    // A document listed in the spine more than once is counted once, as the Reader shows it.
+    let mut counted = HashSet::new();
     // As EPUB.js reads the spine for the Reader's progress: only `linear="yes"` (or no value)
     // is linear.
     for itemref in document
@@ -306,23 +325,22 @@ pub(super) fn text_statistics<R: Read + Seek>(
         if !matches!(*media_type, "application/xhtml+xml" | "text/html" | "") {
             continue;
         }
-        let Some(path) = archive_path_candidates(base, href)
-            .into_iter()
-            .find(|path| entry_exists(archive, path))
+        let Some(index) = archive_path_candidates(base, href)
+            .iter()
+            .find_map(|path| entries.find(path))
         else {
             continue;
         };
-        let Ok(bytes) = read_entry_flexible(archive, &path, MAX_DOCUMENT_BYTES.min(budget)) else {
+        if !counted.insert(index) {
             continue;
-        };
-        budget -= bytes.len();
-        counter.count_markup(&String::from_utf8_lossy(&bytes));
-        if budget == 0 {
-            break;
+        }
+        match read_index(archive, index, MAX_DOCUMENT_BYTES, budget) {
+            Ok(bytes) => counter.count_markup(&String::from_utf8_lossy(&bytes)),
+            Err(ReadFailure::Spent) => break,
+            Err(_) => {}
         }
     }
-    let words = counter.words();
-    (counter.statistics(), words)
+    counter
 }
 
 #[derive(Default)]
@@ -567,6 +585,64 @@ fn is_ideograph(character: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Counts the spine of a book whose `count` chapters each hold `size` letters but fail their
+    /// checksum, listed `repeats` times each, with `budget` bytes; gives the count and the bytes
+    /// read.
+    fn damaged_spine(count: usize, size: usize, repeats: usize, budget: usize) -> (i64, usize) {
+        use std::io::{Cursor, Write};
+        use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
+
+        let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        for index in 0..count {
+            zip.start_file(format!("OPS/c{index}.xhtml"), stored)
+                .unwrap();
+            zip.write_all(&vec![b'a'; size]).unwrap();
+            zip.write_all(b"MARK").unwrap();
+        }
+        let mut bytes = zip.finish().unwrap().into_inner();
+        while let Some(mark) = bytes.windows(4).position(|window| window == b"MARK") {
+            bytes[mark] = b'N';
+        }
+        let mut archive = ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let entries = Entries::new(&mut archive);
+        let manifest: String = (0..count)
+            .map(|index| {
+                format!(r#"<item id="c{index}" href="c{index}.xhtml" media-type="application/xhtml+xml"/>"#)
+            })
+            .collect();
+        let spine: String = (0..repeats)
+            .flat_map(|_| 0..count)
+            .map(|index| format!(r#"<itemref idref="c{index}"/>"#))
+            .collect();
+        let package =
+            format!("<package><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
+        let document = Document::parse(&package).unwrap();
+        let mut spine_budget = Budget::new(budget);
+        let counter = count_spine(
+            &mut archive,
+            &entries,
+            "OPS/package.opf",
+            &document,
+            &mut spine_budget,
+        );
+        (counter.characters, spine_budget.spent_from(budget))
+    }
+
+    #[test]
+    fn a_chapter_listed_many_times_is_read_once() {
+        let (characters, spent) = damaged_spine(1, 1 << 20, 5000, MAX_BOOK_TEXT_BYTES);
+        assert_eq!(characters, 0);
+        assert_eq!(spent, (1 << 20) + 4);
+    }
+
+    #[test]
+    fn chapters_that_fail_to_read_spend_the_budget() {
+        let (characters, spent) = damaged_spine(10, 1 << 20, 1, 5 << 19);
+        assert_eq!(characters, 0);
+        assert!(((2 << 20)..=(5 << 19) + 1).contains(&spent), "{spent}");
+    }
 
     fn counted(markup: &str) -> TextCounter {
         let mut counter = TextCounter::default();

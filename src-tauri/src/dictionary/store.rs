@@ -2594,6 +2594,7 @@ fn archive_status(error: &DictionaryArchiveError) -> ImportStatus {
         | DictionaryArchiveError::InvalidIndex
         | DictionaryArchiveError::UnsupportedFormat(_)
         | DictionaryArchiveError::EntryTooLarge { .. }
+        | DictionaryArchiveError::TooLarge
         | DictionaryArchiveError::InvalidBank { .. } => ImportStatus::Invalid,
     }
 }

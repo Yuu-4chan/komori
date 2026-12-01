@@ -2,10 +2,10 @@
 //! kanji, kanji-meta, and tag banks at the archive root). The archive is opened read-only and never
 //! written. Archive entry names in errors are native diagnostics and never reach the frontend.
 
-use std::{fs::File, io::Read, path::Path};
+use std::{cell::Cell, fs::File, io::Read, marker::PhantomData, path::Path};
 
 use serde::{
-    de::{DeserializeOwned, Error as _, MapAccess, Visitor},
+    de::{DeserializeOwned, DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor},
     Deserialize, Deserializer,
 };
 use serde_json::value::RawValue;
@@ -13,8 +13,26 @@ use zip::{read::ZipReadOptions, ZipArchive};
 
 const INDEX_ENTRY: &str = "index.json";
 const MAX_INDEX_BYTES: u64 = 1024 * 1024;
-/// The largest bank in the real corpus is about 190 MB; this bounds a hostile entry.
-const MAX_BANK_BYTES: u64 = 512 * 1024 * 1024;
+
+/// What one archive may hold. A bank is read and checked whole before it is written, so its
+/// bytes and rows bound the memory an import takes; the archive's total bounds what it writes.
+#[derive(Clone, Copy, Debug)]
+struct Limits {
+    banks: usize,
+    total_bytes: u64,
+    bank_bytes: u64,
+    bank_rows: usize,
+}
+
+/// About three to thirteen times what 125 real dictionaries hold: at most 772 banks, 2.7 GB of
+/// banks, a 193 MB bank and a bank of 1,000,219 rows. Media entries are never read, so they are
+/// not counted (one real archive has 19,792 entries).
+const LIMITS: Limits = Limits {
+    banks: 10_000,
+    total_bytes: 8 * 1024 * 1024 * 1024,
+    bank_bytes: 512 * 1024 * 1024,
+    bank_rows: 3_000_000,
+};
 
 #[derive(Debug)]
 pub(crate) enum DictionaryArchiveError {
@@ -30,6 +48,8 @@ pub(crate) enum DictionaryArchiveError {
     EntryTooLarge {
         entry: String,
     },
+    /// The archive has too many banks, or its banks hold too much in all.
+    TooLarge,
     UnreadableEntry {
         entry: String,
     },
@@ -50,6 +70,7 @@ impl std::fmt::Display for DictionaryArchiveError {
             Self::InvalidIndex => write!(formatter, "invalid index.json"),
             Self::UnsupportedFormat(format) => write!(formatter, "unsupported format {format}"),
             Self::EntryTooLarge { entry } => write!(formatter, "{entry} is too large"),
+            Self::TooLarge => write!(formatter, "too many banks or too much data"),
             Self::UnreadableEntry { entry } => write!(formatter, "{entry} is unreadable"),
             Self::InvalidBank { entry, detail } => {
                 write!(formatter, "{entry} is invalid: {detail}")
@@ -195,6 +216,9 @@ pub(crate) struct DictionaryArchive {
     index: DictionaryIndex,
     /// Root-level bank entry names per kind, in bank-number order.
     banks: [Vec<String>; 5],
+    limits: Limits,
+    /// The bytes of the banks read so far, counted as they are read.
+    read_bytes: u64,
 }
 
 impl DictionaryArchive {
@@ -205,6 +229,10 @@ impl DictionaryArchive {
     /// Reads an archive from a file already open for reading, such as a document the phone's
     /// picker granted.
     pub(crate) fn read(file: File) -> Result<Self, DictionaryArchiveError> {
+        Self::read_within(file, LIMITS)
+    }
+
+    fn read_within(file: File, limits: Limits) -> Result<Self, DictionaryArchiveError> {
         let mut archive = ZipArchive::new(file).map_err(|error| match error {
             zip::result::ZipError::Io(_) => DictionaryArchiveError::Unreadable,
             _ => DictionaryArchiveError::NotArchive,
@@ -214,10 +242,33 @@ impl DictionaryArchive {
         }
         let index = parse_index(&read_entry(&mut archive, INDEX_ENTRY, MAX_INDEX_BYTES)?)?;
         let banks = BankKind::ALL.map(|kind| bank_entries(&archive, kind));
+        if banks.iter().map(Vec::len).sum::<usize>() > limits.banks {
+            return Err(DictionaryArchiveError::TooLarge);
+        }
+        // The declared sizes refuse a large archive before any bank is written; the bytes
+        // read are counted too, since a declared size may be false.
+        let mut declared = 0u64;
+        for name in banks.iter().flatten() {
+            let size = archive
+                .index_for_name(name)
+                .and_then(|position| {
+                    archive
+                        .by_index_raw(position)
+                        .ok()
+                        .map(|entry| entry.size())
+                })
+                .unwrap_or(0);
+            declared = declared.saturating_add(size);
+        }
+        if declared > limits.total_bytes {
+            return Err(DictionaryArchiveError::TooLarge);
+        }
         Ok(Self {
             archive,
             index,
             banks,
+            limits,
+            read_bytes: 0,
         })
     }
 
@@ -330,18 +381,87 @@ impl DictionaryArchive {
         convert: impl Fn(Row) -> Result<Entry, &'static str>,
     ) -> Result<Vec<Entry>, DictionaryArchiveError> {
         let entry = self.banks[kind.position()][position].clone();
-        let bytes = read_entry(&mut self.archive, &entry, MAX_BANK_BYTES)?;
-        let invalid = |detail: String| DictionaryArchiveError::InvalidBank {
-            entry: entry.clone(),
-            detail,
-        };
-        let rows: Vec<Row> = parse_json(&bytes).map_err(|error| invalid(error.to_string()))?;
-        rows.into_iter()
-            .enumerate()
-            .map(|(row, value)| {
-                convert(value).map_err(|detail| invalid(format!("row {row}: {detail}")))
-            })
-            .collect()
+        let left = self.limits.total_bytes.saturating_sub(self.read_bytes);
+        let limit = self.limits.bank_bytes.min(left);
+        let bytes = read_entry(&mut self.archive, &entry, limit).map_err(|error| match error {
+            DictionaryArchiveError::EntryTooLarge { .. } if limit < self.limits.bank_bytes => {
+                DictionaryArchiveError::TooLarge
+            }
+            error => error,
+        })?;
+        self.read_bytes += bytes.len() as u64;
+        // Rows become entries as they are parsed, so no row vector is held beside the entries,
+        // and a bank of more rows than the limit stops at the first row past it.
+        let overflow = Cell::new(false);
+        let entries = parse_json_with(&bytes, |bytes| {
+            let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+            let entries = BankRows {
+                convert: &convert,
+                limit: self.limits.bank_rows,
+                overflow: &overflow,
+                row: PhantomData,
+            }
+            .deserialize(&mut deserializer)?;
+            deserializer.end()?;
+            Ok(entries)
+        });
+        drop(bytes);
+        entries.map_err(|error| {
+            if overflow.get() {
+                DictionaryArchiveError::EntryTooLarge { entry }
+            } else {
+                DictionaryArchiveError::InvalidBank {
+                    entry,
+                    detail: error.to_string(),
+                }
+            }
+        })
+    }
+}
+
+/// A bank's rows converted one by one as they are parsed, at most `limit` of them.
+struct BankRows<'a, Row, Convert> {
+    convert: &'a Convert,
+    limit: usize,
+    overflow: &'a Cell<bool>,
+    row: PhantomData<fn() -> Row>,
+}
+
+impl<'de, Row, Entry, Convert> DeserializeSeed<'de> for BankRows<'_, Row, Convert>
+where
+    Row: DeserializeOwned,
+    Convert: Fn(Row) -> Result<Entry, &'static str>,
+{
+    type Value = Vec<Entry>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+
+impl<'de, Row, Entry, Convert> Visitor<'de> for BankRows<'_, Row, Convert>
+where
+    Row: DeserializeOwned,
+    Convert: Fn(Row) -> Result<Entry, &'static str>,
+{
+    type Value = Vec<Entry>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("an array of rows")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut rows: A) -> Result<Self::Value, A::Error> {
+        let mut entries = Vec::new();
+        while let Some(row) = rows.next_element::<Row>()? {
+            if entries.len() == self.limit {
+                self.overflow.set(true);
+                return Err(A::Error::custom("too many rows"));
+            }
+            let entry = (self.convert)(row)
+                .map_err(|detail| A::Error::custom(format!("row {}: {detail}", entries.len())))?;
+            entries.push(entry);
+        }
+        Ok(entries)
     }
 }
 
@@ -546,9 +666,17 @@ fn read_entry(
 /// strict parsing fails, unpaired UTF-16 surrogate escapes (which `JSON.parse` accepts and a real
 /// kanji dictionary contains) are read as U+FFFD before parsing again.
 fn parse_json<T: DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+    parse_json_with(bytes, |bytes| serde_json::from_slice(bytes))
+}
+
+/// [`parse_json`] with the parse given.
+fn parse_json_with<T>(
+    bytes: &[u8],
+    parse: impl Fn(&[u8]) -> serde_json::Result<T>,
+) -> serde_json::Result<T> {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    serde_json::from_slice(bytes).or_else(|error| match replace_lone_surrogates(bytes) {
-        Some(replaced) => serde_json::from_slice(&replaced),
+    parse(bytes).or_else(|error| match replace_lone_surrogates(bytes) {
+        Some(replaced) => parse(&replaced),
         None => Err(error),
     })
 }
@@ -1021,6 +1149,169 @@ pub(crate) mod tests {
 
         let mut archive = DictionaryArchive::open(&path).unwrap();
         assert_eq!(archive.read_term_bank(0).unwrap()[0].expression, "本");
+    }
+
+    fn open_within(
+        entries: &[(&str, &str)],
+        limits: Limits,
+    ) -> Result<DictionaryArchive, DictionaryArchiveError> {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("fixture.zip");
+        write_archive(&path, entries);
+        DictionaryArchive::read_within(File::open(&path).unwrap(), limits)
+    }
+
+    /// The fixture's banks, which `read_within` reads with each limit just met and just missed.
+    fn bank_bytes(entries: &[(&str, &str)]) -> u64 {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("fixture.zip");
+        write_archive(&path, entries);
+        let archive = DictionaryArchive::open(&path).unwrap();
+        let names: Vec<_> = archive.banks.iter().flatten().cloned().collect();
+        let mut zip = ZipArchive::new(File::open(&path).unwrap()).unwrap();
+        names
+            .iter()
+            .map(|name| zip.by_name(name).unwrap().size())
+            .sum()
+    }
+
+    fn read_every_bank(archive: &mut DictionaryArchive) -> Result<(), DictionaryArchiveError> {
+        for bank in 0..archive.bank_count(BankKind::Term) {
+            archive.read_term_bank(bank)?;
+        }
+        for bank in 0..archive.bank_count(BankKind::TermMeta) {
+            archive.read_term_meta_bank(bank)?;
+        }
+        for bank in 0..archive.bank_count(BankKind::Kanji) {
+            archive.read_kanji_bank(bank)?;
+        }
+        for bank in 0..archive.bank_count(BankKind::KanjiMeta) {
+            archive.read_kanji_meta_bank(bank)?;
+        }
+        for bank in 0..archive.bank_count(BankKind::Tag) {
+            archive.read_tag_bank(bank)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_bank_of_more_rows_than_the_limit_is_refused() {
+        let row = r#"["a","",null,null,0,[],0,null]"#;
+        let bank = |rows: usize| format!("[{}]", vec![row; rows].join(","));
+        let (fits, over) = (bank(4), bank(5));
+        let limits = Limits {
+            bank_rows: 4,
+            ..LIMITS
+        };
+        let entries = [("index.json", INDEX), ("term_bank_1.json", fits.as_str())];
+        let mut archive = open_within(&entries, limits).unwrap();
+        assert_eq!(archive.read_term_bank(0).unwrap().len(), 4);
+        let entries = [("index.json", INDEX), ("term_bank_1.json", over.as_str())];
+        let mut archive = open_within(&entries, limits).unwrap();
+        let error = archive.read_term_bank(0).unwrap_err();
+        assert!(
+            matches!(&error, DictionaryArchiveError::EntryTooLarge { entry } if entry == "term_bank_1.json"),
+            "{error}"
+        );
+        // Every kind of bank has the same limit.
+        let meta = format!("[{}]", [r#"["a","freq",1]"#; 5].join(","));
+        let entries = [
+            ("index.json", INDEX),
+            ("term_meta_bank_1.json", meta.as_str()),
+        ];
+        let mut archive = open_within(&entries, limits).unwrap();
+        assert!(matches!(
+            archive.read_term_meta_bank(0),
+            Err(DictionaryArchiveError::EntryTooLarge { .. })
+        ));
+        // A bad row before the limit still names its row.
+        let entries = [
+            ("index.json", INDEX),
+            (
+                "term_bank_1.json",
+                r#"[["a","",null,null,0,[],0,null],["a","",null,null,0,"x",0,null]]"#,
+            ),
+        ];
+        let error = open_within(&entries, limits)
+            .unwrap()
+            .read_term_bank(0)
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("term_bank_1.json is invalid: row 1: glossary is not an array"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_archive_of_more_banks_than_the_limit_is_refused() {
+        // Eight banks, beside entries that are no banks.
+        let entries = fixture_entries();
+        let fits = Limits { banks: 8, ..LIMITS };
+        open_within(&entries, fits).unwrap();
+        let over = Limits { banks: 7, ..LIMITS };
+        assert!(matches!(
+            open_within(&entries, over).err().unwrap(),
+            DictionaryArchiveError::TooLarge
+        ));
+    }
+
+    #[test]
+    fn banks_over_the_total_are_refused_before_one_is_read() {
+        let entries = fixture_entries();
+        let total = bank_bytes(&entries);
+        let fits = Limits {
+            total_bytes: total,
+            ..LIMITS
+        };
+        read_every_bank(&mut open_within(&entries, fits).unwrap()).unwrap();
+        let over = Limits {
+            total_bytes: total - 1,
+            ..LIMITS
+        };
+        assert!(matches!(
+            open_within(&entries, over).err().unwrap(),
+            DictionaryArchiveError::TooLarge
+        ));
+    }
+
+    #[test]
+    fn banks_that_hold_more_than_they_declare_count_what_they_hold() {
+        // A bank declaring one byte passes the declared total, and its bytes still count.
+        let bank = format!("[{}]", vec![r#"["a","freq",1]"#; 300].join(","));
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("false-size.zip");
+        write_archive(
+            &path,
+            &[("index.json", INDEX), ("term_meta_bank_1.json", &bank)],
+        );
+        let size = (bank.len() as u32).to_le_bytes();
+        let mut bytes = std::fs::read(&path).unwrap();
+        let mut patched = 0;
+        for at in 0..bytes.len() - 3 {
+            if bytes[at..at + 4] == size {
+                bytes[at..at + 4].copy_from_slice(&1u32.to_le_bytes());
+                patched += 1;
+            }
+        }
+        // The local header and the central directory.
+        assert_eq!(patched, 2);
+        std::fs::write(&path, bytes).unwrap();
+        let limits = |total_bytes| Limits {
+            total_bytes,
+            ..LIMITS
+        };
+        let read = |total| {
+            DictionaryArchive::read_within(File::open(&path).unwrap(), limits(total))
+                .unwrap()
+                .read_term_meta_bank(0)
+        };
+        assert_eq!(read(bank.len() as u64).unwrap().len(), 300);
+        assert!(matches!(
+            read(bank.len() as u64 - 1),
+            Err(DictionaryArchiveError::TooLarge)
+        ));
     }
 
     #[test]

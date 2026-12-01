@@ -2772,28 +2772,37 @@ class EpubRenderer implements ReaderRenderer {
     };
     await load(roots.flatMap((root) => root.imports.map((entry) => entry.path)));
     // One cycle set for the collection holds the stylesheets being expanded: one that
-    // imports itself, directly or not, adds nothing the second time.
+    // imports itself, directly or not, adds nothing the second time. A stylesheet imported
+    // twice comes at both places, so stylesheets that each import the next twice would grow
+    // without end: past the depth and the budget, the rest of the book's CSS adds nothing.
     const expanding = new Set<string>();
-    const expand = (sheet: Stylesheet): StyleRule[] => [
-      ...sheet.imports.flatMap(({ path, media }) => {
-        const rules = expandAt(path);
-        return media
-          ? rules.map((rule) => ({ ...rule, conditions: [`@media ${media}`, ...rule.conditions] }))
-          : rules;
-      }),
-      ...sheet.rules,
-    ];
-    const expandAt = (path: string): StyleRule[] => {
+    let budget = MAX_STYLE_EXPANSION;
+    const expand = (sheet: Stylesheet, depth: number): StyleRule[] => {
+      const rules: StyleRule[] = [];
+      for (const { path, media } of sheet.imports) {
+        if (budget <= 0) return rules;
+        for (const rule of expandAt(path, depth + 1))
+          rules.push(
+            media ? { ...rule, conditions: [`@media ${media}`, ...rule.conditions] } : rule,
+          );
+      }
+      const own = sheet.rules.slice(0, Math.max(0, budget));
+      budget -= own.length;
+      for (const rule of own) rules.push(rule);
+      return rules;
+    };
+    const expandAt = (path: string, depth: number): StyleRule[] => {
       const sheet = sheets.get(path);
-      if (!sheet || expanding.has(path)) return [];
+      if (!sheet || expanding.has(path) || depth > MAX_IMPORT_DEPTH || budget <= 0) return [];
+      budget -= 1;
       expanding.add(path);
       try {
-        return expand(sheet);
+        return expand(sheet, depth);
       } finally {
         expanding.delete(path);
       }
     };
-    return roots.flatMap(expand);
+    return roots.flatMap((root) => expand(root, 0));
   }
 
   /**
@@ -7648,15 +7657,71 @@ function ownStylesheet(text: string, baseUrl: string | undefined): Stylesheet {
   return { imports, rules: parseStyleRules(text) };
 }
 
-/** The stylesheets CSS text imports, in order, with any media they are limited to. */
-function cssImports(text: string): { href: string; media: string }[] {
+/** How deep stylesheet imports are followed, counting a section's link as one. */
+const MAX_IMPORT_DEPTH = 16;
+/** The most imports and rules one section's stylesheets expand to. */
+const MAX_STYLE_EXPANSION = 10_000;
+
+/**
+ * The stylesheets CSS text imports, in order, with any media they are limited to. It
+ * scans in time linear in the text, whatever the text, as a book's CSS may be hostile.
+ */
+export function cssImports(text: string): { href: string; media: string }[] {
   const imports: { href: string; media: string }[] = [];
-  const pattern = /@import\s+(?:url\(\s*(['"]?)([^'")]*)\1\s*\)|(['"])([^'"]*)\3)\s*([^;]*);/gi;
-  for (const match of text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(pattern)) {
-    const href = (match[2] ?? match[4] ?? "").trim();
-    if (href) imports.push({ href, media: match[5].trim() });
+  const css = withoutCssComments(text);
+  const keyword = /@import/gi;
+  for (let match = keyword.exec(css); match; match = keyword.exec(css)) {
+    const start = match.index + match[0].length;
+    const end = css.indexOf(";", start);
+    if (end < 0) break;
+    keyword.lastIndex = end + 1;
+    const found = cssImport(css.slice(start, end));
+    if (found) imports.push(found);
   }
   return imports;
+}
+
+/** One import's target and media, from the text between `@import` and its `;`. */
+function cssImport(rule: string): { href: string; media: string } | undefined {
+  if (!/^\s/.test(rule)) return undefined;
+  const text = rule.trimStart();
+  let target: string;
+  let rest: string;
+  if (/^url\(/i.test(text)) {
+    const close = text.indexOf(")");
+    if (close < 0) return undefined;
+    target = text.slice(4, close).trim();
+    rest = text.slice(close + 1);
+    const quote = target[0];
+    if (quote === '"' || quote === "'") {
+      if (target.length < 2 || !target.endsWith(quote)) return undefined;
+      target = target.slice(1, -1);
+    }
+    if (/['"]/.test(target)) return undefined;
+  } else if (text.startsWith('"') || text.startsWith("'")) {
+    const close = text.indexOf(text[0], 1);
+    if (close < 0) return undefined;
+    target = text.slice(1, close);
+    rest = text.slice(close + 1);
+  } else {
+    return undefined;
+  }
+  const href = target.trim();
+  return href ? { href, media: rest.trim() } : undefined;
+}
+
+/** CSS text without its comments; a comment left open runs to the end. */
+function withoutCssComments(text: string): string {
+  const kept: string[] = [];
+  let from = 0;
+  for (let start = text.indexOf("/*"); start >= 0; start = text.indexOf("/*", from)) {
+    kept.push(text.slice(from, start));
+    const end = text.indexOf("*/", start + 2);
+    if (end < 0) return kept.join("");
+    from = end + 2;
+  }
+  kept.push(text.slice(from));
+  return kept.join("");
 }
 
 /** The font-weight and text-indent declarations of a stylesheet's own rules, in order. */
