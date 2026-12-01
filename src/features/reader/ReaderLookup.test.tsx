@@ -1676,6 +1676,31 @@ describe("Reader lookup popup", () => {
     expect(screen.getByRole("dialog", { name: "Lookup: 読書" })).toBeInTheDocument();
   });
 
+  it("opens a headword kanji on the Dictionary page once child popups are off or at their last level", async () => {
+    lookupMock.mockResolvedValue(dokusho);
+    const reader = await openReader(true, undefined, { readerPopupChildLevels: 0 });
+    reader.select(horizontal("読書"));
+    const popup = await screen.findByRole("dialog", { name: "Lookup: 読書" });
+    fireEvent.click(await within(popup).findByRole("button", { name: "Search kanji 書" }));
+    expect(await screen.findByRole("heading", { name: "Dictionary ?q=書" })).toBeInTheDocument();
+    expect(lookupMock).toHaveBeenCalledOnce();
+  });
+
+  it("nests child popups only as deep as their level allows", async () => {
+    lookupMock.mockResolvedValue(dokusho);
+    const reader = await openReader(true, undefined, { readerPopupChildLevels: 1 });
+    reader.select(horizontal("読書"));
+    const parent = await screen.findByRole("dialog", { name: "Lookup: 読書" });
+    fireEvent.click(await within(parent).findByRole("button", { name: "Search kanji 書" }));
+    const child = await screen.findByRole("dialog", { name: "Lookup: 書" });
+    await within(child).findByText("reading books");
+    expect(lookupMock).toHaveBeenCalledTimes(2);
+    // The child is the last level, so its kanji goes to the Dictionary page instead.
+    fireEvent.click(within(child).getAllByRole("button", { name: "Search kanji 読" })[0]);
+    expect(await screen.findByRole("heading", { name: "Dictionary ?q=読" })).toBeInTheDocument();
+    expect(lookupMock).toHaveBeenCalledTimes(2);
+  });
+
   it("opens a glossary link's target in a child popup, or the Dictionary page without child popups", async () => {
     lookupMock.mockResolvedValue({
       text: "読書",
@@ -1704,6 +1729,16 @@ describe("Reader lookup popup", () => {
     // Open in dictionary still hands off to the Dictionary page.
     fireEvent.click(within(popup).getByRole("button", { name: "Open 読書 in dictionary" }));
     expect(await screen.findByRole("heading", { name: "Dictionary ?q=読書" })).toBeInTheDocument();
+    cleanup();
+
+    // With child popups off, the link's target opens on the Dictionary page.
+    lookupMock.mockClear();
+    const without = await openReader(true, undefined, { readerPopupChildLevels: 0 });
+    without.select(horizontal("読書"));
+    const alone = screen.getByRole("dialog", { name: "Lookup: 読書" });
+    fireEvent.click(await within(alone).findByRole("button", { name: /読む/ }));
+    expect(await screen.findByRole("heading", { name: "Dictionary ?q=読む" })).toBeInTheDocument();
+    expect(lookupMock).toHaveBeenCalledOnce();
   });
 
   it("shows only headwords, furigana and each dictionary's numbered definitions in the Dictionary style", async () => {
