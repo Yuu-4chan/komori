@@ -1673,6 +1673,16 @@ class EpubRenderer implements ReaderRenderer {
     const sections: Array<{ linear?: boolean; url?: string }> = [];
     book.spine.each((section: (typeof sections)[number]) => sections.push(section));
     const results: ReaderSearchResults = { matches: [], truncated: false };
+    // Each contents destination's section, found once for the whole search.
+    const destinationSections = new Map<string, number>();
+    const destinationSection = (destination: string) => {
+      let index = destinationSections.get(destination);
+      if (index === undefined) {
+        index = sections.indexOf(book.spine.get(destination) as (typeof sections)[number]);
+        destinationSections.set(destination, index);
+      }
+      return index;
+    };
     let totalText = 0;
     try {
       for (const [spineIndex, section] of sections.entries()) {
@@ -1694,6 +1704,27 @@ class EpubRenderer implements ReaderRenderer {
         const from = start?.spineIndex === spineIndex ? mapped.anchorOffset(start.anchorId) : 0;
         const to =
           end?.spineIndex === spineIndex ? mapped.anchorOffset(end.anchorId) : mapped.text.length;
+        // The contents entries at or before this section, with their anchors' offsets in it,
+        // found once for all of the section's matches rather than again for each.
+        let labelPlaces:
+          Array<{ entryId: string; index: number; anchorOffset: number }> | undefined;
+        const sectionLabelPlaces = () => {
+          const places: NonNullable<typeof labelPlaces> = [];
+          for (const [entryId, destination] of this.destinations) {
+            const index = destinationSection(destination);
+            if (index < 0 || index > spineIndex) continue;
+            const fragment = destination.split("#")[1];
+            let anchorOffset = 0;
+            try {
+              if (fragment && index === spineIndex)
+                anchorOffset = mapped.anchorOffset(decodeURIComponent(fragment));
+            } catch {
+              continue;
+            }
+            places.push({ entryId, index, anchorOffset });
+          }
+          return places;
+        };
         for (const match of literalMatches(mapped.text.slice(from, to), query)) {
           if (results.matches.length === SEARCH_LIMIT) {
             results.truncated = true;
@@ -1706,19 +1737,9 @@ class EpubRenderer implements ReaderRenderer {
           let label = i18n().t("reader.section", { number: spineIndex + 1 });
           let labelSection = -1;
           let labelOffset = -1;
-          for (const [entryId, destination] of this.destinations) {
-            const index = sections.indexOf(
-              book.spine.get(destination) as (typeof sections)[number],
-            );
-            if (index < 0 || index > spineIndex || index < labelSection) continue;
-            const fragment = destination.split("#")[1];
-            let anchorOffset = 0;
-            try {
-              if (fragment && index === spineIndex)
-                anchorOffset = mapped.anchorOffset(decodeURIComponent(fragment));
-            } catch {
-              continue;
-            }
+          labelPlaces ??= sectionLabelPlaces();
+          for (const { entryId, index, anchorOffset } of labelPlaces) {
+            if (index < labelSection) continue;
             if (index === spineIndex && anchorOffset > offset) continue;
             if (index === labelSection && anchorOffset < labelOffset) continue;
             label = this.searchLabels.get(entryId) ?? label;

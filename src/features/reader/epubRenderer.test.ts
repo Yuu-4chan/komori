@@ -1547,6 +1547,37 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
+  it("labels each match by its chapter anchor and finds the anchors once for a whole section", async () => {
+    const chapters = Array.from({ length: 30 }, (_, index) => index);
+    const original = section(
+      "one.xhtml",
+      "",
+      true,
+      chapters
+        .map((index) => `<h1 id="c${index}">Chapter ${index}</h1><p>match match match match</p>`)
+        .join(""),
+    );
+    mockBook(
+      [original],
+      chapters.map((index) => ({ label: `Chapter ${index}`, href: `one.xhtml#c${index}` })),
+    );
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+    const compare = vi.spyOn(Node.prototype, "compareDocumentPosition");
+    try {
+      const result = await renderer.searchBook!("match", "book", new AbortController().signal);
+      expect(result.truncated).toBe(true);
+      expect(result.matches.map((match) => match.label)).toEqual(
+        Array.from({ length: 100 }, (_, index) => `Chapter ${Math.floor(index / 4)}`),
+      );
+      // Each anchor is placed among the section's 60 text nodes once, not once per match.
+      expect(compare.mock.calls.length).toBeLessThan(30 * 60);
+    } finally {
+      compare.mockRestore();
+      renderer.dispose();
+    }
+  });
+
   it("stops a cancelled jump after an in-flight display without publishing a late resume", async () => {
     const original = section("one.xhtml", "before match after");
     const { display } = mockBook([original]);
