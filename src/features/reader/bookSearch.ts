@@ -4,7 +4,8 @@ export const SEARCH_LIMIT = 100;
 export const SEARCH_QUERY_LIMIT = 256;
 const SECTION_TEXT_LIMIT = 4_000_000;
 const excluded = "rt, rp, script, style, template, noscript, [hidden], [aria-hidden='true']";
-const blocks =
+/** Elements whose text the search map and a note's passage keep apart from what surrounds it. */
+export const TEXT_BLOCKS =
   "p, div, section, article, aside, nav, h1, h2, h3, h4, h5, h6, li, td, th, blockquote, pre, figure";
 
 export function searchQuery(value: string): string {
@@ -26,7 +27,7 @@ export function searchText(document: Document) {
         if (element?.localName === "br") text += "\n";
         continue;
       }
-      const block = element?.closest(blocks) ?? body;
+      const block = element?.closest(TEXT_BLOCKS) ?? body;
       if (previousBlock !== undefined && block !== previousBlock) text += "\n";
       previousBlock = block;
       segments.push({ node: node as Text, start: text.length });
