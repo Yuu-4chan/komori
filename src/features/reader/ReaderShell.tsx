@@ -906,10 +906,14 @@ export function ReaderShell({
       id,
     });
   };
-  useEffect(() => {
+  // Another book or load closes the menus as it renders. A reset left to an effect could
+  // still be pending when the next book's text menu opens, and close that menu.
+  const [menuOwner, setMenuOwner] = useState({ rendererFactory, status });
+  if (menuOwner.rendererFactory !== rendererFactory || menuOwner.status !== status) {
+    setMenuOwner({ rendererFactory, status });
     setBookMenu(null);
     setWikipedia(null);
-  }, [rendererFactory, status]);
+  }
   /** The image a book element shows, as the viewer would show it. */
   async function bookImage(element: Element) {
     const controller = new AbortController();
