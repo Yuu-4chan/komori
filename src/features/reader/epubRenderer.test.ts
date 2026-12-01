@@ -4570,6 +4570,59 @@ describe("EPUB.js renderer adapter", () => {
       book.container.remove();
     });
 
+    it("switches an open book between pages and a chapter view at its reading point", async () => {
+      const book = chapterBook();
+      // Rendering again returns the same rendition, so its manager stays laid out as above.
+      Object.assign(book.rendition, { destroy: vi.fn() });
+      const { renderer, position } = await mountChapters(book, undefined, {
+        spineIndex: 1,
+        progress: 10 / 16,
+      });
+      const atPoint = () =>
+        expect(position.onLocationChanged).toHaveBeenLastCalledWith(
+          expect.objectContaining({ spineIndex: 1, progress: 10 / 16 }),
+        );
+      const clippedToPoint = () => {
+        expect(book.views[1].element.style.getPropertyValue("margin-top")).toBe("-128px");
+        expect(extents(book)).toEqual([0, 320, 0]);
+        expect(book.container.scrollTop).toBe(72);
+      };
+      clippedToPoint();
+
+      // Pages render the book again in EPUB.js's paged manager, at the point's section.
+      book.rendition.display.mockClear();
+      await renderer.setPresentation?.({ fontSize: 16, viewMode: "paginated" });
+      expect(book.book.renderTo).toHaveBeenCalledTimes(2);
+      expect(book.book.renderTo).toHaveBeenLastCalledWith(
+        expect.any(HTMLElement),
+        expect.not.objectContaining({ manager: "continuous" }),
+      );
+      expect(book.rendition.display).toHaveBeenCalledWith("Text/s1.xhtml");
+
+      // Back from pages, the book is rendered scrolled again and clipped to the point's chapter.
+      await renderer.setPresentation?.({ fontSize: 16, viewMode: "semi-continuous" });
+      expect(book.book.renderTo).toHaveBeenCalledTimes(3);
+      clippedToPoint();
+      atPoint();
+
+      // From pages into VN, the group holding the point shows.
+      await renderer.setPresentation?.({ fontSize: 16, viewMode: "paginated" });
+      await renderer.setPresentation?.({
+        fontSize: 16,
+        viewMode: "vn",
+        vnParagraphs: 1,
+        vnTextSpeed: 0,
+      });
+      // The second paragraph's group: the 160px before it are led out of the area.
+      expect(book.book.renderTo).toHaveBeenCalledTimes(5);
+      expect(extents(book)).toEqual([0, 320, 0]);
+      expect(book.views[1].element.style.getPropertyValue("margin-top")).toBe("-160px");
+      expect(book.views[0].element.style.getPropertyValue("max-height")).toBe("0px");
+      atPoint();
+      renderer.dispose();
+      book.container.remove();
+    });
+
     it("clips right-to-left vertical text at its chapter's start on the right", async () => {
       const book = chapterBook(undefined, "horizontal");
       const { renderer } = await mountChapters(
