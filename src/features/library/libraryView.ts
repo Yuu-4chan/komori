@@ -109,13 +109,17 @@ export function leadAuthor(book: LibraryBook): string | null {
 
 const AUTHORS = /\s*(?:[&＆;；、／/]|,\s)\s*/u;
 
-/** Title, author, series, and file name contain every word of the query, ignoring case. */
+/**
+ * Title, author, series, and file name contain every word of the query, ignoring case and
+ * whether accented letters were typed composed or with combining marks.
+ */
 export function matchesQuery(book: LibraryBook, query: string): boolean {
-  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const words = query.normalize("NFC").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const haystack = [book.title, book.author, book.series, book.fileName]
     .filter(Boolean)
     .join("\n")
+    .normalize("NFC")
     .toLocaleLowerCase();
   return words.every((word) => haystack.includes(word));
 }

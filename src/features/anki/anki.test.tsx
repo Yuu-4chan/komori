@@ -21,6 +21,7 @@ import { sentenceAt } from "../reader/textSelection";
 import { AppearanceProvider, useAppearance } from "../appearance/AppearanceProvider";
 import { normalizeAppearancePreferences } from "../appearance/appearancePreferences";
 import { listDictionaries, type TermGroup } from "../dictionary/dictionaryApi";
+import { flushPendingWrites } from "../../app/windowLifecycle";
 vi.mock("../dictionary/dictionaryApi", () => ({ listDictionaries: vi.fn() }));
 
 vi.mock("./ankiApi", async (importOriginal) => ({
@@ -796,11 +797,10 @@ describe("Anki setup", () => {
   });
 
   it("reports a missing saved deck or note type, but not one that was never chosen", async () => {
-    const save = () => screen.getByRole("button", { name: "Save configuration" });
     vi.mocked(api.loadAnki).mockResolvedValue({ ...prefs, deck: "", deckId: undefined, model: "" });
     const fresh = view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
-    expect(save()).toBeDisabled();
+    expect(api.saveAnki).not.toHaveBeenCalled();
     expect(screen.queryByText(/Choose an available/)).toBeNull();
     expect(screen.queryByText(/note type's fields need review/)).toBeNull();
     fresh.unmount();
@@ -808,14 +808,14 @@ describe("Anki setup", () => {
     vi.mocked(api.loadAnki).mockResolvedValue({ ...prefs, deck: "Gone" });
     const missingDeck = view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
-    expect(save()).toBeDisabled();
+    expect(api.saveAnki).not.toHaveBeenCalled();
     expect(screen.getByText(/Choose an available deck\./)).toBeInTheDocument();
     missingDeck.unmount();
 
     vi.mocked(api.loadAnki).mockResolvedValue({ ...prefs, model: "Gone" });
     view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
-    expect(save()).toBeDisabled();
+    expect(api.saveAnki).not.toHaveBeenCalled();
     expect(screen.getByText(/Choose an available note type\./)).toBeInTheDocument();
   });
 
@@ -854,7 +854,7 @@ describe("Anki setup", () => {
     await user.selectOptions(screen.getByLabelText("Add dictionary tag"), "7");
     expect(screen.getByRole("button", { name: "Remove Imported dictionary tag" })).toBeVisible();
     await user.selectOptions(screen.getByLabelText("When the card already exists"), "overwrite");
-    await user.click(screen.getByRole("button", { name: "Save configuration" }));
+    await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     await waitFor(() =>
       expect(api.saveAnki).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -908,7 +908,7 @@ describe("Anki setup", () => {
     await user.clear(screen.getByLabelText("Card tags"));
     await user.type(screen.getByLabelText("Card tags"), "JaPanese BookTag JaPanese booktag");
     await user.selectOptions(tags, "42");
-    await user.click(screen.getByRole("button", { name: "Save configuration" }));
+    await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     const saved = vi.mocked(api.saveAnki).mock.calls[0][0];
     expect(saved.mappings.Basic.tagDictionaries).toEqual([42]);
     expect(saved.mappings.Basic.tags).toEqual(["japanese", "booktag"]);
@@ -920,7 +920,7 @@ describe("Anki setup", () => {
     await user.click(screen.getByRole("button", { name: "Remove TMW tag" }));
     expect(screen.queryByRole("button", { name: "Remove TMW tag" })).not.toBeInTheDocument();
   });
-  it("shows pending, success and failure beside Save, locks edits and permits repeated saves and retry", async () => {
+  it("saves an edit by itself after a pause, shows saving, saved and failure, and retries", async () => {
     let finish!: () => void;
     vi.mocked(api.saveAnki).mockImplementationOnce(
       () =>
@@ -931,60 +931,57 @@ describe("Anki setup", () => {
     const user = userEvent.setup();
     view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
-    const save = screen.getByRole("button", { name: "Save configuration" });
-    const bar = save.closest(".anki-save-bar")!;
-    await user.click(save);
-    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
-    expect(bar).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("button", { name: "Save configuration" })).toBeNull();
+    const bar = document.querySelector(".anki-save-bar")!;
+    await user.selectOptions(screen.getByLabelText("When the card already exists"), "allow");
+    await waitFor(() => expect(bar).toHaveAttribute("aria-busy", "true"));
     expect(bar).toHaveTextContent("Saving Anki configuration…");
-    expect(screen.getByLabelText("Card tags")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
-    fireEvent.click(save);
-    expect(api.saveAnki).toHaveBeenCalledTimes(1);
+    // Saving never locks the card.
+    expect(screen.getByLabelText("Card tags")).toBeEnabled();
     await act(async () => finish());
     expect(bar).toHaveTextContent("Anki configuration saved on this computer.");
     expect(bar).toHaveAttribute("data-state", "saved");
-    expect(save).toBeEnabled();
+    expect(api.saveAnki).toHaveBeenLastCalledWith(
+      expect.objectContaining({ duplicatePolicy: "allow" }),
+    );
     vi.mocked(api.saveAnki).mockRejectedValueOnce("storage");
-    save.focus();
-    await user.keyboard("{Enter}");
+    await user.type(screen.getByLabelText("Card tags"), " NewTag");
     expect(await screen.findByRole("alert")).toHaveTextContent("Configuration could not be saved.");
     expect(screen.getByRole("alert").closest(".anki-save-bar")).toBe(bar);
-    expect(save).toBeEnabled();
-    await user.keyboard(" ");
+    // The next edit saves the failed one with it.
+    await user.type(screen.getByLabelText("Card tags"), " More");
     await waitFor(() => expect(bar).toHaveAttribute("data-state", "saved"));
     expect(api.saveAnki).toHaveBeenCalledTimes(3);
-    await user.type(screen.getByLabelText("Card tags"), " NewTag");
-    expect(bar.querySelector("p")).toHaveTextContent("");
-    expect(bar).toHaveAttribute("data-state", "idle");
+    // A connection change waits for a test before anything is saved.
     await user.clear(screen.getByLabelText("Local port"));
     await user.type(screen.getByLabelText("Local port"), "8877");
     expect(screen.getByText("Connection not checked")).toBeVisible();
     expect(screen.getByText("Test the connection to continue with these choices.")).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(api.saveAnki).toHaveBeenCalledTimes(3);
   });
-  it("keeps invalid tag/template feedback beside Save and clears it after correction", async () => {
+  it("keeps invalid tag/template feedback in the status and saves once it is corrected", async () => {
     const user = userEvent.setup();
     view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
     const tags = screen.getByLabelText("Card tags");
-    const save = screen.getByRole("button", { name: "Save configuration" });
+    const bar = document.querySelector(".anki-save-bar")!;
     fireEvent.change(tags, { target: { value: "あ".repeat(43) } });
     expect(tags).toHaveAttribute("aria-invalid", "true");
-    expect(save).toBeDisabled();
-    expect(save).toHaveAccessibleDescription(/128 UTF-8 bytes/);
-    fireEvent.click(save);
-    expect(api.saveAnki).not.toHaveBeenCalled();
-    await user.clear(tags);
-    await user.type(tags, "MixedCase");
+    expect(bar).toHaveTextContent(/128 UTF-8 bytes/);
+    fireEvent.change(tags, { target: { value: "MixedCase" } });
     expect(tags).toHaveAttribute("aria-invalid", "false");
     await user.click(screen.getByRole("button", { name: "Edit Front template" }));
     fireEvent.change(screen.getByLabelText("Front template"), { target: { value: "{{bad}}" } });
-    expect(save).toBeDisabled();
-    expect(save).toHaveAccessibleDescription(/Fix invalid templates/);
+    expect(bar).toHaveTextContent(/Fix invalid templates/);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(api.saveAnki).not.toHaveBeenCalled();
     await user.selectOptions(screen.getByLabelText("Content for Front"), "{{expression}}");
-    expect(save).toBeEnabled();
-    await user.click(save);
     await screen.findByText("Anki configuration saved on this computer.");
+    expect(api.saveAnki).toHaveBeenCalledOnce();
+    expect(vi.mocked(api.saveAnki).mock.lastCall![0].mappings.Basic.templates.Front).toBe(
+      "{{expression}}",
+    );
   });
   it("normalizes independent text tags while keeping dictionary choices when switching note types", async () => {
     const saved = structuredClone(prefs);
@@ -1013,10 +1010,10 @@ describe("Anki setup", () => {
     expect(
       screen.getByRole("button", { name: "Remove Unavailable dictionary #42 tag" }),
     ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Save configuration" }));
+    await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     expect(vi.mocked(api.saveAnki).mock.calls[0][0].mappings.Other.tags).toEqual(["othertag"]);
   });
-  it("discards save feedback from a disposed editor", async () => {
+  it("saves a pending edit when the card closes, and discards its feedback", async () => {
     let fail!: (error: string) => void;
     vi.mocked(api.saveAnki).mockImplementationOnce(
       () =>
@@ -1024,15 +1021,31 @@ describe("Anki setup", () => {
           fail = reject;
         }),
     );
+    const user = userEvent.setup();
     const first = view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
-    fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
+    await user.selectOptions(screen.getByLabelText("When the card already exists"), "allow");
+    // Leaving the category right away still saves the change.
     first.unmount();
+    await waitFor(() =>
+      expect(api.saveAnki).toHaveBeenCalledWith(
+        expect.objectContaining({ duplicatePolicy: "allow" }),
+      ),
+    );
     view(<AnkiSettings />);
     await screen.findByText("Connected to Anki");
     await act(async () => fail("storage"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save configuration" })).toBeEnabled();
+  });
+  it("saves a pending edit when the window closes", async () => {
+    const user = userEvent.setup();
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    await user.selectOptions(screen.getByLabelText("When the card already exists"), "allow");
+    await act(async () => expect(await flushPendingWrites()).toBe(true));
+    expect(api.saveAnki).toHaveBeenCalledWith(
+      expect.objectContaining({ duplicatePolicy: "allow" }),
+    );
   });
   it("requires explicit repair for decks and note types recreated under the same names", async () => {
     vi.mocked(api.discoverAnki).mockResolvedValue({
@@ -1044,11 +1057,11 @@ describe("Anki setup", () => {
     await screen.findByRole("button", { name: "Test connection" });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     await screen.findByRole("button", { name: "Accept current deck" });
-    expect(screen.getByRole("button", { name: "Save configuration" })).toBeDisabled();
+    expect(api.saveAnki).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Accept current deck" }));
-    expect(screen.getByRole("button", { name: "Save configuration" })).toBeDisabled();
+    expect(api.saveAnki).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Accept current fields" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
+    await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     await waitFor(() =>
       expect(api.saveAnki).toHaveBeenCalledWith({
         ...prefs,
@@ -1139,14 +1152,14 @@ describe("Anki setup", () => {
     await screen.findByText("Card configuration");
     expect(screen.getByLabelText("Deck")).toHaveValue("Study");
     expect(screen.getByLabelText("Note type")).toHaveValue("Basic");
-    expect(screen.getByRole("button", { name: "Save configuration" })).toBeDisabled();
+    expect(api.saveAnki).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Accept current fields" }));
     expect(screen.getByLabelText("Front template")).toHaveValue("{{expression}}");
     expect(screen.queryByLabelText("Back")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("New template"), {
       target: { value: "{{definition}}" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
+    await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     await waitFor(() =>
       expect(api.saveAnki).toHaveBeenCalledWith({
         ...prefs,

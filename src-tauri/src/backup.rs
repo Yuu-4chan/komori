@@ -147,8 +147,9 @@ impl BackupDictionary {
     }
 }
 
-/// Each record as Komori stores it; none means it was never saved, so a restore removes it and
-/// Komori uses its defaults.
+/// Each record as Komori stores it. A missing appearance record was never saved, so a restore
+/// removes it and Komori uses its defaults; a missing Anki, backup, startup or Discord record
+/// leaves this computer's own choices as they are.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct BackupPreferences {
@@ -419,6 +420,8 @@ pub struct BackupPreview {
     appearance: bool,
     anki: bool,
     startup: bool,
+    discord: bool,
+    backup_settings: bool,
 }
 
 impl BackupPreview {
@@ -439,6 +442,8 @@ impl BackupPreview {
             appearance: false,
             anki: false,
             startup: false,
+            discord: false,
+            backup_settings: false,
         }
     }
 }
@@ -676,16 +681,20 @@ pub async fn restore_backup(
         let _guard = crate::startup::CHANGING
             .lock()
             .map_err(|_| "Startup settings unavailable")?;
+        // A refused restore undoes the Start with Windows change, then reports why it was refused.
+        let mut refused = None;
         let result =
             crate::startup::with_launch_update(startup.map(|p| p.launch_at_startup), || {
                 let result = restore(&database, &backup, now_ms())?;
                 if result.status != "restored" {
+                    refused = Some(result);
                     return Err(
                         "The safety snapshot could not be created. Nothing was restored.".into(),
                     );
                 }
                 Ok(result)
             });
+        let result = refused.map_or(result, Ok);
         let actual = crate::startup::load(&database)?.uses_tray();
         drop(_guard);
         crate::window_lifecycle::ensure_tray(&app, actual)?;
@@ -1388,6 +1397,8 @@ fn prepare(database: &Path, path: &Path) -> Result<(BackupPreview, Option<Backup
         appearance: backup.preferences.appearance.is_some(),
         anki: backup.preferences.anki.is_some(),
         startup: backup.preferences.startup.is_some(),
+        discord: backup.preferences.discord.is_some(),
+        backup_settings: backup.preferences.backup.is_some(),
     };
     Ok((preview, Some(backup)))
 }
@@ -1609,7 +1620,10 @@ fn restore(database: &Path, backup: &Backup, now: i64) -> Result<RestoreResult, 
         })
         .transpose()
         .map_err(|error| error.to_string())?;
-    write_record(&transaction, "anki", anki.as_deref())?;
+    // A backup made where Anki was never set up keeps this computer's Anki setup.
+    if let Some(anki) = anki {
+        write_record(&transaction, "anki", Some(&anki))?;
+    }
     if let Some(settings) = &backup.preferences.backup {
         save_settings(&transaction, settings)?;
     }

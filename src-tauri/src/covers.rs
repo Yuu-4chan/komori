@@ -255,11 +255,7 @@ pub(crate) fn build_missing_thumbnails(database: &Path) -> Result<usize, String>
 }
 
 fn open(database: &Path) -> Result<Connection, String> {
-    let connection = Connection::open(database).map_err(storage_error)?;
-    connection
-        .execute_batch("PRAGMA foreign_keys = ON")
-        .map_err(storage_error)?;
-    Ok(connection)
+    crate::library::connect_catalog(database)
 }
 
 pub fn serve_cover(

@@ -81,6 +81,15 @@ describe("Library view", () => {
     expect(matchesQuery(target, "悪女 missing")).toBe(false);
   });
 
+  it("matches accented letters typed composed or with combining marks", () => {
+    const composed = book("c", { title: "Cuốn sách đọc".normalize("NFC") });
+    const decomposed = book("d", { title: "Cuốn sách đọc".normalize("NFD") });
+    for (const target of [composed, decomposed]) {
+      expect(matchesQuery(target, "sách".normalize("NFD"))).toBe(true);
+      expect(matchesQuery(target, "Cuốn".normalize("NFC"))).toBe(true);
+    }
+  });
+
   it("sorts recently opened first, then never-opened books by import", () => {
     const books = [
       book("old-import", { importedAt: "2026-01-01T00:00:00Z" }),

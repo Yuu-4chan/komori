@@ -100,6 +100,69 @@ describe("Backup settings", () => {
     expect(listSnapshots).toHaveBeenCalledTimes(4);
   });
 
+  it("keeps every row disabled until the saved settings are read, and never saves defaults", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getBackupSettings)
+      .mockRejectedValueOnce(new Error("busy"))
+      .mockResolvedValue({ automatic: false, frequency: "weekly", keep: 30 });
+    renderBackup();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Komori could not read your backup settings.",
+    );
+    const keep = screen.getByLabelText("Keep");
+    expect(keep).toBeDisabled();
+    expect(screen.getByLabelText("Frequency")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Automatic local backups" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Automatic local backups" }));
+    expect(saveBackupSettings).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByLabelText("Keep")).toBeEnabled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Keep"), "7");
+    expect(saveBackupSettings).toHaveBeenLastCalledWith({
+      automatic: false,
+      frequency: "weekly",
+      keep: 7,
+    });
+  });
+
+  it("does not let a slow load replace a choice", async () => {
+    let answer!: (settings: { automatic: boolean; frequency: "daily"; keep: 14 }) => void;
+    vi.mocked(getBackupSettings).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    renderBackup();
+    // Nothing can be changed before the saved settings arrive.
+    expect(screen.getByLabelText("Keep")).toBeDisabled();
+    act(() => answer({ automatic: true, frequency: "daily", keep: 14 }));
+    await waitFor(() => expect(screen.getByLabelText("Keep")).toBeEnabled());
+    expect(screen.getByLabelText("Keep")).toHaveValue("14");
+  });
+
+  it("names every setting a restore replaces, Discord and backup settings included", async () => {
+    const user = userEvent.setup();
+    vi.mocked(openBackupFile).mockResolvedValueOnce({
+      ...ready,
+      appearance: false,
+      anki: false,
+      startup: true,
+      discord: true,
+      backupSettings: true,
+    });
+    renderBackup();
+    await user.click(screen.getByRole("button", { name: /Import backup/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Restore this backup?" });
+    const replaced = within(dialog).getByText("These settings replace the current ones:");
+    expect(
+      within(replaced.closest("li")!.querySelector("ul")!)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Startup choices (including launching with Windows)",
+      "Discord status choices",
+      "Backup settings",
+    ]);
+  });
+
   it("words an empty or unmatched backup without zero counts", async () => {
     const user = userEvent.setup();
     const empty = {
@@ -153,9 +216,19 @@ describe("Backup settings", () => {
       within(dialog).getByText(/^2 reading places, 4 bookmarks, and 10 reading sessions \(added/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText("Not in this library, so not restored: Book C."));
-    expect(within(dialog).getByText(/Appearance and reader settings and Anki setup/));
+    expect(
+      within(dialog).getByText("These settings replace the current ones:"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent)
+        .filter((text) => text === "Appearance and reader settings" || text === "Anki setup"),
+    ).toEqual(["Appearance and reader settings", "Anki setup"]);
     expect(restoreBackup).not.toHaveBeenCalled();
 
+    const ankiChanges = vi.fn();
+    window.addEventListener("komori-anki-changed", ankiChanges);
     await user.click(within(dialog).getByRole("button", { name: "Restore" }));
     expect(restoreBackup).toHaveBeenCalledWith("token-1");
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -164,6 +237,9 @@ describe("Backup settings", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "1 book in the backup is not in this library, so its places were not restored: Book C.",
     );
+    // Anki actions forget the setup they cached before the restore.
+    expect(ankiChanges).toHaveBeenCalledOnce();
+    window.removeEventListener("komori-anki-changed", ankiChanges);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -207,7 +283,7 @@ describe("Backup settings", () => {
 
     await user.click(await screen.findByRole("button", { name: /Restore the snapshot of/ }));
     expect(openSnapshot).toHaveBeenCalledWith(snapshot.id);
-    const restore = await screen.findByRole("dialog", { name: "Restore this backup?" });
+    const restore = await screen.findByRole("dialog", { name: "Restore this snapshot?" });
     expect(within(restore).getByText(/All 3 books match this library/)).toBeInTheDocument();
     await user.click(within(restore).getByRole("button", { name: "Cancel" }));
     expect(restoreBackup).not.toHaveBeenCalled();
@@ -225,9 +301,9 @@ describe("Backup settings", () => {
     vi.mocked(openSnapshot).mockReturnValue(new Promise((resolve) => (snapshotRead = resolve)));
     vi.mocked(openBackupFile).mockReturnValue(new Promise((resolve) => (fileRead = resolve)));
     renderBackup();
-    for (const [name, opened] of [
-      [/Restore the snapshot of/, () => snapshotRead(ready)],
-      [/Import backup/, () => fileRead(ready)],
+    for (const [name, opened, title] of [
+      [/Restore the snapshot of/, () => snapshotRead(ready), "Restore this snapshot?"],
+      [/Import backup/, () => fileRead(ready), "Restore this backup?"],
     ] as const) {
       const opener = await screen.findByRole("button", { name });
       opener.focus();
@@ -240,7 +316,7 @@ describe("Backup settings", () => {
       stand.remove();
       expect(document.activeElement).toBe(document.body);
       act(opened);
-      const dialog = await screen.findByRole("dialog", { name: "Restore this backup?" });
+      const dialog = await screen.findByRole("dialog", { name: title });
       expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
       // Escape, which jsdom does not turn into the dialog's cancel event itself.
       act(() => void dialog.dispatchEvent(new Event("cancel", { cancelable: true })));

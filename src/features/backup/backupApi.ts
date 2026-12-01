@@ -52,6 +52,8 @@ export interface BackupPreview {
   appearance: boolean;
   anki: boolean;
   startup?: boolean;
+  discord?: boolean;
+  backupSettings?: boolean;
 }
 
 export interface RestoreResult {
@@ -136,6 +138,8 @@ export function normalizePreview(value: unknown): BackupPreview {
     appearance: preview.appearance === true,
     anki: preview.anki === true,
     startup: preview.startup === true,
+    discord: preview.discord === true,
+    backupSettings: preview.backupSettings === true,
   };
 }
 

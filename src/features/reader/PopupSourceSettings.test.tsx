@@ -176,10 +176,10 @@ describe("popup source policies", () => {
     await waitFor(() =>
       expect(screen.queryByText("Loading dictionary sources…")).not.toBeInTheDocument(),
     );
-    for (const [label, field] of [
-      ["term", "readerPopupDefinitionSources"],
-      ["frequency", "readerPopupFrequencySources"],
-      ["pitch", "readerPopupPitchSources"],
+    for (const [label, field, id] of [
+      ["term", "readerPopupDefinitionSources", 1],
+      ["frequency", "readerPopupFrequencySources", 2],
+      ["pitch", "readerPopupPitchSources", 3],
     ] as const) {
       for (const mode of ["selected", "none", "all"] as const) {
         const opener = screen.getByRole("button", { name: `Select ${label} dictionaries` });
@@ -196,6 +196,9 @@ describe("popup source policies", () => {
         within(dialog).getByRole("button", { name: "Apply" }).focus();
         await user.keyboard("{Enter}");
         await waitFor(() => expect(view.store.save.mock.lastCall?.[0][field].mode).toBe(mode));
+        expect(view.store.save.mock.lastCall![0][field]).toEqual(
+          mode === "selected" ? { mode, ids: [id] } : { mode },
+        );
         expect(opener).toHaveFocus();
       }
     }
@@ -256,6 +259,14 @@ describe("popup source policies", () => {
     expect(screen.getByRole("checkbox", { name: "Webster" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Unavailable source #99" })).toBeChecked();
     expect(view.store.save).not.toHaveBeenCalled();
+    // An edit to English's choice keeps the Japanese dictionary chosen.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Webster" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Webster" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(view.store.save).toHaveBeenCalled());
+    const saved = view.store.save.mock.lastCall![0].readerPopupDefinitionSources;
+    expect(saved).toEqual({ mode: "selected", ids: expect.arrayContaining([1, 99, 4]) });
+    expect(saved?.mode === "selected" && saved.ids).toHaveLength(3);
   });
 
   it("rejects stale source lists and disposal responses without rewriting explicit choices", async () => {

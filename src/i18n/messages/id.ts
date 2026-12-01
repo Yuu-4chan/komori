@@ -221,6 +221,7 @@ export const id: MessageCatalog = {
   "backup.refusedUnreadable": "Komori tidak dapat membaca file ini. Tidak ada yang diubah.",
   "backup.refusedMissing": "Snapshot ini sudah tidak ada.",
   "backup.saveSettingsFailed": "Komori tidak dapat menyimpan pengaturan cadangan Anda.",
+  "backup.loadSettingsFailed": "Komori tidak dapat membaca pengaturan cadangan Anda.",
   "backup.exported": "{file} disimpan dengan {books} dan {sessions}.",
   "backup.theBackup": "cadangan",
   "backup.books_other": "{count} buku",
@@ -279,6 +280,7 @@ export const id: MessageCatalog = {
   "backup.restoreDescription":
     "Pulihkan {source}{details}? Komori menyimpan snapshot keadaan Anda saat ini terlebih dahulu.",
   "backup.restoreTitle": "Pulihkan cadangan ini?",
+  "backup.restoreSnapshotTitle": "Pulihkan snapshot ini?",
   "backup.allMatch_other": "Semua {count} buku cocok dengan pustaka ini.",
   "backup.someMatch_other": "{matched} dari {count} buku cocok dengan pustaka ini.",
   "backup.replaced":
@@ -290,11 +292,12 @@ export const id: MessageCatalog = {
   "backup.places_other": "{count} posisi baca",
   "backup.bookmarks_other": "{count} penanda",
   "backup.notes_other": "{count} catatan",
-  "backup.settingsReplace": "{settings} menggantikan yang sekarang.",
+  "backup.settingsReplaced": "Pengaturan ini menggantikan yang sekarang:",
   "backup.settingsAppearance": "Pengaturan tampilan dan pembaca",
   "backup.settingsAnki": "Penyiapan Anki",
   "backup.settingsStartup": "Pilihan saat mulai (termasuk berjalan bersama Windows)",
-  "backup.and": " dan ",
+  "backup.settingsDiscord": "Pilihan status Discord",
+  "backup.settingsBackup": "Pengaturan cadangan",
   "backup.noSettings": "Tidak ada pengaturan tersimpan.",
   "backup.unmatched": "Tidak ada di pustaka ini, jadi tidak dipulihkan: {titles}.",
   "backup.unmatchedMore":
@@ -594,8 +597,6 @@ export const id: MessageCatalog = {
   "ankiSettings.childrenHint": "Cari kartu juga di subdek dari dek terpilih.",
   "ankiSettings.duplicatesHint":
     "Duplikat memiliki jenis catatan, bidang pertama, dan bacaan yang sama.",
-  "ankiSettings.savingButton": "Menyimpan…",
-  "ankiSettings.save": "Simpan konfigurasi",
   "ankiSettings.createLapisTitle": "Buat jenis catatan Lapis?",
   "ankiSettings.createLapisDescription":
     "Buat templat dan gaya Lapis Mining bawaan (GPL-3.0, tanpa jaminan), dengan urutan bidang aslinya. Tidak ada dek atau catatan contoh yang diimpor. Jenis catatan yang ada dipertahankan.",

@@ -1401,7 +1401,66 @@ fn journal(connection: &Connection) -> Result<()> {
             )
             .map_err(|_| AnkiError::Storage)?;
     }
+    let has_created: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM pragma_table_info('anki_requests') WHERE name='created_at'",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| AnkiError::Storage)?;
+    if has_created == 0 {
+        // Requests from before the column count from now, so they are kept the full window.
+        connection
+            .execute_batch(
+                "BEGIN;
+                 ALTER TABLE anki_requests ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+                 UPDATE anki_requests SET created_at = unixepoch();
+                 COMMIT;",
+            )
+            .map_err(|_| AnkiError::Storage)?;
+    }
+    // The uncertain-request reads look up `outcome`; tag cleanup looks up the note ID of
+    // requests whose tags are not cleaned yet.
+    connection
+        .execute_batch(
+            "CREATE INDEX IF NOT EXISTS anki_requests_outcome ON anki_requests (outcome);
+             CREATE INDEX IF NOT EXISTS anki_requests_note
+               ON anki_requests (json_extract(outcome, '$.id')) WHERE tag_cleaned = 0;",
+        )
+        .map_err(|_| AnkiError::Storage)?;
+    if !JOURNAL_PRUNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        prune_journal(connection, now_seconds() - JOURNAL_RETENTION_SECONDS)?;
+    }
     Ok(())
+}
+
+/// How long a finished card request is kept in the journal.
+const JOURNAL_RETENTION_SECONDS: i64 = 30 * 24 * 60 * 60;
+/// The journal is pruned once per run, at its first use.
+static JOURNAL_PRUNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs() as i64)
+}
+
+/// Deletes finished requests made before `cutoff` (Unix seconds). Uncertain requests stay for
+/// recovery, and created or updated notes whose tags are not cleaned yet stay for the cleanup.
+fn prune_journal(connection: &Connection, cutoff: i64) -> Result<usize> {
+    connection
+        .execute(
+            "DELETE FROM anki_requests
+              WHERE created_at < ?1
+                AND outcome <> ?2
+                AND NOT (tag_cleaned = 0
+                         AND json_extract(outcome, '$.status') IN ('created', 'updated'))",
+            params![
+                cutoff,
+                serde_json::to_string(&NoteOutcome::Uncertain).unwrap()
+            ],
+        )
+        .map_err(|_| AnkiError::Storage)
 }
 fn pending_requests(path: &Path) -> Result<Vec<PendingRequest>> {
     let connection = connection(path)?;
@@ -1727,7 +1786,7 @@ fn create_note_with(
         let _ = cleanup_note_tags(&connection, &prefs, matches[0]);
         connection
             .execute(
-                "INSERT INTO anki_requests (id,payload,outcome) VALUES (?1,?2,?3)",
+                "INSERT INTO anki_requests (id,payload,outcome,created_at) VALUES (?1,?2,?3,unixepoch())",
                 params![
                     request.request_id,
                     payload,
@@ -1801,7 +1860,7 @@ fn create_note_with(
     // Commit before note mutation. Overwrites additionally keep exact expected HTML for recovery.
     connection
         .execute(
-            "INSERT INTO anki_requests (id,payload,outcome,intent) VALUES (?1,?2,?3,?4)",
+            "INSERT INTO anki_requests (id,payload,outcome,intent,created_at) VALUES (?1,?2,?3,?4,unixepoch())",
             params![
                 request.request_id,
                 payload,

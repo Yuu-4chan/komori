@@ -219,6 +219,7 @@ export const ja: MessageCatalog = {
   "backup.refusedUnreadable": "このファイルを読み込めませんでした。何も変更していません。",
   "backup.refusedMissing": "このスナップショットはもうありません。",
   "backup.saveSettingsFailed": "バックアップの設定を保存できませんでした。",
+  "backup.loadSettingsFailed": "バックアップの設定を読み込めませんでした。",
   "backup.exported": "{file}を保存しました（{books}、{sessions}）。",
   "backup.theBackup": "バックアップ",
   "backup.books_other": "{count}冊",
@@ -278,6 +279,7 @@ export const ja: MessageCatalog = {
   "backup.restoreDescription":
     "{source}{details}を復元しますか？Komoriは先に現在の状態のスナップショットを保存します。",
   "backup.restoreTitle": "このバックアップを復元しますか？",
+  "backup.restoreSnapshotTitle": "このスナップショットを復元しますか？",
   "backup.allMatch_other": "{count}冊すべてがこの本棚と一致します。",
   "backup.someMatch_other": "{count}冊のうち{matched}冊がこの本棚と一致します。",
   "backup.replaced":
@@ -289,11 +291,12 @@ export const ja: MessageCatalog = {
   "backup.places_other": "読書位置{count}件",
   "backup.bookmarks_other": "ブックマーク{count}件",
   "backup.notes_other": "メモ{count}件",
-  "backup.settingsReplace": "{settings}は現在の設定を置き換えます。",
+  "backup.settingsReplaced": "次の設定が現在の設定を置き換えます:",
   "backup.settingsAppearance": "外観と読書画面の設定",
   "backup.settingsAnki": "Ankiの設定",
   "backup.settingsStartup": "起動の設定（Windowsと一緒に起動するかを含む）",
-  "backup.and": "、",
+  "backup.settingsDiscord": "Discordステータスの設定",
+  "backup.settingsBackup": "バックアップの設定",
   "backup.noSettings": "保存された設定はありません。",
   "backup.unmatched": "この本棚にないため復元しません：{titles}。",
   "backup.unmatchedMore": "この本棚にないため復元しません：{titles}ほか{more}冊。",
@@ -594,8 +597,6 @@ export const ja: MessageCatalog = {
   "ankiSettings.childrenHint": "選んだデッキのサブデッキでもカードを探します。",
   "ankiSettings.duplicatesHint":
     "ノートタイプ、最初のフィールド、読みが同じものを重複とみなします。",
-  "ankiSettings.savingButton": "保存中…",
-  "ankiSettings.save": "設定を保存",
   "ankiSettings.createLapisTitle": "Lapisのノートタイプを作成しますか？",
   "ankiSettings.createLapisDescription":
     "同梱のLapis Miningのテンプレートとスタイル（GPL-3.0、無保証）を、元の順序のフィールドで作成します。デッキやサンプルのノートは取り込みません。既存のノートタイプは残ります。",

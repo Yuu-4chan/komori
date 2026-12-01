@@ -20,14 +20,43 @@ describe("appearance preferences saver", () => {
     const save = vi
       .fn<(preferences: AppearancePreferences) => Promise<void>>()
       .mockRejectedValueOnce(Error("busy"))
+      .mockRejectedValueOnce(Error("busy"))
       .mockResolvedValue(undefined);
     const saver = new AppearancePreferencesSaver({ load: async () => ({}), save });
     saver.save(choice(20));
+    // A flush during a write that fails tries it once more, and reports when that fails too.
     await expect(saver.flush()).resolves.toBe(false);
     await expect(saver.flush()).resolves.toBe(true);
-    expect(save.mock.calls.map(([preferences]) => preferences.readerFontSize)).toEqual([20, 20]);
+    expect(save.mock.calls.map(([preferences]) => preferences.readerFontSize)).toEqual([
+      20, 20, 20,
+    ]);
+    await expect(saver.flush()).resolves.toBe(true);
+    expect(save).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries a write that fails while the window close waits for it", async () => {
+    const save = vi
+      .fn<(preferences: AppearancePreferences) => Promise<void>>()
+      .mockRejectedValueOnce(Error("busy"))
+      .mockResolvedValue(undefined);
+    const saver = new AppearancePreferencesSaver({ load: async () => ({}), save });
+    saver.save(choice(20));
     await expect(saver.flush()).resolves.toBe(true);
     expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops a pending choice when the saved record is replaced underneath it", async () => {
+    const save = vi
+      .fn<(preferences: AppearancePreferences) => Promise<void>>()
+      .mockRejectedValueOnce(Error("busy"))
+      .mockResolvedValue(undefined);
+    const saver = new AppearancePreferencesSaver({ load: async () => ({}), save });
+    saver.save(choice(20));
+    await Promise.resolve();
+    await Promise.resolve();
+    saver.discard();
+    await expect(saver.flush()).resolves.toBe(true);
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("writes the newest choice after a failure without a retry loop", async () => {

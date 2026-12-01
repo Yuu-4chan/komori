@@ -219,6 +219,7 @@ export const vi: MessageCatalog = {
   "backup.refusedUnreadable": "Komori không thể đọc tệp này. Không có gì thay đổi.",
   "backup.refusedMissing": "Bản chụp này không còn nữa.",
   "backup.saveSettingsFailed": "Komori không thể lưu cài đặt sao lưu của bạn.",
+  "backup.loadSettingsFailed": "Komori không thể đọc cài đặt sao lưu của bạn.",
   "backup.exported": "Đã lưu {file} với {books} và {sessions}.",
   "backup.theBackup": "bản sao lưu",
   "backup.books_other": "{count} sách",
@@ -277,6 +278,7 @@ export const vi: MessageCatalog = {
   "backup.restoreDescription":
     "Khôi phục {source}{details}? Komori sẽ lưu bản chụp trạng thái hiện tại trước.",
   "backup.restoreTitle": "Khôi phục bản sao lưu này?",
+  "backup.restoreSnapshotTitle": "Khôi phục bản chụp này?",
   "backup.allMatch_other": "Cả {count} sách đều khớp với thư viện này.",
   "backup.someMatch_other": "{matched} / {count} sách khớp với thư viện này.",
   "backup.replaced":
@@ -288,11 +290,12 @@ export const vi: MessageCatalog = {
   "backup.places_other": "{count} vị trí đọc",
   "backup.bookmarks_other": "{count} dấu trang",
   "backup.notes_other": "{count} ghi chú",
-  "backup.settingsReplace": "{settings} sẽ thay thế cài đặt hiện tại.",
+  "backup.settingsReplaced": "Các cài đặt này sẽ thay thế cài đặt hiện tại:",
   "backup.settingsAppearance": "Cài đặt giao diện và trình đọc",
   "backup.settingsAnki": "Thiết lập Anki",
   "backup.settingsStartup": "Lựa chọn khởi động (gồm cả chạy cùng Windows)",
-  "backup.and": " và ",
+  "backup.settingsDiscord": "Lựa chọn trạng thái Discord",
+  "backup.settingsBackup": "Cài đặt sao lưu",
   "backup.noSettings": "Không có cài đặt đã lưu.",
   "backup.unmatched": "Không có trong thư viện này nên không được khôi phục: {titles}.",
   "backup.unmatchedMore":
@@ -592,8 +595,6 @@ export const vi: MessageCatalog = {
   "ankiSettings.children": "Gồm cả bộ thẻ con",
   "ankiSettings.childrenHint": "Tìm thẻ cả trong các bộ thẻ con của bộ thẻ đã chọn.",
   "ankiSettings.duplicatesHint": "Thẻ trùng có cùng loại ghi chú, trường đầu tiên và cách đọc.",
-  "ankiSettings.savingButton": "Đang lưu…",
-  "ankiSettings.save": "Lưu cấu hình",
   "ankiSettings.createLapisTitle": "Tạo loại ghi chú Lapis?",
   "ankiSettings.createLapisDescription":
     "Tạo mẫu và kiểu dáng Lapis Mining đi kèm (GPL-3.0, không bảo hành), với các trường theo thứ tự gốc. Không nhập bộ thẻ hay ghi chú mẫu nào. Loại ghi chú hiện có được giữ nguyên.",

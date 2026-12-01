@@ -226,6 +226,7 @@ export const ptBR: MessageCatalog = {
   "backup.refusedUnreadable": "O Komori não conseguiu ler este arquivo. Nada foi alterado.",
   "backup.refusedMissing": "Este instantâneo não existe mais.",
   "backup.saveSettingsFailed": "O Komori não conseguiu salvar suas configurações de backup.",
+  "backup.loadSettingsFailed": "O Komori não conseguiu ler suas configurações de backup.",
   "backup.exported": "{file} salvo com {books} e {sessions}.",
   "backup.theBackup": "o backup",
   "backup.books_one": "{count} livro",
@@ -293,6 +294,7 @@ export const ptBR: MessageCatalog = {
   "backup.restoreDescription":
     "Restaurar {source}{details}? O Komori salva antes um instantâneo do estado atual.",
   "backup.restoreTitle": "Restaurar este backup?",
+  "backup.restoreSnapshotTitle": "Restaurar este instantâneo?",
   "backup.allMatch_one": "{count} livro corresponde a esta biblioteca.",
   "backup.allMatch_other": "Todos os {count} livros correspondem a esta biblioteca.",
   "backup.someMatch_one": "{matched} de {count} livro corresponde a esta biblioteca.",
@@ -309,11 +311,12 @@ export const ptBR: MessageCatalog = {
   "backup.bookmarks_other": "{count} marcadores",
   "backup.notes_one": "{count} nota",
   "backup.notes_other": "{count} notas",
-  "backup.settingsReplace": "{settings} substituem as atuais.",
+  "backup.settingsReplaced": "Estas configurações substituem as atuais:",
   "backup.settingsAppearance": "Configurações de aparência e do leitor",
   "backup.settingsAnki": "Configuração do Anki",
   "backup.settingsStartup": "Opções de inicialização (incluindo abrir com o Windows)",
-  "backup.and": " e ",
+  "backup.settingsDiscord": "Opções do status no Discord",
+  "backup.settingsBackup": "Configurações de backup",
   "backup.noSettings": "Nenhuma configuração salva.",
   "backup.unmatched": "Não estão nesta biblioteca, então não foram restaurados: {titles}.",
   "backup.unmatchedMore":
@@ -626,8 +629,6 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.childrenHint": "Também procura o cartão nos sub-baralhos do baralho selecionado.",
   "ankiSettings.duplicatesHint":
     "Uma duplicata tem o mesmo tipo de nota, primeiro campo e leitura.",
-  "ankiSettings.savingButton": "Salvando…",
-  "ankiSettings.save": "Salvar configuração",
   "ankiSettings.createLapisTitle": "Criar o tipo de nota Lapis?",
   "ankiSettings.createLapisDescription":
     "Cria o modelo e o estilo Lapis Mining incluídos (GPL-3.0, sem garantia), com os campos na ordem original. Nenhum baralho ou nota de exemplo é importado. Os tipos de nota existentes são mantidos.",

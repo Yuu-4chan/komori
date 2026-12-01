@@ -229,6 +229,7 @@ export const fr: MessageCatalog = {
   "backup.refusedUnreadable": "Komori n’a pas pu lire ce fichier. Rien n’a été modifié.",
   "backup.refusedMissing": "Cet instantané n’existe plus.",
   "backup.saveSettingsFailed": "Komori n’a pas pu enregistrer vos réglages de sauvegarde.",
+  "backup.loadSettingsFailed": "Komori n’a pas pu lire vos réglages de sauvegarde.",
   "backup.exported": "{file} enregistré avec {books} et {sessions}.",
   "backup.theBackup": "la sauvegarde",
   "backup.books_one": "{count} livre",
@@ -304,6 +305,7 @@ export const fr: MessageCatalog = {
   "backup.restoreDescription":
     "Restaurer {source}{details} ? Komori enregistre d’abord un instantané de votre état actuel.",
   "backup.restoreTitle": "Restaurer cette sauvegarde ?",
+  "backup.restoreSnapshotTitle": "Restaurer cet instantané ?",
   "backup.allMatch_one": "{count} livre correspond à cette bibliothèque.",
   "backup.allMatch_many": "Les {count} livres correspondent à cette bibliothèque.",
   "backup.allMatch_other": "Les {count} livres correspondent à cette bibliothèque.",
@@ -326,11 +328,12 @@ export const fr: MessageCatalog = {
   "backup.notes_one": "{count} note",
   "backup.notes_other": "{count} notes",
   "backup.notes_many": "{count} notes",
-  "backup.settingsReplace": "{settings} remplacent ceux en place.",
-  "backup.settingsAppearance": "Les réglages d’apparence et du lecteur",
-  "backup.settingsAnki": "La configuration d’Anki",
-  "backup.settingsStartup": "Les choix de démarrage (y compris le lancement avec Windows)",
-  "backup.and": " et ",
+  "backup.settingsReplaced": "Ces réglages remplacent ceux en place :",
+  "backup.settingsAppearance": "Réglages d’apparence et du lecteur",
+  "backup.settingsAnki": "Configuration d’Anki",
+  "backup.settingsStartup": "Choix de démarrage (y compris le lancement avec Windows)",
+  "backup.settingsDiscord": "Choix du statut Discord",
+  "backup.settingsBackup": "Réglages de sauvegarde",
   "backup.noSettings": "Aucun réglage enregistré.",
   "backup.unmatched": "Absents de cette bibliothèque, donc non restaurés : {titles}.",
   "backup.unmatchedMore":
@@ -660,8 +663,6 @@ export const fr: MessageCatalog = {
     "Chercher aussi la carte dans les sous-paquets du paquet sélectionné.",
   "ankiSettings.duplicatesHint":
     "Un doublon a le même type de note, le même premier champ et la même lecture.",
-  "ankiSettings.savingButton": "Enregistrement…",
-  "ankiSettings.save": "Enregistrer la configuration",
   "ankiSettings.createLapisTitle": "Créer le type de note Lapis ?",
   "ankiSettings.createLapisDescription":
     "Crée le modèle et le style Lapis Mining inclus (GPL-3.0, sans garantie), avec ses champs d’origine dans l’ordre. Aucun paquet ni note d’exemple n’est importé. Les types de note existants sont conservés.",

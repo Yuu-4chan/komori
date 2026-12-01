@@ -234,6 +234,38 @@ fn the_anki_key_stays_out_of_backups_and_a_restore_keeps_the_one_saved_here() {
     assert_eq!(restored(&connection).key, "");
 }
 
+#[test]
+fn a_backup_without_anki_discord_or_backup_settings_keeps_this_computers_own() {
+    let fixture = fixture();
+    let mut connection = open_catalog(&fixture.database).unwrap();
+    let backup = collect(&mut connection, START).unwrap();
+    assert!(backup.preferences.anki.is_none());
+    let path = write(&fixture, "a.komoribackup", &backup);
+    let (preview, held) = prepare(&fixture.database, &path).unwrap();
+    assert!(!preview.anki && !preview.discord && !preview.backup_settings);
+
+    // Anki is set up here after the backup was made.
+    save(
+        &connection,
+        &anki::Preferences {
+            port: 8766,
+            key: "saved-here".into(),
+            ..anki::Preferences::default()
+        },
+    );
+    let anki_before = record_text(&connection, "anki");
+    restore(&fixture.database, &held.unwrap(), START + 1).unwrap();
+    assert_eq!(record_text(&connection, "anki"), anki_before);
+
+    // A backup that holds Discord and backup settings says so before the restore.
+    let mut holding = backup.clone();
+    holding.preferences.discord = Some(Default::default());
+    holding.preferences.backup = Some(BackupSettings::default());
+    let path = write(&fixture, "b.komoribackup", &holding);
+    let (preview, _) = prepare(&fixture.database, &path).unwrap();
+    assert!(preview.discord && preview.backup_settings);
+}
+
 fn record_text(connection: &Connection, name: &str) -> Option<String> {
     connection
         .query_row(
@@ -975,7 +1007,9 @@ fn owned_state(database: &Path) -> Vec<String> {
                 ':' || updated_at FROM reader_notes ORDER BY book_id, created_at, body",
         "SELECT id || ':' || started_at || ':' || ended_at || ':' || active_ms || ':' || unit ||
                 ':' || start_units || ':' || end_units || ':' || total_units || ':' ||
-                units_adjustment || ':' || active_adjustment FROM reading_sessions ORDER BY id",
+                units_adjustment || ':' || active_adjustment || ':' || coalesce(device, '-')
+                FROM reading_sessions ORDER BY id",
+        "SELECT id || ':' || name FROM reading_devices ORDER BY id",
     ] {
         let mut statement = connection.prepare(sql).unwrap();
         rows.extend(
@@ -989,7 +1023,10 @@ fn owned_state(database: &Path) -> Vec<String> {
     rows
 }
 
-/// Reading state plus a note, session corrections, startup choices and backup settings.
+const TABLET: &str = "0b7e2c1a-5d3f-4e8a-9c6b-2f1d0e9a8b7c";
+
+/// Reading state plus a note, session corrections and the device that read them, startup
+/// choices and backup settings.
 fn full_state(fixture: &Fixture) {
     read_state(fixture);
     let mut connection = open_catalog(&fixture.database).unwrap();
@@ -1011,6 +1048,17 @@ fn full_state(fixture: &Fixture) {
             "UPDATE reading_sessions SET units_adjustment = -100, active_adjustment = 600000",
             [],
         )
+        .unwrap();
+    crate::reading_sessions::save_device(
+        &connection,
+        &crate::reading_sessions::ReadingDevice {
+            id: TABLET.into(),
+            name: "Kitchen tablet".into(),
+        },
+    )
+    .unwrap();
+    connection
+        .execute("UPDATE reading_sessions SET device = ?1", [TABLET])
         .unwrap();
     crate::startup::save_to(
         &connection,
@@ -1048,7 +1096,8 @@ fn change_everything(database: &Path) {
              DELETE FROM book_series WHERE book_id = '{A}';
              DELETE FROM bookmarks;
              UPDATE reader_notes SET body = 'Current thought';
-             UPDATE reading_sessions SET units_read = 1, units_adjustment = 0;"
+             UPDATE reading_sessions SET units_read = 1, units_adjustment = 0, device = NULL;
+             UPDATE reading_devices SET name = 'Renamed tablet';"
         ))
         .unwrap();
     crate::startup::save_to(&connection, Default::default()).unwrap();
@@ -1097,7 +1146,13 @@ fn the_pre_restore_snapshot_restores_the_replaced_library_into_a_fresh_catalog()
     let replaced = owned_state(&fixture.database);
     let result = restore(&fixture.database, &backup, START + 1).unwrap();
     assert_eq!(result.status, "restored");
-    assert_ne!(owned_state(&fixture.database), replaced);
+    let restored = owned_state(&fixture.database);
+    assert_ne!(restored, replaced);
+    // The device that read a session comes back with its name.
+    assert!(restored.contains(&format!("{TABLET}:Kitchen tablet")));
+    assert!(restored
+        .iter()
+        .any(|row| row.ends_with(&format!(":{TABLET}"))));
 
     let snapshot = snapshots(&snapshot_folder(&fixture.database))
         .into_iter()

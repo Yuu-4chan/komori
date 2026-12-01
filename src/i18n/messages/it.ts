@@ -230,6 +230,7 @@ export const it: MessageCatalog = {
     "Komori non è riuscito a leggere il file. Non è stato modificato nulla.",
   "backup.refusedMissing": "Questa istantanea non esiste più.",
   "backup.saveSettingsFailed": "Komori non è riuscito a salvare le impostazioni di backup.",
+  "backup.loadSettingsFailed": "Komori non è riuscito a leggere le impostazioni di backup.",
   "backup.exported": "Salvato {file} con {books} e {sessions}.",
   "backup.theBackup": "il backup",
   "backup.books_one": "{count} libro",
@@ -303,6 +304,7 @@ export const it: MessageCatalog = {
   "backup.restoreDescription":
     "Ripristinare {source}{details}? Komori salva prima un’istantanea dello stato attuale.",
   "backup.restoreTitle": "Ripristinare questo backup?",
+  "backup.restoreSnapshotTitle": "Ripristinare questa istantanea?",
   "backup.allMatch_one": "{count} libro corrisponde a questa libreria.",
   "backup.allMatch_other": "Tutti i {count} libri corrispondono a questa libreria.",
   "backup.allMatch_many": "Tutti i {count} libri corrispondono a questa libreria.",
@@ -324,11 +326,12 @@ export const it: MessageCatalog = {
   "backup.notes_one": "{count} nota",
   "backup.notes_other": "{count} note",
   "backup.notes_many": "{count} note",
-  "backup.settingsReplace": "{settings} sostituiscono quelle attuali.",
+  "backup.settingsReplaced": "Queste impostazioni sostituiscono quelle attuali:",
   "backup.settingsAppearance": "Impostazioni di aspetto e del lettore",
   "backup.settingsAnki": "Configurazione di Anki",
   "backup.settingsStartup": "Scelte di avvio (incluso l’avvio con Windows)",
-  "backup.and": " e ",
+  "backup.settingsDiscord": "Scelte dello stato di Discord",
+  "backup.settingsBackup": "Impostazioni di backup",
   "backup.noSettings": "Nessuna impostazione salvata.",
   "backup.unmatched": "Non presenti in questa libreria, quindi non ripristinati: {titles}.",
   "backup.unmatchedMore":
@@ -656,8 +659,6 @@ export const it: MessageCatalog = {
   "ankiSettings.childrenHint": "Cerca la carta anche nei sottomazzi del mazzo selezionato.",
   "ankiSettings.duplicatesHint":
     "Un duplicato ha lo stesso tipo di nota, lo stesso primo campo e la stessa lettura.",
-  "ankiSettings.savingButton": "Salvataggio…",
-  "ankiSettings.save": "Salva configurazione",
   "ankiSettings.createLapisTitle": "Creare il tipo di nota Lapis?",
   "ankiSettings.createLapisDescription":
     "Crea il modello e lo stile Lapis Mining inclusi (GPL-3.0, senza garanzia), con i campi originali in ordine. Non viene importato alcun mazzo né note di esempio. I tipi di nota esistenti vengono mantenuti.",

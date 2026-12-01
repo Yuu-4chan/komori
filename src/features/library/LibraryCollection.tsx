@@ -14,6 +14,7 @@ import {
   type LibrarySection,
   type LibraryView,
 } from "./libraryView";
+import { libraryRows } from "./libraryRows";
 import { useVirtualRows } from "./useVirtualRows";
 
 interface LibraryCollectionProps {
@@ -39,11 +40,6 @@ interface GridLayout {
   columnWidth: number;
   gap: number;
 }
-
-type Row =
-  | { kind: "heading"; section: LibrarySection }
-  | { kind: "group"; section: LibrarySection }
-  | { kind: "books"; key: string; books: LibraryBook[] };
 
 /** A large count shortened for the interface language, such as 1.2M or 120万. */
 export const compactCount = (value: number) => i18n().compact(value, 1);
@@ -113,31 +109,11 @@ export function LibraryCollection({
   );
   const cardOf = (section: LibrarySection) =>
     section.key === READING_GROUP && renderReadingBook ? renderReadingBook : renderBook;
-  const rows = useMemo(() => {
-    const result: Row[] = [];
-    for (const section of sections) {
-      if (isCarousel(section)) {
-        result.push({ kind: "group", section });
-        continue;
-      }
-      if (section.title !== null) result.push({ kind: "heading", section });
-      for (let start = 0; start < section.books.length; start += columns)
-        result.push({
-          kind: "books",
-          key: `${section.key}:${start}`,
-          books: section.books.slice(start, start + columns),
-        });
-    }
-    return result;
-  }, [isCarousel, columns, sections]);
-  const kindOf = useCallback((index: number) => rows[index]?.kind ?? "books", [rows]);
-  const keyOf = useCallback(
-    (index: number) => {
-      const row = rows[index];
-      return !row ? "" : row.kind === "books" ? row.key : row.section.key;
-    },
-    [rows],
+  const { rows, keyOf, indexOf } = useMemo(
+    () => libraryRows(sections, columns, isCarousel),
+    [isCarousel, columns, sections],
   );
+  const kindOf = useCallback((index: number) => rows[index]?.kind ?? "books", [rows]);
   // A grid card is its cover (2:2.85) above about six lines of details.
   const estimate = view === "list" ? 84 : layout ? (layout.columnWidth * 2.85) / 2 + 104 : 360;
   const kindEstimates = useMemo(
@@ -159,6 +135,7 @@ export function LibraryCollection({
     kindEstimates,
     layoutKey: `${view}:${columns}:${Math.round(layout?.columnWidth ?? 0)}`,
     keyOf,
+    indexOf,
     restore,
     onScroll,
   });
