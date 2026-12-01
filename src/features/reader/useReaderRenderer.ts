@@ -306,6 +306,34 @@ export function useReaderRenderer(
     })();
     return true;
   }
+  /**
+   * A link in the book is a jump like a contents entry's: it waits for no other, moves the
+   * kept place, is not reading for Statistics, and a presentation chosen meanwhile follows it.
+   */
+  function followLink(destination: string): void {
+    const active = activeRef.current;
+    if (!active?.ready || active.navigationPending || !active.renderer.goToLink) return;
+    active.navigationPending = true;
+    active.jumped = true;
+    active.place.kept = false;
+    const { factory } = active;
+    setState((current) => (current.factory === factory ? { ...current, turning: true } : current));
+    void (async () => {
+      try {
+        await active.renderer.goToLink!(destination);
+      } catch {
+        // A link that leads nowhere leaves the page as it was.
+      } finally {
+        active.navigationPending = false;
+        if (activeRef.current === active) {
+          setState((current) =>
+            current.factory === factory ? { ...current, turning: false } : current,
+          );
+          applyPresentation();
+        }
+      }
+    })();
+  }
   useEffect(() => {
     if (lookupTriggers) activeRef.current?.renderer.setLookupTriggers?.(lookupTriggers);
   }, [lookupTriggers]);
@@ -476,6 +504,7 @@ export function useReaderRenderer(
     try {
       renderer = factory();
       if (triggersRef.current) renderer.setLookupTriggers?.(triggersRef.current);
+      renderer.setLinkHandler?.(followLink);
       const mounted = {
         factory,
         renderer,

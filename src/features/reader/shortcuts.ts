@@ -1,4 +1,5 @@
 import { editableTarget } from "./lookupTriggers";
+import { shortcutKey } from "../../app/shortcutKey";
 
 export const escapeReturnWindow = 1800;
 
@@ -163,7 +164,7 @@ export function shortcutCommand(
     commandShortcuts.find(
       (shortcut) =>
         shortcut.context === context &&
-        shortcut.key === event.key.toLowerCase() &&
+        shortcut.key === shortcutKey(event) &&
         matchesModifiers(event, shortcut.modifier),
     )?.id ?? null
   );

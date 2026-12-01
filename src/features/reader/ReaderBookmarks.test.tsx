@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -58,6 +58,12 @@ async function open() {
   await userEvent.click(screen.getByRole("button", { name: /^Bookmarks/ }));
 }
 
+/** Confirms the deletion dialog a delete control opens. */
+async function confirmDelete(user: { click: (element: Element) => Promise<void> } = userEvent) {
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+  );
+}
 describe("Reader bookmarks", () => {
   it("includes a native duplicate missing from an older list and hides capture errors", async () => {
     const adapter = renderer();
@@ -83,6 +89,7 @@ describe("Reader bookmarks", () => {
     );
     expect(screen.getByRole("button", { name: "Save current place" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Remove Study" }));
+    await confirmDelete();
     await waitFor(() => expect(bookmarks.remove).toHaveBeenCalledWith(first.id));
   });
 
@@ -156,6 +163,11 @@ describe("Reader bookmarks", () => {
     const remove = screen.getByRole("button", { name: "Remove Renamed" });
     remove.focus();
     await user.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("alertdialog", { name: "Delete this bookmark?" }),
+    ).toBeInTheDocument();
+    expect(bookmarks.remove).not.toHaveBeenCalled();
+    await confirmDelete(user);
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Jump to Renamed" })).not.toBeInTheDocument(),
     );
@@ -199,7 +211,13 @@ describe("Reader bookmarks", () => {
       Error("Could not save bookmarks. Try again."),
     );
     await userEvent.click(screen.getByRole("button", { name: "Remove Study" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not save"));
+    await confirmDelete();
+    await waitFor(() =>
+      expect(within(screen.getByRole("alertdialog")).getByRole("alert")).toHaveTextContent(
+        "Could not save",
+      ),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Jump to Study" })).toBeInTheDocument();
     expect(screen.queryByText("private path")).not.toBeInTheDocument();
   });

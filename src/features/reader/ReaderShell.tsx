@@ -100,6 +100,7 @@ import type { ReaderImagesPanelProps } from "./ReaderImagesPanel";
 import { NoteEditor, type ReaderNotesPanelProps } from "./ReaderNotesPanel";
 import type { ReaderSearchPanelProps } from "./ReaderSearchPanel";
 import { ContextMenu, type ContextMenuItem } from "../../components/ui/ContextMenu";
+import { DeleteConfirm } from "./DeleteConfirm";
 import { copyBookImage, imageBlob, saveBookImage } from "./bookImageActions";
 import {
   CopyIcon,
@@ -171,6 +172,9 @@ export function ReaderShell({
   const [noteEditing, setNoteEditing] = useState<{ store?: NoteStore; id: string } | null>(null);
   const capturingNote = useRef(false);
   const notes = useNotes(noteStore);
+  // The saved passage a deletion waits on, until the reader confirms it.
+  const [deletingNote, setDeletingNote] = useState<string | null>(null);
+  const deletingItem = notes.items.find((item) => item.id === deletingNote);
   const editingNote =
     noteEditing && noteEditing.store === noteStore
       ? notes.items.find((item) => item.id === noteEditing.id)
@@ -972,10 +976,7 @@ export function ReaderShell({
         {
           label: t("noteMenu.delete"),
           icon: <TrashIcon aria-hidden="true" />,
-          onSelect: () =>
-            void notes.remove(id).then((removed) => {
-              if (removed) showFeedback(i18n().t("notes.removed"));
-            }),
+          onSelect: () => setDeletingNote(id),
         },
       ];
     }
@@ -1991,10 +1992,7 @@ export function ReaderShell({
                 const clear = () => contentDocument.getSelection()?.removeAllRanges();
                 if (action === "delete") {
                   clear();
-                  if (note)
-                    void notes.remove(note).then((removed) => {
-                      if (removed) showFeedback(i18n().t("notes.removed"));
-                    });
+                  if (note) setDeletingNote(note);
                   return;
                 }
                 // Note on a saved passage opens its note rather than starting another.
@@ -2162,6 +2160,21 @@ export function ReaderShell({
               if (saved) setNoteEditing(null);
             });
           }}
+        />
+      )}
+      {deletingItem && (
+        <DeleteConfirm
+          title={t(deletingItem.body ? "notes.deleteNoteTitle" : "notes.deleteHighlightTitle")}
+          busy={notes.busy}
+          error={notes.error}
+          onCancel={() => setDeletingNote(null)}
+          onConfirm={() =>
+            void notes.remove(deletingItem.id).then((removed) => {
+              if (!removed) return;
+              setDeletingNote(null);
+              showFeedback(i18n().t("notes.removed"));
+            })
+          }
         />
       )}
       {bookMenu && (

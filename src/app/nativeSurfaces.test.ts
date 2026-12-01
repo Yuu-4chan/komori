@@ -59,6 +59,28 @@ describe("browser surfaces", () => {
       expect(isBrowserShortcut(key(init))).toBe(false);
   });
 
+  it("knows the browser's shortcuts by the key's place under a non-Latin layout", () => {
+    // Russian: Ctrl+S gives "ы", Ctrl+R "к", Ctrl+P "з"; WebView2 matches the key itself.
+    for (const init of [
+      { key: "ы", code: "KeyS", ctrlKey: true },
+      { key: "к", code: "KeyR", ctrlKey: true },
+      { key: "з", code: "KeyP", ctrlKey: true },
+      { key: "σ", code: "KeyS", ctrlKey: true },
+    ])
+      expect(isBrowserShortcut(key(init))).toBe(true);
+    expect(isBrowserShortcut(key({ key: "с", code: "KeyC", ctrlKey: true }))).toBe(false);
+    // Select all under a Russian layout must not select the app either.
+    const selectAll = key({
+      key: "ф",
+      code: "KeyA",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(selectAll);
+    expect(selectAll.defaultPrevented).toBe(true);
+  });
+
   it("blocks browser shortcuts only after Komori's own handlers had their turn", () => {
     let seenPrevented: boolean | null = null;
     const own = (event: KeyboardEvent) => (seenPrevented = event.defaultPrevented);
@@ -245,16 +267,16 @@ describe("browser surfaces", () => {
     expect(editableField(document.querySelector("span"))).toBeNull();
   });
 
-  it("prevents file-drop navigation in the app and book frames while keeping own handlers and cleanup", () => {
+  it("prevents file, link and text drop navigation in the app and book frames while keeping own handlers and cleanup", () => {
     const frame = document.createElement("iframe");
     document.body.append(frame);
     const book = frame.contentDocument!;
     const unguardBook = guardDocument(book);
     cleanups.push(unguardBook);
-    const dispatch = (doc: Document, type: string, types: string[]) => {
+    const dispatch = (doc: Document, type: string, types: string[], target?: Element) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "dataTransfer", { value: { types } });
-      doc.body.dispatchEvent(event);
+      Object.defineProperty(event, "dataTransfer", { value: { types, dropEffect: "copy" } });
+      (target ?? doc.body).dispatchEvent(event);
       return event;
     };
     for (const doc of [document, book]) {
@@ -263,7 +285,18 @@ describe("browser surfaces", () => {
       expect(dispatch(doc, "dragover", ["Files"]).defaultPrevented).toBe(true);
       expect(dispatch(doc, "drop", ["Files"]).defaultPrevented).toBe(true);
       expect(own).toHaveBeenCalledOnce();
-      expect(dispatch(doc, "drop", ["text/plain"]).defaultPrevented).toBe(false);
+      // A link or text dragged from a browser is refused, except in a text field.
+      const link = ["text/uri-list", "text/plain"];
+      const over = dispatch(doc, "dragover", link);
+      expect(over.defaultPrevented).toBe(true);
+      expect((over as DragEvent).dataTransfer!.dropEffect).toBe("none");
+      expect(dispatch(doc, "drop", link).defaultPrevented).toBe(true);
+      expect(dispatch(doc, "drop", ["text/html"]).defaultPrevented).toBe(true);
+      const field = doc.createElement("input");
+      doc.body.append(field);
+      expect(dispatch(doc, "dragover", link, field).defaultPrevented).toBe(false);
+      expect(dispatch(doc, "drop", link, field).defaultPrevented).toBe(false);
+      field.remove();
       doc.removeEventListener("drop", own);
     }
     cleanups[1]();

@@ -785,6 +785,61 @@ scenario("rtl-bodies", async () => {
   check(label, "turns through the first section's later pages", last?.section === 0, at(last));
 });
 
+// A contents jump to a chapter after a lone image page shows the image and the chapter's first
+// page together, in either page progression, and reopening there keeps the place.
+scenario("image-spread-jumps", async () => {
+  for (const book of ["S30-rtl-image-spread", "S30-ltr-image-spread"]) {
+    const label = `image spread jump ${book.slice(4, 7)}`;
+    await open(book);
+    const jumped = await evaluate('__readerReal.adapter().goToContentsEntry("toc.2")');
+    await settle();
+    const shown = await firstVisible();
+    const markers = await evaluate("__readerReal.visibleMarkers()");
+    check(
+      label,
+      "shows the image beside the chapter's first page",
+      jumped && shown?.mediaSections?.includes(1) && markers.includes("[30-000]"),
+      `${at(shown)} ${markers.join(",")}`,
+    );
+    const saved = await savedMatchesPublished(book);
+    check(label, "saves the published place", saved.ok, JSON.stringify(saved.saved));
+    await setPreferences(DEFAULTS);
+    await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
+    const again = await reopened();
+    const reopenedMarkers = await evaluate("__readerReal.visibleMarkers()");
+    check(
+      label,
+      "reopens on the same spread",
+      reopenedMarkers.includes("[30-000]"),
+      `${at(again.first)} ${reopenedMarkers.join(",")}`,
+    );
+    const kept = await cdp.invoke("get_reading_position", { id: bookId[book] });
+    check(
+      label,
+      "keeps the saved place after reopening",
+      kept?.spineIndex === saved.saved?.spineIndex &&
+        Math.abs(kept.progress - saved.saved.progress) < 1e-9,
+      `${JSON.stringify(saved.saved)} -> ${JSON.stringify(kept)}`,
+    );
+    // A later spread of the chapter reopens as itself.
+    const forward = book.startsWith("S30-rtl") ? "ArrowLeft" : "ArrowRight";
+    await press(forward);
+    await press(forward);
+    const later = await evaluate("__readerReal.visibleMarkers()");
+    const laterSaved = await savedMatchesPublished(book);
+    await setPreferences(DEFAULTS);
+    await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
+    await reopened();
+    const laterAgain = await evaluate("__readerReal.visibleMarkers()");
+    check(
+      label,
+      "reopens a later spread as itself",
+      later.length > 0 && !later.includes("[30-000]") && laterAgain[0] === later[0],
+      `${later.join(",")} -> ${laterAgain.join(",")} (${JSON.stringify(laterSaved.saved)})`,
+    );
+  }
+});
+
 // A book that forces its bodies vertical reads horizontally in Horizontal, page by page.
 scenario("forced-vertical", async () => {
   const label = "forced vertical in horizontal";

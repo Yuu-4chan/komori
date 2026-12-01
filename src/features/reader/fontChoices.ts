@@ -203,6 +203,25 @@ const family = (c: ReaderFontChoice) =>
 // CJK radicals/ideographs, kana, Hangul, Bopomofo, compatibility/full-width forms.
 const ASIAN_RANGE =
   "U+1100-11FF,U+2E80-9FFF,U+A960-A97F,U+AC00-D7FF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF00-FFEF,U+1AFF0-1B16F,U+20000-323AF";
+/**
+ * Times New Roman, which every Windows has, draws the Latin, Greek and Cyrillic letters the
+ * chosen Western font lacks, such as Georgia's Vietnamese ones, before an Asian font would
+ * draw them with their marks apart. Its range leaves the punctuation Japanese text shares
+ * with Western text to the fonts it has now.
+ */
+const WESTERN_FALLBACK = '"Komori Western Fallback"';
+const WESTERN_FALLBACK_RANGE = "U+0000-024F,U+0300-036F,U+0370-03FF,U+0400-052F,U+1E00-1FFF";
+const westernFallbackFaces = isAndroid
+  ? []
+  : [
+      ["Times New Roman", "TimesNewRomanPSMT", 400, "normal"],
+      ["Times New Roman Bold", "TimesNewRomanPS-BoldMT", 700, "normal"],
+      ["Times New Roman Italic", "TimesNewRomanPS-ItalicMT", 400, "italic"],
+      ["Times New Roman Bold Italic", "TimesNewRomanPS-BoldItalicMT", 700, "italic"],
+    ].map(
+      ([name, postscript, weight, style]) =>
+        `@font-face { font-family: ${WESTERN_FALLBACK}; src: local("${name}"), local("${postscript}"); font-weight: ${weight}; font-style: ${style}; unicode-range: ${WESTERN_FALLBACK_RANGE}; }`,
+    );
 export function fontPairStack(pair: ReaderFontPair): string {
   return [
     ...new Set([
@@ -211,6 +230,7 @@ export function fontPairStack(pair: ReaderFontPair): string {
         : '"Komori Asian"',
       pair.weights ? '"Komori Western"' : family(pair.western),
       family(pair.western),
+      isAndroid ? "" : WESTERN_FALLBACK,
       family(pair.asian),
       ...SYSTEM_ASIAN_FONTS,
       "serif",
@@ -265,7 +285,7 @@ export function fontPairFaces(
   return baseFontPairFaces(pair);
 }
 function baseFontPairFaces(pair: ReaderFontPair, includeAsian = true): string {
-  const parts: string[] = [];
+  const parts: string[] = includeAsian || pair.weights ? [...westernFallbackFaces] : [];
   const source = (
     c: Extract<ReaderFontChoice, { source: "preset" | "system" }>,
   ): string | undefined => {

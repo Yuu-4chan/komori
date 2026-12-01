@@ -391,6 +391,33 @@ interface EpubView {
 }
 
 /**
+ * Where a CFI's character or a fragment's element starts across a right-to-left view. EPUB.js
+ * measures a target's left edge, which in right-to-left text is where the word or block ends,
+ * one page later when the block runs over a page.
+ */
+function rightToLeftPoint(view: EpubView, target: string): number | undefined {
+  const document = view.contents?.document;
+  if (!document) return undefined;
+  if (!target.startsWith("epubcfi(")) {
+    const id = decodeURIComponent(target.split("#")[1] ?? "");
+    const element = id ? document.getElementById(id) : null;
+    return element ? element.getBoundingClientRect().right - 1 : undefined;
+  }
+  const range = view.contents?.range?.(target);
+  const node = range?.startContainer;
+  if (!range || !node) return undefined;
+  if (node.nodeType !== Node.TEXT_NODE)
+    return (node as Element).getBoundingClientRect?.().right - 1 || undefined;
+  const text = node as Text;
+  const at = Math.min(range.startOffset, Math.max(0, text.length - 1));
+  const character = document.createRange();
+  character.setStart(text, at);
+  character.setEnd(text, Math.min(text.length, at + 1));
+  const box = character.getBoundingClientRect();
+  return box.width || box.height ? box.left + box.width / 2 : undefined;
+}
+
+/**
  * The width inside a paginated page's margins, which images fit in. Two pages across,
  * EPUB.js's columnWidth excludes the gap; one page across it is the whole page.
  */
@@ -757,6 +784,16 @@ class EpubRenderer implements ReaderRenderer {
   private sectionHooks: unknown[] = [];
   /** The last published reading point, which a scroll keeping it in view does not change. */
   private published?: { spineIndex: number; progress: number };
+  /**
+   * A restored place and what was published for it, once it is. Before the image pages are
+   * paired, the place shows on a spread of its section alone; pairing them shows it again
+   * from here, not from that spread's first text, while the reader has not moved on.
+   */
+  private linkHandler?: (destination: string) => void;
+  private restoredPlace?: {
+    anchor: ReflowAnchor;
+    published?: { spineIndex: number; progress: number };
+  };
   private scrollContainer?: HTMLElement;
   private sectionSizes?: ResizeObserver;
   private scrollTimer?: ReturnType<typeof setTimeout>;
@@ -1536,6 +1573,7 @@ class EpubRenderer implements ReaderRenderer {
     } finally {
       this.turnPending = false;
       if (!this.disposed) await this.refreshPageTurns();
+      if (!this.disposed) await this.applySkippedPresentation();
     }
   }
   private releaseSearch?: () => void;
@@ -1770,6 +1808,7 @@ class EpubRenderer implements ReaderRenderer {
     } finally {
       this.turnPending = false;
       if (!this.disposed) await this.refreshPageTurns();
+      if (!this.disposed) await this.applySkippedPresentation();
     }
   }
 
@@ -1936,6 +1975,7 @@ class EpubRenderer implements ReaderRenderer {
     } finally {
       this.turnPending = false;
       if (!this.disposed) await this.refreshPageTurns();
+      if (!this.disposed) await this.applySkippedPresentation();
     }
   }
 
@@ -1977,12 +2017,21 @@ class EpubRenderer implements ReaderRenderer {
     } finally {
       this.turnPending = false;
       if (!this.disposed) await this.refreshPageTurns();
+      if (!this.disposed) await this.applySkippedPresentation();
     }
   }
 
   async goToContentsEntry(entryId: string): Promise<boolean> {
     const destination = this.destinations.get(entryId);
     return destination ? this.goToDestination(destination, entryId) : false;
+  }
+
+  setLinkHandler(handler: ((destination: string) => void) | undefined): void {
+    this.linkHandler = handler;
+  }
+
+  goToLink(destination: string): Promise<boolean> {
+    return this.goToDestination(destination);
   }
 
   /**
@@ -2003,7 +2052,9 @@ class EpubRenderer implements ReaderRenderer {
         { path?: { relative(path: string): string } } | undefined;
       const href = typeof rest[0] === "string" ? rest[0] : "";
       const relative = href && book?.path ? book.path.relative(href) : href;
-      if (relative) void this.goToDestination(relative);
+      if (!relative) return;
+      if (this.linkHandler) this.linkHandler(relative);
+      else void this.goToDestination(relative);
     };
   }
 
@@ -2066,6 +2117,7 @@ class EpubRenderer implements ReaderRenderer {
     } finally {
       this.turnPending = false;
       if (!this.disposed) await this.refreshPageTurns();
+      if (!this.disposed) await this.applySkippedPresentation();
     }
   }
 
@@ -3124,10 +3176,17 @@ class EpubRenderer implements ReaderRenderer {
           .find((shown) => shown.section.index === shownSection.index);
         const spread = manager.layout?.delta;
         if (!view?.offset || !spread || !manager.scrollTo) return;
-        let left = view.offset().left;
-        if (target && view.locationOf) {
+        // A right-to-left section starts at its right edge, its pages run leftward, and the
+        // container scrolls to negative offsets; the spread holding a point is the same sum.
+        const rtl = manager.settings?.direction === "rtl";
+        let left = view.offset().left + (rtl ? (view.width?.() ?? spread) - 1 : 0);
+        // EPUB.js passes the section's own href as the target of a jump to its start.
+        const placed = typeof target === "string" && /^epubcfi\(|#/.test(target);
+        if (placed && view.locationOf) {
           try {
-            left += view.locationOf(target).left;
+            left =
+              view.offset().left +
+              ((rtl ? rightToLeftPoint(view, target) : undefined) ?? view.locationOf(target).left);
           } catch {
             /* An unplaceable target shows the section's start. */
           }
@@ -3967,6 +4026,7 @@ class EpubRenderer implements ReaderRenderer {
       } finally {
         this.turnPending = false;
         if (!this.disposed) await this.refreshPageTurns();
+        if (!this.disposed) await this.applySkippedPresentation();
       }
       return;
     }
@@ -4873,6 +4933,7 @@ class EpubRenderer implements ReaderRenderer {
       await this.publishLocation();
     } finally {
       this.turnPending = false;
+      if (!this.disposed) await this.applySkippedPresentation();
     }
   }
 
@@ -4893,6 +4954,9 @@ class EpubRenderer implements ReaderRenderer {
       // Resume retains its authored-start fallback. A bookmark must resolve its point.
       if (strict && (!contents || (locator.progress > 0 && !point))) return false;
       if (point) await this.displayPoint(rendition, contents, point, section.href, relocation);
+      this.restoredPlace = {
+        anchor: { spineIndex: locator.spineIndex, progress: locator.progress },
+      };
       return !this.disposed;
     } catch {
       return false;
@@ -4956,6 +5020,8 @@ class EpubRenderer implements ReaderRenderer {
     this.readerScrolled = false;
     this.settledAnchor = anchorAt(settled);
     this.published = { spineIndex: settled.locator.spineIndex, progress: settled.locator.progress };
+    if (this.restoredPlace && !this.restoredPlace.published)
+      this.restoredPlace.published = this.published;
     this.onLocationChanged?.(settled.locator);
     if (revision === this.progressRevision) this.publishProgress(settled);
   }
@@ -5109,7 +5175,11 @@ class EpubRenderer implements ReaderRenderer {
       return;
     this.turnPending = true;
     try {
-      const anchor = await this.displayedAnchor();
+      const restored = this.restoredPlace;
+      const anchor =
+        restored && (!restored.published || restored.published === this.published)
+          ? restored.anchor
+          : await this.displayedAnchor();
       if (this.disposed) return;
       const before = this.manager()
         ?.views?.all()

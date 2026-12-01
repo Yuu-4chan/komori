@@ -7,7 +7,9 @@ import {
   normalizeAppearancePreferences,
 } from "../appearance/appearancePreferences";
 import {
+  defaultAsianFont,
   defaultPopupFont,
+  defaultWesternFont,
   fontPairFaces,
   fontPairStack,
   popupFontFaces,
@@ -108,7 +110,7 @@ it("restricts Asian aliases to CJK while keeping ordered glyph fallback and fixe
     downloaded: ["zen-old-mincho"],
   };
   expect(fontPairStack(pair)).toBe(
-    '"Komori Asian", "Arial", "Komori Google zen-old-mincho", "Microsoft YaHei", "Microsoft JhengHei", "Malgun Gothic", serif',
+    '"Komori Asian", "Arial", "Komori Western Fallback", "Komori Google zen-old-mincho", "Microsoft YaHei", "Microsoft JhengHei", "Malgun Gothic", serif',
   );
   const faces = fontPairFaces(pair);
   expect(faces).toContain("unicode-range: U+1100-11FF,U+2E80-9FFF");
@@ -117,6 +119,38 @@ it("restricts Asian aliases to CJK while keeping ordered glyph fallback and fixe
   expect(fontPairFaces({ ...pair, asian: { source: "preset", id: "inter" } })).toContain(
     'font-family: "Komori Reader Inter"',
   );
+});
+it("draws the Vietnamese, Greek and Cyrillic letters the Western font lacks in a Windows serif before any Asian font", () => {
+  const pair: ReaderFontPair = {
+    asian: defaultAsianFont,
+    western: defaultWesternFont,
+    downloaded: ["noto-sans-jp"],
+  };
+  const stack = fontPairStack(pair).split(", ");
+  expect(stack.slice(0, 4)).toEqual([
+    '"Komori Asian"',
+    '"Georgia"',
+    '"Komori Western Fallback"',
+    '"Komori Google noto-sans-jp"',
+  ]);
+  const weighted = { ...pair, weights: { western: 500, asian: 400 } };
+  expect(fontPairStack(weighted).split(", ").indexOf('"Komori Western Fallback"')).toBe(3);
+  for (const faces of [fontPairFaces(pair), fontPairFaces(weighted)]) {
+    const fallback = faces
+      .split("\n")
+      .filter((face) => face.includes('font-family: "Komori Western Fallback"'));
+    expect(fallback).toHaveLength(4);
+    for (const face of fallback) {
+      expect(face).toContain('src: local("Times New Roman');
+      // Latin with its marks and Vietnamese letters, Greek and Cyrillic; not the punctuation
+      // Japanese text takes from its own font.
+      expect(face).toContain(
+        "unicode-range: U+0000-024F,U+0300-036F,U+0370-03FF,U+0400-052F,U+1E00-1FFF;",
+      );
+    }
+  }
+  // The popup keeps its own stack and faces.
+  expect(popupFontFaces(defaultPopupFont, ["zen-old-mincho"])).not.toContain("Fallback");
 });
 it("compares font pairs by values independently of object or resource order", () => {
   const a: ReaderFontPair = {
@@ -503,7 +537,7 @@ it("declares every downloaded weight and bounded imported face with safe owned U
   expect(faces).toContain("font-weight: 600;");
   expect(faces).toContain("font-weight: 400 700;");
   expect(faces).toContain("/uploaded/" + id + ".ttf");
-  expect(fontPairFaces({ ...pair, downloaded: [], uploaded: [] })).not.toContain("@font-face");
+  expect(fontPairFaces({ ...pair, downloaded: [], uploaded: [] })).not.toContain("url(");
   expect(isReaderFontChoice({ source: "uploaded", id })).toBe(true);
   expect(isReaderFontChoice({ source: "uploaded", id: "../Arial" })).toBe(false);
   expect(sameFontPair(pair, { ...pair, uploaded: [] })).toBe(false);

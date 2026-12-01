@@ -1656,6 +1656,7 @@ export const da: MessageCatalog = {
   "readerTheme.newSuffix": ": nyt tema",
   "readerTheme.name": "Temaets navn",
   "readerTheme.delete": "Slet tema",
+  "readerTheme.deleteTitle": "Slet dette tema?",
   "readerTheme.actions": "Handlinger for {name}",
   "fonts.loadFailed": "De hentede skrifttyper kunne ikke indlæses. Prøv igen.",
   "fonts.desktopOnly": "Download af skrifttyper kræver skrivebordsappen.",
@@ -1750,8 +1751,6 @@ export const da: MessageCatalog = {
   "popupPreview.title": "Forhåndsvisning af opslagsvindue",
   "popupPreview.description":
     "{query} slået op i dine importerede ordbøger, som læserens opslagsvindue viser det.",
-  "notes.editorDescription":
-    "Gem en tanke sammen med den markerede passage. EPUB-filen forbliver uændret.",
   "notes.save": "Gem note",
   "notes.saving": "Gemmer note…",
   "notes.note": "Note",
@@ -1785,6 +1784,8 @@ export const da: MessageCatalog = {
   "notes.highlighted": "Fremhævningen er gemt.",
   "notes.updated": "Noten er opdateret.",
   "notes.removed": "Noten er fjernet.",
+  "notes.deleteNoteTitle": "Slet denne note?",
+  "notes.deleteHighlightTitle": "Slet denne fremhævning?",
   "notes.desktopOnly": "Noter kræver skrivebordsappen.",
   "notes.loadFailedShort": "Noterne kunne ikke indlæses.",
   "notes.invalidPassage": "Brug 1–4.096 tegn til passagen og noten.",
@@ -1813,6 +1814,7 @@ export const da: MessageCatalog = {
   "bookmarks.saved": "Bogmærket er gemt.",
   "bookmarks.renamed": "Bogmærket er omdøbt.",
   "bookmarks.removed": "Bogmærket er fjernet.",
+  "bookmarks.deleteTitle": "Slet dette bogmærke?",
   "bookmarks.invalidLabel": "Brug en etiket på højst 80 tegn uden kontroltegn.",
   "bookmarks.desktopOnly": "Bogmærker kræver skrivebordsappen.",
   "bookmarks.loadFailedShort": "Bogmærkerne kunne ikke indlæses.",

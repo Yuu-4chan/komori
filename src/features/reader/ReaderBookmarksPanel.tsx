@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/TextField";
+import { DeleteConfirm } from "./DeleteConfirm";
 import type { ReaderBookmark } from "./bookmarks";
 import type { ReaderLocator } from "./renderer";
 import type { useBookmarks } from "./useBookmarks";
@@ -32,6 +33,7 @@ export function ReaderBookmarksPanel({
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const busy = bookmarks.busy || navigationBusy;
@@ -184,17 +186,7 @@ export function ReaderBookmarksPanel({
                   <IconButton
                     label={t("dictionarySources.remove", { title: name })}
                     disabled={busy}
-                    onClick={() => {
-                      void bookmarks.remove(bookmark.id).then((removed) => {
-                        if (removed)
-                          requestAnimationFrame(() =>
-                            (
-                              listRef.current?.querySelector<HTMLButtonElement>("button") ??
-                              addRef.current
-                            )?.focus(),
-                          );
-                      });
-                    }}
+                    onClick={() => setDeleting(bookmark.id)}
                   >
                     <TrashIcon aria-hidden="true" />
                   </IconButton>
@@ -204,6 +196,25 @@ export function ReaderBookmarksPanel({
           );
         })}
       </ul>
+      {deleting && (
+        <DeleteConfirm
+          title={t("bookmarks.deleteTitle")}
+          busy={bookmarks.busy}
+          error={bookmarks.error}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            void bookmarks.remove(deleting).then((removed) => {
+              if (!removed) return;
+              setDeleting(null);
+              requestAnimationFrame(() =>
+                (
+                  listRef.current?.querySelector<HTMLButtonElement>("button") ?? addRef.current
+                )?.focus(),
+              );
+            })
+          }
+        />
+      )}
     </section>
   );
 }

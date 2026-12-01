@@ -1222,6 +1222,13 @@ describe("the Reader by touch", () => {
       "true",
     );
     await userEvent.click(within(sheet).getByRole("button", { name: "Delete theme" }));
+    expect(within(themes).getByRole("button", { name: "Evening" })).toBeInTheDocument();
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Delete this theme?" })).getByRole(
+        "button",
+        { name: "Delete" },
+      ),
+    );
     expect(within(themes).queryByRole("button", { name: "Evening" })).toBeNull();
     expect(within(sheet).queryByRole("textbox", { name: "Theme name" })).toBeNull();
   });

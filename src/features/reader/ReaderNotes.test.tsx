@@ -46,6 +46,13 @@ function shell(renderer: ReaderRenderer | undefined, notes: NoteStore) {
     </MemoryRouter>
   );
 }
+
+/** Confirms the deletion dialog a delete control opens. */
+async function confirmDelete(user: { click: (element: Element) => Promise<void> } = userEvent) {
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+  );
+}
 describe("Reader notes through real actions", () => {
   it("captures N, cancels, creates, jumps, edits and removes without remounting", async () => {
     const reader = adapter();
@@ -77,7 +84,13 @@ describe("Reader notes through real actions", () => {
     await user.click(within(draft).getByText("Cancel"));
     expect(notes.create).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByRole("main"), { key: "n" });
-    await user.type(await screen.findByRole("textbox", { name: "Note" }), "My thought");
+    // The field opens focused, so typing at once writes the note; an empty one cannot be saved.
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Note" })).toHaveFocus());
+    expect(screen.getByRole("dialog", { name: "New note" })).not.toHaveAccessibleDescription();
+    expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
+    await user.keyboard("   ");
+    expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
+    await user.keyboard("My thought");
     await user.click(screen.getByRole("button", { name: "Save note" }));
     expect(notes.create).toHaveBeenCalledWith(place, "My thought");
     await waitFor(() =>
@@ -98,7 +111,17 @@ describe("Reader notes through real actions", () => {
     await user.click(screen.getByRole("button", { name: "Save note" }));
     expect(notes.edit).toHaveBeenCalledWith(note.id, "Edited");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Deleting asks first; Cancel keeps the note.
     await user.click(screen.getByRole("button", { name: "Remove note 1" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog", { name: "Delete this note?" })).getByRole(
+        "button",
+        { name: "Cancel" },
+      ),
+    );
+    expect(notes.remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Remove note 1" }));
+    await confirmDelete(user);
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Jump to note 1" })).not.toBeInTheDocument(),
     );
@@ -237,6 +260,8 @@ describe("Reader notes through real actions", () => {
         name: "Delete",
       }),
     );
+    expect(notes.remove).not.toHaveBeenCalled();
+    await confirmDelete(user);
     await waitFor(() => expect(notes.remove).toHaveBeenCalledWith(note.id));
     expect((await screen.findAllByText("Note removed.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(reader.setNoteHighlights).toHaveBeenLastCalledWith([]));
@@ -282,6 +307,7 @@ describe("Reader notes through real actions", () => {
     expect(screen.getByRole("searchbox")).toHaveValue("THOUGHT");
     expect(screen.getByRole("combobox")).toHaveValue("reading");
     await user.click(screen.getByRole("button", { name: "Remove note 1" }));
+    await confirmDelete(user);
     await screen.findByText("No matching notes.");
     expect(screen.getByText("0 of 1 notes")).toBeInTheDocument();
     expect(screen.queryByText(/^No notes yet/)).not.toBeInTheDocument();
@@ -332,9 +358,13 @@ describe("Reader notes through real actions", () => {
     await screen.findByText(/This place is unavailable/);
     vi.mocked(notes.remove).mockRejectedValueOnce(Error("Could not save notes. Try again."));
     await user.click(screen.getByRole("button", { name: "Remove note 1" }));
-    await screen.findByText("Could not save notes. Try again.");
+    await confirmDelete(user);
+    // A failed deletion keeps the dialog open with the error, to try again.
+    expect(await within(screen.getByRole("alertdialog")).findByRole("alert")).toHaveTextContent(
+      "Could not save notes. Try again.",
+    );
     expect(screen.getByText("1 of 1 notes")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Remove note 1" }));
+    await confirmDelete(user);
     await screen.findByText(/^No notes yet/);
     expect(screen.getByText("0 of 0 notes")).toBeInTheDocument();
   });
@@ -363,6 +393,7 @@ describe("Reader notes through real actions", () => {
     expect(notes.edit).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove note 1" }));
+    await confirmDelete();
     await waitFor(() => expect(notes.remove).toHaveBeenCalled());
   });
   it("rejects empty selections and late captures or lists after a book change", async () => {

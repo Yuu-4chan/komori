@@ -1,4 +1,5 @@
 import { textEditingTarget } from "../../app/nativeSurfaces";
+import { shortcutKey } from "../../app/shortcutKey";
 
 /** Collection shortcuts leave editing, modal and nested control contexts to their own keys. */
 export function selectionKeyTarget(event: KeyboardEvent, scope: string): boolean {
@@ -22,5 +23,5 @@ export function selectionKeyTarget(event: KeyboardEvent, scope: string): boolean
 }
 
 export function selectAllKey(event: KeyboardEvent): boolean {
-  return event.ctrlKey !== event.metaKey && event.key.toLowerCase() === "a";
+  return event.ctrlKey !== event.metaKey && shortcutKey(event) === "a";
 }

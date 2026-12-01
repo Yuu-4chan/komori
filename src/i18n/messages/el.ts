@@ -1717,6 +1717,7 @@ export const el: MessageCatalog = {
   "readerTheme.newSuffix": ": νέο θέμα",
   "readerTheme.name": "Όνομα θέματος",
   "readerTheme.delete": "Διαγραφή θέματος",
+  "readerTheme.deleteTitle": "Διαγραφή αυτού του θέματος;",
   "readerTheme.actions": "Ενέργειες για {name}",
   "fonts.loadFailed": "Δεν ήταν δυνατή η φόρτωση των ληφθεισών γραμματοσειρών. Δοκιμάστε ξανά.",
   "fonts.desktopOnly": "Η λήψη γραμματοσειρών απαιτεί την εφαρμογή υπολογιστή.",
@@ -1815,8 +1816,6 @@ export const el: MessageCatalog = {
   "popupPreview.title": "Προεπισκόπηση αναδυόμενου",
   "popupPreview.description":
     "Αναζήτηση του {query} στα εισαγόμενα λεξικά σας, όπως το δείχνει το αναδυόμενο παράθυρο ανάγνωσης.",
-  "notes.editorDescription":
-    "Κρατήστε μια σκέψη μαζί με αυτό το επιλεγμένο απόσπασμα. Το EPUB μένει αμετάβλητο.",
   "notes.save": "Αποθήκευση σημείωσης",
   "notes.saving": "Αποθήκευση σημείωσης…",
   "notes.note": "Σημείωση",
@@ -1852,6 +1851,8 @@ export const el: MessageCatalog = {
   "notes.highlighted": "Η επισήμανση αποθηκεύτηκε.",
   "notes.updated": "Η σημείωση ενημερώθηκε.",
   "notes.removed": "Η σημείωση καταργήθηκε.",
+  "notes.deleteNoteTitle": "Διαγραφή αυτής της σημείωσης;",
+  "notes.deleteHighlightTitle": "Διαγραφή αυτής της επισήμανσης;",
   "notes.desktopOnly": "Οι σημειώσεις απαιτούν την εφαρμογή υπολογιστή.",
   "notes.loadFailedShort": "Δεν ήταν δυνατή η φόρτωση των σημειώσεων.",
   "notes.invalidPassage": "Χρησιμοποιήστε 1–4.096 χαρακτήρες για το απόσπασμα και τη σημείωση.",
@@ -1880,6 +1881,7 @@ export const el: MessageCatalog = {
   "bookmarks.saved": "Ο σελιδοδείκτης αποθηκεύτηκε.",
   "bookmarks.renamed": "Ο σελιδοδείκτης μετονομάστηκε.",
   "bookmarks.removed": "Ο σελιδοδείκτης καταργήθηκε.",
+  "bookmarks.deleteTitle": "Διαγραφή αυτού του σελιδοδείκτη;",
   "bookmarks.invalidLabel": "Χρησιμοποιήστε ετικέτα έως 80 χαρακτήρων χωρίς χαρακτήρες ελέγχου.",
   "bookmarks.desktopOnly": "Οι σελιδοδείκτες απαιτούν την εφαρμογή υπολογιστή.",
   "bookmarks.loadFailedShort": "Δεν ήταν δυνατή η φόρτωση των σελιδοδεικτών.",

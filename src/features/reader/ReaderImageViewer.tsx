@@ -20,6 +20,7 @@ import { imageCaption, useImageResource, type ImageResourceProps } from "./Reade
 import type { ReaderImage } from "./renderer";
 import { copyBookImage, imageBlob, saveBookImage } from "./bookImageActions";
 import { WheelStepCounter, wheelSteps } from "./navigationInput";
+import { shortcutKey } from "../../app/shortcutKey";
 
 export interface ImageViewerSession {
   items: ReaderImage[];
@@ -262,7 +263,7 @@ export function ReaderImageViewer({
         } else if (event.key === "-") {
           event.preventDefault();
           changeZoom(-0.25);
-        } else if (event.key.toLowerCase() === "r") {
+        } else if (shortcutKey(event) === "r") {
           event.preventDefault();
           setRotation((value) => (value + 90) % 360);
         } else if (event.key === "0") {

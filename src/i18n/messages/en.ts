@@ -1716,6 +1716,7 @@ export const en = {
   "readerTheme.newSuffix": ": new theme",
   "readerTheme.name": "Theme name",
   "readerTheme.delete": "Delete theme",
+  "readerTheme.deleteTitle": "Delete this theme?",
   "readerTheme.actions": "Actions for {name}",
 
   // Fonts
@@ -1816,7 +1817,6 @@ export const en = {
     "{query} looked up in your imported dictionaries, as the reader's popup shows it.",
 
   // Notes
-  "notes.editorDescription": "Keep a thought with this selected passage. The EPUB stays unchanged.",
   "notes.save": "Save note",
   "notes.saving": "Saving note…",
   "notes.note": "Note",
@@ -1850,6 +1850,8 @@ export const en = {
   "notes.highlighted": "Highlight saved.",
   "notes.updated": "Note updated.",
   "notes.removed": "Note removed.",
+  "notes.deleteNoteTitle": "Delete this note?",
+  "notes.deleteHighlightTitle": "Delete this highlight?",
   "notes.desktopOnly": "Notes require the desktop app.",
   "notes.loadFailedShort": "Could not load notes.",
   "notes.invalidPassage": "Use 1–4,096 characters for the passage and note.",
@@ -1880,6 +1882,7 @@ export const en = {
   "bookmarks.saved": "Bookmark saved.",
   "bookmarks.renamed": "Bookmark renamed.",
   "bookmarks.removed": "Bookmark removed.",
+  "bookmarks.deleteTitle": "Delete this bookmark?",
   "bookmarks.invalidLabel": "Use a label of up to 80 characters without control characters.",
   "bookmarks.desktopOnly": "Bookmarks require the desktop app.",
   "bookmarks.loadFailedShort": "Could not load bookmarks.",

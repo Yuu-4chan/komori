@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
+import { DeleteConfirm } from "./DeleteConfirm";
 import { Select } from "../../components/ui/Select";
 import { searchEscape } from "../../components/ui/searchEscape";
 import { noteBodyValid, noteTextLimit, type ReaderNote } from "./notes";
@@ -49,15 +50,16 @@ export function NoteEditor({
 }) {
   const [body, setBody] = useState(initial);
   const { t } = useI18n();
+  const trimmed = body.trim();
   return (
     <ConfirmDialog
       open
       dialogRole="dialog"
       title={title}
-      description={t("notes.editorDescription")}
       confirmLabel={t("notes.save")}
       confirmTone="primary"
-      confirmDisabled={!noteBodyValid(body.trim())}
+      // A new note needs text; emptying a saved one leaves its passage highlighted.
+      confirmDisabled={!noteBodyValid(trimmed) || (!trimmed && !initial.trim())}
       busy={busy}
       busyLabel={t("notes.saving")}
       error={error}
@@ -69,6 +71,7 @@ export function NoteEditor({
         {t("notes.note")}
         <textarea
           aria-label={t("notes.note")}
+          data-dialog-focus
           value={body}
           onChange={(event) => setBody(event.target.value)}
           rows={5}
@@ -91,6 +94,7 @@ export function ReaderNotesPanel({
   place,
 }: ReaderNotesPanelProps) {
   const [editing, setEditing] = useState<ReaderNote | null>(null);
+  const [deleting, setDeleting] = useState<ReaderNote | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -227,18 +231,7 @@ export function ReaderNotesPanel({
               <IconButton
                 label={t("notes.remove", { index: index + 1 })}
                 disabled={busy}
-                onClick={() => {
-                  void notes.remove(note.id).then((removed) => {
-                    if (removed)
-                      // The phone's search field would take the next Back to let focus go.
-                      requestAnimationFrame(() =>
-                        (
-                          list.current?.querySelector<HTMLButtonElement>("button") ??
-                          (isAndroid ? null : search.current)
-                        )?.focus(),
-                      );
-                  });
-                }}
+                onClick={() => setDeleting(note)}
               >
                 <TrashIcon aria-hidden="true" />
               </IconButton>
@@ -266,6 +259,27 @@ export function ReaderNotesPanel({
               }
             });
           }}
+        />
+      )}
+      {deleting && (
+        <DeleteConfirm
+          title={t(deleting.body ? "notes.deleteNoteTitle" : "notes.deleteHighlightTitle")}
+          busy={notes.busy}
+          error={notes.error}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() =>
+            void notes.remove(deleting.id).then((removed) => {
+              if (!removed) return;
+              setDeleting(null);
+              // The phone's search field would take the next Back to let focus go.
+              requestAnimationFrame(() =>
+                (
+                  list.current?.querySelector<HTMLButtonElement>("button") ??
+                  (isAndroid ? null : search.current)
+                )?.focus(),
+              );
+            })
+          }
         />
       )}
     </section>

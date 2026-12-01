@@ -851,7 +851,12 @@ describe("EPUB.js renderer adapter", () => {
       settings: { forceEvenPages: true },
     }));
     // The image page fills the spread's first page and the text starts on its second.
-    const views = [
+    const views: {
+      section: { index: number };
+      offset: () => { left: number; top: number };
+      width?: () => number;
+      locationOf?: (target: string) => { left: number; top: number };
+    }[] = [
       { section: { index: 1 }, offset: () => ({ left: 0, top: 0 }) },
       {
         section: { index: 2 },
@@ -918,6 +923,31 @@ describe("EPUB.js renderer adapter", () => {
       expect(scrollTo).toHaveBeenLastCalledWith(1440, 0, true);
       await hooked.display({ index: 2 });
       expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
+      // EPUB.js names the section's own href as the target of a jump to its start.
+      await hooked.display({ index: 2 }, "Text/story.xhtml");
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
+      // Right to left, the image page lies right of the text, which runs leftward from it,
+      // and the container scrolls to negative offsets: the chapter starts in the first spread.
+      Object.assign(manager, { settings: { ...manager.settings, direction: "rtl" } });
+      views.splice(
+        0,
+        views.length,
+        { section: { index: 1 }, offset: () => ({ left: 720, top: 0 }) },
+        {
+          section: { index: 2 },
+          offset: () => ({ left: -2880, top: 0 }),
+          width: () => 3600,
+          locationOf: (target) => ({ left: target.endsWith(":0)") ? 3400 : 1500, top: 0 }),
+        },
+      );
+      await hooked.display({ index: 2 });
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
+      await hooked.display({ index: 2 }, "Text/story.xhtml");
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
+      await hooked.display({ index: 2 }, "epubcfi(/6/6!/4/2/1:0)");
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
+      await hooked.display({ index: 2 }, "epubcfi(/6/6!/4/40/1:5)");
+      expect(scrollTo).toHaveBeenLastCalledWith(-1440, 0, true);
     } finally {
       renderer.dispose();
     }
@@ -2361,6 +2391,66 @@ describe("EPUB.js renderer adapter", () => {
       renderer.dispose();
     },
   );
+
+  it("hands the book's own links to the Reader and applies a presentation chosen during the jump after it", async () => {
+    const { rendition, display } = mockBook([
+      section("Text/one.xhtml", "First readable paragraph ".repeat(8)),
+      section("Text/notes.xhtml", "Endnote text ".repeat(8)),
+    ]);
+    const register = vi.fn();
+    Object.assign(rendition, { hooks: { content: { register } } });
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { fontSize: 20, viewMode: "paginated" },
+    );
+    try {
+      const shown = document.implementation.createHTMLDocument("");
+      const emit = vi.fn();
+      const contents = { document: shown, sectionIndex: 0, emit, textWidth: () => 600 };
+      for (const [hook] of register.mock.calls) await hook(contents);
+      const emitted = contents.emit as (type: string, ...rest: unknown[]) => void;
+      // Other events reach EPUB.js as before.
+      emitted("selected", "epubcfi(/6/2!/4/2)");
+      expect(emit).toHaveBeenCalledExactlyOnceWith("selected", "epubcfi(/6/2!/4/2)");
+      // Without the Reader, the adapter follows a link itself.
+      display.mockClear();
+      emitted("linkClicked", "Text/notes.xhtml");
+      await vi.waitFor(() => expect(display).toHaveBeenCalledWith("Text/notes.xhtml"));
+      await vi.waitFor(async () => expect(await renderer.goToLink!("Text/one.xhtml")).toBe(true));
+      // The Reader takes the link and runs it as its own jump.
+      const handler = vi.fn();
+      renderer.setLinkHandler!(handler);
+      display.mockClear();
+      emitted("linkClicked", "Text/notes.xhtml");
+      expect(handler).toHaveBeenCalledExactlyOnceWith("Text/notes.xhtml");
+      expect(display).not.toHaveBeenCalled();
+      expect(emit).toHaveBeenCalledOnce();
+      // A presentation that reaches the adapter while the jump shows its place applies after it.
+      let shownPlace!: () => void;
+      display.mockImplementationOnce(
+        () => new Promise<undefined>((done) => (shownPlace = () => done(undefined))),
+      );
+      const setPresentation = vi.spyOn(renderer, "setPresentation");
+      const jump = renderer.goToLink!("Text/notes.xhtml");
+      await vi.waitFor(() => expect(shownPlace).toBeTypeOf("function"));
+      const larger = { fontSize: 24, viewMode: "paginated" as const };
+      await renderer.setPresentation!(larger);
+      expect(setPresentation).toHaveBeenCalledOnce();
+      shownPlace();
+      expect(await jump).toBe(true);
+      expect(setPresentation).toHaveBeenCalledTimes(2);
+      expect(setPresentation).toHaveBeenLastCalledWith(larger);
+    } finally {
+      renderer.dispose();
+    }
+  });
 
   it("finishes a section whose frame no longer loads fonts", async () => {
     const { rendition } = mockBook();
@@ -7933,7 +8023,7 @@ describe("EPUB.js renderer adapter", () => {
           });
           for (const doc of [sections[0].document, contents.document])
             expect(familyStyle(doc)).toContain(
-              '"Komori Asian", "Georgia", "Komori Google zen-old-mincho", "Microsoft YaHei", "Microsoft JhengHei", "Malgun Gothic", serif',
+              '"Komori Asian", "Georgia", "Komori Western Fallback", "Komori Google zen-old-mincho", "Microsoft YaHei", "Microsoft JhengHei", "Malgun Gothic", serif',
             );
           expect(book.renderTo).toHaveBeenCalledOnce();
           expect(rendition.manager.clear).not.toHaveBeenCalled();
@@ -8075,7 +8165,7 @@ describe("EPUB.js renderer adapter", () => {
         if (name === "rendered")
           (listener as (section: unknown, view: unknown) => void)(sections[0], view);
       expect(familyStyle(stale)).toContain(
-        '"Komori Asian", "Georgia", "Komori Google zen-old-mincho"',
+        '"Komori Asian", "Georgia", "Komori Western Fallback", "Komori Google zen-old-mincho"',
       );
       expect(familyStyle(stale)).toContain("komori-font.localhost/zen-old-mincho");
       expect(view.contents.resizeCheck).toHaveBeenCalledOnce();

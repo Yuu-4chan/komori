@@ -1710,6 +1710,7 @@ export const nl: MessageCatalog = {
   "readerTheme.newSuffix": ": nieuw thema",
   "readerTheme.name": "Naam van thema",
   "readerTheme.delete": "Thema verwijderen",
+  "readerTheme.deleteTitle": "Dit thema verwijderen?",
   "readerTheme.actions": "Acties voor {name}",
 
   "fonts.loadFailed": "Kan gedownloade lettertypen niet laden. Probeer het opnieuw.",
@@ -1812,8 +1813,6 @@ export const nl: MessageCatalog = {
   "popupPreview.description":
     "{query} opgezocht in je geïmporteerde woordenboeken, zoals de pop-up van de lezer het toont.",
 
-  "notes.editorDescription":
-    "Bewaar een gedachte bij deze geselecteerde passage. De EPUB blijft ongewijzigd.",
   "notes.save": "Notitie opslaan",
   "notes.saving": "Notitie opslaan…",
   "notes.note": "Notitie",
@@ -1847,6 +1846,8 @@ export const nl: MessageCatalog = {
   "notes.highlighted": "Markering opgeslagen.",
   "notes.updated": "Notitie bijgewerkt.",
   "notes.removed": "Notitie verwijderd.",
+  "notes.deleteNoteTitle": "Deze notitie verwijderen?",
+  "notes.deleteHighlightTitle": "Deze markering verwijderen?",
   "notes.desktopOnly": "Voor notities is de desktop-app nodig.",
   "notes.loadFailedShort": "Kan notities niet laden.",
   "notes.invalidPassage": "Gebruik 1–4.096 tekens voor de passage en notitie.",
@@ -1876,6 +1877,7 @@ export const nl: MessageCatalog = {
   "bookmarks.saved": "Bladwijzer opgeslagen.",
   "bookmarks.renamed": "Bladwijzer hernoemd.",
   "bookmarks.removed": "Bladwijzer verwijderd.",
+  "bookmarks.deleteTitle": "Deze bladwijzer verwijderen?",
   "bookmarks.invalidLabel": "Gebruik een label van maximaal 80 tekens zonder stuurtekens.",
   "bookmarks.desktopOnly": "Voor bladwijzers is de desktop-app nodig.",
   "bookmarks.loadFailedShort": "Kan bladwijzers niet laden.",

@@ -1248,6 +1248,51 @@ describe("Reader shell", () => {
     expect(positionStore.save).toHaveBeenCalledTimes(2);
   });
 
+  it("runs a link in the book as a jump that moves a reopened book's kept place", async () => {
+    let binding: ReaderPositionBinding | undefined;
+    let follow: ((destination: string) => void) | undefined;
+    let shownLink!: (shown: boolean) => void;
+    const goToLink = vi.fn(
+      (_destination: string) => new Promise<boolean>((done) => (shownLink = done)),
+    );
+    const factory: ReaderRendererFactory = () => ({
+      ...pageActions,
+      mount: async (_host, _signal, _turns, _document, _contents, position) => {
+        binding = position;
+        return "ready";
+      },
+      setLinkHandler: (handler) => (follow = handler),
+      goToLink,
+      dispose: vi.fn(),
+    });
+    const positionStore = {
+      load: vi.fn(async () => ({ spineIndex: 1, progress: 0.4 })),
+      save: vi.fn(async (_locator: ReaderLocator) => undefined),
+    };
+    render(
+      <MemoryRouter>
+        <AppearanceProvider>
+          <ReaderShell rendererFactory={factory} positionStore={positionStore} />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+    await binding!.initial;
+    // The reopened place, laid out again, stays as saved.
+    binding!.onLocationChanged({ spineIndex: 1, progress: 0.41 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(positionStore.save).not.toHaveBeenCalled();
+    // A note link within the same section is a move; another link waits for none.
+    follow!("Text/c1.xhtml#note-3");
+    follow!("Text/c1.xhtml#note-4");
+    expect(goToLink).toHaveBeenCalledExactlyOnceWith("Text/c1.xhtml#note-3");
+    binding!.onLocationChanged({ spineIndex: 1, progress: 0.7 });
+    shownLink(true);
+    await waitFor(() =>
+      expect(positionStore.save).toHaveBeenLastCalledWith({ spineIndex: 1, progress: 0.7 }),
+    );
+  });
+
   it("saves where an unsettled scroll stopped when the window or the book closes", async () => {
     const at = (progress: number): ReaderLocator => ({ spineIndex: 1, progress });
     let binding: ReaderPositionBinding | undefined;
@@ -2749,6 +2794,13 @@ describe("Reader shell", () => {
       // Deleting the chosen theme returns to Hojicha, with focus on it, and keeps the other.
       await user.pointer({ keys: "[MouseRight]", target: first });
       await user.click(screen.getByRole("menuitem", { name: "Delete theme" }));
+      // It asks first, in the theme's colors.
+      await user.click(
+        within(await screen.findByRole("alertdialog", { name: "Delete this theme?" })).getByRole(
+          "button",
+          { name: "Delete" },
+        ),
+      );
       const hojicha = within(theme).getByRole("button", { name: "Hojicha" });
       await waitFor(() => expect(hojicha).toHaveFocus());
       expect(hojicha).toHaveAttribute("aria-pressed", "true");
