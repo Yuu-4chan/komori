@@ -1618,6 +1618,11 @@ describe("Reader shell", () => {
       },
       dispose: vi.fn(),
     });
+    const centered = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: centered,
+    });
     renderReader(factory);
     await screen.findByText("Reader ready");
     const marked = () =>
@@ -1633,6 +1638,12 @@ describe("Reader shell", () => {
       "location",
     );
     expect(marked()).toEqual(["Chapter 1"]);
+    // Shown, the list opens at the current chapter, as the phone's does, without taking focus.
+    expect(centered).not.toHaveBeenCalled();
+    await user.keyboard("s");
+    await waitFor(() => expect(centered).toHaveBeenCalledExactlyOnceWith({ block: "center" }));
+    expect(centered.mock.contexts[0]).toBe(screen.getByRole("button", { name: "Chapter 1" }));
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Chapter 1" }));
     // Turning into the next chapter moves the mark.
     act(() => publish(at("toc.1")));
     expect(marked()).toEqual(["Chapter 2"]);

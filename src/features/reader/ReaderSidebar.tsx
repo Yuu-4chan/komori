@@ -122,6 +122,14 @@ export function ReaderSidebar({
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [view]);
+  // The contents open at the current chapter, without taking focus.
+  const currentKnown = !!currentEntryId && contents.length > 0;
+  useEffect(() => {
+    if (view !== "main" || !shown || !currentKnown) return;
+    contentRef.current
+      ?.querySelector<HTMLElement>('.reader-contents [aria-current="location"]')
+      ?.scrollIntoView?.({ block: "center" });
+  }, [view, shown, currentKnown]);
   // The contents read as a timeline: every entry before the current one is read.
   const { readIds, lastId } = useMemo(() => {
     const order = flattenContents(contents);
