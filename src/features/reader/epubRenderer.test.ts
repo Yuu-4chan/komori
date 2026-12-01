@@ -5496,9 +5496,13 @@ describe("EPUB.js renderer adapter", () => {
     )?.[1] as () => void;
     resized();
     expect(changed).toHaveBeenLastCalledWith({ canAdvance: false, canRetreat: false });
-    await renderer.advancePage();
+    // A turn asked for while EPUB.js lays the book out waits for the layout, not failing.
+    const turning = renderer.advancePage();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(rendition.next).not.toHaveBeenCalled();
     relocated();
+    await turning;
+    expect(rendition.next).toHaveBeenCalledOnce();
     await vi.waitFor(() =>
       expect(changed).toHaveBeenLastCalledWith({
         canAdvance: true,
@@ -6469,6 +6473,34 @@ describe("EPUB.js renderer adapter", () => {
     );
     expect(located).toBe("H1");
     expect(imageHeading.hasAttribute("id")).toBe(false);
+    renderer.dispose();
+  });
+
+  it("shows a contents entry chosen while the book is laid out after a size change once that ends", async () => {
+    const { rendition } = mockBook(undefined, [
+      { label: "Chapter", href: "Text/one.xhtml#heading" },
+    ]);
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      vi.fn(),
+    );
+    mockAnchor(rendition, "heading", "epubcfi(heading)");
+    const resized = rendition.on.mock.calls.find(([name]) => name === "resized")?.[1] as () => void;
+    const relocated = rendition.on.mock.calls.find(
+      ([name]) => name === "relocated",
+    )?.[1] as () => void;
+    resized();
+    rendition.display.mockClear();
+    const jumping = renderer.goToContentsEntry!("toc.0");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(rendition.display).not.toHaveBeenCalled();
+    relocated();
+    expect(await jumping).toBe(true);
+    expect(rendition.display).toHaveBeenCalledWith("Text/one.xhtml#heading");
     renderer.dispose();
   });
 

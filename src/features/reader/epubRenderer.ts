@@ -819,7 +819,45 @@ class EpubRenderer implements ReaderRenderer {
   private hostSizeTimer?: ReturnType<typeof setTimeout>;
   private ready = false;
   private turnPending = false;
-  private layoutPending = false;
+  private layoutPendingValue = false;
+  private ownWorkValue = false;
+  private layoutWaiters: Array<() => void> = [];
+  /** EPUB.js is laying the book out again after a size change. */
+  private get layoutPending(): boolean {
+    return this.layoutPendingValue;
+  }
+  private set layoutPending(value: boolean) {
+    this.layoutPendingValue = value;
+    if (!value) this.wakeLayoutWaiters();
+  }
+  /**
+   * The adapter is moving the book on its own, not for the Reader: following the reading
+   * area's new size, pairing image pages once they are known, or showing a continuous book
+   * again in its found axis. It holds `turnPending` as well.
+   */
+  private get ownWork(): boolean {
+    return this.ownWorkValue;
+  }
+  private set ownWork(value: boolean) {
+    this.ownWorkValue = value;
+    if (!value) this.wakeLayoutWaiters();
+  }
+  private wakeLayoutWaiters(): void {
+    if ((this.layoutPendingValue || this.ownWorkValue) && !this.disposed) return;
+    const waiters = this.layoutWaiters;
+    this.layoutWaiters = [];
+    for (const wake of waiters) wake();
+  }
+  /**
+   * The adapter's own work, such as the reflow after the reading area changes size, is not
+   * the Reader's to wait for. A jump or turn asked for meanwhile waits for it to end rather
+   * than failing as if its destination were broken; one asked for during another
+   * navigation is still refused.
+   */
+  private async layoutSettled(): Promise<void> {
+    while ((this.layoutPending || this.ownWork) && !this.disposed)
+      await new Promise<void>((wake) => this.layoutWaiters.push(wake));
+  }
   /** Counts EPUB.js's resizes, so only the latest one's display ends its layout. */
   private resizeRevision = 0;
   /** EPUB.js has shown its own location after a window resize since the host was followed. */
@@ -1530,6 +1568,7 @@ class EpubRenderer implements ReaderRenderer {
 
   async goToImage(id: string, signal: AbortSignal): Promise<boolean> {
     if (this.sectionsLoading) await this.sectionsLoaded();
+    if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const destination = this.imageDestinations.get(id);
     const book = this.book;
     const rendition = this.rendition;
@@ -1738,6 +1777,7 @@ class EpubRenderer implements ReaderRenderer {
 
   async goToSearchResult(id: string, signal: AbortSignal): Promise<boolean> {
     if (this.sectionsLoading) await this.sectionsLoaded();
+    if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const destination = this.searchDestinations.get(id);
     const rendition = this.rendition;
     const book = this.book;
@@ -1944,6 +1984,7 @@ class EpubRenderer implements ReaderRenderer {
 
   async goToBookmark(value: ReaderBookmarkLocator): Promise<boolean> {
     if (this.sectionsLoading) await this.sectionsLoaded();
+    if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const locator = normalizeBookmarkLocator(value);
     const rendition = this.rendition;
     const book = this.book;
@@ -1991,6 +2032,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   private async goToLocator(locator: ReaderLocator | null | undefined): Promise<boolean> {
+    if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
     const book = this.book;
     if (
@@ -2061,6 +2103,7 @@ class EpubRenderer implements ReaderRenderer {
   private async goToDestination(destination: string, entryId?: string): Promise<boolean> {
     // A jump finds the rest of a continuous book laid out, as a book always shows whole.
     if (this.sectionsLoading) await this.sectionsLoaded();
+    if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
     if (!rendition || this.disposed || this.turnPending || this.layoutPending) return false;
     this.turnPending = true;
@@ -2758,6 +2801,7 @@ class EpubRenderer implements ReaderRenderer {
     }
     this.invalidateSelection();
     this.turnPending = true;
+    this.ownWork = true;
     this.onPageTurnsChanged?.(unavailable);
     try {
       const anchor = this.reflowAnchor ?? this.settledAnchor;
@@ -2774,6 +2818,7 @@ class EpubRenderer implements ReaderRenderer {
       await this.publishLocation();
     } finally {
       this.turnPending = false;
+      this.ownWork = false;
       if (!this.disposed) await this.refreshPageTurns();
     }
     await this.applySkippedPresentation();
@@ -4018,6 +4063,7 @@ class EpubRenderer implements ReaderRenderer {
     if (this.axisConflict) {
       if (!settled) return;
       this.turnPending = true;
+      this.ownWork = true;
       this.onPageTurnsChanged?.(unavailable);
       try {
         await this.redisplay(rendition, book, anchorAt(settled));
@@ -4025,6 +4071,7 @@ class EpubRenderer implements ReaderRenderer {
         await this.publishLocation();
       } finally {
         this.turnPending = false;
+        this.ownWork = false;
         if (!this.disposed) await this.refreshPageTurns();
         if (!this.disposed) await this.applySkippedPresentation();
       }
@@ -4855,6 +4902,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   private async turnPage(direction: "advance" | "retreat"): Promise<void> {
+    if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
     if (!rendition || this.disposed || this.turnPending || this.layoutPending) return;
     this.turnPending = true;
@@ -5174,6 +5222,7 @@ class EpubRenderer implements ReaderRenderer {
     if (!rendition || !this.ready || this.disposed || this.turnPending || this.layoutPending)
       return;
     this.turnPending = true;
+    this.ownWork = true;
     try {
       const restored = this.restoredPlace;
       const anchor =
@@ -5196,6 +5245,7 @@ class EpubRenderer implements ReaderRenderer {
       await this.publishLocation();
     } finally {
       this.turnPending = false;
+      this.ownWork = false;
       if (!this.disposed) await this.refreshPageTurns();
     }
     await this.applySkippedPresentation();
@@ -5703,6 +5753,7 @@ class EpubRenderer implements ReaderRenderer {
     for (const clear of this.selectionPaint.values()) clear();
     this.selectionPaint.clear();
     this.disposed = true;
+    this.wakeLayoutWaiters();
     this.vnReveal.dispose();
     this.ready = false;
     this.reflowAnchor = undefined;
