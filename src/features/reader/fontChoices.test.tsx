@@ -134,7 +134,24 @@ it("draws the Vietnamese, Greek and Cyrillic letters the Western font lacks in a
     '"Komori Google noto-sans-jp"',
   ]);
   const weighted = { ...pair, weights: { western: 500, asian: 400 } };
-  expect(fontPairStack(weighted).split(", ").indexOf('"Komori Western Fallback"')).toBe(3);
+  // Georgia has the combining acute, grave and circumflex but no Vietnamese letters: its faces
+  // leave both out, and the fallback right after them draws ố whole, precomposed or not.
+  expect(fontPairStack(weighted).split(", ").slice(0, 4)).toEqual([
+    '"Komori Asian"',
+    '"Komori Western"',
+    '"Komori Western Fallback"',
+    '"Georgia"',
+  ]);
+  const georgiaFaces = fontPairFaces(weighted)
+    .split("\n")
+    .filter((face) => face.includes('font-family: "Komori Western";'));
+  expect(georgiaFaces.length).toBeGreaterThan(0);
+  for (const face of georgiaFaces)
+    expect(face).toContain("unicode-range: U+0000-02FF,U+0370-1E9F,U+1EFA-10FFFF;");
+  // A Western font with its own Vietnamese letters keeps them.
+  const segoe = { ...weighted, western: { source: "preset", id: "segoe-ui" } as const };
+  expect(fontPairStack(segoe).split(", ").indexOf('"Komori Western Fallback"')).toBe(3);
+  expect(fontPairFaces(segoe)).not.toContain("U+1EFA-10FFFF");
   for (const faces of [fontPairFaces(pair), fontPairFaces(weighted)]) {
     const fallback = faces
       .split("\n")

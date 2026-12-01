@@ -222,6 +222,16 @@ const westernFallbackFaces = isAndroid
       ([name, postscript, weight, style]) =>
         `@font-face { font-family: ${WESTERN_FALLBACK}; src: local("${name}"), local("${postscript}"); font-weight: ${weight}; font-style: ${style}; unicode-range: ${WESTERN_FALLBACK_RANGE}; }`,
     );
+/**
+ * Georgia, the default Western font, has none of the Vietnamese letters (U+1EA0-1EF9) but has the
+ * combining acute, grave and circumflex, so the browser builds a letter such as ố from Georgia's
+ * ô and a spacing acute beside it. Its faces leave the combining marks and that block out, and
+ * the fallback comes right after them, so the whole letter, precomposed or not, is Times New
+ * Roman's.
+ */
+const GEORGIA_RANGE = "U+0000-02FF,U+0370-1E9F,U+1EFA-10FFFF";
+const marksApart = (pair: ReaderFontPair) =>
+  !isAndroid && !!pair.weights && pair.western.source === "preset" && pair.western.id === "georgia";
 export function fontPairStack(pair: ReaderFontPair): string {
   return [
     ...new Set([
@@ -229,6 +239,7 @@ export function fontPairStack(pair: ReaderFontPair): string {
         ? ""
         : '"Komori Asian"',
       pair.weights ? '"Komori Western"' : family(pair.western),
+      marksApart(pair) ? WESTERN_FALLBACK : "",
       family(pair.western),
       isAndroid ? "" : WESTERN_FALLBACK,
       family(pair.asian),
@@ -411,7 +422,7 @@ function weightedFontPairFaces(pair: ReaderFontPair, cssWeights: readonly number
               : (higher[0] ?? lower[0]));
         if (!face) continue;
         parts.push(
-          `@font-face { font-family: "Komori ${role === "asian" ? "Asian" : "Western"}"; src: ${face.file.src}; font-weight: ${cssWeight}; font-style: ${style}; ${face.variable ? `font-variation-settings: "wght" ${face.weight}; ` : ""}${role === "asian" ? `unicode-range: ${ASIAN_RANGE}; ` : ""}font-display: block; }`,
+          `@font-face { font-family: "Komori ${role === "asian" ? "Asian" : "Western"}"; src: ${face.file.src}; font-weight: ${cssWeight}; font-style: ${style}; ${face.variable ? `font-variation-settings: "wght" ${face.weight}; ` : ""}${role === "asian" ? `unicode-range: ${ASIAN_RANGE}; ` : marksApart(pair) ? `unicode-range: ${GEORGIA_RANGE}; ` : ""}font-display: block; }`,
         );
       }
     }

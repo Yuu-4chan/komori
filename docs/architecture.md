@@ -279,9 +279,13 @@ as `{ source: "preset", id }`, `{ source: "system", family }`, or
 Defaults are Georgia (Western, a Windows font) and the included Noto Sans JP (Asian).
 On Windows the book's font stack puts Times New Roman (`Komori Western Fallback`, local
 faces limited to Latin, combining marks, Greek and Cyrillic) after the Western font and
-before any Asian font, so letters the Western font lacks, such as Georgia's stacked
-Vietnamese letters, never come from an Asian font with their marks apart; punctuation
-that Japanese text shares stays with the fonts it had.
+before any Asian font, so letters the Western font lacks never come from an Asian font;
+punctuation that Japanese text shares stays with the fonts it had. Georgia has none of the
+Vietnamese letters (U+1EA0-1EF9) but has the combining acute, grave and circumflex, so the
+browser would build a letter such as ố from Georgia's ô and a spacing acute beside it.
+With Georgia chosen, its `Komori Western` faces leave out the combining marks and that
+block, and the fallback comes right after them, so such a letter, precomposed or not, is
+drawn whole by Times New Roman.
 On the phone the Western default is the generic serif, and a saved Georgia, Segoe UI,
 Yu Mincho or Yu Gothic choice reads as the role's default (`normalizeFontChoice`), so
 neither role ever shows a Windows font as not installed.
