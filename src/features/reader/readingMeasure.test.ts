@@ -38,7 +38,8 @@ describe("reading measure", () => {
     // A point inside furigana counts the base text before it only.
     const reading = document.querySelector("rt")!.firstChild!;
     expect(readableText(document, { node: reading, offset: 1 })).toBe("一二三");
-    expect(readableText(document, { node: document.body, offset: 3 })).toBe("一二三四五六七");
+    // Blocks are kept apart, so a word never runs from one into the next.
+    expect(readableText(document, { node: document.body, offset: 3 })).toBe("一二三四\n五六\n七");
   });
 
   it("counts the units of and before a point as its readable text does, again once the text changes", async () => {

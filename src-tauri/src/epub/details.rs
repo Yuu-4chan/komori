@@ -15,6 +15,7 @@ use zip::ZipArchive;
 use super::{
     cover::archive_path_candidates,
     package::{read_index, Budget, Entries, ReadFailure},
+    words::{classify, is_spaceless, spaceless_words, WORD_BREAKING_ELEMENTS},
 };
 
 // A content document over this is not counted; real chapters are far smaller.
@@ -353,6 +354,8 @@ struct TextCounter {
     kanji: BTreeSet<char>,
     words: i64,
     word: WordState,
+    /// Thai, Lao, Khmer or Myanmar text not yet split into words.
+    spaceless: String,
 }
 
 /// Where the text is relative to a word: a run of letters, numbers, and marks, joined into one
@@ -369,7 +372,7 @@ enum WordState {
 impl TextCounter {
     /// Counts the text of one HTML or XHTML document: everything outside tags except the head,
     /// scripts, styles, and ruby annotations (`rt`, `rp`), with numeric character references
-    /// decoded. Markup need not be well-formed.
+    /// decoded and named ones (`&amp;`, `&nbsp;`) between words. Markup need not be well-formed.
     fn count_markup(&mut self, markup: &str) {
         let mut skipped = 0usize;
         let mut rest = markup;
@@ -383,8 +386,9 @@ impl TextCounter {
                     .find(|c: char| c == ';' || c == '<' || c == '&' || c.is_whitespace())
                     .map_or(rest.len(), |end| end + 1);
                 if skipped == 0 && rest[end..].starts_with(';') {
-                    if let Some(character) = numeric_reference(&rest[1..end]) {
-                        self.count_char(character);
+                    match numeric_reference(&rest[1..end]) {
+                        Some(character) => self.count_char(character),
+                        None => self.end_word(),
                     }
                 }
                 rest = &rest[end..];
@@ -397,11 +401,13 @@ impl TextCounter {
             }
             let (tag, after) = split_tag(rest);
             rest = after;
-            // The Reader counts each text node on its own, so a tag ends a word.
-            self.word = WordState::Outside;
             let Some((name, closing, self_closing)) = tag_name(tag) else {
                 continue;
             };
+            // As on the page, a block or line break ends a word; an inline tag does not.
+            if WORD_BREAKING_ELEMENTS.contains(&name.as_str()) {
+                self.end_word();
+            }
             if !matches!(name.as_str(), "head" | "script" | "style" | "rt" | "rp") {
                 continue;
             }
@@ -414,6 +420,16 @@ impl TextCounter {
         if skipped == 0 {
             self.count_text(rest);
         }
+        self.end_word();
+    }
+
+    /// Ends the word in progress, splitting any spaceless text into its words.
+    fn end_word(&mut self) {
+        self.word = WordState::Outside;
+        if !self.spaceless.is_empty() {
+            self.words += spaceless_words(&self.spaceless);
+            self.spaceless.clear();
+        }
     }
 
     fn count_text(&mut self, text: &str) {
@@ -423,11 +439,23 @@ impl TextCounter {
     }
 
     fn count_char(&mut self, character: char) {
-        let letter = character.is_alphabetic();
-        if letter || character.is_numeric() {
+        let class = classify(character);
+        let letter = class.letter;
+        if letter || class.number {
             self.characters += 1;
         }
-        self.word = if letter || character.is_numeric() || is_mark(character) {
+        // Spaceless text gathers until it ends, then splits into the words a dictionary finds.
+        if is_spaceless(character) {
+            if self.spaceless.is_empty() {
+                self.end_word();
+            }
+            self.spaceless.push(character);
+        } else if !self.spaceless.is_empty() {
+            self.end_word();
+        }
+        self.word = if !self.spaceless.is_empty() {
+            WordState::Outside
+        } else if class.in_word() {
             if self.word == WordState::Outside {
                 self.words += 1;
             }
@@ -567,14 +595,6 @@ fn script(character: char) -> Option<Script> {
 }
 
 /// CJK unified and compatibility ideographs: kanji, hanzi, and hanja, not radicals or marks.
-/// Combining marks, which belong to the word they follow.
-fn is_mark(character: char) -> bool {
-    matches!(
-        character as u32,
-        0x0300..=0x036F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE20..=0xFE2F
-    )
-}
-
 fn is_ideograph(character: char) -> bool {
     matches!(
         u32::from(character),
@@ -650,6 +670,33 @@ mod tests {
         counter
     }
 
+    /// The Reader counts the same cases in `src/features/reader/wordCount.test.ts`.
+    #[test]
+    fn counts_words_and_characters_as_the_reader_does() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            body: String,
+            words: i64,
+            characters: i64,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!(
+            "../../../src/features/reader/wordCountCases.json"
+        ))
+        .unwrap();
+        for case in cases {
+            let counter = counted(&format!(
+                "<html><head><title>Ignored title</title></head><body>{}</body></html>",
+                case.body
+            ));
+            assert_eq!(
+                (counter.words, counter.characters),
+                (case.words, case.characters),
+                "{}",
+                case.body
+            );
+        }
+    }
+
     #[test]
     fn plain_chinese_takes_its_script_from_its_characters() {
         assert_eq!(chinese_script("这们说的书"), Some("zh-Hans"));
@@ -703,13 +750,13 @@ mod tests {
     #[test]
     fn counts_words_of_western_text_as_the_reader_does() {
         // don't, well-known and dogs' are one word each; -- and a lone ’ separate words;
-        // the entity joins its word, and the italic tag splits "wo|rd" as the Reader's text nodes.
+        // the entity joins its word, and the italic tag leaves "wo|rd" one word, as on the page.
         let counter = counted(
             "<html><head><title>Not counted</title></head><body>\
              <p>I don't know—a well-known dogs’ tale, 42 times. A--B ’ x</p>\
              <p>caf\u{e9} cafe\u{301} don&#8217;t <i>wo</i>rd</p></body></html>",
         );
-        assert_eq!(counter.words(), Some(17));
+        assert_eq!(counter.words(), Some(16));
         assert!(counter.statistics().is_none());
         assert_eq!(counted("<p>今日は雨です。</p>").words(), None);
         assert_eq!(counted("<p>…</p>").words(), None);

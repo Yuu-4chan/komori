@@ -10,6 +10,7 @@ import {
   type SessionStart,
 } from "../statistics/readingSession";
 import type { SessionStartMode } from "../statistics/statisticsPreferences";
+import { nextMidnight } from "../statistics/useToday";
 import type { LiveReading } from "./readingStats";
 import type { ReaderBookProgress, ReaderRendererFactory } from "./renderer";
 
@@ -42,6 +43,9 @@ export type SessionState = "off" | "waiting" | "counting" | "paused";
  * in every mode; a session paused with `P` stays paused until `P`. A move past the jump limit
  * ends an automatic session, so the next forward move starts a new one, and pauses a manual one.
  * After `idleMinutes` without reading forward, counting stops and that stretch is dropped.
+ * A session ends, and the next one begins, when reading resumes after that stop, when the window
+ * is shown again after being hidden (or unfocused past the idle limit), when local midnight passes,
+ * and when native code refuses a save; so each session stays within one sitting and one day.
  * `readingMs` reads the session's active time, `readingSpeed` its speed and `live` the whole
  * session so far.
  */
@@ -50,7 +54,7 @@ export function useReadingSession(
   ready: boolean,
   progress: ReaderBookProgress | null,
   progressJumped: boolean,
-  save?: (session: ReadingSession) => Promise<void>,
+  save?: (session: ReadingSession) => Promise<boolean | void>,
   recording: SessionRecording = { enabled: true, start: "auto", jumpLimit: 0, idleMinutes: 0 },
 ) {
   const trackerRef = useRef<ReadingSessionTracker | null>(null);
@@ -75,51 +79,102 @@ export function useReadingSession(
       setState("off");
       return;
     }
-    const begin = (start: SessionStart) => {
+    const begin = (
+      start: SessionStart,
+      from: Parameters<ReadingSessionTracker["progress"]>[0] | null = progressRef.current,
+    ) => {
       const next = new ReadingSessionTracker(Date.now, crypto.randomUUID(), {
         start,
         jumpLimit: jumpLimitRef.current,
         idleLimitMs: idleMsRef.current,
       });
       // A book counted before the session began starts it where it is.
-      if (progressRef.current) next.progress(progressRef.current, true);
+      if (from) next.progress(from, true);
       return next;
     };
     let tracker = begin(startMode === "auto" ? "now" : startMode === "manual" ? "manual" : "read");
     trackerRef.current = tracker;
     // Paused with `P`: no forward move or jump starts counting again until `P`.
     let held = startMode === "manual";
+    let active = true;
     const show = () => setState(tracker.counting ? "counting" : held ? "paused" : "waiting");
     show();
     let saved = "";
-    let writing = Promise.resolve();
-    const flush = () => {
+    /** Resolves false while the latest write failed or was refused. */
+    let writing = Promise.resolve(true);
+    const flush = (): Promise<boolean> => {
       // Once saved, the session is saved again even when an idle stop leaves too little to record.
       const session = tracker.record(saved !== "");
       if (!session || !save) return writing;
       const key = JSON.stringify(session);
       if (key === saved) return writing;
       saved = key;
-      writing = writing.then(() => save(session)).catch(() => {});
+      const owner = tracker;
+      writing = writing.then(() =>
+        save(session).then(
+          (answer) => {
+            // Refused (such as a session native code no longer accepts): the next one begins.
+            if (answer === false) {
+              if (active && tracker === owner) rollover();
+              return false;
+            }
+            return true;
+          },
+          () => {
+            // Not written: the next flush writes it again.
+            if (tracker === owner && saved === key) saved = "";
+            return false;
+          },
+        ),
+      );
       return writing;
     };
+    /** Ends this session and begins the next, counting as this one did, from where it ended. */
+    const rollover = () => {
+      const next = tracker.counting ? "now" : held ? "manual" : "read";
+      const from = tracker.lastPosition;
+      tracker.tick(shown());
+      void flush();
+      tracker = begin(next, from);
+      trackerRef.current = tracker;
+      saved = "";
+      show();
+    };
+    /** Whether local midnight passed since the session began counting. */
+    const dayEnded = () => tracker.hasStarted && Date.now() >= nextMidnight(tracker.startedAt);
     // WebView2 stays "visible" while the window is minimized, so the window is asked too.
     let minimized = false;
     let windowShown = true;
     // Native focus covers the entire window, including EPUB iframes and native dialogs.
     let focused = !isTauri() || isAndroid;
-    const shown = () =>
-      document.visibilityState !== "hidden" && !minimized && windowShown && focused;
+    const hidden = () => document.visibilityState === "hidden" || minimized || !windowShown;
+    const shown = () => !hidden() && focused;
     focusedRef.current = shown();
     let wasShown = shown();
+    /** Since when the window is not shown, and whether it was hidden rather than only unfocused. */
+    let awaySince = Date.now();
+    let wasHidden = false;
     // Hiding counts the shown time up to now and saves; showing again skips the hidden time.
     const visibilityChanged = () => {
       const now = shown();
+      if (!now) wasHidden ||= hidden();
       if (now === wasShown) return;
       tracker.tick(wasShown);
       wasShown = now;
       focusedRef.current = now;
-      if (!now) flush();
+      if (!now) {
+        awaySince = Date.now();
+        wasHidden = hidden();
+        flush();
+        return;
+      }
+      // A sitting ends when the window is put away, or left past the idle limit or the day.
+      const idleMs = idleMsRef.current;
+      if (
+        tracker.counting &&
+        (wasHidden || (idleMs > 0 && Date.now() - awaySince > idleMs) || dayEnded())
+      )
+        rollover();
     };
     const stopWatching = watchMinimized((value) => {
       minimized = value;
@@ -133,26 +188,34 @@ export function useReadingSession(
       focused = value;
       visibilityChanged();
     });
+    // At close, a write that failed is tried once more; false reports it could not be saved.
+    const flushRetrying = () =>
+      flush().then((written) => written || (saved === "" ? flush() : false));
     const stopFlushing = registerWindowFlush(() => {
       tracker.tick(shown());
-      return flush();
+      return flushRetrying();
     });
     let lastSave = Date.now();
     const timer = setInterval(() => {
       const counting = tracker.counting;
       tracker.tick(shown());
       if (counting && !tracker.counting) {
-        // Stopped for want of progress: it waits for the next forward move or the button.
-        show();
+        // Stopped for want of progress: it is saved as it is, and reading again begins the next
+        // session at the next forward move or the button.
         lastSave = Date.now();
-        flush();
+        rollover();
+      } else if (tracker.counting && shown() && dayEnded()) {
+        // Local midnight: the rest is read on the new day.
+        lastSave = Date.now();
+        rollover();
       } else if (Date.now() - lastSave >= saveEveryMs) {
         lastSave = Date.now();
         flush();
       }
     }, tickMs);
     document.addEventListener("visibilitychange", visibilityChanged);
-    window.addEventListener("pagehide", flush);
+    const pageHidden = () => void flush();
+    window.addEventListener("pagehide", pageHidden);
     jumpedRef.current = () => {
       if (startMode === "manual" || held) {
         tracker.pause();
@@ -175,20 +238,23 @@ export function useReadingSession(
         flush();
         held = true;
       } else {
+        // Resumed on a later day: that reading is the new day's session.
+        if (dayEnded()) rollover();
         tracker.resume();
         held = false;
       }
       show();
     };
     return () => {
+      active = false;
       clearInterval(timer);
       stopWatching();
       stopVisibility();
       stopFocus();
       document.removeEventListener("visibilitychange", visibilityChanged);
-      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("pagehide", pageHidden);
       tracker.tick(shown());
-      void flush().finally(stopFlushing);
+      void flushRetrying().finally(stopFlushing);
       jumpedRef.current = () => {};
       toggleRef.current = () => {};
       if (trackerRef.current === tracker) trackerRef.current = null;

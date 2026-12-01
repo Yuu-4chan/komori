@@ -226,7 +226,7 @@ Only look up Japanese/CJK text, the kanji entry and JapanesePod101 are for Japan
 
 ## Statistics
 
-Range menu (Today, a month back to the first session's or a custom range of days, each compared with the period before, and All time); reading activity metrics (characters or words read, time, speed per hour,
+Range menu (Today, a month back to the first session's or a custom range of days, each compared with the period before, and All time; the choice is kept, as is the character explorer's script); reading activity metrics (characters or words read, time, speed per hour,
 books finished); the daily activity calendar with day details and editable daily
 books (right-click or pencil); Books read: the books finished in the range as covers (read to
 the end, or shown completed in the Library: marked completed or moved to the end), the last
@@ -241,7 +241,9 @@ and resume on returning; P pauses and resumes a session in every start mode, and
 paused session stays paused. After the minutes set in Settings > Statistics (default 5,
 0 never) without reading forward, counting stops and that stretch is dropped, so time
 away never lowers the speed; the play button then shows, and reading forward or the button
-counts again.
+counts again, in a new session. A session also ends, and the next one begins, when the window is
+shown again after being hidden or minimized (or unfocused past those minutes), and at local
+midnight, so each day's reading counts on that day.
 
 ## Settings
 

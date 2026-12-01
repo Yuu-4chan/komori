@@ -47,6 +47,12 @@ regex = "1.13"
 # updater plugin does with the same crates.
 semver = "1"
 minisign-verify = "0.2"
+# Word counts: Unicode general categories, and the dictionaries that find words in Thai, Lao,
+# Khmer and Myanmar text, as the Reader's Intl.Segmenter does (only those four dictionaries are
+# loaded; see `epub/details.rs`).
+icu_properties = "2"
+icu_provider = { version = "2", features = ["sync"] }
+icu_segmenter = "2.4"
 
 # The PC's file dialogs, single window and updater; Android has its own document picker, and
 # its updates are read and checked by Komori and installed by Android.

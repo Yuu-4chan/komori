@@ -1,0 +1,30 @@
+[
+  { "body": "Line one<br/>line two<br/>line three", "words": 6, "characters": 23 },
+  { "body": "<h1>Chapter One</h1><p>It was a bright day.</p>", "words": 7, "characters": 25 },
+  {
+    "body": "<p><span class=\"dropcap\">I</span>t was <em>not</em> over.</p>",
+    "words": 4,
+    "characters": 12
+  },
+  { "body": "<p>well-known don’t rock'n'roll</p>", "words": 3, "characters": 22 },
+  { "body": "<p>a&amp;b a&#160;b</p>", "words": 4, "characters": 4 },
+  {
+    "body": "<style>p{margin:0}</style><p>Hello</p><script>var x = 1;</script>",
+    "words": 1,
+    "characters": 5
+  },
+  { "body": "<p><ruby>漢<rt>かん</rt>字<rt>じ</rt></ruby>です</p>", "words": 1, "characters": 4 },
+  { "body": "<p>क्या आप ठीक हैं</p>", "words": 4, "characters": 7 },
+  { "body": "<p>இந்தியா</p>", "words": 1, "characters": 4 },
+  { "body": "<p>ไม่ใช่</p>", "words": 1, "characters": 4 },
+  { "body": "<p>ภาษาไทยเป็นภาษาที่ไม่มีช่องว่างระหว่างคำ</p>", "words": 10, "characters": 32 },
+  {
+    "body": "<p>วันนี้อากาศ ฉันจึงออกไปเดินเล่นที่<b>สวน</b>สาธารณะ</p>",
+    "words": 12,
+    "characters": 34
+  },
+  { "body": "<p>ภาษาไทย</p><p>ภาษาไทย</p>", "words": 4, "characters": 14 },
+  { "body": "<p>ភាសាខ្មែរគឺជាភាសាផ្លូវការនៃប្រទេសកម្ពុជា</p>", "words": 6, "characters": 23 },
+  { "body": "<p>ພາສາລາວແມ່ນພາສາຂອງປະເທດລາວ</p>", "words": 7, "characters": 25 },
+  { "body": "<p>Komoriはไทยabc</p>", "words": 3, "characters": 13 }
+]

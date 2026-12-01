@@ -116,6 +116,21 @@ export class ReadingSessionTracker {
     return this.running && !this.idle;
   }
 
+  /** Whether it has begun counting: its start time and position are set. */
+  get hasStarted() {
+    return this.started;
+  }
+
+  /** Stopped for want of progress: the next forward move would resume it. */
+  get idleStopped() {
+    return this.running && this.idle;
+  }
+
+  /** The latest position reported, where a session following this one begins. */
+  get lastPosition(): Position | null {
+    return this.last;
+  }
+
   /** Starts counting, or resumes after a pause or an idle stop. */
   resume() {
     if (this.counting) return;
@@ -195,6 +210,8 @@ export class ReadingSessionTracker {
     this.position = next;
     if (jumped || current - this.furthest > maxReadStep) {
       this.furthest = current;
+      // Nothing read yet: reading begins where the jump landed, not where the book opened.
+      if (this.unitsRead === 0) this.start = next;
     } else if (current > this.furthest) {
       if (!this.started && this.startMode === "read") {
         this.resume();

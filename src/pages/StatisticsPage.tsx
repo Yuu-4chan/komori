@@ -31,6 +31,7 @@ import {
 } from "../features/statistics/DailyActivityEditor";
 import { DayPicker, dayValue, parseDay } from "../features/statistics/DayPicker";
 import { MonthPicker } from "../features/statistics/MonthPicker";
+import { useToday } from "../features/statistics/useToday";
 import {
   addDays,
   bestStreakInMonth,
@@ -91,12 +92,11 @@ export function StatisticsPage() {
   const navigate = useNavigate();
   const MobileHeader = useContext(MobileHeaderContext);
   const source = useContext(StatisticsSourceContext);
-  const { statisticsEnabled } = useAppearance();
+  const { statisticsEnabled, statisticsRange: range, setStatistics } = useAppearance();
   const { t, tp, language } = useI18n();
-  const [range, setRange] = useState<StatisticsRange>("month");
   const [data, setData] = useState<Loaded | "loading" | "failed">("loading");
   const [kanji, setKanji] = useState<LibraryKanji[] | null | "failed">(null);
-  const [now] = useState(() => new Date());
+  const now = useToday();
   const [selectedDay, setSelectedDay] = useState(() => dayKey(now));
   // The month a Month range shows and the days a Custom range spans (the last week at first).
   const [rangeMonth, setRangeMonth] = useState(() => startOfMonth(now));
@@ -104,6 +104,18 @@ export function StatisticsPage() {
     from: dayValue(addDays(now, 1 - CUSTOM_RANGE_DAYS)),
     to: dayValue(now),
   }));
+  // A new day: what showed today, this month or up to today moves on with it.
+  const shownToday = useRef(now);
+  useEffect(() => {
+    const before = shownToday.current;
+    if (before === now) return;
+    shownToday.current = now;
+    setSelectedDay((day) => (day === dayKey(before) ? dayKey(now) : day));
+    setRangeMonth((month) =>
+      month.getTime() === startOfMonth(before).getTime() ? startOfMonth(now) : month,
+    );
+    setRangeDays((days) => (days.to === dayValue(before) ? { ...days, to: dayValue(now) } : days));
+  }, [now]);
   const [edit, setEdit] = useState<DailyEditTarget | null>(null);
   const [editNotice, setEditNotice] = useState(false);
   const loadVersion = useRef(0);
@@ -260,7 +272,7 @@ export function StatisticsPage() {
     <MenuButton
       icon={<CalendarBlankIcon aria-hidden="true" size={17} />}
       label={t("statistics.range")}
-      onChange={setRange}
+      onChange={(statisticsRange: StatisticsRange) => setStatistics({ statisticsRange })}
       options={rangeOptions.map((option) => ({
         value: option.value,
         label: t(option.label),

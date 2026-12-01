@@ -9,6 +9,7 @@ import {
 
 import { inlineSign } from "../../i18n/direction";
 import { useI18n } from "../../i18n/i18n";
+import { useBackCloser } from "../../mobile/system";
 
 /** A month as `YYYY-MM`. */
 const monthValue = (month: Date) =>
@@ -65,6 +66,8 @@ export function MonthPicker({
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
+  // Android's Back closes the calendar, not the dialog or page it is in.
+  useBackCloser(open, () => close(true));
 
   // Opens upward when the window has no room for it below.
   useLayoutEffect(() => {
@@ -146,11 +149,12 @@ export function MonthPicker({
           ref={popover}
           role="dialog"
         >
+          {/* aria-disabled keeps focus on an arrow at the first or last year. */}
           <div className="day-picker__month">
             <button
               aria-label={t("statisticsCards.previousYear")}
-              disabled={year <= min.getFullYear()}
-              onClick={() => moveYear(-1)}
+              aria-disabled={year <= min.getFullYear() || undefined}
+              onClick={() => year > min.getFullYear() && moveYear(-1)}
               type="button"
             >
               <CaretLeftIcon aria-hidden="true" className="flip-rtl" size={14} weight="bold" />
@@ -158,8 +162,8 @@ export function MonthPicker({
             <strong aria-live="polite">{date(focused, { year: "numeric" })}</strong>
             <button
               aria-label={t("statisticsCards.nextYear")}
-              disabled={year >= max.getFullYear()}
-              onClick={() => moveYear(1)}
+              aria-disabled={year >= max.getFullYear() || undefined}
+              onClick={() => year < max.getFullYear() && moveYear(1)}
               type="button"
             >
               <CaretRightIcon aria-hidden="true" className="flip-rtl" size={14} weight="bold" />

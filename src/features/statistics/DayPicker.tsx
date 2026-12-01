@@ -9,6 +9,7 @@ import {
 
 import { inlineSign } from "../../i18n/direction";
 import { useI18n } from "../../i18n/i18n";
+import { useBackCloser } from "../../mobile/system";
 
 /** A local day as `YYYY-MM-DD`. */
 export function dayValue(day: Date): string {
@@ -96,6 +97,8 @@ export function DayPicker({
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
+  // Android's Back closes the calendar, not the dialog or page it is in.
+  useBackCloser(open, () => close(true));
 
   // Opens upward when the window has no room for it below.
   useLayoutEffect(() => {
@@ -188,11 +191,12 @@ export function DayPicker({
           ref={popover}
           role="dialog"
         >
+          {/* aria-disabled keeps focus on an arrow at the first or last month. */}
           <div className="day-picker__month">
             <button
               aria-label={t("statisticsCards.previousMonth")}
-              disabled={monthKey <= minMonth}
-              onClick={() => moveMonth(-1)}
+              aria-disabled={monthKey <= minMonth || undefined}
+              onClick={() => monthKey > minMonth && moveMonth(-1)}
               type="button"
             >
               <CaretLeftIcon aria-hidden="true" className="flip-rtl" size={14} weight="bold" />
@@ -200,8 +204,8 @@ export function DayPicker({
             <strong aria-live="polite">{date(month, { year: "numeric", month: "long" })}</strong>
             <button
               aria-label={t("statisticsCards.nextMonth")}
-              disabled={monthKey >= maxMonth}
-              onClick={() => moveMonth(1)}
+              aria-disabled={monthKey >= maxMonth || undefined}
+              onClick={() => monthKey < maxMonth && moveMonth(1)}
               type="button"
             >
               <CaretRightIcon aria-hidden="true" className="flip-rtl" size={14} weight="bold" />

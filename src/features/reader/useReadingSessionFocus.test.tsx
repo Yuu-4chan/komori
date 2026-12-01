@@ -205,9 +205,11 @@ it("stops counting after the idle minutes without progress and drops that stretc
   await act(async () => vi.advanceTimersByTimeAsync(10_000));
   hook.rerender({ current: 1200 });
   await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
-  expect(hook.result.current.readingMs()).toBe(10_000);
-  // The stop saves what was read before the idle stretch, and only that.
+  // The stop saves what was read before the idle stretch, and only that; reading again
+  // begins the next session.
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ activeMs: 10_000 }));
+  expect(hook.result.current.readingMs()).toBe(0);
+  expect(hook.result.current.state).toBe("waiting");
   const saves = save.mock.calls.length;
   await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
   expect(save).toHaveBeenCalledTimes(saves);

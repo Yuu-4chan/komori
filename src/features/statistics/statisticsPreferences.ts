@@ -1,4 +1,5 @@
 import type { MessageKey } from "../../i18n/i18n";
+import type { StatisticsRange } from "./statistics";
 
 /** When a Reader session starts counting: as the book opens, at the first forward move, or by `P`. */
 export type SessionStartMode = "auto" | "first-read" | "manual";
@@ -18,7 +19,16 @@ export interface StatisticsPreferences {
    * stretch, until the next forward move; 0 never stops one.
    */
   statisticsIdleMinutes: number;
+  /** The Statistics page's range. */
+  statisticsRange: StatisticsRange;
+  /** The kanji explorer's script; absent shows the one with more kanji. */
+  statisticsKanjiScript?: KanjiScript;
 }
+
+export type KanjiScript = "ja" | "zh";
+
+const statisticsRanges: readonly StatisticsRange[] = ["today", "month", "custom", "all"];
+const kanjiScripts: readonly KanjiScript[] = ["ja", "zh"];
 
 export const sessionStartModes: readonly { value: SessionStartMode; label: MessageKey }[] = [
   { value: "auto", label: "statisticsSettings.startAuto" },
@@ -34,6 +44,7 @@ export const defaultStatistics: StatisticsPreferences = {
   statisticsSessionStart: "auto",
   statisticsJumpLimit: statisticsJumpLimit.default,
   statisticsIdleMinutes: statisticsIdleMinutes.default,
+  statisticsRange: "month",
 };
 
 const validJumpLimit = (value: unknown): value is number =>
@@ -51,8 +62,14 @@ const validIdleMinutes = (value: unknown): value is number =>
 /** The valid fields of `value`, each on its own. */
 export function normalizeStatistics(value: unknown): Partial<StatisticsPreferences> {
   if (!value || typeof value !== "object") return {};
-  const { statisticsEnabled, statisticsSessionStart, statisticsJumpLimit, statisticsIdleMinutes } =
-    value as Record<string, unknown>;
+  const {
+    statisticsEnabled,
+    statisticsSessionStart,
+    statisticsJumpLimit,
+    statisticsIdleMinutes,
+    statisticsRange,
+    statisticsKanjiScript,
+  } = value as Record<string, unknown>;
   return {
     ...(typeof statisticsEnabled === "boolean" && { statisticsEnabled }),
     ...(sessionStartModes.some(({ value }) => value === statisticsSessionStart) && {
@@ -60,5 +77,11 @@ export function normalizeStatistics(value: unknown): Partial<StatisticsPreferenc
     }),
     ...(validJumpLimit(statisticsJumpLimit) && { statisticsJumpLimit }),
     ...(validIdleMinutes(statisticsIdleMinutes) && { statisticsIdleMinutes }),
+    ...(statisticsRanges.includes(statisticsRange as StatisticsRange) && {
+      statisticsRange: statisticsRange as StatisticsRange,
+    }),
+    ...(kanjiScripts.includes(statisticsKanjiScript as KanjiScript) && {
+      statisticsKanjiScript: statisticsKanjiScript as KanjiScript,
+    }),
   };
 }

@@ -103,18 +103,6 @@ describe("Reader sessions", () => {
     expect(screen.getByLabelText(/^Reading time this session: 0m \d\ds$/)).toBeInTheDocument();
     // The speed appears only once a minute was read.
     expect(screen.queryByLabelText(/Reading speed/)).toBeNull();
-
-    // A hidden window adds no time and saves the session so far.
-    const visibility = vi.spyOn(document, "visibilityState", "get");
-    visibility.mockReturnValue("hidden");
-    fireEvent(document, new Event("visibilitychange"));
-    await act(async () => {});
-    expect(sessions.at(-1)).toMatchObject({ unitsRead: 400, startUnits: 1_000, endUnits: 1_400 });
-    const hiddenAt = sessions.at(-1)!.activeMs;
-    expect(hiddenAt).toBeGreaterThanOrEqual(20_000);
-    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
-    visibility.mockReturnValue("visible");
-    fireEvent(document, new Event("visibilitychange"));
     await act(async () => vi.advanceTimersByTimeAsync(45_000));
     expect(screen.getByLabelText(/Reading time this session: 1m \d\ds/)).toBeInTheDocument();
     // 400 characters over just over a minute of active reading, per hour.
@@ -124,15 +112,32 @@ describe("Reader sessions", () => {
     // The speed is the lower footer pill's last group, not part of the upper pill.
     expect(screen.getByRole("group", { name: "Reading speed" }).closest("footer")).not.toBeNull();
     expect(screen.getByRole("group", { name: "Reading status" }).textContent).not.toMatch(/chars/);
+
+    // A hidden window adds no time and saves the session so far.
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    await act(async () => {});
+    expect(sessions.at(-1)).toMatchObject({ unitsRead: 400, startUnits: 1_000, endUnits: 1_400 });
+    const first = sessions.at(-1)!;
+    expect(first.activeMs).toBeGreaterThanOrEqual(65_000);
+    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+    // Shown again, the next session begins, so the footer counts from zero.
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    await act(async () => vi.advanceTimersByTimeAsync(45_000));
+    expect(screen.getByLabelText(/Reading time this session: 0m 4\ds/)).toBeInTheDocument();
     visibility.mockRestore();
 
     view.unmount();
     await act(async () => {});
+    const ids = [...new Set(sessions.map((session) => session.id))];
+    expect(ids).toEqual([first.id, expect.any(String)]);
+    expect(sessions.filter((session) => session.id === first.id).at(-1)).toEqual(first);
     const last = sessions.at(-1)!;
-    expect(last.activeMs).toBeGreaterThanOrEqual(hiddenAt + 44_000);
-    expect(last.activeMs).toBeLessThan(hiddenAt + 47_000);
-    expect(last).toMatchObject({ unit: "characters", unitsRead: 400, totalUnits: 10_000 });
-    expect(new Set(sessions.map((session) => session.id)).size).toBe(1);
+    expect(last.activeMs).toBeGreaterThanOrEqual(44_000);
+    expect(last.activeMs).toBeLessThan(47_000);
+    expect(last).toMatchObject({ unit: "characters", unitsRead: 0, startUnits: 1_400 });
   });
 
   it("counts a manual session only while P has started it", async () => {

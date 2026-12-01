@@ -314,13 +314,25 @@ fn edit_day(
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(storage_error)?;
-    // SQLite uses the system timezone, as the Statistics calendar does. This also validates
-    // 23/25-hour DST days rather than trusting arbitrary caller timestamp ranges.
-    let bounds: (i64, i64) = transaction.query_row(
-        "SELECT strftime('%s', ?1 / 1000, 'unixepoch', 'localtime', 'start of day', 'utc') * 1000,
-                strftime('%s', ?1 / 1000, 'unixepoch', 'localtime', 'start of day', '+1 day', 'utc') * 1000",
-        [edit.day_start], |row| Ok((row.get(0)?, row.get(1)?))).map_err(storage_error)?;
-    if bounds != (edit.day_start, edit.day_end) {
+    // The bounds must be the starts of two following local days, in the system time zone as the
+    // Statistics calendar uses: the local date changes at each, and the second is the next date.
+    // Only local times of real instants are asked for, so a day whose midnight a clock change
+    // skips starts where the calendar starts it (SQLite's `'utc'` modifier can pick the instant
+    // before the jump instead).
+    let is_day: bool = transaction
+        .query_row(
+            "SELECT ?1 % 1000 = 0 AND ?2 % 1000 = 0
+                AND date(?1 / 1000, 'unixepoch', 'localtime')
+                    <> date(?1 / 1000 - 1, 'unixepoch', 'localtime')
+                AND date(?2 / 1000, 'unixepoch', 'localtime')
+                    <> date(?2 / 1000 - 1, 'unixepoch', 'localtime')
+                AND date(?2 / 1000, 'unixepoch', 'localtime')
+                    = date(?1 / 1000, 'unixepoch', 'localtime', '+1 day')",
+            [edit.day_start, edit.day_end],
+            |row| row.get(0),
+        )
+        .map_err(storage_error)?;
+    if !is_day {
         return refused("invalid");
     }
     let sessions = list_from(&transaction)?;
@@ -1536,5 +1548,132 @@ mod tests {
                 entry("月", 1, true)
             ]
         );
+    }
+
+    /// Lebanon's 2026 clock change: 00:00 on 29 March becomes 01:00 (UTC+2 to UTC+3), so that
+    /// day starts at 01:00 and lasts 23 hours. Installed for the calling thread only.
+    #[cfg(windows)]
+    mod beirut {
+        use std::cell::Cell;
+        use std::ffi::{c_int, c_void};
+        use std::sync::Once;
+
+        thread_local!(static ON: Cell<bool> = const { Cell::new(false) });
+
+        #[repr(C)]
+        #[derive(Default)]
+        struct Tm {
+            sec: c_int,
+            min: c_int,
+            hour: c_int,
+            mday: c_int,
+            mon: c_int,
+            year: c_int,
+            wday: c_int,
+            yday: c_int,
+            isdst: c_int,
+        }
+
+        extern "C" {
+            fn _localtime64_s(tm: *mut Tm, time: *const i64) -> c_int;
+        }
+
+        /// SQLite's `localtime()`, as Beirut on a thread that asked for it and as Windows
+        /// elsewhere, so tests running beside this one are unaffected.
+        extern "C" fn localtime(time: *const c_void, tm: *mut c_void) -> c_int {
+            let (time, tm) = (time.cast::<i64>(), tm.cast::<Tm>());
+            if !ON.with(Cell::get) {
+                return unsafe { _localtime64_s(tm, time) };
+            }
+            let time = unsafe { *time };
+            // Daylight time from 2026-03-29 00:00 (+02) to 2026-10-25 00:00 (+03).
+            let summer = (1_774_735_200..1_792_875_600).contains(&time);
+            let local = time + if summer { 3 } else { 2 } * 3600;
+            let (days, second) = (local.div_euclid(86_400), local.rem_euclid(86_400));
+            // Days to the civil date (Howard Hinnant's algorithm).
+            let z = days + 719_468;
+            let era = z.div_euclid(146_097);
+            let doe = z - era * 146_097;
+            let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+            let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+            let mp = (5 * doy + 2) / 153;
+            let mday = doy - (153 * mp + 2) / 5 + 1;
+            let month = if mp < 10 { mp + 3 } else { mp - 9 };
+            let year = yoe + era * 400 + i64::from(month <= 2);
+            unsafe {
+                *tm = Tm {
+                    sec: (second % 60) as c_int,
+                    min: (second / 60 % 60) as c_int,
+                    hour: (second / 3600) as c_int,
+                    mday: mday as c_int,
+                    mon: (month - 1) as c_int,
+                    year: (year - 1900) as c_int,
+                    wday: (days + 4).rem_euclid(7) as c_int,
+                    isdst: c_int::from(summer),
+                    ..Tm::default()
+                };
+            }
+            0
+        }
+
+        pub(super) fn enter() {
+            static HOOK: Once = Once::new();
+            HOOK.call_once(|| unsafe {
+                type Hook = extern "C" fn(*const c_void, *mut c_void) -> c_int;
+                rusqlite::ffi::sqlite3_test_control(
+                    rusqlite::ffi::SQLITE_TESTCTRL_LOCALTIME_FAULT,
+                    2 as c_int,
+                    localtime as Hook,
+                );
+            });
+            ON.with(|on| on.set(true));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn edits_the_days_around_a_clock_change_at_midnight() {
+        beirut::enter();
+        let directory = tempdir().unwrap();
+        let mut connection = catalog(directory.path());
+        // The bounds the calendar sends: Saturday 28 March 00:00 (+02) to Sunday 01:00 (+03),
+        // then Sunday to Monday 00:00 (+03), 23 hours.
+        let saturday = 1_774_648_800_000;
+        let sunday = 1_774_735_200_000;
+        let monday = 1_774_818_000_000;
+        for (index, (day_start, day_end)) in [(saturday, sunday), (sunday, monday)]
+            .into_iter()
+            .enumerate()
+        {
+            let read = ReadingSession {
+                id: format!("7777777{index}-7777-4777-8777-777777777777"),
+                started_at: day_start + 3_600_000,
+                ended_at: day_start + 4_200_000,
+                ..session(60_000, 500)
+            };
+            save_to(&connection, BOOK, &read).unwrap();
+            let edit = DailyActivityEdit {
+                day_start,
+                day_end,
+                expected_units: 500,
+                expected_active_ms: 60_000,
+                expected_sessions: 1,
+                ..daily_edit(&connection, BOOK)
+            };
+            assert_eq!(edit_day(&mut connection, &edit).unwrap().status, "saved");
+            // An hour off either bound is not a day.
+            for (start, end) in [
+                (day_start - 3_600_000, day_end),
+                (day_start, day_end - 3_600_000),
+                (day_start, day_end + 86_400_000),
+            ] {
+                let edit = DailyActivityEdit {
+                    day_start: start,
+                    day_end: end,
+                    ..edit.clone()
+                };
+                assert_eq!(edit_day(&mut connection, &edit).unwrap().status, "invalid");
+            }
+        }
     }
 }
