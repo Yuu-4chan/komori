@@ -153,6 +153,10 @@ describe("Reader input", () => {
     document.body.append(iframe);
     const foreignBody = iframe.contentDocument!.body;
     expect(acceptsReaderInput(foreignBody, true)).toBe(true);
+    // A link is a control, but a book's anchor without one is only text.
+    foreignBody.innerHTML = '<p><a href="#n">link</a> <a id="n">anchor</a></p>';
+    expect(acceptsReaderInput(foreignBody.querySelector("a[href]"), true)).toBe(false);
+    expect(acceptsReaderInput(foreignBody.querySelector("a[id]"), true)).toBe(true);
     iframe.remove();
   });
 });

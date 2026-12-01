@@ -3193,8 +3193,8 @@ class EpubRenderer implements ReaderRenderer {
    * shows its two pages: the first of a pair brings its partner after it, and
    * the second (reached going back, or opened directly) brings it before. Each is one
    * page wide. An image page left alone shares its spread with the first page of the
-   * text after it in the same chapter: the text then takes an odd number of pages, so
-   * the two sections end on a whole spread.
+   * text section after it, even one that begins a new chapter: the text then takes an odd
+   * number of pages, so the two sections end on a whole spread.
    */
   private followImageSpreads(): void {
     const manager = this.manager();
