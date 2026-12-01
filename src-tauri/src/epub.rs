@@ -9,8 +9,7 @@ use zip::ZipArchive;
 
 pub(crate) use cover::{CoverDiagnostic, ResolvedCover};
 pub(crate) use details::BookDetails;
-pub(crate) use package::{entry_exists, read_entry_flexible};
-use package::{parse_package, read_package};
+use package::{parse_package, read_package, Budget, Entries};
 #[cfg(test)]
 use package::{recover_package, MAX_XML_BYTES};
 
@@ -24,9 +23,10 @@ pub(crate) struct EpubMetadata {
 
 pub(crate) fn read(source: File) -> Result<EpubMetadata, String> {
     let mut archive = open_archive(source)?;
-    let (package_path, package) = read_package(&mut archive)?;
+    let entries = Entries::new(&mut archive);
+    let (package_path, package) = read_package(&mut archive, &entries)?;
     let document = parse_package(&package)?;
-    check_structure(&archive, &package_path, &document)?;
+    check_structure(&entries, &package_path, &document)?;
     let metadata_node = document
         .descendants()
         .find(|node| node.tag_name().name() == "metadata");
@@ -34,8 +34,14 @@ pub(crate) fn read(source: File) -> Result<EpubMetadata, String> {
         .and_then(|metadata| field(metadata, "title"))
         .and_then(|title| crate::title_cleaning::clean(&title));
     let author = metadata_node.and_then(|metadata| field(metadata, "creator"));
-    let cover_resolution = cover::discover(&mut archive, &package_path, &document);
-    let (text, words) = details::text_statistics(&mut archive, &package_path, &document);
+    let cover_resolution = cover::discover(
+        &mut archive,
+        &entries,
+        &package_path,
+        &document,
+        &mut Budget::new(cover::MAX_COVER_SEARCH_BYTES),
+    );
+    let (text, words) = details::text_statistics(&mut archive, &entries, &package_path, &document);
     let details = BookDetails {
         package: details::package_details(&document),
         text,
@@ -55,9 +61,10 @@ pub(crate) fn read(source: File) -> Result<EpubMetadata, String> {
 /// them.
 pub(crate) fn read_details(source: File) -> Result<BookDetails, String> {
     let mut archive = open_archive(source)?;
-    let (package_path, package) = read_package(&mut archive)?;
+    let entries = Entries::new(&mut archive);
+    let (package_path, package) = read_package(&mut archive, &entries)?;
     let document = parse_package(&package)?;
-    let (text, words) = details::text_statistics(&mut archive, &package_path, &document);
+    let (text, words) = details::text_statistics(&mut archive, &entries, &package_path, &document);
     Ok(BookDetails {
         package: details::package_details(&document),
         text,
@@ -71,14 +78,15 @@ pub(crate) fn read_details(source: File) -> Result<BookDetails, String> {
 pub(crate) fn validate_archive<R: Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
 ) -> Result<(), String> {
-    let (package_path, package) = read_package(archive)?;
-    check_structure(archive, &package_path, &parse_package(&package)?)
+    let entries = Entries::new(archive);
+    let (package_path, package) = read_package(archive, &entries)?;
+    check_structure(&entries, &package_path, &parse_package(&package)?)
 }
 
 /// Requires the least a Reader can open: a `package` root with a manifest and a spine, and at
 /// least one spine item naming a manifest item whose file is in the archive.
-fn check_structure<R: Read + std::io::Seek>(
-    archive: &ZipArchive<R>,
+fn check_structure(
+    entries: &Entries,
     package_path: &str,
     document: &roxmltree::Document<'_>,
 ) -> Result<(), String> {
@@ -104,7 +112,7 @@ fn check_structure<R: Read + std::io::Seek>(
             .any(|href| {
                 cover::archive_path_candidates(base, href)
                     .iter()
-                    .any(|path| entry_exists(archive, path))
+                    .any(|path| entries.contains(path))
             })
     };
     spine
@@ -728,5 +736,121 @@ mod tests {
         let metadata = read(File::open(path).unwrap()).unwrap();
         assert!(metadata.cover.is_none());
         assert_eq!(metadata.cover_diagnostic, CoverDiagnostic::InvalidTarget);
+    }
+
+    /// Clears the UTF-8 flag (bit 11) on every local and central header, as tools that write
+    /// UTF-8 names without the flag do.
+    fn clear_utf8_flags(bytes: &mut [u8]) -> usize {
+        let mut cleared = 0;
+        for at in 0..bytes.len().saturating_sub(10) {
+            let flags = match &bytes[at..at + 4] {
+                [0x50, 0x4b, 0x03, 0x04] => at + 6,
+                [0x50, 0x4b, 0x01, 0x02] => at + 8,
+                _ => continue,
+            };
+            if bytes[flags + 1] & 0x08 != 0 {
+                bytes[flags + 1] &= !0x08;
+                cleared += 1;
+            }
+        }
+        cleared
+    }
+
+    #[test]
+    fn reads_package_chapters_and_cover_named_in_utf8_without_the_flag() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("unflagged.epub");
+        let mut archive = ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = SimpleFileOptions::default();
+        for (name, bytes) in [
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?><container><rootfiles><rootfile full-path="OPS/本.opf"/></rootfiles></container>"#.as_bytes(),
+            ),
+            (
+                "OPS/本.opf",
+                package(
+                    "<dc:language>ja</dc:language>",
+                    r#"<item id="cover" href="画像/表紙.png" media-type="image/png" properties="cover-image"/><item id="one" href="Text/%E7%AB%A0.xhtml" media-type="application/xhtml+xml"/>"#,
+                    "",
+                )
+                .replace(r#"<itemref idref="start"/>"#, r#"<itemref idref="one"/>"#)
+                .leak()
+                .as_bytes(),
+            ),
+            (
+                "OPS/Text/章.xhtml",
+                "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>日本語の本文</p></body></html>".as_bytes(),
+            ),
+            ("OPS/画像/表紙.png", PNG),
+        ] {
+            archive.start_file(name, options).unwrap();
+            archive.write_all(bytes).unwrap();
+        }
+        let mut bytes = archive.finish().unwrap().into_inner();
+        assert_eq!(clear_utf8_flags(&mut bytes), 6);
+        std::fs::write(&path, bytes).unwrap();
+
+        validate(File::open(&path).unwrap()).unwrap();
+        let metadata = read(File::open(&path).unwrap()).unwrap();
+        assert_eq!(metadata.cover.unwrap().bytes, PNG);
+        assert_eq!(metadata.details.text.unwrap().characters, 6);
+    }
+
+    /// A book whose package names `candidates` cover images, or with `page_images` a cover page
+    /// naming that many: every one is `z.bin`, 32 MiB of zeros, about 32 KB compressed.
+    fn hostile_cover(path: &Path, candidates: usize, page_images: usize) {
+        let mut archive = ZipWriter::new(File::create(path).unwrap());
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        let (target, media) = if page_images > 0 {
+            ("cover.xhtml", "application/xhtml+xml")
+        } else {
+            ("z.bin", "image/png")
+        };
+        let items: String = (0..candidates)
+            .map(|index| {
+                format!(r#"<item id="c{index}" href="{target}" media-type="{media}" properties="cover-image"/>"#)
+            })
+            .collect();
+        let images = r#"<img src="z.bin"/>"#.repeat(page_images);
+        for (name, bytes) in [
+            (
+                "META-INF/container.xml",
+                br#"<?xml version="1.0"?><container><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>"#.to_vec(),
+            ),
+            ("OPS/package.opf", package("", &items, "").into_bytes()),
+            ("OPS/Text/start.xhtml", START.to_vec()),
+            (
+                "OPS/cover.xhtml",
+                format!(r#"<html xmlns="http://www.w3.org/1999/xhtml"><body>{images}</body></html>"#)
+                    .into_bytes(),
+            ),
+        ] {
+            archive.start_file(name, options).unwrap();
+            archive.write_all(&bytes).unwrap();
+        }
+        archive.start_file("OPS/z.bin", options).unwrap();
+        let zeros = vec![0; 1024 * 1024];
+        for _ in 0..32 {
+            archive.write_all(&zeros).unwrap();
+        }
+        archive.finish().unwrap();
+    }
+
+    #[test]
+    fn a_hostile_cover_search_ends_quickly() {
+        let directory = tempdir().unwrap();
+        for (candidates, page_images) in [(40, 0), (4, 40)] {
+            let path = directory.path().join(format!("hostile-{candidates}.epub"));
+            hostile_cover(&path, candidates, page_images);
+            let started = std::time::Instant::now();
+            let metadata = read(File::open(&path).unwrap()).unwrap();
+            let seconds = started.elapsed().as_secs_f64();
+            assert!(metadata.cover.is_none());
+            assert!(
+                seconds < 1.0,
+                "{candidates} x {page_images}: {seconds:.2} s"
+            );
+        }
     }
 }

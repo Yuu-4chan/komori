@@ -1,13 +1,24 @@
-use std::io::{Read, Seek};
+use std::{
+    collections::{HashMap, HashSet},
+    io::{Read, Seek},
+};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use roxmltree::{Document, Node, ParsingOptions};
 use zip::ZipArchive;
 
+use super::package::{read_bounded, Budget, Entries, ReadFailure};
+
 pub(super) const MAX_COVER_BYTES: usize = 4 * 1024 * 1024;
 /// The largest cover image read; one past `MAX_COVER_BYTES` is cached re-encoded within it.
 pub(super) const MAX_COVER_SOURCE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_COVER_DOCUMENT_BYTES: usize = 2 * 1024 * 1024;
+/// The most one cover search decompresses: room for the largest cover image, its page and a few
+/// that fail.
+pub(crate) const MAX_COVER_SEARCH_BYTES: usize = 64 * 1024 * 1024;
+/// Candidates tried for each kind of evidence, and images tried on one cover page.
+const MAX_CANDIDATES_PER_EVIDENCE: usize = 8;
+const MAX_PAGE_IMAGES: usize = 16;
 
 #[derive(Debug)]
 pub(crate) struct ResolvedCover {
@@ -71,15 +82,20 @@ enum CandidateFailure {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EntryReadError {
-    Missing,
     Unreadable,
     TooLarge,
+    /// Not an image, where only an image was asked for.
+    NotImage,
+    /// The search's budget ran out.
+    Spent,
 }
 
 pub(super) fn discover<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
+    entries: &Entries,
     package_path: &str,
     package: &Document<'_>,
+    budget: &mut Budget,
 ) -> CoverResolution {
     let package_directory = package_path
         .rsplit_once('/')
@@ -87,6 +103,11 @@ pub(super) fn discover<R: Read + Seek>(
     let manifest_items: Vec<_> = package
         .descendants()
         .filter(|node| node.tag_name().name() == "item")
+        .collect();
+    let manifest_ids: HashMap<&str, Node<'_, '_>> = manifest_items
+        .iter()
+        .filter_map(|item| Some((item.attribute("id")?, *item)))
+        .rev()
         .collect();
     let mut candidates = Vec::new();
 
@@ -111,10 +132,7 @@ pub(super) fn discover<R: Read + Seek>(
         .flatten()
     }) {
         let cover_id = cover_id.trim_start_matches('#');
-        if let Some(item) = manifest_items
-            .iter()
-            .find(|item| item.attribute("id") == Some(cover_id))
-        {
+        if let Some(item) = manifest_ids.get(cover_id) {
             if let Some(href) = item.attribute("href") {
                 candidates.push(Candidate {
                     href,
@@ -157,22 +175,39 @@ pub(super) fn discover<R: Read + Seek>(
         }
     }
 
+    // A book may name its cover many times over; each target is tried once, and only the first
+    // few of each kind of evidence, so a hostile package cannot make the search read for ever.
+    let mut seen = HashSet::new();
+    let mut per_evidence = [0usize; 4];
+    candidates.retain(|candidate| {
+        let tried = &mut per_evidence[candidate.evidence as usize];
+        let keep = *tried < MAX_CANDIDATES_PER_EVIDENCE && seen.insert(candidate.href);
+        *tried += usize::from(keep);
+        keep
+    });
+
+    let mut search = Search {
+        archive,
+        entries,
+        budget,
+        failed_candidates: HashMap::new(),
+        failed_images: HashMap::new(),
+    };
+
     // A book naming no cover shows the image its first page opens with, as Kindle Create books.
     if candidates.is_empty() {
         let first_page = package
             .descendants()
             .find(|node| node.tag_name().name() == "itemref")
             .and_then(|itemref| itemref.attribute("idref"))
-            .and_then(|id| {
-                manifest_items
-                    .iter()
-                    .find(|item| item.attribute("id") == Some(id))
-            })
+            .and_then(|id| manifest_ids.get(id))
             .and_then(|item| Some((item.attribute("href")?, item.attribute("media-type"))));
         let cover = first_page
-            .filter(|(href, _)| picture_page(archive, package_directory, href))
+            .filter(|(href, _)| search.picture_page(package_directory, href))
             .and_then(|(href, media_type)| {
-                resolve_candidate(archive, package_directory, href, media_type).ok()
+                search
+                    .resolve_candidate(package_directory, href, media_type)
+                    .ok()
             });
         return match cover {
             Some(resolved) => CoverResolution {
@@ -192,12 +227,7 @@ pub(super) fn discover<R: Read + Seek>(
 
     let mut strongest_failure = CandidateFailure::InvalidTarget;
     for candidate in candidates {
-        match resolve_candidate(
-            archive,
-            package_directory,
-            candidate.href,
-            candidate.media_type,
-        ) {
+        match search.resolve_candidate(package_directory, candidate.href, candidate.media_type) {
             Ok(resolved) => {
                 let discovery = discovery_name(candidate.evidence, resolved.document);
                 return CoverResolution {
@@ -210,6 +240,9 @@ pub(super) fn discover<R: Read + Seek>(
                 };
             }
             Err(failure) => strongest_failure = merge_failure(strongest_failure, failure),
+        }
+        if search.budget.left().is_none() {
+            break;
         }
     }
 
@@ -225,55 +258,96 @@ pub(super) fn discover<R: Read + Seek>(
     }
 }
 
-fn resolve_candidate<R: Read + Seek>(
-    archive: &mut ZipArchive<R>,
-    base: &str,
-    href: &str,
-    media_type: Option<&str>,
-) -> Result<CandidateResult, CandidateFailure> {
-    if href.trim_start().to_ascii_lowercase().starts_with("data:") {
-        return decode_data_image(href).map(|(mime, bytes)| CandidateResult {
-            mime,
-            bytes,
-            document: true,
-        });
+/// One cover search: what it may still read, and the entries that already failed it, which are
+/// not read again.
+struct Search<'a, R> {
+    archive: &'a mut ZipArchive<R>,
+    entries: &'a Entries,
+    budget: &'a mut Budget,
+    /// Entry and whether it was read as a page.
+    failed_candidates: HashMap<(usize, bool), CandidateFailure>,
+    failed_images: HashMap<usize, CandidateFailure>,
+}
+
+impl<R: Read + Seek> Search<'_, R> {
+    fn resolve_candidate(
+        &mut self,
+        base: &str,
+        href: &str,
+        media_type: Option<&str>,
+    ) -> Result<CandidateResult, CandidateFailure> {
+        if href.trim_start().to_ascii_lowercase().starts_with("data:") {
+            return decode_data_image(href).map(|(mime, bytes)| CandidateResult {
+                mime,
+                bytes,
+                document: true,
+            });
+        }
+
+        let paths = archive_path_candidates(base, href);
+        if paths.is_empty() {
+            return Err(CandidateFailure::InvalidTarget);
+        }
+        let mut strongest_failure = CandidateFailure::InvalidTarget;
+        for path in paths {
+            let Some(index) = self.entries.find(&path) else {
+                continue;
+            };
+            let is_document = document_hint(&path, media_type);
+            if let Some(failure) = self.failed_candidates.get(&(index, is_document)) {
+                strongest_failure = merge_failure(strongest_failure, *failure);
+                continue;
+            }
+            match self.try_candidate(index, &path, is_document) {
+                Ok(result) => return Ok(result),
+                Err(Some(failure)) => {
+                    self.failed_candidates.insert((index, is_document), failure);
+                    strongest_failure = merge_failure(strongest_failure, failure);
+                }
+                Err(None) => {
+                    self.failed_candidates
+                        .insert((index, is_document), CandidateFailure::InvalidTarget);
+                }
+            }
+        }
+        Err(strongest_failure)
     }
 
-    let paths = archive_path_candidates(base, href);
-    if paths.is_empty() {
-        return Err(CandidateFailure::InvalidTarget);
-    }
-    let mut strongest_failure = CandidateFailure::InvalidTarget;
-    for path in paths {
-        let is_document = document_hint(&path, media_type);
-        let limit = if is_document {
+    /// The cover entry `index` holds, as an image or as a page showing one. `Err(None)` when it
+    /// gives no reason past an invalid target.
+    fn try_candidate(
+        &mut self,
+        index: usize,
+        path: &str,
+        is_document: bool,
+    ) -> Result<CandidateResult, Option<CandidateFailure>> {
+        let image_limit = if is_document {
             MAX_COVER_DOCUMENT_BYTES
         } else {
             MAX_COVER_SOURCE_BYTES
         };
-        let bytes = match read_cover_entry(archive, &path, limit) {
+        let bytes = match self.read(index, image_limit, Some(MAX_COVER_DOCUMENT_BYTES)) {
             Ok(bytes) => bytes,
-            Err(EntryReadError::TooLarge) => {
-                strongest_failure =
-                    merge_failure(strongest_failure, CandidateFailure::RejectedSafety);
-                continue;
+            Err(EntryReadError::TooLarge | EntryReadError::Spent) => {
+                return Err(Some(CandidateFailure::RejectedSafety))
             }
-            Err(EntryReadError::Missing | EntryReadError::Unreadable) => continue,
+            Err(EntryReadError::Unreadable | EntryReadError::NotImage) => return Err(None),
         };
         if let Some(mime) = image_mime(&bytes) {
-            return cached_raster(mime, bytes).map(|(mime, bytes)| CandidateResult {
-                mime,
-                bytes,
-                document: false,
-            });
+            return cached_raster(mime, bytes)
+                .map(|(mime, bytes)| CandidateResult {
+                    mime,
+                    bytes,
+                    document: false,
+                })
+                .map_err(Some);
         }
         if bytes.is_empty() {
-            continue;
+            return Err(None);
         }
         let document_bytes = trim_after_document_root(&bytes);
         if declares_entity(document_bytes) {
-            strongest_failure = merge_failure(strongest_failure, CandidateFailure::RejectedSafety);
-            continue;
+            return Err(Some(CandidateFailure::RejectedSafety));
         }
         let text = String::from_utf8_lossy(document_bytes);
         let Ok(document) = super::xml::parse(
@@ -283,19 +357,18 @@ fn resolve_candidate<R: Read + Seek>(
                 ..ParsingOptions::default()
             },
         ) else {
-            if !is_document {
-                strongest_failure = merge_failure(
-                    strongest_failure,
-                    CandidateFailure::UnsupportedRepresentation,
-                );
-            }
-            continue;
+            return Err((!is_document).then_some(CandidateFailure::UnsupportedRepresentation));
         };
         let document_directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
-        let mut found_image_reference = false;
-        for image_href in document.descendants().filter_map(image_reference) {
-            found_image_reference = true;
-            match resolve_image_reference(archive, document_directory, image_href) {
+        let mut strongest_failure = None;
+        let mut seen = HashSet::new();
+        for image_href in document
+            .descendants()
+            .filter_map(image_reference)
+            .filter(|href| seen.insert(*href))
+            .take(MAX_PAGE_IMAGES)
+        {
+            match self.resolve_image_reference(document_directory, image_href) {
                 Ok((mime, bytes)) => {
                     return Ok(CandidateResult {
                         mime,
@@ -303,90 +376,150 @@ fn resolve_candidate<R: Read + Seek>(
                         document: true,
                     });
                 }
-                Err(failure) => strongest_failure = merge_failure(strongest_failure, failure),
-            }
-        }
-        if !found_image_reference {
-            strongest_failure = merge_failure(
-                strongest_failure,
-                CandidateFailure::UnsupportedRepresentation,
-            );
-        }
-    }
-    Err(strongest_failure)
-}
-
-/// Whether a page is a picture alone: an image and at most a caption's worth of text.
-fn picture_page<R: Read + Seek>(archive: &mut ZipArchive<R>, base: &str, href: &str) -> bool {
-    const CAPTION_CHARACTERS: usize = 80;
-    archive_path_candidates(base, href).iter().any(|path| {
-        let Ok(bytes) = read_cover_entry(archive, path, MAX_COVER_DOCUMENT_BYTES) else {
-            return false;
-        };
-        let bytes = trim_after_document_root(&bytes);
-        if declares_entity(bytes) {
-            return false;
-        }
-        let text = String::from_utf8_lossy(bytes);
-        let Ok(document) = super::xml::parse(
-            &text,
-            ParsingOptions {
-                allow_dtd: true,
-                ..ParsingOptions::default()
-            },
-        ) else {
-            return false;
-        };
-        let body = document
-            .descendants()
-            .find(|node| node.tag_name().name().eq_ignore_ascii_case("body"))
-            .unwrap_or(document.root());
-        let characters = body
-            .descendants()
-            .filter(|node| node.is_text())
-            .filter_map(|node| node.text())
-            .flat_map(str::chars)
-            .filter(|character| !character.is_whitespace())
-            .count();
-        characters <= CAPTION_CHARACTERS
-            && body
-                .descendants()
-                .any(|node| image_reference(node).is_some())
-    })
-}
-
-fn resolve_image_reference<R: Read + Seek>(
-    archive: &mut ZipArchive<R>,
-    base: &str,
-    href: &str,
-) -> Result<(&'static str, Vec<u8>), CandidateFailure> {
-    if href.trim_start().to_ascii_lowercase().starts_with("data:") {
-        return decode_data_image(href);
-    }
-    let paths = archive_path_candidates(base, href);
-    if paths.is_empty() {
-        return Err(CandidateFailure::InvalidTarget);
-    }
-    let mut strongest_failure = CandidateFailure::InvalidTarget;
-    for path in paths {
-        match read_cover_entry(archive, &path, MAX_COVER_SOURCE_BYTES) {
-            Ok(bytes) => {
-                if let Some(mime) = image_mime(&bytes) {
-                    return cached_raster(mime, bytes);
+                Err(failure) => {
+                    strongest_failure = Some(merge_failure(
+                        strongest_failure.unwrap_or(CandidateFailure::InvalidTarget),
+                        failure,
+                    ));
                 }
-                strongest_failure = merge_failure(
-                    strongest_failure,
-                    CandidateFailure::UnsupportedRepresentation,
-                );
             }
-            Err(EntryReadError::TooLarge) => {
-                strongest_failure =
-                    merge_failure(strongest_failure, CandidateFailure::RejectedSafety)
+            if self.budget.left().is_none() {
+                break;
             }
-            Err(EntryReadError::Missing | EntryReadError::Unreadable) => {}
         }
+        Err(Some(
+            strongest_failure.unwrap_or(CandidateFailure::UnsupportedRepresentation),
+        ))
     }
-    Err(strongest_failure)
+
+    /// Whether a page is a picture alone: an image and at most a caption's worth of text.
+    fn picture_page(&mut self, base: &str, href: &str) -> bool {
+        const CAPTION_CHARACTERS: usize = 80;
+        archive_path_candidates(base, href).iter().any(|path| {
+            let Some(index) = self.entries.find(path) else {
+                return false;
+            };
+            let Ok(bytes) = self.read(
+                index,
+                MAX_COVER_DOCUMENT_BYTES,
+                Some(MAX_COVER_DOCUMENT_BYTES),
+            ) else {
+                return false;
+            };
+            let bytes = trim_after_document_root(&bytes);
+            if declares_entity(bytes) {
+                return false;
+            }
+            let text = String::from_utf8_lossy(bytes);
+            let Ok(document) = super::xml::parse(
+                &text,
+                ParsingOptions {
+                    allow_dtd: true,
+                    ..ParsingOptions::default()
+                },
+            ) else {
+                return false;
+            };
+            let body = document
+                .descendants()
+                .find(|node| node.tag_name().name().eq_ignore_ascii_case("body"))
+                .unwrap_or(document.root());
+            let characters = body
+                .descendants()
+                .filter(|node| node.is_text())
+                .filter_map(|node| node.text())
+                .flat_map(str::chars)
+                .filter(|character| !character.is_whitespace())
+                .count();
+            characters <= CAPTION_CHARACTERS
+                && body
+                    .descendants()
+                    .any(|node| image_reference(node).is_some())
+        })
+    }
+
+    fn resolve_image_reference(
+        &mut self,
+        base: &str,
+        href: &str,
+    ) -> Result<(&'static str, Vec<u8>), CandidateFailure> {
+        if href.trim_start().to_ascii_lowercase().starts_with("data:") {
+            return decode_data_image(href);
+        }
+        let paths = archive_path_candidates(base, href);
+        if paths.is_empty() {
+            return Err(CandidateFailure::InvalidTarget);
+        }
+        let mut strongest_failure = CandidateFailure::InvalidTarget;
+        for path in paths {
+            let Some(index) = self.entries.find(&path) else {
+                continue;
+            };
+            if let Some(failure) = self.failed_images.get(&index) {
+                strongest_failure = merge_failure(strongest_failure, *failure);
+                continue;
+            }
+            let failure = match self.read(index, MAX_COVER_SOURCE_BYTES, None) {
+                Ok(bytes) => match image_mime(&bytes) {
+                    Some(mime) => match cached_raster(mime, bytes) {
+                        Ok(image) => return Ok(image),
+                        Err(failure) => failure,
+                    },
+                    None => CandidateFailure::UnsupportedRepresentation,
+                },
+                Err(EntryReadError::NotImage) => CandidateFailure::UnsupportedRepresentation,
+                Err(EntryReadError::TooLarge | EntryReadError::Spent) => {
+                    CandidateFailure::RejectedSafety
+                }
+                Err(EntryReadError::Unreadable) => CandidateFailure::InvalidTarget,
+            };
+            self.failed_images.insert(index, failure);
+            strongest_failure = merge_failure(strongest_failure, failure);
+        }
+        Err(strongest_failure)
+    }
+
+    /// Reads entry `index` whole: within `image_limit` when it starts as an image, else within
+    /// `other_limit`, or not past its first bytes when that is `None`. What the entry is shows in
+    /// its first bytes, so an entry that is neither is never decompressed whole.
+    fn read(
+        &mut self,
+        index: usize,
+        image_limit: usize,
+        other_limit: Option<usize>,
+    ) -> Result<Vec<u8>, EntryReadError> {
+        const HEAD_BYTES: usize = 16;
+        let budget = &mut *self.budget;
+        let left = budget.left().ok_or(EntryReadError::Spent)?;
+        let mut entry = self
+            .archive
+            .by_index(index)
+            .map_err(|_| EntryReadError::Unreadable)?;
+        let declared = entry.size();
+        if declared > image_limit.max(other_limit.unwrap_or(0)) as u64 {
+            return Err(EntryReadError::TooLarge);
+        }
+        let mut bytes = Vec::new();
+        let head = (&mut entry)
+            .take(HEAD_BYTES.min(left) as u64)
+            .read_to_end(&mut bytes);
+        budget.charge(bytes.len());
+        head.map_err(|_| EntryReadError::Unreadable)?;
+        let limit = if image_mime(&bytes).is_some() {
+            image_limit
+        } else {
+            other_limit.ok_or(EntryReadError::NotImage)?
+        };
+        if declared > limit as u64 {
+            return Err(EntryReadError::TooLarge);
+        }
+        read_bounded(&mut entry, &mut bytes, limit, budget).map_err(|failure| match failure {
+            ReadFailure::Missing | ReadFailure::Unreadable => EntryReadError::Unreadable,
+            ReadFailure::TooLarge => EntryReadError::TooLarge,
+            ReadFailure::Spent => EntryReadError::Spent,
+        })?;
+        Ok(bytes)
+    }
 }
 
 /// A cover image as cached: as it is within `MAX_COVER_BYTES`, else re-encoded within it.
@@ -400,38 +533,6 @@ fn cached_raster(
     crate::covers::fit_large_cover(&bytes, MAX_COVER_BYTES)
         .map(|cover| ("image/jpeg", cover))
         .ok_or(CandidateFailure::RejectedSafety)
-}
-
-fn read_cover_entry<R: Read + Seek>(
-    archive: &mut ZipArchive<R>,
-    requested: &str,
-    limit: usize,
-) -> Result<Vec<u8>, EntryReadError> {
-    let actual_name = archive
-        .file_names()
-        .find(|name| *name == requested)
-        .or_else(|| {
-            archive
-                .file_names()
-                .find(|name| name.eq_ignore_ascii_case(requested))
-        })
-        .map(str::to_owned)
-        .ok_or(EntryReadError::Missing)?;
-    let entry = archive
-        .by_name(&actual_name)
-        .map_err(|_| EntryReadError::Unreadable)?;
-    if entry.size() > limit as u64 {
-        return Err(EntryReadError::TooLarge);
-    }
-    let mut bytes = Vec::new();
-    entry
-        .take(limit as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| EntryReadError::Unreadable)?;
-    if bytes.len() > limit {
-        return Err(EntryReadError::TooLarge);
-    }
-    Ok(bytes)
 }
 
 fn merge_failure(current: CandidateFailure, next: CandidateFailure) -> CandidateFailure {
@@ -653,6 +754,141 @@ fn image_mime(bytes: &[u8]) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Cursor, Write};
+    use zip::{write::SimpleFileOptions, ZipWriter};
+
+    const MIB: usize = 1024 * 1024;
+    const PNG_FIXTURE: &[u8] = b"\x89PNG\r\n\x1a\nfixture";
+
+    /// Searches a book whose OPF lists `manifest` for its cover, with `budget` bytes, and gives
+    /// what it found and how much it decompressed.
+    fn search(
+        manifest: &str,
+        files: &[(String, Vec<u8>)],
+        budget: usize,
+    ) -> (CoverResolution, usize) {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, bytes) in files {
+            zip.start_file(format!("OPS/{name}"), SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        let mut archive = ZipArchive::new(Cursor::new(zip.finish().unwrap().into_inner())).unwrap();
+        let entries = Entries::new(&mut archive);
+        let package = format!(
+            r#"<package><manifest><item id="text" href="text.xhtml" media-type="application/xhtml+xml"/>{manifest}</manifest><spine><itemref idref="text"/></spine></package>"#
+        );
+        let document = Document::parse(&package).unwrap();
+        let mut search_budget = Budget::new(budget);
+        let found = discover(
+            &mut archive,
+            &entries,
+            "OPS/package.opf",
+            &document,
+            &mut search_budget,
+        );
+        (found, search_budget.spent_from(budget))
+    }
+
+    fn cover_items(hrefs: impl Iterator<Item = String>) -> String {
+        hrefs
+            .enumerate()
+            .map(|(index, href)| {
+                format!(r#"<item id="c{index}" href="{href}" media-type="image/png" properties="cover-image"/>"#)
+            })
+            .collect()
+    }
+
+    /// `count` different entries of `size` zeros: neither an image nor a page.
+    fn zeros(count: usize, size: usize) -> Vec<(String, Vec<u8>)> {
+        (0..count)
+            .map(|index| (format!("z{index}.bin"), vec![0; size]))
+            .collect()
+    }
+
+    #[test]
+    fn an_entry_that_is_no_image_is_not_decompressed_past_its_first_bytes() {
+        let (found, spent) = search(
+            &cover_items(std::iter::once("z0.bin".into())),
+            &zeros(1, 32 * MIB),
+            MAX_COVER_SEARCH_BYTES,
+        );
+        assert!(found.cover.is_none());
+        assert!(spent <= 16, "{spent}");
+    }
+
+    #[test]
+    fn one_target_named_many_ways_is_read_once() {
+        let names = [
+            "z0.bin",
+            "./z0.bin",
+            "Z0.BIN",
+            "x/../z0.bin",
+            "z0.bin#a",
+            "%7A0.bin",
+        ];
+        let (found, spent) = search(
+            &cover_items(names.iter().map(|name| name.to_string())),
+            &zeros(1, MIB),
+            MAX_COVER_SEARCH_BYTES,
+        );
+        assert!(found.cover.is_none());
+        assert_eq!(spent, MIB);
+    }
+
+    #[test]
+    fn only_the_first_candidates_of_each_kind_are_tried() {
+        let (found, spent) = search(
+            &cover_items((0..40).map(|index| format!("z{index}.bin"))),
+            &zeros(40, MIB),
+            MAX_COVER_SEARCH_BYTES,
+        );
+        assert!(found.cover.is_none());
+        assert_eq!(spent, MAX_CANDIDATES_PER_EVIDENCE * MIB);
+    }
+
+    #[test]
+    fn a_search_stops_when_its_budget_is_spent() {
+        let (found, spent) = search(
+            &cover_items((0..8).map(|index| format!("z{index}.bin"))),
+            &zeros(8, MIB),
+            5 * MIB / 2,
+        );
+        assert!(found.cover.is_none());
+        assert_eq!(found.diagnostic, CoverDiagnostic::RejectedSafety);
+        assert!(spent <= 5 * MIB / 2 + 1, "{spent}");
+    }
+
+    #[test]
+    fn only_the_first_images_of_a_cover_page_are_tried() {
+        let images: String = (0..40)
+            .map(|index| format!(r#"<img src="z{index}.bin"/>"#))
+            .collect();
+        let page =
+            format!(r#"<html xmlns="http://www.w3.org/1999/xhtml"><body>{images}</body></html>"#);
+        let mut files = zeros(40, 1024);
+        files.push(("cover.xhtml".into(), page.clone().into_bytes()));
+        let (found, spent) = search(
+            r#"<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml" properties="cover-image"/>"#,
+            &files,
+            MAX_COVER_SEARCH_BYTES,
+        );
+        assert!(found.cover.is_none());
+        assert_eq!(spent, page.len() + MAX_PAGE_IMAGES * 16);
+    }
+
+    #[test]
+    fn a_cover_still_resolves_after_failed_candidates() {
+        let mut files = zeros(3, MIB);
+        files.push(("cover.png".into(), PNG_FIXTURE.to_vec()));
+        let hrefs = ["z0.bin", "z1.bin", "z2.bin", "cover.png"];
+        let (found, _) = search(
+            &cover_items(hrefs.iter().map(|href| href.to_string())),
+            &files,
+            MAX_COVER_SEARCH_BYTES,
+        );
+        assert_eq!(found.cover.unwrap().mime, "image/png");
+    }
 
     #[test]
     fn path_resolution_decodes_and_stays_inside_archive() {
