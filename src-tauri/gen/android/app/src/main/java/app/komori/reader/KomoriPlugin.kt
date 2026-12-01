@@ -455,6 +455,9 @@ class KomoriPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(JSObject().apply { put("result", ankiDroid.call(action, params)) })
       } catch (error: AnkiDroidException) {
         invoke.reject(error.message, error.code)
+      } catch (error: Throwable) {
+        // Every call is answered, or the native side would wait for it forever.
+        invoke.reject(error.message, "unavailable")
       }
     }
   }

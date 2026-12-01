@@ -20,9 +20,12 @@ import {
 import { sentenceAt } from "../reader/textSelection";
 import { AppearanceProvider, useAppearance } from "../appearance/AppearanceProvider";
 import { normalizeAppearancePreferences } from "../appearance/appearancePreferences";
-import { listDictionaries, type TermGroup } from "../dictionary/dictionaryApi";
+import { listDictionaries, openExternalLink, type TermGroup } from "../dictionary/dictionaryApi";
 import { flushPendingWrites } from "../../app/windowLifecycle";
-vi.mock("../dictionary/dictionaryApi", () => ({ listDictionaries: vi.fn() }));
+vi.mock("../dictionary/dictionaryApi", () => ({
+  listDictionaries: vi.fn(),
+  openExternalLink: vi.fn(async () => {}),
+}));
 
 vi.mock("./ankiApi", async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
@@ -34,6 +37,7 @@ vi.mock("./ankiApi", async (importOriginal) => ({
   createLapis: vi.fn(),
   createNote: vi.fn(),
   checkNote: vi.fn(),
+  forgetRequest: vi.fn(),
   pendingRequests: vi.fn(),
   browseNote: vi.fn(),
   noteStatus: vi.fn(),
@@ -776,6 +780,48 @@ it("maps all definitions and selected dictionaries into safe structured parts an
 });
 
 describe("Anki setup", () => {
+  it("gives focus back to the note type select once a newly chosen note type is tested", async () => {
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    const select = screen.getByRole("combobox", { name: "Note type" });
+    select.focus();
+    let answer: (value: api.AnkiDiscovery) => void = () => {};
+    vi.mocked(api.discoverAnki).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.change(select, { target: { value: "Other" } });
+    await act(async () => answer(structuredClone(discovery)));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Note type" })),
+    );
+    expect(screen.getByRole("combobox", { name: "Note type" })).toHaveValue("Other");
+  });
+
+  it("lists interrupted requests, confirms a checked one and forgets one Anki never wrote", async () => {
+    vi.mocked(api.pendingRequests).mockResolvedValue([
+      { requestId: "a", model: "Basic", expression: "読む" },
+      { requestId: "b", model: "Basic", expression: "書く" },
+    ]);
+    vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "uncertain" });
+    vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "created", id: 77 });
+    vi.mocked(api.forgetRequest).mockResolvedValueOnce({ status: "uncertain" });
+    vi.mocked(api.forgetRequest).mockResolvedValueOnce({ status: "failed" });
+    view(<AnkiSettings />);
+    expect(await screen.findByText("Basic · 読む")).toBeInTheDocument();
+    expect(screen.getByText("Tag: komori_request_a")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
+    expect(await screen.findByText(/^Still uncertain/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
+    expect(await screen.findByText("Confirmed note 77 in Anki.")).toBeInTheDocument();
+    expect(screen.queryByText("Basic · 読む")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Forget 書く" }));
+    expect(await screen.findByText(/^Still uncertain/)).toBeInTheDocument();
+    expect(screen.getByText("Basic · 書く")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Forget 書く" }));
+    expect(await screen.findByText("Request forgotten.")).toBeInTheDocument();
+    expect(screen.queryByText("Basic · 書く")).toBeNull();
+    expect(api.checkNote).toHaveBeenCalledWith("a");
+    expect(api.forgetRequest).toHaveBeenCalledWith("b");
+  });
+
   it.each([undefined, "deck"] as const)(
     "defaults an unsaved scope to the collection and preserves a saved scope: %s",
     async (duplicateScope) => {
@@ -1078,6 +1124,14 @@ describe("Anki setup", () => {
     await screen.findByRole("button", { name: "Create Lapis…" });
     fireEvent.click(screen.getByRole("button", { name: "Create Lapis…" }));
     expect(api.createLapis).not.toHaveBeenCalled();
+    // Its links open in the system browser, never in Komori's window.
+    for (const [name, url] of [
+      ["Upstream source and setup", "tree/f4eb29bd4129ae1dde068c64cf6557b7603462dc"],
+      ["GPL-3.0 license", "blob/f4eb29bd4129ae1dde068c64cf6557b7603462dc/LICENSE"],
+    ]) {
+      expect(fireEvent.click(screen.getByRole("link", { name }))).toBe(false);
+      expect(openExternalLink).toHaveBeenLastCalledWith(`https://github.com/donkuri/lapis/${url}`);
+    }
     vi.mocked(api.discoverAnki).mockResolvedValue({
       ...discovery,
       models: ["Basic", "Lapis"],

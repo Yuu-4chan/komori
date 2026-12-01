@@ -701,6 +701,8 @@ export const pl: MessageCatalog = {
     "Podczas sprawdzania miej otwarty oryginalny profil Anki. Brakująca notatka pozostaje niepewna; żadne żądanie nie jest wysyłane ponownie.",
   "ankiSettings.requestTag": "Etykieta: {tag}",
   "ankiSettings.checkOutcome": "Sprawdź wynik dla {expression}",
+  "ankiSettings.forgetRequest": "Zapomnij {expression}",
+  "ankiSettings.forgotten": "Żądanie zapomniane.",
   "ankiContent.expression": "Wyrażenie",
   "ankiContent.reading": "Odczyt",
   "ankiContent.expressionFurigana": "Wyrażenie z furiganą",

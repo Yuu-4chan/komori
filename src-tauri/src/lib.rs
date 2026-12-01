@@ -110,6 +110,7 @@ pub fn run() {
             anki::create_anki_deck,
             anki::create_anki_note,
             anki::check_anki_note,
+            anki::forget_anki_request,
             anki::get_anki_pending_requests,
             anki::browse_anki_note,
             anki::get_anki_note_statuses,

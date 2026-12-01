@@ -675,6 +675,8 @@ export const en = {
     "Keep the original Anki profile open when checking. A missing note stays uncertain; no request is resubmitted.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Check outcome for {expression}",
+  "ankiSettings.forgetRequest": "Forget {expression}",
+  "ankiSettings.forgotten": "Request forgotten.",
   "ankiContent.expression": "Expression",
   "ankiContent.reading": "Reading",
   "ankiContent.expressionFurigana": "Expression with furigana",

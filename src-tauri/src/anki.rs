@@ -11,7 +11,7 @@ use std::{
     cell::Cell,
     collections::BTreeMap,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError, TryLockError},
     time::{Duration, Instant},
 };
 #[cfg(not(target_os = "android"))]
@@ -65,7 +65,6 @@ pub enum AnkiError {
     Rejected,
     Changed,
     Incompatible,
-    Busy,
     Duplicate,
     Pending,
     /// The phone has no AnkiDroid.
@@ -470,78 +469,125 @@ fn request_body(prefs: &Preferences, action: &str, parameters: Value) -> Result<
     Ok(body)
 }
 fn call(prefs: &Preferences, action: &str, parameters: Value) -> Result<Value> {
-    prefs.validate()?;
-    let body = request_body(prefs, action, parameters)?;
-    send(prefs, &body)
+    call_write(prefs, action, parameters).map_err(|failure| failure.error)
 }
+/// A request that failed, and whether Anki may have acted on it.
+#[derive(Debug)]
+struct Failure {
+    error: AnkiError,
+    /// The whole request reached Anki (its answer may still have been lost).
+    reached: bool,
+}
+impl Failure {
+    fn unsent(error: AnkiError) -> Self {
+        Self {
+            error,
+            reached: false,
+        }
+    }
+    /// Anki never received the request, or answered that it refused it: nothing was written.
+    fn written_nothing(&self) -> bool {
+        !self.reached || self.error == AnkiError::Rejected
+    }
+}
+/// A call whose failure tells whether Anki may have acted on it.
+fn call_write(
+    prefs: &Preferences,
+    action: &str,
+    parameters: Value,
+) -> std::result::Result<Value, Failure> {
+    prefs.validate().map_err(Failure::unsent)?;
+    let body = request_body(prefs, action, parameters).map_err(Failure::unsent)?;
+    deliver(prefs, &body)
+}
+
 /// AnkiDroid's answer to the request, from Komori's plugin; its size limits are AnkiConnect's.
 #[cfg(target_os = "android")]
-fn send(_prefs: &Preferences, body: &[u8]) -> Result<Value> {
-    let envelope: Value = serde_json::from_slice(body).map_err(|_| AnkiError::Invalid)?;
-    let action = envelope["action"].as_str().ok_or(AnkiError::Invalid)?;
-    crate::android::anki(action, envelope["params"].clone()).map_err(|code| match code.as_str() {
-        "notInstalled" => AnkiError::NotInstalled,
-        "notAllowed" => AnkiError::NotAllowed,
-        "notReady" => AnkiError::NotReady,
-        "duplicate" => AnkiError::Duplicate,
-        "rejected" => AnkiError::Rejected,
-        _ => AnkiError::Unavailable,
+fn deliver(_prefs: &Preferences, body: &[u8]) -> std::result::Result<Value, Failure> {
+    let envelope: Value =
+        serde_json::from_slice(body).map_err(|_| Failure::unsent(AnkiError::Invalid))?;
+    let action = envelope["action"]
+        .as_str()
+        .ok_or(Failure::unsent(AnkiError::Invalid))?;
+    crate::android::anki(action, envelope["params"].clone()).map_err(|code| {
+        let error = match code.as_str() {
+            "notInstalled" => AnkiError::NotInstalled,
+            "notAllowed" => AnkiError::NotAllowed,
+            "notReady" => AnkiError::NotReady,
+            "duplicate" => AnkiError::Duplicate,
+            "rejected" => AnkiError::Rejected,
+            _ => AnkiError::Unavailable,
+        };
+        // AnkiDroid was never asked when it is missing, not allowed, or not set up.
+        let reached = !matches!(
+            error,
+            AnkiError::NotInstalled | AnkiError::NotAllowed | AnkiError::NotReady
+        );
+        Failure { error, reached }
     })
 }
 #[cfg(not(target_os = "android"))]
-fn send(prefs: &Preferences, body: &[u8]) -> Result<Value> {
+fn deliver(prefs: &Preferences, body: &[u8]) -> std::result::Result<Value, Failure> {
     let end = CHECK_DEADLINE
         .with(Cell::get)
         .unwrap_or_else(|| Instant::now() + Duration::from_secs(5));
     let timeout = end
         .checked_duration_since(Instant::now())
-        .ok_or(AnkiError::Unavailable)?;
+        .ok_or(Failure::unsent(AnkiError::Unavailable))?;
     let address = SocketAddr::from(([127, 0, 0, 1], prefs.port));
-    let mut stream =
-        TcpStream::connect_timeout(&address, timeout).map_err(|_| AnkiError::Unavailable)?;
+    let mut stream = TcpStream::connect_timeout(&address, timeout)
+        .map_err(|_| Failure::unsent(AnkiError::Unavailable))?;
     let headers = format!("POST / HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", prefs.port, body.len());
+    // A request whose body was not all written cannot have been read by AnkiConnect.
     for part in [headers.as_bytes(), body] {
         let mut sent = 0;
         while sent < part.len() {
             let remaining = end
                 .checked_duration_since(Instant::now())
-                .ok_or(AnkiError::Unavailable)?;
+                .ok_or(Failure::unsent(AnkiError::Unavailable))?;
             stream
                 .set_write_timeout(Some(remaining))
-                .map_err(|_| AnkiError::Unavailable)?;
+                .map_err(|_| Failure::unsent(AnkiError::Unavailable))?;
             let count = stream
                 .write(&part[sent..])
-                .map_err(|_| AnkiError::Unavailable)?;
+                .map_err(|_| Failure::unsent(AnkiError::Unavailable))?;
             if count == 0 {
-                return Err(AnkiError::Unavailable);
+                return Err(Failure::unsent(AnkiError::Unavailable));
             }
             sent += count;
         }
     }
+    let reached = |error| Failure {
+        error,
+        reached: true,
+    };
     let mut bytes = Vec::new();
     let mut buffer = [0; 8192];
     loop {
         let remaining = end
             .checked_duration_since(Instant::now())
-            .ok_or(AnkiError::Unavailable)?;
+            .ok_or(reached(AnkiError::Unavailable))?;
         stream
             .set_read_timeout(Some(remaining))
-            .map_err(|_| AnkiError::Unavailable)?;
+            .map_err(|_| reached(AnkiError::Unavailable))?;
         let count = stream
             .read(&mut buffer)
-            .map_err(|_| AnkiError::Unavailable)?;
+            .map_err(|_| reached(AnkiError::Unavailable))?;
         if count == 0 {
             break;
         }
         if bytes.len() + count > MAX_RESPONSE {
-            return Err(AnkiError::Protocol);
+            return Err(reached(AnkiError::Protocol));
         }
         bytes.extend_from_slice(&buffer[..count]);
-        if response_length(&bytes)?.is_some_and(|length| bytes.len() >= length) {
+        if response_length(&bytes)
+            .map_err(reached)?
+            .is_some_and(|length| bytes.len() >= length)
+        {
             break;
         }
     }
-    parse_response(&bytes)
+    parse_response(&bytes).map_err(reached)
 }
 // Complete a length-delimited response without waiting for socket close.
 #[cfg(not(target_os = "android"))]
@@ -700,13 +746,24 @@ fn create_lapis(prefs: &Preferences) -> Result<String> {
         _ => {}
     }
     // Explicit operation creates a model only. Existing/customized models are never updated.
-    let result = call(
+    let result = call_write(
         prefs,
         "createModel",
         json!({"modelName":"Lapis", "inOrderFields":lapis_fields(), "css":include_str!("../vendor/lapis/styling.css"), "isCloze":false, "cardTemplates":[{"Name":"Mining", "Front":include_str!("../vendor/lapis/front.html"), "Back":include_str!("../vendor/lapis/back.html")}]}),
     );
-    if result.is_err() {
-        return Ok("uncertain".into());
+    match result {
+        // Anki never received it: nothing was created.
+        Err(failure) if !failure.reached => return Err(failure.error),
+        // An error answer can still follow the creation, so Anki is asked again.
+        Err(failure) if failure.error == AnkiError::Rejected => {
+            return match discover(prefs).map(|found| found.lapis) {
+                Ok(lapis) if lapis == "compatible" => Ok("created".into()),
+                Ok(lapis) if lapis == "missing" => Err(AnkiError::Rejected),
+                _ => Ok("uncertain".into()),
+            };
+        }
+        Err(_) => return Ok("uncertain".into()),
+        Ok(_) => {}
     }
     if discover(prefs)?.lapis != "compatible" {
         return Err(AnkiError::Incompatible);
@@ -719,7 +776,10 @@ fn create_deck(prefs: &Preferences, deck: &str) -> Result<()> {
     if !valid_name(deck) {
         return Err(AnkiError::Invalid);
     }
-    create_lapis(prefs)?;
+    // An uncertain Lapis is not ready for the deck's cards.
+    if create_lapis(prefs)? == "uncertain" {
+        return Err(AnkiError::Unavailable);
+    }
     call(prefs, "createDeck", json!({ "deck": deck }))?;
     Ok(())
 }
@@ -1695,7 +1755,11 @@ fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatu
         if let Some(request_id) = pending_for_first(&connection, &prefs, Some(text))? {
             statuses.push(NoteStatus::Pending { request_id });
         } else if let Some(id) = ids.first() {
-            if let Ok(_guard) = OPERATIONS.try_lock() {
+            if let Some(_guard) = match OPERATIONS.try_lock() {
+                Ok(guard) => Some(guard),
+                Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+                Err(TryLockError::WouldBlock) => None,
+            } {
                 let _ = cleanup_note_tags(&connection, &prefs, *id);
             }
             statuses.push(NoteStatus::Existing {
@@ -1869,35 +1933,52 @@ fn create_note_with(
             ],
         )
         .map_err(|_| AnkiError::Storage)?;
+    // A request Anki never received wrote nothing, and one it answered with an error is checked
+    // in Anki: either is failed, not uncertain, so it does not block the word.
     let outcome = if let Some(id) = target {
         // Tag first so interrupted overwrites can be located. Never replace a user's tags.
-        if call(
+        match call_write(
             &prefs,
             "addTags",
             json!({"notes":[id],"tags":tags.join(" ")}),
-        )
-        .is_ok()
-        {
-            let _ = call(
-                &prefs,
-                "updateNoteFields",
-                json!({"note":{"id":id,"fields":fields}}),
-            );
-            if fields_match(&prefs, id, &fields).unwrap_or(false) {
-                NoteOutcome::Updated { id }
-            } else {
-                NoteOutcome::Uncertain
+        ) {
+            Ok(_) => {
+                let update = call_write(
+                    &prefs,
+                    "updateNoteFields",
+                    json!({"note":{"id":id,"fields":fields}}),
+                );
+                if fields_match(&prefs, id, &fields).unwrap_or(false) {
+                    NoteOutcome::Updated { id }
+                } else if update.is_err_and(|failure| failure.written_nothing())
+                    && call(&prefs, "removeTags", json!({"notes":[id],"tags":tag})).is_ok()
+                {
+                    NoteOutcome::Failed
+                } else {
+                    NoteOutcome::Uncertain
+                }
             }
-        } else {
-            NoteOutcome::Uncertain
+            Err(failure) if failure.written_nothing() => NoteOutcome::Failed,
+            Err(_) => NoteOutcome::Uncertain,
         }
     } else {
-        match call(&prefs, "addNote", json!({"note":note})) {
+        match call_write(&prefs, "addNote", json!({"note":note})) {
             Ok(value) => match value.as_i64().filter(|id| valid_id(*id)) {
                 Some(id) => NoteOutcome::Created { id },
                 None => NoteOutcome::Uncertain,
             },
-            Err(AnkiError::Duplicate) => NoteOutcome::Duplicate { id: None },
+            Err(failure) if failure.error == AnkiError::Duplicate => {
+                NoteOutcome::Duplicate { id: None }
+            }
+            Err(failure) if !failure.reached => NoteOutcome::Failed,
+            // An add-on can fail AnkiConnect's answer after the note was saved.
+            Err(failure) if failure.error == AnkiError::Rejected => {
+                match tagged_notes(&prefs, &tag).as_deref() {
+                    Ok([]) => NoteOutcome::Failed,
+                    Ok([id]) if valid_id(*id) => NoteOutcome::Created { id: *id },
+                    _ => NoteOutcome::Uncertain,
+                }
+            }
             Err(_) => NoteOutcome::Uncertain,
         }
     };
@@ -1985,6 +2066,15 @@ fn valid_media_name(name: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
+/// The notes carrying a request's tag.
+fn tagged_notes(prefs: &Preferences, tag: &str) -> Result<Vec<i64>> {
+    serde_json::from_value(call(
+        prefs,
+        "findNotes",
+        json!({ "query": format!("tag:{tag}") }),
+    )?)
+    .map_err(|_| AnkiError::Protocol)
+}
 fn fields_match(prefs: &Preferences, id: i64, fields: &BTreeMap<String, String>) -> Result<bool> {
     let info = call(prefs, "notesInfo", json!({"notes":[id]}))?;
     let info = info.as_array().ok_or(AnkiError::Protocol)?;
@@ -2065,6 +2155,47 @@ fn check_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
     }
     Ok(NoteOutcome::Uncertain)
 }
+/// Forgets an interrupted request once Anki confirms it wrote nothing: no note carries its tag.
+/// A request Anki did finish is confirmed instead. An overwrite may always be forgotten, since
+/// writing it again cannot make a second note; its request tag is removed.
+fn forget_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
+    let outcome = check_note(path, request_id)?;
+    if outcome != NoteOutcome::Uncertain {
+        return Ok(outcome);
+    }
+    let connection = connection(path)?;
+    let intent: Option<String> = connection
+        .query_row(
+            "SELECT intent FROM anki_requests WHERE id=?1",
+            [request_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AnkiError::Storage)?;
+    let overwrite = intent
+        .map(|value| serde_json::from_str::<WriteIntent>(&value).map_err(|_| AnkiError::Storage))
+        .transpose()?
+        .is_some_and(|intent| intent.target.is_some());
+    let prefs = load(path)?;
+    let tag = format!("komori_request_{request_id}");
+    let found = tagged_notes(&prefs, &tag)?;
+    if !found.is_empty() {
+        if !overwrite || found.iter().any(|id| !valid_id(*id)) {
+            return Ok(NoteOutcome::Uncertain);
+        }
+        call(&prefs, "removeTags", json!({"notes":found,"tags":tag}))?;
+    }
+    connection
+        .execute(
+            "UPDATE anki_requests SET outcome=?2 WHERE id=?1 AND outcome=?3",
+            params![
+                request_id,
+                serde_json::to_string(&NoteOutcome::Failed).unwrap(),
+                serde_json::to_string(&NoteOutcome::Uncertain).unwrap()
+            ],
+        )
+        .map_err(|_| AnkiError::Storage)?;
+    Ok(NoteOutcome::Failed)
+}
 
 #[tauri::command]
 pub async fn get_anki_preferences(catalog: State<'_, CatalogState>) -> Result<Preferences> {
@@ -2080,7 +2211,8 @@ pub async fn save_anki_preferences(
 ) -> Result<()> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         save(&path, &preferences)
     })
     .await
@@ -2095,7 +2227,8 @@ pub async fn discover_anki(preferences: Preferences) -> Result<Discovery> {
 #[tauri::command]
 pub async fn create_anki_lapis(preferences: Preferences) -> Result<String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         create_lapis(&preferences)
     })
     .await
@@ -2104,7 +2237,8 @@ pub async fn create_anki_lapis(preferences: Preferences) -> Result<String> {
 #[tauri::command]
 pub async fn create_anki_deck(preferences: Preferences, deck: String) -> Result<()> {
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         create_deck(&preferences, &deck)
     })
     .await
@@ -2117,7 +2251,8 @@ pub async fn create_anki_note(
 ) -> Result<NoteOutcome> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         let language = crate::appearance_preferences::lookup_language(&path);
         create_note_with(&path, &request, &|sources, term, reading| {
             tauri::async_runtime::block_on(word_audio::find(sources, term, reading, language))
@@ -2133,8 +2268,23 @@ pub async fn check_anki_note(
 ) -> Result<NoteOutcome> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         check_note(&path, &request_id)
+    })
+    .await
+    .map_err(|_| AnkiError::Storage)?
+}
+#[tauri::command]
+pub async fn forget_anki_request(
+    catalog: State<'_, CatalogState>,
+    request_id: String,
+) -> Result<NoteOutcome> {
+    let path = catalog.database.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
+        forget_note(&path, &request_id)
     })
     .await
     .map_err(|_| AnkiError::Storage)?
@@ -2145,7 +2295,8 @@ pub async fn get_anki_pending_requests(
 ) -> Result<Vec<PendingRequest>> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         pending_requests(&path)
     })
     .await
@@ -2167,7 +2318,8 @@ pub async fn get_anki_note_statuses(
 pub async fn browse_anki_note(catalog: State<'_, CatalogState>, id: i64) -> Result<()> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = OPERATIONS.lock().map_err(|_| AnkiError::Busy)?;
+        // A panic in an earlier operation leaves nothing held: the lock stays usable.
+        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         browse_note(&path, id)
     })
     .await

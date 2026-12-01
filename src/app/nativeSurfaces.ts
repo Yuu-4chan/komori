@@ -238,11 +238,30 @@ export function guardDocument(document: Document): () => void {
   };
 
   // Links never open a second browser window: not with Ctrl, Shift or the middle button.
+  // A plain click on an outside link opens it in the system browser, never in Komori's window.
   const click = (event: MouseEvent) => {
     if (event.defaultPrevented) return;
     const link = (event.target as Element | null)?.closest?.("a[href]");
-    if (link && (event.button === 1 || event.ctrlKey || event.shiftKey || event.metaKey))
+    if (!link) return;
+    if (event.button === 1 || event.ctrlKey || event.shiftKey || event.metaKey) {
       event.preventDefault();
+      return;
+    }
+    const url = (link as HTMLAnchorElement).href;
+    let address: URL;
+    try {
+      address = new URL(url);
+    } catch {
+      return;
+    }
+    if (
+      event.type === "click" &&
+      /^https?:$/.test(address.protocol) &&
+      address.origin !== view.location.origin
+    ) {
+      event.preventDefault();
+      void invoke("open_external_link", { url }).catch(() => {});
+    }
   };
 
   const hide = () => leaveTitled();

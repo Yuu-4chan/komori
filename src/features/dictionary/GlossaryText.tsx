@@ -1,6 +1,6 @@
 import { i18n } from "../../i18n/i18n";
 import { Fragment, useMemo, type CSSProperties, type ReactNode } from "react";
-import { openExternalLink } from "./dictionaryApi";
+import { ExternalLink } from "./ExternalLink";
 import {
   externalUrl,
   glossaryData,
@@ -342,21 +342,15 @@ function renderNodes(nodes: GlossaryNode[], context: RenderContext): ReactNode {
       if (url)
         return [
           ...prefix,
-          <a
+          <ExternalLink
             aria-label={name}
             className="dictionary-glossary__link"
             href={url}
             key={index}
-            onClick={(event) => {
-              event.preventDefault();
-              void openExternalLink(url).catch(() => {});
-            }}
-            rel="noreferrer"
-            target="_blank"
             title={url}
           >
             {label}
-          </a>,
+          </ExternalLink>,
         ];
       return [
         ...prefix,

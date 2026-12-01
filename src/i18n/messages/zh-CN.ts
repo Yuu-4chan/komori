@@ -583,6 +583,8 @@ export const zhCN: MessageCatalog = {
     "检查时请保持原来的Anki配置文件处于打开状态。找不到的笔记仍为不确定；不会重新提交任何请求。",
   "ankiSettings.requestTag": "标签：{tag}",
   "ankiSettings.checkOutcome": "检查{expression}的结果",
+  "ankiSettings.forgetRequest": "忘记{expression}",
+  "ankiSettings.forgotten": "已忘记该请求。",
   "ankiContent.expression": "词条",
   "ankiContent.reading": "读音",
   "ankiContent.expressionFurigana": "带注音的词条",

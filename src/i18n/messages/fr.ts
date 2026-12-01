@@ -698,6 +698,8 @@ export const fr: MessageCatalog = {
     "Gardez le profil Anki d’origine ouvert pendant la vérification. Une note manquante reste incertaine ; aucune requête n’est renvoyée.",
   "ankiSettings.requestTag": "Étiquette : {tag}",
   "ankiSettings.checkOutcome": "Vérifier le résultat pour {expression}",
+  "ankiSettings.forgetRequest": "Oublier {expression}",
+  "ankiSettings.forgotten": "Requête oubliée.",
   "ankiContent.expression": "Expression",
   "ankiContent.reading": "Lecture",
   "ankiContent.expressionFurigana": "Expression avec furigana",

@@ -777,6 +777,12 @@ image keeps its action and a click on a VN page still finishes the reveal. A lin
 anything else outside the book (`mailto:`, an app's scheme, `javascript:`) does
 nothing: the section frame neither follows it nor looks for it as a chapter.
 
+In Komori's own window, outside links are `ExternalLink`s (`src/features/dictionary/ExternalLink.tsx`:
+glossary links and the Lapis dialog's source and license links), which open in the default
+browser through `open_external_link`. A window-level guard in `nativeSurfaces.ts` does the
+same for any other plain click on an http(s) link to another origin, so no click replaces
+Komori's window with a web page; a test fails on any `<a href="http…">` in the source.
+
 An SVG content document in the spine (`image/svg+xml`, as in the IDPF "SVG in Spine"
 sample) is read as strict SVG, with no repair and within the same 2 MiB; one whose root
 is not an SVG `svg` element is invalid. `svgPage.ts` then shows it as an XHTML page
@@ -2223,14 +2229,28 @@ directs the reader to map Glossary to fewer dictionaries instead of blaming the 
 The final serialized add/overwrite envelope is checked before media/tag writes or
 an uncertain journal intent, so transport-size refusal cannot leave a pending mutation.
 
+The frontend sends every card text, first field and reading in NFC, the form Anki saves
+(preferences, deck and note type names are sent as they are), so an overwrite's stored
+fields match what was sent and duplicate searches match saved notes.
+
 Before note mutation, native durably journals the UUID, exact payload, expected
 HTML and optional overwrite target in anki_requests. Repeated IDs return the saved
 outcome without resending; different contents under an ID are rejected. Timeout,
-interrupted IPC or unconfirmed response stays uncertain and disables creation.
+interrupted IPC or unconfirmed response stays uncertain and disables creation. A write
+Anki never received (no connection, or the body not fully sent; on the phone AnkiDroid
+missing, not allowed or not set up) is failed. So is one Anki answered with an error,
+once a tag search finds no note (one note confirms it, since an add-on can fail the answer
+after the note was saved); a refused overwrite is failed once its request tag is removed
+again. A failed request never blocks the word. On the phone, an error after AnkiDroid
+inserted the note (moving its cards to the deck) is reported as unavailable, never as
+rejected.
 Checking searches only the request tag: one note confirms addition; an overwrite
 also requires the original target and exact expected fields. The tag alone never
-confirms an overwrite. Zero/multiple matches remain uncertain. Pending requests
-survive restart and Settings exposes up to 128; a pending first field/model/port
+confirms an overwrite. Zero/multiple matches remain uncertain. Forget
+(`forget_anki_request`) first checks; an add still uncertain is forgotten (journaled as
+failed) only when no note carries its tag, and an overwrite always, after removing its tag
+from the notes that carry it, since writing it again cannot make a second note. Nothing
+expires on its own. Pending requests survive restart and Settings exposes up to 128; a pending first field/model/port
 blocks resubmission even across deck changes. Each request records when it was made
 (`created_at`); the first journal use of a run deletes finished requests older than 30 days,
 keeping uncertain ones and created or updated notes whose request tag is not cleaned yet. The
@@ -2249,8 +2269,10 @@ Lapis remains pinned at donkuri/lapis f4eb29bd4129ae1dde068c64cf6557b7603462dc,
 with upstream GPL-3.0 source/license bundled separately. Fresh discovery must
 confirm absence before explicit acceptance creates its original fields, Mining
 templates and CSS. No example deck, notes or media are imported. Existing/customized
-Lapis is preserved; exact fields enable optional defaults. Failure/uncertainty
-requires renewed discovery before retry.
+Lapis is preserved; exact fields enable optional defaults. A `createModel` Anki never
+received is an error; after an error answer discovery decides (Lapis there: created;
+missing: rejected; otherwise uncertain). New deck creates no deck while Lapis is uncertain.
+Failure/uncertainty requires renewed discovery before retry.
 
 All HTTP is native-owned, fixed to 127.0.0.1 with no DNS/proxy/redirect/retry.
 Narrow commands are get_anki_preferences, save_anki_preferences, discover_anki,

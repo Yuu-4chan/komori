@@ -698,6 +698,8 @@ export const es: MessageCatalog = {
     "Mantén abierto el perfil de Anki original al comprobar. Una nota que falta sigue sin confirmarse; no se vuelve a enviar ninguna solicitud.",
   "ankiSettings.requestTag": "Etiqueta: {tag}",
   "ankiSettings.checkOutcome": "Comprobar el resultado de {expression}",
+  "ankiSettings.forgetRequest": "Olvidar {expression}",
+  "ankiSettings.forgotten": "Solicitud olvidada.",
   "ankiContent.expression": "Expresión",
   "ankiContent.reading": "Lectura",
   "ankiContent.expressionFurigana": "Expresión con furigana",

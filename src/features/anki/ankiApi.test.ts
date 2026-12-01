@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   ankiNoteChanged,
+  createNote,
   emptyAnki,
   forgetNoteStatuses,
   noteStatus,
@@ -89,4 +90,39 @@ it("expires stalled IPC so a retry sends a new check", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("sends card text, checks and readings in NFC, the form Anki saves, and leaves settings as they are", async () => {
+  // A macOS-made book: か + combining dakuten, and a decomposed Vietnamese vowel.
+  const decomposed = "が Việt";
+  const composed = "が Việt";
+  expect(decomposed.normalize("NFC")).toBe(composed);
+  const preferences = { ...emptyAnki, deck: "Décks" };
+  vi.mocked(invoke).mockResolvedValue({ status: "updated", id: 1 });
+  await createNote(
+    "id",
+    preferences,
+    { Front: decomposed },
+    {
+      fieldParts: { Front: [{ type: "sentence", text: decomposed, expression: decomposed }] },
+      reading: decomposed,
+    },
+  );
+  expect(vi.mocked(invoke).mock.calls[0]).toEqual([
+    "create_anki_note",
+    {
+      request: {
+        requestId: "id",
+        preferences,
+        fields: { Front: composed },
+        fieldParts: { Front: [{ type: "sentence", text: composed, expression: composed }] },
+        reading: composed,
+      },
+    },
+  ]);
+  vi.mocked(invoke).mockResolvedValue([{ status: "missing" }]);
+  await noteStatus(emptyAnki, first(decomposed), decomposed);
+  expect(vi.mocked(invoke).mock.calls[1][1]).toEqual({
+    batch: { preferences: emptyAnki, notes: [{ first: first(composed), reading: composed }] },
+  });
 });

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,12 @@ import {
   glossaryPlainText,
   termGlossaries,
 } from "./GlossaryText";
+import { openExternalLink } from "./dictionaryApi";
+
+vi.mock("./dictionaryApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./dictionaryApi")>()),
+  openExternalLink: vi.fn(async () => {}),
+}));
 
 describe("GlossaryText", () => {
   it("reads a cross-reference's target, without its marker or the headword its rules repeat", () => {
@@ -194,6 +200,24 @@ describe("GlossaryText", () => {
     expect(container).toHaveTextContent("Done");
     expect(container.querySelector("a, img, audio, script")).toBeNull();
     expect(container).not.toHaveTextContent(/private|hidden|file:|\.png|\.mp3/);
+  });
+
+  it("opens a clicked web link in the system browser, never in Komori's window", async () => {
+    render(
+      <GlossaryText
+        value={{
+          type: "structured-content",
+          content: { tag: "a", href: "https://example.com/a b", content: "JMdict" },
+        }}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "JMdict" });
+    expect(fireEvent.click(link)).toBe(false);
+    expect(openExternalLink).toHaveBeenCalledWith("https://example.com/a%20b");
+    vi.mocked(openExternalLink).mockRejectedValueOnce("refused");
+    expect(fireEvent.click(link)).toBe(false);
+    await Promise.resolve();
+    expect(openExternalLink).toHaveBeenCalledTimes(2);
   });
 
   it("searches structured link labels in text order and opens only web links in the browser", async () => {

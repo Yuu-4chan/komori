@@ -656,6 +656,8 @@ export const da: MessageCatalog = {
     "Hold den oprindelige Anki-profil åben, når du tjekker. En manglende note forbliver uafklaret; ingen anmodning sendes igen.",
   "ankiSettings.requestTag": "Mærke: {tag}",
   "ankiSettings.checkOutcome": "Tjek resultatet for {expression}",
+  "ankiSettings.forgetRequest": "Glem {expression}",
+  "ankiSettings.forgotten": "Anmodningen er glemt.",
   "ankiContent.expression": "Udtryk",
   "ankiContent.reading": "Læsning",
   "ankiContent.expressionFurigana": "Udtryk med furigana",

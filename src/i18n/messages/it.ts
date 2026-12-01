@@ -694,6 +694,8 @@ export const it: MessageCatalog = {
     "Tieni aperto il profilo Anki originale durante il controllo. Una nota mancante resta incerta; nessuna richiesta viene inviata di nuovo.",
   "ankiSettings.requestTag": "Etichetta: {tag}",
   "ankiSettings.checkOutcome": "Controlla l’esito per {expression}",
+  "ankiSettings.forgetRequest": "Dimentica {expression}",
+  "ankiSettings.forgotten": "Richiesta dimenticata.",
   "ankiContent.expression": "Espressione",
   "ankiContent.reading": "Lettura",
   "ankiContent.expressionFurigana": "Espressione con furigana",

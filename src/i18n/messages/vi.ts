@@ -630,6 +630,8 @@ export const vi: MessageCatalog = {
     "Hãy giữ hồ sơ Anki ban đầu mở khi kiểm tra. Ghi chú bị thiếu vẫn ở trạng thái chưa rõ; không yêu cầu nào được gửi lại.",
   "ankiSettings.requestTag": "Nhãn: {tag}",
   "ankiSettings.checkOutcome": "Kiểm tra kết quả cho {expression}",
+  "ankiSettings.forgetRequest": "Bỏ qua {expression}",
+  "ankiSettings.forgotten": "Đã bỏ qua yêu cầu.",
   "ankiContent.expression": "Mục từ",
   "ankiContent.reading": "Cách đọc",
   "ankiContent.expressionFurigana": "Mục từ kèm furigana",

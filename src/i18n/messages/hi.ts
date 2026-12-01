@@ -661,6 +661,8 @@ export const hi: MessageCatalog = {
     "जाँचते समय मूल Anki प्रोफ़ाइल खुली रखें। गायब नोट अनिश्चित रहता है; कोई अनुरोध दोबारा नहीं भेजा जाता।",
   "ankiSettings.requestTag": "टैग: {tag}",
   "ankiSettings.checkOutcome": "{expression} का नतीजा जाँचें",
+  "ankiSettings.forgetRequest": "{expression} भूलें",
+  "ankiSettings.forgotten": "अनुरोध भुला दिया गया।",
   "ankiContent.expression": "अभिव्यक्ति",
   "ankiContent.reading": "रीडिंग",
   "ankiContent.expressionFurigana": "फ़ुरिगाना के साथ अभिव्यक्ति",
