@@ -2267,7 +2267,11 @@ class EpubRenderer implements ReaderRenderer {
       await Promise.all(displayed.map((contents) => waitForReaderFonts(contents.document, next)));
       if (this.disposed) return;
       const host = this.host;
+      // A maximum text width makes the host as wide as its pages and their margins, so
+      // margins, pages shown and the writing mode can move it too.
+      const hostWidth = host?.style.getPropertyValue("--reader-max-width");
       this.applyHostHeight();
+      const hostMoved = !!host && host.style.getPropertyValue("--reader-max-width") !== hostWidth;
       // Images fit the reading area the host now has, not the one they were styled for.
       for (const contents of displayed)
         this.styleSectionDocument(contents.document, contents.sectionIndex);
@@ -2299,7 +2303,7 @@ class EpubRenderer implements ReaderRenderer {
         // side inset and scrolling along its new axis, before its sections are shown.
         const insetChanged = this.applyHostInset();
         const axisChanged = this.followScrollAxis();
-        if (insetChanged || axisChanged || heightChanged) this.layOutAgain();
+        if (insetChanged || axisChanged || heightChanged || hostMoved) this.layOutAgain();
         this.followWritingMode();
         const href =
           shownIndex === undefined
@@ -2333,7 +2337,7 @@ class EpubRenderer implements ReaderRenderer {
         } else for (const contents of displayed) contents.resizeCheck?.();
       }
       // The book already follows the host's new height, so its observer has nothing to do.
-      if ((heightChanged || widthChanged || pagesChanged) && host)
+      if ((heightChanged || widthChanged || pagesChanged || hostMoved) && host)
         this.anchoredSize = hostSize(host);
       const current = this.rendition ?? rendition;
       if (anchor) await this.displayAnchor(current, book, anchor);

@@ -3414,6 +3414,55 @@ describe("EPUB.js renderer adapter", () => {
     container.remove();
   });
 
+  it("lays the book out once when a page margin moves the host's width", async () => {
+    const observers: Array<{ callback: () => void; targets: unknown[] }> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly entry: { callback: () => void; targets: unknown[] };
+        constructor(callback: () => void) {
+          this.entry = { callback, targets: [] };
+          observers.push(this.entry);
+        }
+        observe(target: unknown) {
+          this.entry.targets.push(target);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const { rendition } = mockBook();
+    // With a maximum text width, the host is as wide as its text and both page margins.
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", {
+      get: () => parseFloat(host.style.getPropertyValue("--reader-max-width")) || 1066,
+    });
+    Object.defineProperty(host, "clientHeight", { get: () => 780 });
+    const renderer = epubRendererFactory(id)();
+    try {
+      await renderer.mount(
+        host,
+        new AbortController().signal,
+        vi.fn(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { fontSize: 16, maxWidth: 600, sideMargin: 20 },
+      );
+      const before = host.clientWidth;
+      await renderer.setPresentation?.({ fontSize: 16, maxWidth: 600, sideMargin: 30 });
+      expect(host.clientWidth).toBeGreaterThan(before);
+      const laidOut = rendition.manager.updateLayout.mock.calls.length;
+      // The host reports its new width after the change has already laid the book out.
+      observers.find(({ targets }) => targets.includes(host))!.callback();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(laidOut);
+    } finally {
+      renderer.dispose();
+    }
+  });
+
   it("keeps a continuous reading point that EPUB.js's own resize display scrolls away from", async () => {
     const observers: Array<{ callback: () => void; targets: unknown[] }> = [];
     vi.stubGlobal(
