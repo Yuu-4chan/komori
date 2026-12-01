@@ -318,6 +318,18 @@ describe("EPUB.js renderer adapter", () => {
       expect(original.display).not.toHaveBeenCalled();
       expect(original.next).not.toHaveBeenCalled();
       expect(original.prev).not.toHaveBeenCalled();
+      // Each page lies against the spine: the first, right page's spare width after it,
+      // the left page's before it, as for the cover alone on the left.
+      const css = vi.fn();
+      const portrait = { document, viewport: () => ({ width: "500", height: "1000" }), css };
+      hooked.layout.format(portrait, pages[1]);
+      expect(css).toHaveBeenCalledWith("margin-left", "0px");
+      css.mockClear();
+      hooked.layout.format(portrait, pages[2]);
+      expect(css).toHaveBeenCalledWith("margin-left", "143px");
+      css.mockClear();
+      hooked.layout.format(portrait, pages[0]);
+      expect(css).toHaveBeenCalledWith("margin-left", "143px");
       // One page at a time, EPUB.js turns the pages itself.
       Object.assign(manager.layout, { divisor: 1 });
       await hooked.next();
