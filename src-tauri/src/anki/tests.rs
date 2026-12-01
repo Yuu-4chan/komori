@@ -2142,3 +2142,104 @@ fn forget_clears_an_interrupted_overwrite_and_its_tag() {
     assert_eq!(service.calls("removeTags"), 1);
     assert!(pending_requests(&path).unwrap().is_empty());
 }
+
+/// A changed API key still reaches the Anki that received a request, so Check and Forget search
+/// with the current key: the word that request blocks can be cleared. A changed port is another
+/// Anki, where the request blocks nothing, and they refuse.
+#[test]
+fn check_and_forget_use_the_current_api_key_but_not_another_port() {
+    let accepted = Arc::new(Mutex::new("old-key".to_string()));
+    let tagged = Arc::new(Mutex::new(json!([])));
+    let (key, answer) = (accepted.clone(), tagged.clone());
+    let service = Service::new(move |request| {
+        if request["key"] != *key.lock().unwrap() {
+            return json!({"result":null,"error":"valid api key must be provided"});
+        }
+        fn without_key(request: &Value, tagged: &Value) -> Value {
+            let mut request = request.clone();
+            request.as_object_mut().unwrap().remove("key");
+            match request["action"].as_str().unwrap() {
+                "multi" => response(json!(request["params"]["actions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|action| without_key(action, tagged))
+                    .collect::<Vec<_>>())),
+                "addNote" => response(json!("saved")),
+                "findNotes"
+                    if request["params"]["query"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with("tag:") =>
+                {
+                    response(tagged.clone())
+                }
+                _ => basic(&request),
+            }
+        }
+        without_key(request, &answer.lock().unwrap())
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.key = "old-key".into();
+    save(&path, &prefs).unwrap();
+    let interrupted = request(prefs.clone());
+    assert_eq!(
+        create_note(&path, &interrupted).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    let mut finished = request(prefs.clone());
+    finished.fields.insert("Front".into(), "書く".into());
+    assert_eq!(
+        create_note(&path, &finished).unwrap(),
+        NoteOutcome::Uncertain
+    );
+
+    // The key changes in AnkiConnect and in Komori; the word stays blocked on this port.
+    *accepted.lock().unwrap() = "new-key".into();
+    prefs.key = "new-key".into();
+    save(&path, &prefs).unwrap();
+    assert_eq!(
+        create_note(&path, &request(prefs.clone())),
+        Err(AnkiError::Pending)
+    );
+    assert_eq!(
+        check_note(&path, &interrupted.request_id).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    assert_eq!(
+        forget_note(&path, &interrupted.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    // A finished one is confirmed with the new key, and its request tag removed.
+    *tagged.lock().unwrap() = json!([1234]);
+    assert_eq!(
+        check_note(&path, &finished.request_id).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    assert_eq!(service.calls("removeTags"), 1);
+    assert!(pending_requests(&path).unwrap().is_empty());
+    *tagged.lock().unwrap() = json!([]);
+    let again = request(prefs.clone());
+    assert_eq!(create_note(&path, &again).unwrap(), NoteOutcome::Uncertain);
+
+    // Another port is another Anki: nothing is searched there and the request stays listed.
+    let calls = service.log.lock().unwrap().len();
+    prefs.port = TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    save(&path, &prefs).unwrap();
+    assert_eq!(
+        check_note(&path, &again.request_id),
+        Err(AnkiError::Changed)
+    );
+    assert_eq!(
+        forget_note(&path, &again.request_id),
+        Err(AnkiError::Changed)
+    );
+    assert_eq!(service.log.lock().unwrap().len(), calls);
+    assert_eq!(pending_requests(&path).unwrap().len(), 1);
+}

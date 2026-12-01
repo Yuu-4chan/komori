@@ -2262,8 +2262,8 @@ note. Cleanup failures retain a pending flag and retry on replay, check, existin
 lookup or Browser handoff; the note stays confirmed and no content write is retried.
 These paths also clean earlier confirmed records for the encountered note (up to 128
 markers at a time), preserving user/dictionary tags and scheduling. Uncertain markers
-stay until recovery confirms the write. Cleanup and checks require the saved original port/key
-and original Anki profile. Completed records persist for replay protection.
+stay until recovery confirms the write. Cleanup and checks require the saved original port
+(with the current API key) and original Anki profile. Completed records persist for replay protection.
 
 Lapis remains pinned at donkuri/lapis f4eb29bd4129ae1dde068c64cf6557b7603462dc,
 with upstream GPL-3.0 source/license bundled separately. Fresh discovery must

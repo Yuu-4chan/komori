@@ -1606,7 +1606,6 @@ fn cleanup_note_tags(connection: &Connection, prefs: &Preferences, note_id: i64)
         let request: NoteRequest =
             serde_json::from_str(&payload).map_err(|_| AnkiError::Storage)?;
         if request.preferences.port == prefs.port
-            && request.preferences.key == prefs.key
             && request.request_id == id
             && uuid::Uuid::parse_str(&id).is_ok_and(|uuid| uuid.to_string() == id)
         {
@@ -2116,7 +2115,9 @@ fn check_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
     }
     let request: NoteRequest = serde_json::from_str(&payload).map_err(|_| AnkiError::Storage)?;
     let prefs = load(path)?;
-    if prefs.port != request.preferences.port || prefs.key != request.preferences.key {
+    // The port names the Anki that received the request, as it does for the words a request
+    // blocks; the API key only lets Komori in, so a changed key is searched with the current one.
+    if prefs.port != request.preferences.port {
         return Err(AnkiError::Changed);
     }
     let found: Vec<i64> = serde_json::from_value(call(
