@@ -3,10 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
+import { registerWindowFlush } from "../../app/windowLifecycle";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import type { BookmarkStore, ReaderBookmark } from "./bookmarks";
 import { ReaderShell } from "./ReaderShell";
 import type { ReaderRenderer, ReaderRendererFactory } from "./renderer";
+
+vi.mock("../../app/windowLifecycle", async (importOriginal) => {
+  const lifecycle = await importOriginal<typeof import("../../app/windowLifecycle")>();
+  return { ...lifecycle, registerWindowFlush: vi.fn(lifecycle.registerWindowFlush) };
+});
 
 const locator = {
   spineIndex: 1,
@@ -77,6 +83,35 @@ describe("Reader bookmarks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save current place" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not capture this place");
     expect(screen.queryByText("private/archive.xhtml")).not.toBeInTheDocument();
+  });
+
+  it("keeps the window open until a bookmark being saved is written", async () => {
+    const adapter = renderer();
+    const bookmarks = store();
+    let written!: () => void;
+    vi.mocked(bookmarks.create).mockImplementationOnce(
+      (place, label) =>
+        new Promise((resolve) => {
+          written = () => resolve({ duplicate: false, bookmark: { ...first, ...place, label } });
+        }),
+    );
+    const registered = vi.mocked(registerWindowFlush).mock.calls.length;
+    render(shell(() => adapter, bookmarks));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Save current place" }));
+    await waitFor(() => expect(bookmarks.create).toHaveBeenCalled());
+    // Closing the window runs every flusher registered since the Reader opened.
+    let closed = false;
+    void Promise.all(
+      vi
+        .mocked(registerWindowFlush)
+        .mock.calls.slice(registered)
+        .map(([flush]) => flush()),
+    ).then(() => (closed = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(closed).toBe(false);
+    await act(async () => written());
+    await waitFor(() => expect(closed).toBe(true));
   });
 
   it("keeps bookmarks manageable without an open source", async () => {
