@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReaderImagesPanel } from "./ReaderImagesPanel";
 
@@ -36,7 +36,8 @@ describe("ReaderImagesPanel thumbnails", () => {
       </section>,
     );
     await screen.findByRole("button", { name: /Open image 1/ });
-    expect(roots).toEqual([document.querySelector(".mobile-sheet")]);
+    // The card's effect creates its observer after the card shows; under load that comes later.
+    await waitFor(() => expect(roots).toEqual([document.querySelector(".mobile-sheet")]));
     expect(loadImage).not.toHaveBeenCalled();
     report([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
     expect(await screen.findByRole("img", { name: "Map" })).toHaveAttribute("src", "blob:thumb");

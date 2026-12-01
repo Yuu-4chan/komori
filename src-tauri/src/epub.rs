@@ -1,6 +1,7 @@
 pub(crate) mod cover;
 pub(crate) mod details;
 pub(crate) mod package;
+mod words;
 pub(crate) mod xml;
 
 use std::{fs::File, io::Read};

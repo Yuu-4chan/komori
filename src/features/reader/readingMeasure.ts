@@ -8,12 +8,33 @@ export interface TextPoint {
 
 const letterOrNumber = /[\p{L}\p{N}]/gu;
 const word = /[\p{L}\p{N}\p{M}]+(?:['’\-‐][\p{L}\p{N}\p{M}]+)*/gu;
+/**
+ * Runs of scripts written without spaces between words (Thai, Lao, Khmer, Myanmar), whose
+ * words a dictionary finds. Native code (`src-tauri/src/epub/details.rs`) uses the same ranges.
+ */
+const spaceless =
+  /[\u0E00-\u0E7F\u0E80-\u0EFF\u1000-\u109F\u1780-\u17FF\u19E0-\u19FF\uA9E0-\uA9FF\uAA60-\uAA7F]+/gu;
+let wordSegmenter: Intl.Segmenter | undefined;
+/**
+ * Elements whose start or end ends a word, as a line break or block does on the page; other
+ * tags (such as a drop capital's `span`) leave a word whole. Native code uses the same list.
+ */
+const wordBreakingElements = new Set(
+  (
+    "address article aside blockquote body br caption dd details dialog div dl dt fieldset " +
+    "figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr html legend li main " +
+    "nav ol p pre section summary table tbody td tfoot th thead tr ul"
+  ).split(" "),
+);
+/** Text a reader does not read: ruby annotations, their fallback parentheses, scripts, styles. */
+const unreadText = "rt, rp, script, style";
 const cjkLetter = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/gu;
 const letter = /\p{L}/gu;
 
 /**
  * The text a reader reads in a section body, optionally only up to a point: every text
- * node except ruby annotations such as furigana (`rt`) and their fallback parentheses (`rp`).
+ * node except ruby annotations such as furigana (`rt`), their fallback parentheses (`rp`),
+ * scripts and styles, with a line break where a block or line break separates two of them.
  */
 export function readableText(document: Document, until?: TextPoint): string {
   const body = document.body;
@@ -25,20 +46,57 @@ export function readableText(document: Document, until?: TextPoint): string {
     boundary.setStart(until.node, until.offset);
   }
   let text = "";
-  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const data = (node as Text).data;
+  const breaks = wordBreaks(body);
+  for (let node = breaks.next(); node; node = breaks.next()) {
+    const data = node.data;
     if (boundary) {
       if (node === until?.node) {
-        if (!inRubyAnnotation(node)) text += data.slice(0, until.offset);
+        if (!isUnread(node)) text += breaks.separator() + data.slice(0, until.offset);
         break;
       }
       // A text node that starts at or after the point is past it.
       if (boundary.comparePoint(node, 0) >= 0) break;
     }
-    if (!inRubyAnnotation(node)) text += data;
+    if (!isUnread(node)) text += breaks.separator() + data;
   }
   return text;
+}
+
+/**
+ * Walks a body's text nodes in order; `separator()` then answers "\n" when an element that
+ * ends a word starts or ends between the last read text node and this one, else "".
+ */
+function wordBreaks(body: HTMLElement) {
+  const walker = body.ownerDocument.createTreeWalker(
+    body,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+  );
+  let previous: Text | null = null;
+  let current: Text | null = null;
+  let crossed = false;
+  return {
+    next(): Text | null {
+      if (current && !isUnread(current)) {
+        previous = current;
+        crossed = false;
+      }
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE) return (current = node as Text);
+        if (wordBreakingElements.has((node as Element).localName)) crossed = true;
+      }
+      return (current = null);
+    },
+    separator(): string {
+      if (!previous || !current) return "";
+      if (crossed) return "\n";
+      // An element that ends a word closed after the previous text.
+      for (let element = previous.parentElement; element; element = element.parentElement) {
+        if (element.contains(current)) break;
+        if (wordBreakingElements.has(element.localName)) return "\n";
+      }
+      return "";
+    },
+  };
 }
 
 /** A section's readable text, with where each text node starts in it. */
@@ -104,11 +162,12 @@ function indexReadableText(document: Document, body: HTMLElement): ReadableIndex
   const nodes: Text[] = [];
   const starts = new Map<Node, number>();
   let text = "";
-  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    nodes.push(node as Text);
+  const breaks = wordBreaks(body);
+  for (let node = breaks.next(); node; node = breaks.next()) {
+    nodes.push(node);
+    if (!isUnread(node)) text += breaks.separator();
     starts.set(node, text.length);
-    if (!inRubyAnnotation(node)) text += (node as Text).data;
+    if (!isUnread(node)) text += node.data;
   }
   const index: ReadableIndex = {
     body,
@@ -131,7 +190,7 @@ function readableEnd(index: ReadableIndex, document: Document, point: TextPoint)
   const start = index.starts.get(point.node);
   if (start !== undefined) {
     const node = point.node as Text;
-    return inRubyAnnotation(node) ? start : start + Math.min(point.offset, node.data.length);
+    return isUnread(node) ? start : start + Math.min(point.offset, node.data.length);
   }
   // A point between nodes ends before the first text node at or after it.
   const boundary = document.createRange();
@@ -146,13 +205,24 @@ function readableEnd(index: ReadableIndex, document: Document, point: TextPoint)
   return low < index.nodes.length ? (index.starts.get(index.nodes[low]) ?? 0) : index.text.length;
 }
 
-function inRubyAnnotation(node: Node): boolean {
-  return !!node.parentElement?.closest("rt, rp");
+function isUnread(node: Node): boolean {
+  return !!node.parentElement?.closest(unreadText);
 }
 
-/** Letters and numbers (code points) as characters, or words; never whitespace or punctuation. */
+/**
+ * Letters and numbers (code points) as characters, or words; never whitespace or punctuation.
+ * A word is a run of letters, numbers and marks, joined across an apostrophe or hyphen; in
+ * Thai, Lao, Khmer and Myanmar text, each word a dictionary finds.
+ */
 export function countUnits(text: string, unit: ReaderProgressUnit): number {
-  return text.match(unit === "characters" ? letterOrNumber : word)?.length ?? 0;
+  if (unit === "characters") return text.match(letterOrNumber)?.length ?? 0;
+  let words = 0;
+  const spaced = text.replace(spaceless, (run) => {
+    wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: "word" });
+    for (const segment of wordSegmenter.segment(run)) if (segment.isWordLike) words++;
+    return " ";
+  });
+  return words + (spaced.match(word)?.length ?? 0);
 }
 
 /** Letters in Chinese, Japanese, or Korean scripts, and all letters. */

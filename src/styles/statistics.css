@@ -866,7 +866,7 @@ div.statistics-card__empty p {
   font-variant-numeric: tabular-nums;
 }
 
-.day-picker__month button:hover:not(:disabled),
+.day-picker__month button:hover:not([aria-disabled="true"]),
 .day-picker__day:hover:not(:disabled) {
   color: var(--accent-ink);
   background: var(--accent-faint);
@@ -883,7 +883,7 @@ div.statistics-card__empty p {
   border-color: var(--accent-action);
 }
 
-.day-picker__month button:disabled,
+.day-picker__month button[aria-disabled="true"],
 .day-picker__day:disabled {
   opacity: 0.35;
   cursor: default;

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -101,7 +101,10 @@ function renderPage(store: AppearanceStore | null = null) {
 }
 
 beforeEach(() => {
-  vi.mocked(editDailyActivity).mockReset();
+  // No answer queued by one test reaches the next.
+  for (const mock of [editDailyActivity, listLibrary, listReadingSessions, listLibraryKanji])
+    vi.mocked(mock).mockReset();
+  vi.mocked(listReadingDevices).mockReset().mockResolvedValue([]);
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date(2026, 9, 15, 21, 0));
   libraryCache.reset();
@@ -164,8 +167,24 @@ describe("Statistics", () => {
     expect(
       within(screen.getByRole("dialog")).getByRole("textbox", { name: "Words read" }),
     ).toHaveValue("1000");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    expect(editDailyActivity).not.toHaveBeenCalled();
+    fireEvent.change(
+      within(screen.getByRole("dialog")).getByRole("textbox", { name: "Words read" }),
+      { target: { value: "800" } },
+    );
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Save changes" }),
+    );
+    expect(editDailyActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookId: "88888888-8888-4888-8888-888888888888",
+        unit: "words",
+        unitsRead: 800,
+        expectedUnits: 1000,
+        expectedSessions: 1,
+      }),
+    );
+    expect(await screen.findByText("Daily activity saved.")).toBeInTheDocument();
   });
 
   it("refreshes a stale day and reopens with the new totals without replacing the unsaved draft", async () => {
@@ -205,6 +224,14 @@ describe("Statistics", () => {
     expect(
       within(screen.getByRole("dialog")).getByRole("textbox", { name: "Words read" }),
     ).toHaveValue("6010");
+    // Saved again, the edit expects the refreshed totals.
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Save changes" }),
+    );
+    expect(editDailyActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bookId: EN, expectedUnits: 6010, expectedSessions: 1 }),
+    );
   });
 
   it("right-clicks a stable book/day, validates, cancels and saves with refreshed totals", async () => {
@@ -389,6 +416,82 @@ describe("Statistics", () => {
     expect(screen.queryByRole("region", { name: /volume/i })).not.toBeInTheDocument();
   });
 
+  it("keeps the range and the kanji script as saved choices", async () => {
+    let saved: Record<string, unknown> = {};
+    const store = {
+      load: vi.fn(async () => saved),
+      save: vi.fn(async (preferences: Record<string, unknown>) => {
+        saved = preferences;
+      }),
+    };
+    const view = renderPage(store as unknown as AppearanceStore);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(await screen.findByRole("button", { name: "Statistics range: Month" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /All time/ }));
+    const explorer = (await screen.findByText("Character explorer")).closest("article")!;
+    await user.click(within(explorer).getByRole("button", { name: "Chinese" }));
+    await waitFor(() =>
+      expect(saved).toMatchObject({ statisticsRange: "all", statisticsKanjiScript: "zh" }),
+    );
+    view.unmount();
+    renderPage(store as unknown as AppearanceStore);
+    expect(
+      await screen.findByRole("button", { name: "Statistics range: All time" }),
+    ).toBeInTheDocument();
+    const reopened = (await screen.findByText("Character explorer")).closest("article")!;
+    expect(within(reopened).getByRole("button", { name: "Chinese" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("follows the day when the page stays open past midnight", async () => {
+    vi.setSystemTime(new Date(2026, 9, 31, 23, 50));
+    vi.mocked(listReadingSessions).mockResolvedValue([
+      session(JA, new Date(2026, 9, 31, 22), 45, 9_000),
+      session(JA, new Date(2026, 10, 1, 0, 5), 10, 2_000),
+    ]);
+    renderPage();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const metrics = await screen.findByRole("region", { name: "Reading activity" });
+    const metric = (label: string) =>
+      within(metrics).getByText(label, { selector: "span" }).closest("article")!;
+    await user.click(screen.getByRole("button", { name: "Statistics range: Month" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /Today/ }));
+    expect(metric("Reading time")).toHaveTextContent("45m");
+    const calendar = screen.getByRole("region", { name: "Daily activity" });
+    const details = within(calendar).getByRole("complementary", { name: "Day details" });
+    expect(details).toHaveTextContent("45m reading");
+
+    // The window was in the background past midnight; it is focused again.
+    vi.setSystemTime(new Date(2026, 10, 1, 0, 20));
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(metric("Reading time")).toHaveTextContent("10m");
+    expect(within(calendar).getByRole("button", { name: "November 30: no reading" })).toBeTruthy();
+    expect(details).toHaveTextContent("10m reading");
+    expect(
+      within(screen.getByRole("region", { name: "Library overview" }))
+        .getByText("Current streak")
+        .closest("article"),
+    ).toHaveTextContent("2 days");
+  });
+
+  it("turns to the new day at midnight while the page is shown", async () => {
+    vi.setSystemTime(new Date(2026, 9, 31, 23, 59, 50));
+    vi.mocked(listReadingSessions).mockResolvedValue([
+      session(JA, new Date(2026, 9, 31, 22), 45, 9_000),
+    ]);
+    renderPage();
+    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const details = within(calendar).getByRole("complementary", { name: "Day details" });
+    expect(details).toHaveTextContent("45m reading");
+    await act(async () => vi.advanceTimersByTimeAsync(15_000));
+    expect(within(calendar).getByRole("button", { name: "November 30: no reading" })).toBeTruthy();
+    expect(details).toHaveTextContent("Rest day");
+  });
+
   it("shows an earlier month or chosen days, each against the period before", async () => {
     const { container } = renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -404,7 +507,10 @@ describe("Statistics", () => {
     await user.click(monthField);
     expect(screen.getByRole("button", { name: "November 2026" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "August 2026" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Previous year" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous year" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByRole("button", { name: "October 2026" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -530,6 +636,7 @@ describe("Statistics", () => {
     dialog = screen.getByRole("dialog", { name: "Night Train" });
     expect(value(dialog, "Sessions")).toHaveTextContent("0");
     // With no session, a day chosen is kept in the Library, which is listed again.
+    const listed = vi.mocked(listLibrary).mock.calls.length;
     await user.click(within(dialog).getByRole("button", { name: "Finished Oct 12, 2026" }));
     await user.keyboard("{ArrowLeft}{Enter}");
     expect(setBookCompletedDate).toHaveBeenCalledWith(
@@ -539,6 +646,7 @@ describe("Statistics", () => {
     expect(
       await within(dialog).findByRole("button", { name: "Finished Oct 11, 2026" }),
     ).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(listLibrary).mock.calls.length).toBeGreaterThan(listed));
     // It has no sessions' day to go back to.
     expect(
       within(dialog).queryByRole("button", { name: "Reset finished date" }),

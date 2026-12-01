@@ -292,3 +292,41 @@ describe("formatDuration", () => {
     expect(formatDuration(-5)).toBe("0m");
   });
 });
+
+describe("a jump before anything was read", () => {
+  it.each([0, 20_000])(
+    "moves the session's start to where it landed (jump limit %i)",
+    (jumpLimit) => {
+      const total = 10_000;
+      const at = (current: number) => ({ unit: "characters" as const, current, total });
+      let now = 1_790_000_000_000;
+      const session = new ReadingSessionTracker(() => now, crypto.randomUUID(), {
+        start: "now",
+        jumpLimit,
+      });
+      // A finished book reopened at its end, then the contents jump to chapter 1.
+      session.progress(at(total), true);
+      now += 1_000;
+      session.tick(true);
+      expect(session.progress(at(0), true)).toBeUndefined();
+      for (let current = 200; current <= total; current += 200) {
+        now += 1_000;
+        session.tick(true);
+        session.progress(at(current), false);
+      }
+      expect(session.record()).toMatchObject({ startUnits: 0, endUnits: total, unitsRead: total });
+    },
+  );
+
+  it("keeps the start once something was read", () => {
+    const at = (current: number) => ({ unit: "characters" as const, current, total: 10_000 });
+    let now = 1_790_000_000_000;
+    const session = new ReadingSessionTracker(() => now, crypto.randomUUID(), { start: "now" });
+    session.progress(at(1_000), true);
+    now += 1_000;
+    session.tick(true);
+    session.progress(at(1_200), false);
+    session.progress(at(5_000), true);
+    expect(session.record()).toMatchObject({ startUnits: 1_000, endUnits: 5_000, unitsRead: 200 });
+  });
+});

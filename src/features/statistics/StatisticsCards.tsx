@@ -28,6 +28,7 @@ import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { useBackdropDismiss } from "../../components/ui/backdropDismiss";
 
+import { useAppearance } from "../appearance/AppearanceProvider";
 import { BookCover } from "../library/BookCover";
 import { DayPicker, dayValue, finishedDayTime } from "./DayPicker";
 import { setBookCompletedDate, type LibraryBook } from "../library/libraryApi";
@@ -876,7 +877,7 @@ export function CharacterExplorer({
   onOpen: (character: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<"ja" | "zh" | null>(null);
+  const { statisticsKanjiScript: chosen, setStatistics } = useAppearance();
   const [showAll, setShowAll] = useState(false);
   const largest = groups?.slice().sort((a, b) => b.kanji.length - a.kanji.length)[0]?.language;
   const script = chosen ?? largest ?? "ja";
@@ -913,7 +914,7 @@ export function CharacterExplorer({
             className={script === language ? "character-tabs__active" : undefined}
             key={language}
             onClick={() => {
-              setChosen(language);
+              setStatistics({ statisticsKanjiScript: language });
               setShowAll(false);
             }}
             type="button"

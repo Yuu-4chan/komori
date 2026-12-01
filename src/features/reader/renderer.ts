@@ -422,6 +422,6 @@ export interface ReaderPositionStore {
   save(locator: ReaderLocator): Promise<void>;
   /** Records the whole-book progress the Library shows. */
   saveProgress?(progress: Pick<ReaderBookProgress, "unit" | "current" | "total">): Promise<void>;
-  /** Records (or updates) one reading session for Statistics. */
-  saveSession?(session: ReadingSession): Promise<void>;
+  /** Records (or updates) one reading session for Statistics; `false` when it was refused. */
+  saveSession?(session: ReadingSession): Promise<boolean | void>;
 }

@@ -46,7 +46,7 @@ export function readerPositionStore(catalogId: string): ReaderPositionStore {
     },
     async saveSession(session) {
       if (!isTauri()) return;
-      await invoke("save_reading_session", { id: catalogId, session });
+      return (await invoke<boolean>("save_reading_session", { id: catalogId, session })) !== false;
     },
     async save(locator) {
       const position = normalizeReaderLocator(locator);

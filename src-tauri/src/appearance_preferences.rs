@@ -183,6 +183,8 @@ const LIBRARY_SORTS: [&str; 7] = [
 ];
 /// When a Reader session starts counting.
 const SESSION_START_MODES: [&str; 3] = ["auto", "first-read", "manual"];
+const STATISTICS_RANGES: [&str; 4] = ["today", "month", "custom", "all"];
+const KANJI_SCRIPTS: [&str; 2] = ["ja", "zh"];
 /// Characters or words; 0 never stops a session.
 const STATISTICS_JUMP_LIMITS: std::ops::RangeInclusive<i64> = 0..=100_000;
 /// Minutes without reading forward before a session stops counting; 0 never stops.
@@ -280,6 +282,12 @@ pub struct AppearancePreferences {
     statistics_jump_limit: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     statistics_idle_minutes: Option<i64>,
+    /// The Statistics page's range: today, month, custom or all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    statistics_range: Option<String>,
+    /// The kanji explorer's script, `ja` or `zh`; absent shows the larger.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    statistics_kanji_script: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_popup_shift_lookup: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -744,6 +752,14 @@ impl AppearancePreferences {
                 .statistics_idle_minutes
                 .is_none_or(|minutes| STATISTICS_IDLE_MINUTES.contains(&minutes))
             && self
+                .statistics_range
+                .as_deref()
+                .is_none_or(|range| STATISTICS_RANGES.contains(&range))
+            && self
+                .statistics_kanji_script
+                .as_deref()
+                .is_none_or(|script| KANJI_SCRIPTS.contains(&script))
+            && self
                 .library_filter
                 .as_deref()
                 .is_none_or(|filter| LIBRARY_FILTERS.contains(&filter))
@@ -1042,6 +1058,8 @@ impl AppearancePreferences {
                 .filter(|limit| STATISTICS_JUMP_LIMITS.contains(limit)),
             statistics_idle_minutes: number("statisticsIdleMinutes")
                 .filter(|minutes| STATISTICS_IDLE_MINUTES.contains(minutes)),
+            statistics_range: choice("statisticsRange", &STATISTICS_RANGES),
+            statistics_kanji_script: choice("statisticsKanjiScript", &KANJI_SCRIPTS),
             reader_text_justification: value
                 .get("readerTextJustification")
                 .and_then(Value::as_bool),
@@ -1669,6 +1687,8 @@ mod tests {
             statistics_session_start: None,
             statistics_jump_limit: None,
             statistics_idle_minutes: None,
+            statistics_range: None,
+            statistics_kanji_script: None,
             reader_popup_keyboard_shortcut: None,
             reader_popup_click_lookup: None,
             reader_popup_hover_lookup: None,
@@ -3872,6 +3892,8 @@ mod tests {
             statistics_session_start: Some("manual".into()),
             statistics_jump_limit: Some(0),
             statistics_idle_minutes: Some(0),
+            statistics_range: Some("all".into()),
+            statistics_kanji_script: Some("zh".into()),
             library_sort: Some("words".into()),
             ..AppearancePreferences::default()
         };
@@ -3892,6 +3914,14 @@ mod tests {
             },
             AppearancePreferences {
                 statistics_idle_minutes: Some(121),
+                ..AppearancePreferences::default()
+            },
+            AppearancePreferences {
+                statistics_range: Some("week".into()),
+                ..AppearancePreferences::default()
+            },
+            AppearancePreferences {
+                statistics_kanji_script: Some("ko".into()),
                 ..AppearancePreferences::default()
             },
         ] {
