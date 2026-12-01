@@ -43,15 +43,17 @@ describe("reading position service", () => {
       expect(normalizeReaderLocator(invalid)).toBeNull();
   });
 
-  it("loads by catalog ID and treats invalid tokens or native failures as no position", async () => {
+  it("loads by catalog ID and tells no position from an unreadable one or a failed read", async () => {
     const store = readerPositionStore(id);
     invokeMock.mockResolvedValueOnce(at(0.25));
     expect(await store.load()).toEqual(at(0.25));
     expect(invokeMock).toHaveBeenLastCalledWith("get_reading_position", { id });
+    invokeMock.mockResolvedValueOnce(null);
+    expect(await store.load()).toBeNull();
     invokeMock.mockResolvedValueOnce({ cfi: "epubcfi(/6/4!/4)" });
-    expect(await store.load()).toBeNull();
+    await expect(store.load()).rejects.toThrow("Unreadable reading position");
     invokeMock.mockRejectedValueOnce(Error("C:/private/book.epub"));
-    expect(await store.load()).toBeNull();
+    await expect(store.load()).rejects.toThrow();
     vi.mocked(isTauri).mockReturnValue(false);
     expect(await store.load()).toBeNull();
   });

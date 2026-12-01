@@ -1222,6 +1222,50 @@ describe("Reader shell", () => {
     expect(secondStore.save).toHaveBeenCalledTimes(1);
   });
 
+  it("never saves over a saved place that could not be read", async () => {
+    let binding: ReaderPositionBinding | undefined;
+    let publish!: (progress: ReaderBookProgress) => void;
+    const factory: ReaderRendererFactory = () => ({
+      ...pageActions,
+      mount: async (_host, _signal, _turns, _document, _contents, position, onProgress) => {
+        binding = position;
+        publish = onProgress!;
+        return "ready";
+      },
+      dispose: vi.fn(),
+    });
+    const positionStore = {
+      load: vi.fn(async () => Promise.reject(Error("database busy"))),
+      save: vi.fn(async (_locator: ReaderLocator) => undefined),
+      saveProgress: vi.fn(async () => undefined),
+    };
+    const view = render(
+      <MemoryRouter>
+        <AppearanceProvider>
+          <ReaderShell rendererFactory={factory} positionStore={positionStore} />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+    // The book opens at its start; neither that place nor a later one replaces the saved one.
+    expect(await binding!.initial).toBeNull();
+    vi.useFakeTimers();
+    try {
+      binding!.onLocationChanged({ spineIndex: 0, progress: 0 });
+      act(() =>
+        publish({ unit: "characters", current: 0, total: 100, chapter: { current: 0, total: 50 } }),
+      );
+      binding!.onLocationChanged({ spineIndex: 2, progress: 0.3 });
+      await vi.advanceTimersByTimeAsync(3000);
+    } finally {
+      vi.useRealTimers();
+    }
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(positionStore.save).not.toHaveBeenCalled();
+    expect(positionStore.saveProgress).not.toHaveBeenCalled();
+  });
+
   it("flushes a pending save when the Reader is disposed and ignores later locations", async () => {
     let binding: ReaderPositionBinding | undefined;
     const factory: ReaderRendererFactory = () => ({
@@ -1233,7 +1277,7 @@ describe("Reader shell", () => {
       dispose: vi.fn(),
     });
     const positionStore = {
-      load: vi.fn(async () => Promise.reject(Error("storage"))),
+      load: vi.fn(async () => null),
       save: vi.fn(async (_locator: ReaderLocator) => undefined),
     };
     const view = render(

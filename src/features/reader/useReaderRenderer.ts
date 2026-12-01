@@ -452,7 +452,12 @@ export function useReaderRenderer(
     // reading it, and a synced PC or phone would take it for reading. So does a place a sync
     // brought (`goToPosition`). A reflow keeps the place too; another section, as a link in
     // the book leads to, is a move.
-    const place: { kept: boolean; section: number | null } = { kept: false, section: null };
+    // A saved place that could not be read is not overwritten from this opening.
+    const place: { kept: boolean; section: number | null; held: boolean } = {
+      kept: false,
+      section: null,
+      held: false,
+    };
     const position: ReaderPositionBinding | undefined = saver && {
       initial: positionStore
         .load()
@@ -461,11 +466,14 @@ export function useReaderRenderer(
           place.section = saved?.spineIndex ?? null;
           return saved;
         })
-        .catch(() => null),
+        .catch(() => {
+          place.held = true;
+          return null;
+        }),
       onLocationChanged: (locator) => {
         if (place.kept && place.section !== null && locator.spineIndex !== place.section)
           place.kept = false;
-        if (active && !place.kept) saver.update(locator);
+        if (active && !place.kept && !place.held) saver.update(locator);
       },
     };
 
@@ -535,7 +543,7 @@ export function useReaderRenderer(
           position,
           (progress) => {
             if (!active) return;
-            if (progress.total > 0 && !place.kept) {
+            if (progress.total > 0 && !place.kept && !place.held) {
               const { unit, current, total } = progress;
               progressSaver?.update({ unit, current, total });
             }
