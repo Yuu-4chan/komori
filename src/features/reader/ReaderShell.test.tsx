@@ -1205,12 +1205,21 @@ describe("Reader shell", () => {
     await waitFor(() =>
       expect(secondStore.save).toHaveBeenCalledWith({ spineIndex: 0, progress: 0 }),
     );
-    // A late location from the old book is never written for either catalog ID.
-    bindings[0].onLocationChanged(at(0.9));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // A late location from the old book is never written for either catalog ID: not after
+    // either saver's one-second write interval, nor when closing flushes them.
+    vi.useFakeTimers();
+    try {
+      bindings[0].onLocationChanged(at(0.9));
+      await vi.advanceTimersByTimeAsync(2000);
+    } finally {
+      vi.useRealTimers();
+    }
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(firstStore.save).not.toHaveBeenCalledWith(at(0.9));
+    expect(secondStore.save).not.toHaveBeenCalledWith(at(0.9));
     expect(firstStore.save).toHaveBeenCalledTimes(2);
     expect(secondStore.save).toHaveBeenCalledTimes(1);
-    view.unmount();
   });
 
   it("flushes a pending save when the Reader is disposed and ignores later locations", async () => {
@@ -1243,8 +1252,13 @@ describe("Reader shell", () => {
     await waitFor(() =>
       expect(positionStore.save).toHaveBeenLastCalledWith({ spineIndex: 2, progress: 0.6 }),
     );
-    binding!.onLocationChanged({ spineIndex: 3, progress: 0 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.useFakeTimers();
+    try {
+      binding!.onLocationChanged({ spineIndex: 3, progress: 0 });
+      await vi.advanceTimersByTimeAsync(2000);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(positionStore.save).toHaveBeenCalledTimes(2);
   });
 
