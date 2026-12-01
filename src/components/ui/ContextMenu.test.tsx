@@ -32,4 +32,30 @@ describe("ContextMenu", () => {
     expect(behind).not.toHaveBeenCalled();
     document.removeEventListener("keydown", behind);
   });
+
+  it("keeps its focus when its owner renders again, and returns focus as it closes", async () => {
+    const user = userEvent.setup();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const items = [
+      { label: "Copy", onSelect: vi.fn() },
+      { label: "Look up", onSelect: vi.fn() },
+    ];
+    const first = vi.fn();
+    const menu = (onClose: () => void) => (
+      <ContextMenu label="Text" items={items} onClose={onClose} position={{ x: 10, y: 10 }} />
+    );
+    const view = render(menu(first));
+    await user.keyboard("{ArrowDown}");
+    const later = vi.fn();
+    view.rerender(menu(later));
+    expect(screen.getByRole("menuitem", { name: "Look up" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(later).toHaveBeenCalledOnce();
+    expect(first).not.toHaveBeenCalled();
+    view.rerender(<ContextMenu label="Text" items={items} onClose={later} position={null} />);
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
 });

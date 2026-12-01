@@ -21,20 +21,30 @@ interface ContextMenuProps {
 export function ContextMenu({ items, label, onClose, position, container }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  // An owner that renders again passes a new position object and close handler each time;
+  // the open menu keeps its focus and listeners until it moves or closes.
+  const open = position !== null;
+  const x = position?.x ?? 0;
+  const y = position?.y ?? 0;
+  const closeRef = useRef(onClose);
+  useLayoutEffect(() => {
+    closeRef.current = onClose;
+  });
 
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    if (!menu || !position) return;
+    if (!menu || !open) return;
     returnFocusRef.current = document.activeElement as HTMLElement | null;
     const bounds = menu.getBoundingClientRect();
     const gutter = 8;
-    menu.style.left = `${Math.max(gutter, Math.min(position.x, window.innerWidth - bounds.width - gutter))}px`;
-    menu.style.top = `${Math.max(gutter, Math.min(position.y, window.innerHeight - bounds.height - gutter))}px`;
+    menu.style.left = `${Math.max(gutter, Math.min(x, window.innerWidth - bounds.width - gutter))}px`;
+    menu.style.top = `${Math.max(gutter, Math.min(y, window.innerHeight - bounds.height - gutter))}px`;
     menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-  }, [position]);
+  }, [open, x, y]);
 
   useEffect(() => {
-    if (!position) return;
+    if (!open) return;
+    const onClose = () => closeRef.current();
     function handlePointerDown(event: MouseEvent) {
       if (!menuRef.current?.contains(event.target as Node)) onClose();
     }
@@ -70,7 +80,7 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
       returnFocusRef.current?.focus();
       returnFocusRef.current = null;
     };
-  }, [onClose, position]);
+  }, [open, x, y]);
 
   if (!position) return null;
 
