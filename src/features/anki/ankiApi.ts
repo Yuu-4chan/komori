@@ -118,6 +118,17 @@ export const createLapis = (preferences: AnkiPreferences) =>
   command<"created" | "existing" | "uncertain">("create_anki_lapis", { preferences });
 export const createDeck = (preferences: AnkiPreferences, deck: string) =>
   command<void>("create_anki_deck", { preferences, deck });
+/**
+ * Card text in NFC, the form Anki saves: an overwrite is confirmed by comparing what Anki
+ * stored with what was sent, and duplicate searches match the saved text.
+ */
+export function nfc<T>(value: T): T {
+  if (typeof value === "string") return value.normalize("NFC") as T;
+  if (Array.isArray(value)) return value.map(nfc) as T;
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, nfc(entry)])) as T;
+  return value;
+}
 export const createNote = (
   requestId: string,
   preferences: AnkiPreferences,
@@ -125,7 +136,7 @@ export const createNote = (
   content?: CardContent,
 ) =>
   command<NoteOutcome>("create_anki_note", {
-    request: { requestId, preferences, fields, ...content },
+    request: { requestId, preferences, fields: nfc(fields), ...nfc(content) },
   });
 export const browseNote = (id: number) => command<void>("browse_anki_note", { id });
 /** On the phone: asks to use AnkiDroid; whether Komori now may. */
@@ -174,8 +185,8 @@ function sendQueued() {
           batch: {
             preferences: chunk[0].preferences,
             notes: chunk.map(({ first, reading }) => ({
-              first,
-              ...(reading ? { reading } : {}),
+              first: nfc(first),
+              ...(reading ? { reading: nfc(reading) } : {}),
             })),
           },
         }),
@@ -226,6 +237,9 @@ if (typeof window !== "undefined") {
 }
 export const checkNote = (requestId: string) =>
   command<NoteOutcome>("check_anki_note", { requestId });
+/** Forgets an interrupted request once Anki has no note with its tag; a finished one is confirmed. */
+export const forgetRequest = (requestId: string) =>
+  command<NoteOutcome>("forget_anki_request", { requestId });
 export interface PendingRequest {
   requestId: string;
   model: string;

@@ -263,13 +263,18 @@ class AnkiDroid(private val context: Context) {
       },
     ) ?: throw AnkiDroidException("rejected", "the note was not added")
     // AnkiDroid adds a note's cards to its note type's deck; they move to the chosen one.
-    val cards = Uri.withAppendedPath(created, "cards")
-    for ((ord, deck) in rows(resolver.query(cards, arrayOf("ord", "deck_id"), null, null, null)) { it.getInt(0) to it.getLong(1) }) {
-      if (deck != deckId) {
-        resolver.update(Uri.withAppendedPath(cards, ord.toString()), ContentValues().apply { put("deck_id", deckId) }, null, null)
+    // The note exists from here on, so a failure is never "rejected": Komori then checks for it.
+    try {
+      val cards = Uri.withAppendedPath(created, "cards")
+      for ((ord, deck) in rows(resolver.query(cards, arrayOf("ord", "deck_id"), null, null, null)) { it.getInt(0) to it.getLong(1) }) {
+        if (deck != deckId) {
+          resolver.update(Uri.withAppendedPath(cards, ord.toString()), ContentValues().apply { put("deck_id", deckId) }, null, null)
+        }
       }
+      return created.lastPathSegment!!.toLong()
+    } catch (error: Exception) {
+      throw AnkiDroidException("unavailable", error.message)
     }
-    return created.lastPathSegment!!.toLong()
   }
 
   /** Anki's own duplicate search: the same first field in the collection, or in the deck. */

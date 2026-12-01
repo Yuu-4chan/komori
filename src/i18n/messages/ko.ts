@@ -619,6 +619,8 @@ export const ko: MessageCatalog = {
     "확인할 때는 원래 Anki 프로필을 열어 두세요. 찾지 못한 노트는 불확실한 상태로 남으며, 요청을 다시 보내지 않습니다.",
   "ankiSettings.requestTag": "태그: {tag}",
   "ankiSettings.checkOutcome": "{expression} 결과 확인",
+  "ankiSettings.forgetRequest": "{expression} 삭제",
+  "ankiSettings.forgotten": "요청을 삭제했습니다.",
   "ankiContent.expression": "표제어",
   "ankiContent.reading": "읽기",
   "ankiContent.expressionFurigana": "후리가나가 붙은 표제어",

@@ -677,6 +677,8 @@ export const nl: MessageCatalog = {
     "Houd het oorspronkelijke Anki-profiel open tijdens het controleren. Een ontbrekende notitie blijft onzeker; er wordt geen verzoek opnieuw ingediend.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Resultaat controleren voor {expression}",
+  "ankiSettings.forgetRequest": "{expression} vergeten",
+  "ankiSettings.forgotten": "Verzoek vergeten.",
   "ankiContent.expression": "Uitdrukking",
   "ankiContent.reading": "Lezing",
   "ankiContent.expressionFurigana": "Uitdrukking met furigana",

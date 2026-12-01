@@ -39,7 +39,8 @@ import {
   type AnkiDiscovery,
   type AnkiPreferences,
 } from "./ankiApi";
-import { checkNote, pendingRequests, type PendingRequest } from "./ankiApi";
+import { checkNote, forgetRequest, pendingRequests, type PendingRequest } from "./ankiApi";
+import { ExternalLink } from "../dictionary/ExternalLink";
 import {
   configurationProblem,
   currentMapping,
@@ -49,6 +50,9 @@ import {
   validTemplate,
 } from "./templates";
 
+/** The Lapis note type Komori bundles: its upstream repository and pinned commit. */
+export const lapisRepository = "https://github.com/donkuri/lapis";
+export const lapisCommit = "f4eb29bd4129ae1dde068c64cf6557b7603462dc";
 /** A status written when shown, so it follows the interface language. */
 type Message = () => string;
 /** How long Settings > Anki waits after an edit before saving it. */
@@ -184,6 +188,14 @@ export function AnkiSettings({
       window.removeEventListener(dictionariesChanged, reload);
     };
   }, []);
+  // A new note type is tested, which rebuilds the card under the select: focus goes back to it.
+  const modelField = useRef<HTMLDivElement>(null);
+  const refocusModel = useRef(false);
+  useEffect(() => {
+    if (!refocusModel.current || busy) return;
+    refocusModel.current = false;
+    modelField.current?.querySelector("select")?.focus();
+  }, [busy, discovery]);
   function update(next: AnkiPreferences, invalidate = false) {
     if (operation.current) return;
     revision.current++;
@@ -558,7 +570,7 @@ export function AnkiSettings({
                     </Button>
                   </div>
                 )}
-              <div className="settings-field">
+              <div className="settings-field" ref={modelField}>
                 <Select
                   label={t("ankiSettings.model")}
                   value={prefs.model}
@@ -566,6 +578,7 @@ export function AnkiSettings({
                   onChange={(model) => {
                     const next = { ...prefs, model };
                     update(next, true);
+                    refocusModel.current = true;
                     void test(next);
                   }}
                 />
@@ -774,14 +787,14 @@ export function AnkiSettings({
         onConfirm={() => void acceptLapis()}
       >
         <p>
-          <a href="https://github.com/donkuri/lapis/tree/f4eb29bd4129ae1dde068c64cf6557b7603462dc">
+          <ExternalLink href={`${lapisRepository}/tree/${lapisCommit}`}>
             {t("ankiSettings.upstream")}
-          </a>{" "}
+          </ExternalLink>{" "}
           ·{" "}
-          <a href="https://github.com/donkuri/lapis/blob/f4eb29bd4129ae1dde068c64cf6557b7603462dc/LICENSE">
+          <ExternalLink href={`${lapisRepository}/blob/${lapisCommit}/LICENSE`}>
             {t("ankiSettings.license")}
-          </a>
-          . {t("ankiSettings.pinned", { commit: "f4eb29b" })}
+          </ExternalLink>
+          . {t("ankiSettings.pinned", { commit: lapisCommit.slice(0, 7) })}
         </p>
       </ConfirmDialog>
     </div>
@@ -985,17 +998,19 @@ function InterruptedRequests() {
       active.current = false;
     };
   }, []);
-  async function check(request: PendingRequest) {
+  async function check(request: PendingRequest, forget = false) {
     if (checking.current) return;
     checking.current = true;
     setBusy(true);
     try {
-      const result = await checkNote(request.requestId);
+      const result = await (forget ? forgetRequest : checkNote)(request.requestId);
       if (!active.current) return;
-      if (result.status === "created" || result.status === "updated") {
+      if (result.status !== "uncertain")
         setRequests((current) => current.filter((r) => r.requestId !== request.requestId));
+      if (result.status === "created" || result.status === "updated")
         setMessage(() => say("ankiSettings.confirmed", { id: String(result.id) }));
-      } else setMessage(() => say("ankiSettings.stillUncertain"));
+      else if (result.status === "uncertain") setMessage(() => say("ankiSettings.stillUncertain"));
+      else setMessage(() => say("ankiSettings.forgotten"));
     } catch (error) {
       if (active.current) setMessage(() => () => ankiError(error));
     } finally {
@@ -1027,9 +1042,14 @@ function InterruptedRequests() {
                   {t("ankiSettings.requestTag", { tag: `komori_request_${request.requestId}` })}
                 </span>
               </div>
-              <Button disabled={busy} tone="secondary" onClick={() => void check(request)}>
-                {t("ankiSettings.checkOutcome", { expression: request.expression })}
-              </Button>
+              <div className="anki-request-actions">
+                <Button disabled={busy} tone="secondary" onClick={() => void check(request)}>
+                  {t("ankiSettings.checkOutcome", { expression: request.expression })}
+                </Button>
+                <Button disabled={busy} tone="secondary" onClick={() => void check(request, true)}>
+                  {t("ankiSettings.forgetRequest", { expression: request.expression })}
+                </Button>
+              </div>
             </div>
           ))}
         </div>

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
 
 import {
   editableField,
@@ -7,6 +8,11 @@ import {
   setSurfaceHost,
   type SurfaceHost,
 } from "./nativeSurfaces";
+
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
+  invoke: vi.fn(async () => {}),
+}));
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
 
@@ -193,6 +199,39 @@ describe("browser surfaces", () => {
     const middle = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 1 });
     document.body.dispatchEvent(middle);
     expect(middle.defaultPrevented).toBe(true);
+  });
+
+  it("opens a plain click on an outside link in the system browser, and leaves Komori's own links", () => {
+    document.body.innerHTML = '<a href="https://example.com/x">Out</a><a href="/settings">In</a>';
+    const [outside, inside] = document.querySelectorAll("a");
+    const plain = () => new MouseEvent("click", { bubbles: true, cancelable: true });
+    const out = plain();
+    outside.dispatchEvent(out);
+    expect(out.defaultPrevented).toBe(true);
+    expect(invoke).toHaveBeenCalledWith("open_external_link", { url: "https://example.com/x" });
+    vi.mocked(invoke).mockClear();
+    inside.addEventListener("click", (event) => event.preventDefault());
+    const own = plain();
+    inside.dispatchEvent(own);
+    expect(invoke).not.toHaveBeenCalledWith("open_external_link", expect.anything());
+  });
+
+  it("sends every outside link in the app's source through ExternalLink", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) files.push(path);
+      }
+    };
+    walk("src");
+    const plain = files.filter((path) =>
+      /<a\s[^>]*href=\{?["'`]https?:/.test(readFileSync(path, "utf8")),
+    );
+    expect(plain).toEqual([]);
   });
 
   it("edits only text fields", () => {

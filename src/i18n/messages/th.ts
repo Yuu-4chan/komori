@@ -617,6 +617,8 @@ export const th: MessageCatalog = {
     "เปิดโปรไฟล์ Anki เดิมไว้ขณะตรวจสอบ โน้ตที่หายไปจะยังคงไม่ทราบผล และจะไม่มีการส่งคำขอซ้ำ",
   "ankiSettings.requestTag": "แท็ก: {tag}",
   "ankiSettings.checkOutcome": "ตรวจสอบผลของ {expression}",
+  "ankiSettings.forgetRequest": "ลืม {expression}",
+  "ankiSettings.forgotten": "ลืมคำขอแล้ว",
   "ankiContent.expression": "คำศัพท์",
   "ankiContent.reading": "คำอ่าน",
   "ankiContent.expressionFurigana": "คำศัพท์พร้อมฟุริงานะ",

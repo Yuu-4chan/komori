@@ -665,6 +665,8 @@ export const fi: MessageCatalog = {
     "Pidä alkuperäinen Anki-profiili auki tarkistaessasi. Puuttuva muistiinpano jää epävarmaksi; pyyntöjä ei lähetetä uudelleen.",
   "ankiSettings.requestTag": "Tunniste: {tag}",
   "ankiSettings.checkOutcome": "Tarkista tulos: {expression}",
+  "ankiSettings.forgetRequest": "Unohda {expression}",
+  "ankiSettings.forgotten": "Pyyntö unohdettu.",
   "ankiContent.expression": "Ilmaus",
   "ankiContent.reading": "Luenta",
   "ankiContent.expressionFurigana": "Ilmaus furiganalla",

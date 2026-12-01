@@ -659,6 +659,8 @@ export const sv: MessageCatalog = {
     "Håll den ursprungliga Anki-profilen öppen vid kontrollen. En saknad anteckning förblir osäker; ingen begäran skickas igen.",
   "ankiSettings.requestTag": "Tagg: {tag}",
   "ankiSettings.checkOutcome": "Kontrollera resultatet för {expression}",
+  "ankiSettings.forgetRequest": "Glöm {expression}",
+  "ankiSettings.forgotten": "Begäran är glömd.",
   "ankiContent.expression": "Uttryck",
   "ankiContent.reading": "Läsning",
   "ankiContent.expressionFurigana": "Uttryck med furigana",

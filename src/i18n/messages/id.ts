@@ -632,6 +632,8 @@ export const id: MessageCatalog = {
     "Biarkan profil Anki asli terbuka saat memeriksa. Catatan yang hilang tetap belum pasti; tidak ada permintaan yang dikirim ulang.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Periksa hasil untuk {expression}",
+  "ankiSettings.forgetRequest": "Lupakan {expression}",
+  "ankiSettings.forgotten": "Permintaan dilupakan.",
   "ankiContent.expression": "Ekspresi",
   "ankiContent.reading": "Bacaan",
   "ankiContent.expressionFurigana": "Ekspresi dengan furigana",

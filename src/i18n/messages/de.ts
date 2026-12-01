@@ -672,6 +672,8 @@ export const de: MessageCatalog = {
     "Halte beim Prüfen das ursprüngliche Anki-Profil geöffnet. Eine fehlende Notiz bleibt unklar; es wird keine Anfrage erneut gesendet.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Ergebnis für {expression} prüfen",
+  "ankiSettings.forgetRequest": "{expression} vergessen",
+  "ankiSettings.forgotten": "Anfrage vergessen.",
   "ankiContent.expression": "Ausdruck",
   "ankiContent.reading": "Lesung",
   "ankiContent.expressionFurigana": "Ausdruck mit Furigana",

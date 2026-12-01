@@ -688,6 +688,8 @@ export const el: MessageCatalog = {
     "Κρατήστε ανοιχτό το αρχικό προφίλ Anki κατά τον έλεγχο. Μια σημείωση που λείπει παραμένει αβέβαιη· κανένα αίτημα δεν υποβάλλεται ξανά.",
   "ankiSettings.requestTag": "Ετικέτα: {tag}",
   "ankiSettings.checkOutcome": "Έλεγχος αποτελέσματος για {expression}",
+  "ankiSettings.forgetRequest": "Παράβλεψη {expression}",
+  "ankiSettings.forgotten": "Το αίτημα παραβλέφθηκε.",
   "ankiContent.expression": "Έκφραση",
   "ankiContent.reading": "Ανάγνωση",
   "ankiContent.expressionFurigana": "Έκφραση με furigana",

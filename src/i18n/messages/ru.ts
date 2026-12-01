@@ -706,6 +706,8 @@ export const ru: MessageCatalog = {
     "Во время проверки держите исходный профиль Anki открытым. Отсутствующая запись остаётся неподтверждённой; запросы повторно не отправляются.",
   "ankiSettings.requestTag": "Метка: {tag}",
   "ankiSettings.checkOutcome": "Проверить результат для {expression}",
+  "ankiSettings.forgetRequest": "Забыть {expression}",
+  "ankiSettings.forgotten": "Запрос забыт.",
   "ankiContent.expression": "Выражение",
   "ankiContent.reading": "Чтение",
   "ankiContent.expressionFurigana": "Выражение с фуриганой",

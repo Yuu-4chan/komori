@@ -632,6 +632,8 @@ export const ja: MessageCatalog = {
     "確認するときは元のAnkiプロファイルを開いておいてください。見つからないノートは不明のまま残り、リクエストは再送信されません。",
   "ankiSettings.requestTag": "タグ：{tag}",
   "ankiSettings.checkOutcome": "{expression}の結果を確認",
+  "ankiSettings.forgetRequest": "{expression}を破棄",
+  "ankiSettings.forgotten": "リクエストを破棄しました。",
   "ankiContent.expression": "見出し語",
   "ankiContent.reading": "読み",
   "ankiContent.expressionFurigana": "ふりがな付きの見出し語",

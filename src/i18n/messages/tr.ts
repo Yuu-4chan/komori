@@ -653,6 +653,8 @@ export const tr: MessageCatalog = {
     "Denetlerken özgün Anki profilini açık tutun. Eksik bir not belirsiz kalır; hiçbir istek yeniden gönderilmez.",
   "ankiSettings.requestTag": "Etiket: {tag}",
   "ankiSettings.checkOutcome": "Sonucu denetle: {expression}",
+  "ankiSettings.forgetRequest": "{expression} isteğini unut",
+  "ankiSettings.forgotten": "İstek unutuldu.",
   "ankiContent.expression": "İfade",
   "ankiContent.reading": "Okunuş",
   "ankiContent.expressionFurigana": "Furiganalı ifade",

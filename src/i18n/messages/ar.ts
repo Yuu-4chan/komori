@@ -724,6 +724,8 @@ export const ar: MessageCatalog = {
     "أبقِ ملف Anki الشخصي الأصلي مفتوحًا عند التحقق. تبقى الملاحظة المفقودة غير مؤكدة؛ لا يُعاد إرسال أي طلب.",
   "ankiSettings.requestTag": "الوسم: {tag}",
   "ankiSettings.checkOutcome": "التحقق من نتيجة {expression}",
+  "ankiSettings.forgetRequest": "نسيان {expression}",
+  "ankiSettings.forgotten": "تم نسيان الطلب.",
   "ankiContent.expression": "التعبير",
   "ankiContent.reading": "القراءة",
   "ankiContent.expressionFurigana": "التعبير مع الفوريغانا",

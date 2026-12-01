@@ -279,7 +279,7 @@ Eight categories, each a stack of cards whose settings are rows of one grouped l
 - **Statistics.** Recording, session start, jump limit and confirmed deletions.
 - **Anki.** New deck creates a deck in Anki named as you choose (the lookup language at first), with the Lapis note type, and selects it. Connection (port, key, Test connection, the bundled Lapis license), card
   configuration (deck, note type, field contents table, tags, duplicates) and
-  interrupted requests. Duplicate scope initially covers the entire collection.
+  interrupted requests, each with Check and Forget. Duplicate scope initially covers the entire collection.
 - **Discord.** Discord status (off by default): shows the open book in Discord with its
   title, book progress as a percentage, chapter progress and reading speed, each of
   which can be hidden; outside the Reader, Komori pages (on by default) shows the page in

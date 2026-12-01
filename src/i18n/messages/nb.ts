@@ -656,6 +656,8 @@ export const nb: MessageCatalog = {
     "Hold den opprinnelige Anki-profilen åpen når du sjekker. Et notat som mangler, forblir usikkert; ingen forespørsel sendes på nytt.",
   "ankiSettings.requestTag": "Merke: {tag}",
   "ankiSettings.checkOutcome": "Sjekk resultatet for {expression}",
+  "ankiSettings.forgetRequest": "Glem {expression}",
+  "ankiSettings.forgotten": "Forespørselen er glemt.",
   "ankiContent.expression": "Uttrykk",
   "ankiContent.reading": "Lesemåte",
   "ankiContent.expressionFurigana": "Uttrykk med furigana",

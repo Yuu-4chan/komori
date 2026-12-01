@@ -664,6 +664,8 @@ export const ptBR: MessageCatalog = {
     "Mantenha o perfil original do Anki aberto ao verificar. Uma nota não encontrada continua incerta; nenhuma solicitação é reenviada.",
   "ankiSettings.requestTag": "Etiqueta: {tag}",
   "ankiSettings.checkOutcome": "Verificar o resultado de {expression}",
+  "ankiSettings.forgetRequest": "Esquecer {expression}",
+  "ankiSettings.forgotten": "Solicitação esquecida.",
   "ankiContent.expression": "Expressão",
   "ankiContent.reading": "Leitura",
   "ankiContent.expressionFurigana": "Expressão com furigana",

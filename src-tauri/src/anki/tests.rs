@@ -402,7 +402,8 @@ fn stale_configuration_fields_and_limits_refuse_before_write() {
 fn uncertain_requests_survive_restart_block_resubmit_and_reconcile() {
     let service = Service::new(|request| {
         if request["action"] == "addNote" {
-            json!({"result":null,"error":"hook failed after insertion"})
+            // An answer that cannot confirm the note.
+            response(json!("saved"))
         } else {
             basic(request)
         }
@@ -915,7 +916,11 @@ fn uncertain_overwrite_tag_alone_does_not_confirm_and_multiple_matches_block() {
         "getDecks" => response(json!({"Study":[201]})),
         "cardsToNotes" => response(json!([101])),
         "addTags" => response(Value::Null),
-        "updateNoteFields" => json!({"result":null,"error":"editor prevented update"}),
+        "updateNoteFields" => {
+            // The answer is lost.
+            thread::sleep(Duration::from_millis(5200));
+            response(Value::Null)
+        }
         _ => basic(request),
     });
     let directory = tempdir().unwrap();
@@ -1312,9 +1317,28 @@ fn failed_lapis_creation_requires_discovery_and_retry_preserves_existing() {
         port: service.port,
         ..Preferences::default()
     };
-    assert_eq!(create_lapis(&prefs).unwrap(), "uncertain");
+    // The error answer followed the creation: Anki, asked again, has Lapis.
+    assert_eq!(create_lapis(&prefs).unwrap(), "created");
     assert_eq!(create_lapis(&prefs).unwrap(), "existing");
     assert_eq!(service.calls("createModel"), 1);
+}
+
+/// A refused Lapis is an error, not uncertain, and New deck then creates no deck.
+#[test]
+fn refused_lapis_creation_is_an_error_and_creates_no_deck() {
+    let service = Service::new(|request| match request["action"].as_str().unwrap() {
+        "modelNamesAndIds" => response(json!({})),
+        "createModel" => json!({"result":null,"error":"collection is not available"}),
+        "createDeck" => panic!("no deck without Lapis"),
+        _ => basic(request),
+    });
+    let prefs = Preferences {
+        port: service.port,
+        ..Preferences::default()
+    };
+    assert_eq!(create_lapis(&prefs), Err(AnkiError::Rejected));
+    assert_eq!(create_deck(&prefs, "Japanese"), Err(AnkiError::Rejected));
+    assert_eq!(service.calls("createDeck"), 0);
 }
 
 #[test]
@@ -1907,4 +1931,315 @@ fn the_journal_keeps_only_uncertain_uncleaned_and_recent_requests_and_reads_by_i
          AND json_extract(outcome,'$.status') IN ('created','updated') LIMIT 128"
     )
     .contains("USING INDEX anki_requests_note"));
+}
+
+/// Anki refusing an add, or being gone before it, writes nothing: the request fails and the word
+/// can be added again.
+#[test]
+fn refused_or_unsent_adds_fail_and_never_block_the_word() {
+    let refused = Arc::new(AtomicBool::new(true));
+    let refusing = refused.clone();
+    let service = Service::new(move |request| match request["action"].as_str().unwrap() {
+        "addNote" if refusing.swap(false, Ordering::Relaxed) => {
+            json!({"result":null,"error":"collection is not available"})
+        }
+        "findNotes"
+            if request["params"]["query"]
+                .as_str()
+                .unwrap()
+                .starts_with("tag:") =>
+        {
+            response(json!([]))
+        }
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    let req = request(prefs.clone());
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Failed);
+    assert!(pending_requests(&path).unwrap().is_empty());
+    assert_eq!(
+        create_note(&path, &request(prefs.clone())).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    assert_eq!(service.calls("addNote"), 2);
+
+    // Anki closes while the word's recording is looked up, before addNote is sent.
+    let service = std::cell::RefCell::new(Some(Service::new(basic)));
+    let port = service.borrow().as_ref().unwrap().port;
+    let path = directory.path().join("closed.sqlite3");
+    let mut prefs = self::prefs(port);
+    prefs.mappings.get_mut("Basic").unwrap().templates = BTreeMap::from([
+        ("Front".into(), "{{expression}}".into()),
+        ("Back".into(), "{{audio}}".into()),
+    ]);
+    save(&path, &prefs).unwrap();
+    let mut req = request(prefs);
+    req.fields = BTreeMap::from([
+        ("Front".into(), "読む".into()),
+        ("Back".into(), String::new()),
+    ]);
+    req.field_parts = BTreeMap::from([
+        (
+            "Front".into(),
+            vec![FieldPart::Text {
+                text: "読む".into(),
+            }],
+        ),
+        (
+            "Back".into(),
+            vec![FieldPart::Audio {
+                term: "読む".into(),
+                reading: "よむ".into(),
+            }],
+        ),
+    ]);
+    let outcome = create_note_with(&path, &req, &|_, _, _| {
+        drop(service.borrow_mut().take());
+        None
+    });
+    assert_eq!(outcome.unwrap(), NoteOutcome::Failed);
+    assert!(pending_requests(&path).unwrap().is_empty());
+}
+
+/// An add-on failing AnkiConnect's answer after the note was saved is confirmed, not failed.
+#[test]
+fn a_refused_add_whose_note_exists_is_created() {
+    let service = Service::new(|request| match request["action"].as_str().unwrap() {
+        "addNote" => json!({"result":null,"error":"hook failed after insertion"}),
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    assert_eq!(
+        create_note(&path, &request(prefs)).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+}
+
+/// A refused overwrite changes nothing and takes its request tag back off the note.
+#[test]
+fn a_refused_overwrite_fails_and_removes_its_request_tag() {
+    let service = Service::new(|request| match request["action"].as_str().unwrap() {
+        "findNotes" => response(json!([101])),
+        "notesInfo" => response(
+            json!([{"noteId":101,"cards":[201],"fields":{"Front":{"value":"読む"},"Back":{"value":"unchanged"}}}]),
+        ),
+        "findCards" => response(json!([201])),
+        "getDecks" => response(json!({"Study":[201]})),
+        "cardsToNotes" => response(json!([101])),
+        "addTags" => response(Value::Null),
+        "updateNoteFields" => json!({"result":null,"error":"collection is not available"}),
+        "removeTags" => {
+            assert_eq!(request["params"]["notes"], json!([101]));
+            assert!(request["params"]["tags"]
+                .as_str()
+                .unwrap()
+                .starts_with("komori_request_"));
+            response(Value::Null)
+        }
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.duplicate_policy = DuplicatePolicy::Overwrite;
+    save(&path, &prefs).unwrap();
+    assert_eq!(
+        create_note(&path, &request(prefs.clone())).unwrap(),
+        NoteOutcome::Failed
+    );
+    assert_eq!(service.calls("removeTags"), 1);
+    assert!(pending_requests(&path).unwrap().is_empty());
+}
+
+/// Forget clears an interrupted add only once Anki has no note with its tag.
+#[test]
+fn forget_clears_an_interrupted_add_only_when_its_tag_is_absent() {
+    let tagged = Arc::new(Mutex::new(json!([1234, 1235])));
+    let answer = tagged.clone();
+    let service = Service::new(move |request| match request["action"].as_str().unwrap() {
+        "addNote" => response(json!("saved")),
+        "findNotes"
+            if request["params"]["query"]
+                .as_str()
+                .unwrap()
+                .starts_with("tag:") =>
+        {
+            response(answer.lock().unwrap().clone())
+        }
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    let req = request(prefs.clone());
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Uncertain);
+    // Notes carry its tag: it is not forgotten.
+    assert_eq!(
+        forget_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    assert_eq!(pending_requests(&path).unwrap().len(), 1);
+    // One note carries it: the add is confirmed instead.
+    *tagged.lock().unwrap() = json!([1234]);
+    assert_eq!(
+        forget_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    let other = request(prefs.clone());
+    let mut other = other;
+    other.fields.insert("Front".into(), "書く".into());
+    assert_eq!(create_note(&path, &other).unwrap(), NoteOutcome::Uncertain);
+    *tagged.lock().unwrap() = json!([]);
+    assert_eq!(
+        forget_note(&path, &other.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    assert!(pending_requests(&path).unwrap().is_empty());
+    assert_eq!(
+        check_note(&path, &other.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    // The word can be added again.
+    let mut again = request(prefs);
+    again.fields.insert("Front".into(), "書く".into());
+    assert_eq!(create_note(&path, &again).unwrap(), NoteOutcome::Uncertain);
+}
+
+/// An interrupted overwrite can always be forgotten: writing it again makes no second note.
+#[test]
+fn forget_clears_an_interrupted_overwrite_and_its_tag() {
+    let service = Service::new(|request| match request["action"].as_str().unwrap() {
+        "findNotes" => response(json!([101])),
+        "notesInfo" => response(
+            json!([{"noteId":101,"cards":[201],"fields":{"Front":{"value":"読む"},"Back":{"value":"unchanged"}}}]),
+        ),
+        "findCards" => response(json!([201])),
+        "getDecks" => response(json!({"Study":[201]})),
+        "cardsToNotes" => response(json!([101])),
+        "addTags" => response(Value::Null),
+        "updateNoteFields" => response(Value::Null),
+        "removeTags" => response(Value::Null),
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.duplicate_policy = DuplicatePolicy::Overwrite;
+    save(&path, &prefs).unwrap();
+    let req = request(prefs);
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Uncertain);
+    assert_eq!(
+        forget_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    assert_eq!(service.calls("removeTags"), 1);
+    assert!(pending_requests(&path).unwrap().is_empty());
+}
+
+/// A changed API key still reaches the Anki that received a request, so Check and Forget search
+/// with the current key: the word that request blocks can be cleared. A changed port is another
+/// Anki, where the request blocks nothing, and they refuse.
+#[test]
+fn check_and_forget_use_the_current_api_key_but_not_another_port() {
+    let accepted = Arc::new(Mutex::new("old-key".to_string()));
+    let tagged = Arc::new(Mutex::new(json!([])));
+    let (key, answer) = (accepted.clone(), tagged.clone());
+    let service = Service::new(move |request| {
+        if request["key"] != *key.lock().unwrap() {
+            return json!({"result":null,"error":"valid api key must be provided"});
+        }
+        fn without_key(request: &Value, tagged: &Value) -> Value {
+            let mut request = request.clone();
+            request.as_object_mut().unwrap().remove("key");
+            match request["action"].as_str().unwrap() {
+                "multi" => response(json!(request["params"]["actions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|action| without_key(action, tagged))
+                    .collect::<Vec<_>>())),
+                "addNote" => response(json!("saved")),
+                "findNotes"
+                    if request["params"]["query"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with("tag:") =>
+                {
+                    response(tagged.clone())
+                }
+                _ => basic(&request),
+            }
+        }
+        without_key(request, &answer.lock().unwrap())
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.key = "old-key".into();
+    save(&path, &prefs).unwrap();
+    let interrupted = request(prefs.clone());
+    assert_eq!(
+        create_note(&path, &interrupted).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    let mut finished = request(prefs.clone());
+    finished.fields.insert("Front".into(), "書く".into());
+    assert_eq!(
+        create_note(&path, &finished).unwrap(),
+        NoteOutcome::Uncertain
+    );
+
+    // The key changes in AnkiConnect and in Komori; the word stays blocked on this port.
+    *accepted.lock().unwrap() = "new-key".into();
+    prefs.key = "new-key".into();
+    save(&path, &prefs).unwrap();
+    assert_eq!(
+        create_note(&path, &request(prefs.clone())),
+        Err(AnkiError::Pending)
+    );
+    assert_eq!(
+        check_note(&path, &interrupted.request_id).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    assert_eq!(
+        forget_note(&path, &interrupted.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    // A finished one is confirmed with the new key, and its request tag removed.
+    *tagged.lock().unwrap() = json!([1234]);
+    assert_eq!(
+        check_note(&path, &finished.request_id).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    assert_eq!(service.calls("removeTags"), 1);
+    assert!(pending_requests(&path).unwrap().is_empty());
+    *tagged.lock().unwrap() = json!([]);
+    let again = request(prefs.clone());
+    assert_eq!(create_note(&path, &again).unwrap(), NoteOutcome::Uncertain);
+
+    // Another port is another Anki: nothing is searched there and the request stays listed.
+    let calls = service.log.lock().unwrap().len();
+    prefs.port = TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    save(&path, &prefs).unwrap();
+    assert_eq!(
+        check_note(&path, &again.request_id),
+        Err(AnkiError::Changed)
+    );
+    assert_eq!(
+        forget_note(&path, &again.request_id),
+        Err(AnkiError::Changed)
+    );
+    assert_eq!(service.log.lock().unwrap().len(), calls);
+    assert_eq!(pending_requests(&path).unwrap().len(), 1);
 }

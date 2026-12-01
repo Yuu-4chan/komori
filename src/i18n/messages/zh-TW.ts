@@ -583,6 +583,8 @@ export const zhTW: MessageCatalog = {
     "檢查時請保持原來的Anki配置檔案處於開啟狀態。找不到的筆記仍為不確定；不會重新提交任何請求。",
   "ankiSettings.requestTag": "標籤：{tag}",
   "ankiSettings.checkOutcome": "檢查{expression}的結果",
+  "ankiSettings.forgetRequest": "忘記{expression}",
+  "ankiSettings.forgotten": "已忘記該請求。",
   "ankiContent.expression": "詞條",
   "ankiContent.reading": "讀音",
   "ankiContent.expressionFurigana": "帶注音的詞條",
