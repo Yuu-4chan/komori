@@ -114,6 +114,13 @@ describe("Reader bookmarks", () => {
     await waitFor(() => expect(closed).toBe(true));
   });
 
+  it("shows a place's percentage as the footer does, never rounded up", async () => {
+    const bookmarks = store([{ ...first, locator: { ...locator, progress: 0.996 } }]);
+    render(shell(() => renderer(), bookmarks));
+    await open();
+    expect(await screen.findByText(/Section 2 · 99%/)).toBeInTheDocument();
+  });
+
   it("keeps bookmarks manageable without an open source", async () => {
     const bookmarks = store([first]);
     render(shell(undefined, bookmarks));

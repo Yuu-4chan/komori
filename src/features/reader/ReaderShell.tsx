@@ -767,8 +767,8 @@ export function ReaderShell({
             chapter = { label: entry.label, at };
         }
       return chapter && offset
-        ? `${chapter.label} · ${i18n().percentLabel(Math.round((offset.current / offset.total) * 100))}`
-        : `${t("reader.section", { number: locator.spineIndex + 1 })} · ${i18n().percentLabel(Math.round(locator.progress * 100))}`;
+        ? `${chapter.label} · ${i18n().percentLabel(Math.floor((offset.current / offset.total) * 100))}`
+        : `${t("reader.section", { number: locator.spineIndex + 1 })} · ${i18n().percentLabel(Math.floor(locator.progress * 100))}`;
     },
     [contents, locatorOffset, t],
   );
