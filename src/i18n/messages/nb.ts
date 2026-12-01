@@ -223,6 +223,7 @@ export const nb: MessageCatalog = {
   "backup.refusedUnreadable": "Komori kunne ikke lese denne filen. Ingenting ble endret.",
   "backup.refusedMissing": "Dette øyeblikksbildet finnes ikke lenger.",
   "backup.saveSettingsFailed": "Komori kunne ikke lagre innstillingene for sikkerhetskopi.",
+  "backup.loadSettingsFailed": "Komori kunne ikke lese innstillingene for sikkerhetskopi.",
   "backup.exported": "Lagret {file} med {books} og {sessions}.",
   "backup.theBackup": "sikkerhetskopien",
   "backup.books_one": "{count} bok",
@@ -289,6 +290,7 @@ export const nb: MessageCatalog = {
   "backup.restoreDescription":
     "Gjenopprette {source}{details}? Komori lagrer først et øyeblikksbilde av gjeldende tilstand.",
   "backup.restoreTitle": "Gjenopprette denne sikkerhetskopien?",
+  "backup.restoreSnapshotTitle": "Gjenopprette dette øyeblikksbildet?",
   "backup.allMatch_one": "{count} bok samsvarer med dette biblioteket.",
   "backup.allMatch_other": "Alle {count} bøkene samsvarer med dette biblioteket.",
   "backup.someMatch_one": "{matched} av {count} bok samsvarer med dette biblioteket.",
@@ -305,11 +307,12 @@ export const nb: MessageCatalog = {
   "backup.bookmarks_other": "{count} bokmerker",
   "backup.notes_one": "{count} notat",
   "backup.notes_other": "{count} notater",
-  "backup.settingsReplace": "{settings} erstatter de gjeldende.",
+  "backup.settingsReplaced": "Disse innstillingene erstatter de gjeldende:",
   "backup.settingsAppearance": "Utseende- og leserinnstillinger",
   "backup.settingsAnki": "Anki-oppsett",
   "backup.settingsStartup": "Oppstartsvalg (inkludert start med Windows)",
-  "backup.and": " og ",
+  "backup.settingsDiscord": "Valg for Discord-status",
+  "backup.settingsBackup": "Innstillinger for sikkerhetskopi",
   "backup.noSettings": "Ingen lagrede innstillinger.",
   "backup.unmatched": "Ikke i dette biblioteket, så ikke gjenopprettet: {titles}.",
   "backup.unmatchedMore":
@@ -618,8 +621,6 @@ export const nb: MessageCatalog = {
   "ankiSettings.childrenHint":
     "Se også etter kortet i underkortstokkene til den valgte kortstokken.",
   "ankiSettings.duplicatesHint": "Et duplikat har samme notattype, første felt og lesemåte.",
-  "ankiSettings.savingButton": "Lagrer…",
-  "ankiSettings.save": "Lagre oppsett",
   "ankiSettings.createLapisTitle": "Lage notattypen Lapis?",
   "ankiSettings.createLapisDescription":
     "Lag den medfølgende Lapis Mining-malen og stilen (GPL-3.0, ingen garanti), med de opprinnelige feltene i rekkefølge. Ingen kortstokk eller eksempelnotater importeres. Eksisterende notattyper bevares.",

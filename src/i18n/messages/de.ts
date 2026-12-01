@@ -226,6 +226,7 @@ export const de: MessageCatalog = {
   "backup.refusedUnreadable": "Komori konnte diese Datei nicht lesen. Es wurde nichts geändert.",
   "backup.refusedMissing": "Dieser Snapshot ist nicht mehr vorhanden.",
   "backup.saveSettingsFailed": "Komori konnte deine Sicherungseinstellungen nicht speichern.",
+  "backup.loadSettingsFailed": "Komori konnte deine Sicherungseinstellungen nicht lesen.",
   "backup.exported": "{file} gespeichert: {books} und {sessions}.",
   "backup.theBackup": "die Sicherung",
   "backup.books_one": "{count} Buch",
@@ -293,6 +294,7 @@ export const de: MessageCatalog = {
   "backup.restoreDescription":
     "{source}{details} wiederherstellen? Komori speichert vorher einen Snapshot deines aktuellen Stands.",
   "backup.restoreTitle": "Diese Sicherung wiederherstellen?",
+  "backup.restoreSnapshotTitle": "Diesen Snapshot wiederherstellen?",
   "backup.allMatch_one": "{count} Buch passt zu dieser Bibliothek.",
   "backup.allMatch_other": "Alle {count} Bücher passen zu dieser Bibliothek.",
   "backup.someMatch_one": "{matched} von {count} Buch passt zu dieser Bibliothek.",
@@ -309,11 +311,12 @@ export const de: MessageCatalog = {
   "backup.bookmarks_other": "{count} Lesezeichen",
   "backup.notes_one": "{count} Notiz",
   "backup.notes_other": "{count} Notizen",
-  "backup.settingsReplace": "{settings} ersetzen die aktuellen.",
+  "backup.settingsReplaced": "Diese Einstellungen ersetzen die aktuellen:",
   "backup.settingsAppearance": "Darstellungs- und Leseeinstellungen",
   "backup.settingsAnki": "Anki-Einrichtung",
   "backup.settingsStartup": "Startoptionen (einschließlich Start mit Windows)",
-  "backup.and": " und ",
+  "backup.settingsDiscord": "Optionen für den Discord-Status",
+  "backup.settingsBackup": "Sicherungseinstellungen",
   "backup.noSettings": "Keine gespeicherten Einstellungen.",
   "backup.unmatched": "Nicht in dieser Bibliothek, daher nicht wiederhergestellt: {titles}.",
   "backup.unmatchedMore":
@@ -634,8 +637,6 @@ export const de: MessageCatalog = {
     "Die Karte auch in den Unterstapeln des ausgewählten Stapels suchen.",
   "ankiSettings.duplicatesHint":
     "Ein Duplikat hat denselben Notiztyp, dasselbe erste Feld und dieselbe Lesung.",
-  "ankiSettings.savingButton": "Wird gespeichert…",
-  "ankiSettings.save": "Konfiguration speichern",
   "ankiSettings.createLapisTitle": "Notiztyp Lapis erstellen?",
   "ankiSettings.createLapisDescription":
     "Erstellt die mitgelieferte Lapis-Mining-Vorlage samt Stil (GPL-3.0, ohne Gewährleistung) mit ihren ursprünglichen Feldern in Reihenfolge. Es werden kein Stapel und keine Beispielnotizen importiert. Vorhandene Notiztypen bleiben erhalten.",

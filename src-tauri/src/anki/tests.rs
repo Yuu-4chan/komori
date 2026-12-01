@@ -1837,3 +1837,74 @@ fn a_new_deck_needs_a_name_before_anything_reaches_anki() {
         );
     }
 }
+
+#[test]
+fn the_journal_keeps_only_uncertain_uncleaned_and_recent_requests_and_reads_by_index() {
+    let directory = tempfile::tempdir().unwrap();
+    let connection =
+        crate::library::open_catalog(&directory.path().join("library.sqlite3")).unwrap();
+    journal(&connection).unwrap();
+    let outcome = |outcome: &NoteOutcome| serde_json::to_string(outcome).unwrap();
+    let insert = |id: &str, outcome: String, cleaned: i64, created_at: i64| {
+        connection
+            .execute(
+                "INSERT INTO anki_requests (id, payload, outcome, tag_cleaned, created_at)
+                 VALUES (?1, '{}', ?2, ?3, ?4)",
+                params![id, outcome, cleaned, created_at],
+            )
+            .unwrap();
+    };
+    let old = 1_000;
+    let cutoff = 2_000;
+    for index in 0..10_000 {
+        let finished = match index % 3 {
+            0 => NoteOutcome::Created { id: index },
+            1 => NoteOutcome::Duplicate { id: None },
+            _ => NoteOutcome::Failed,
+        };
+        insert(&format!("old-{index}"), outcome(&finished), 1, old);
+    }
+    insert("uncertain", outcome(&NoteOutcome::Uncertain), 0, old);
+    insert(
+        "uncleaned",
+        outcome(&NoteOutcome::Updated { id: 7 }),
+        0,
+        old,
+    );
+    insert(
+        "recent",
+        outcome(&NoteOutcome::Created { id: 8 }),
+        1,
+        cutoff + 1,
+    );
+    assert_eq!(prune_journal(&connection, cutoff).unwrap(), 10_000);
+    let mut left: Vec<String> = connection
+        .prepare("SELECT id FROM anki_requests")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<std::result::Result<_, _>>()
+        .unwrap();
+    left.sort();
+    assert_eq!(left, ["recent", "uncertain", "uncleaned"]);
+
+    let plan = |sql: &str| -> String {
+        connection
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .map(|detail| detail.unwrap())
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    assert!(
+        plan("SELECT payload FROM anki_requests WHERE outcome='x' LIMIT 128")
+            .contains("USING INDEX anki_requests_outcome")
+    );
+    assert!(plan(
+        "SELECT id,payload FROM anki_requests WHERE tag_cleaned=0 AND json_extract(outcome,'$.id')=1 \
+         AND json_extract(outcome,'$.status') IN ('created','updated') LIMIT 128"
+    )
+    .contains("USING INDEX anki_requests_note"));
+}

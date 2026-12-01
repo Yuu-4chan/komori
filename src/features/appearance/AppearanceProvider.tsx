@@ -443,16 +443,29 @@ export function AppearanceProvider({
 
   const reloadAppearance = useCallback(async () => {
     if (!preferencesStore) return;
-    const [saved, installed] = await Promise.all([
-      preferencesStore.load(),
-      installDefaults(preferencesStore),
-    ]);
+    // The record in memory is stale (a restore replaced it): a write still waiting is dropped,
+    // and until the new record is read, edits wait to be replayed over it as at start, so a
+    // failed reload never writes the old record over the new one.
+    saver?.discard();
+    savedSeen.current = false;
+    edits.current = [];
+    let saved: Partial<AppearancePreferences>;
+    let installed: Partial<AppearancePreferences>;
+    try {
+      [saved, installed] = await Promise.all([
+        preferencesStore.load(),
+        installDefaults(preferencesStore),
+      ]);
+    } catch (error) {
+      loadSaved();
+      throw error;
+    }
     // What was saved replaces everything, without saving it again.
     changed.current = false;
     savedSeen.current = true;
     edits.current = [];
     setPreferences({ ...defaultAppearance, ...installed, ...saved });
-  }, [preferencesStore]);
+  }, [preferencesStore, saver, loadSaved]);
 
   useEffect(() => {
     if (!changed.current) return;

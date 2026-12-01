@@ -360,7 +360,10 @@ pub async fn get_library_store_size(catalog: State<'_, CatalogState>) -> Result<
 
 /// Removals leave free pages that later imports reuse; only a large share is worth a rewrite.
 fn catalog_compaction_needed(connection: &Connection, database: &Path, minimum: u64) -> bool {
-    let size = std::fs::metadata(database).map_or(0, |metadata| metadata.len());
+    let length = |path: &Path| std::fs::metadata(path).map_or(0, |metadata| metadata.len());
+    let mut log = database.as_os_str().to_owned();
+    log.push("-wal");
+    let size = length(database) + length(Path::new(&log));
     compaction_needed(connection, size, minimum)
 }
 
@@ -373,9 +376,13 @@ fn compact_catalog(connection: &Connection, database: &Path) -> Result<Compactio
             .map(|metadata| metadata.len())
             .map_err(|error| error.to_string())
     };
+    // In WAL mode written pages sit in the log until a checkpoint copies them into the file.
+    let checkpoint = || connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    let _ = checkpoint();
     let size_before = size()?;
     crate::bulk_progress::interruptible(connection, || connection.execute_batch("VACUUM"))
         .map_err(storage_error)?;
+    let _ = checkpoint();
     Ok(CompactionResult::Compacted {
         size_before,
         size_after: size()?,
@@ -405,17 +412,79 @@ fn schema_version_at(path: &Path) -> Result<i64, String> {
         .map_err(storage_error)
 }
 
-pub(crate) fn open_catalog(path: &Path) -> Result<Connection, String> {
+/// How long a catalog connection waits for another one's write before it gives up. Long writers
+/// (a removal chunk, a `VACUUM`, a restore) end within it; a reading position saved behind one
+/// waits instead of failing.
+pub(crate) const CATALOG_BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Catalog files whose schema this process has already brought up to date.
+static MIGRATED_CATALOGS: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+
+/// Opens a catalog connection with the settings every connection needs, without schema work.
+/// The catalog is in WAL mode (set once by `open_catalog`, and kept by the file), so readers
+/// never wait for a writer; `synchronous = NORMAL` makes a small commit one write, not two
+/// fsyncs. Writers wait for each other up to `CATALOG_BUSY_TIMEOUT`.
+pub(crate) fn connect_catalog(path: &Path) -> Result<Connection, String> {
     let connection = Connection::open(path).map_err(storage_error)?;
     connection
-        .execute_batch("PRAGMA foreign_keys = ON")
+        .busy_timeout(CATALOG_BUSY_TIMEOUT)
         .map_err(storage_error)?;
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;")
+        .map_err(storage_error)?;
+    Ok(connection)
+}
+
+/// Opens the catalog. The first open of a catalog file in this process switches it to WAL and
+/// runs the migrations and additive schema checks; later opens of the same file at the current
+/// schema version only set the connection's pragmas.
+pub(crate) fn open_catalog(path: &Path) -> Result<Connection, String> {
+    let connection = connect_catalog(path)?;
     let version: i64 = connection
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(storage_error)?;
     if version > SCHEMA_VERSION {
         return Err(crate::failure::LIBRARY_NEWER.into());
     }
+    if version == SCHEMA_VERSION && catalog_migrated(path) {
+        return Ok(connection);
+    }
+    migrate_catalog(&connection, version)?;
+    MIGRATED_CATALOGS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get_or_insert_with(HashSet::new)
+        .insert(path.to_path_buf());
+    Ok(connection)
+}
+
+/// Opens the catalog as the next start of Komori would, running the schema checks again.
+#[cfg(test)]
+pub(crate) fn open_catalog_as_new_start(path: &Path) -> Result<Connection, String> {
+    if let Some(migrated) = MIGRATED_CATALOGS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .as_mut()
+    {
+        migrated.remove(path);
+    }
+    open_catalog(path)
+}
+
+fn catalog_migrated(path: &Path) -> bool {
+    MIGRATED_CATALOGS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .as_ref()
+        .is_some_and(|migrated| migrated.contains(path))
+}
+
+fn migrate_catalog(connection: &Connection, version: i64) -> Result<(), String> {
+    // WAL is a property of the file. Another open connection makes the switch fail with busy;
+    // the catalog then stays in its current mode until a later start switches it.
+    let _ = connection.query_row("PRAGMA journal_mode = WAL", [], |row| {
+        row.get::<_, String>(0)
+    });
     if version == 0 {
         connection
             .execute_batch(
@@ -609,13 +678,13 @@ pub(crate) fn open_catalog(path: &Path) -> Result<Connection, String> {
                ON books (imported_at DESC, id DESC, cover_revision)",
         )
         .map_err(storage_error)?;
-    book_details::create_tables(&connection)?;
-    crate::reading_sessions::create_tables(&connection)?;
-    crate::library_folders::create_tables(&connection)?;
-    crate::reader_notes::create_tables(&connection)?;
-    crate::reader_background::create_table(&connection)?;
-    crate::title_cleaning::refresh_catalog(&connection)?;
-    Ok(connection)
+    book_details::create_tables(connection)?;
+    crate::reading_sessions::create_tables(connection)?;
+    crate::library_folders::create_tables(connection)?;
+    crate::reader_notes::create_tables(connection)?;
+    crate::reader_background::create_table(connection)?;
+    crate::title_cleaning::refresh_catalog(connection)?;
+    Ok(())
 }
 
 const BOOK_COLUMNS: &str = "books.id, books.source_path, books.file_name,
@@ -3542,10 +3611,91 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_position_save_waits_for_a_long_writer_instead_of_failing() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join(CATALOG_FILE_NAME);
+        let connection = open_catalog(&database).unwrap();
+        let mode: String = connection
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(mode, "wal");
+        connection
+            .execute(
+                "INSERT INTO books (id, source_path, file_name) VALUES ('a', 'a.epub', 'a.epub')",
+                [],
+            )
+            .unwrap();
+        let (held, release) = std::sync::mpsc::channel();
+        let writer = {
+            let database = database.clone();
+            std::thread::spawn(move || {
+                let mut connection = open_catalog(&database).unwrap();
+                let transaction = connection
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                transaction
+                    .execute("UPDATE books SET title = 'Long write'", [])
+                    .unwrap();
+                held.send(()).unwrap();
+                std::thread::sleep(std::time::Duration::from_secs(6));
+                transaction.commit().unwrap();
+            })
+        };
+        release.recv().unwrap();
+        // A reader is not held up by the writer.
+        let started = std::time::Instant::now();
+        let reader = open_catalog(&database).unwrap();
+        assert_eq!(list_from_catalog(&reader).unwrap().len(), 1);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        // A position saved behind it waits and is kept.
+        let saver = open_catalog(&database).unwrap();
+        let position = crate::reading_position::position(2, Some("0a1b2c3d"), 0.5);
+        assert_eq!(
+            crate::reading_position::save_to(&saver, "a", &position),
+            Ok(true)
+        );
+        assert!(started.elapsed() >= std::time::Duration::from_secs(5));
+        writer.join().unwrap();
+        assert_eq!(
+            crate::reading_position::load_from(&saver, "a").unwrap(),
+            Some(position)
+        );
+    }
+
+    #[test]
+    fn a_catalog_already_brought_up_to_date_opens_without_schema_work() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join(CATALOG_FILE_NAME);
+        let connection = open_catalog(&database).unwrap();
+        // A table dropped behind Komori's back is not recreated by later opens in this process:
+        // they run no schema statements.
+        connection
+            .execute_batch("DROP TABLE book_progress")
+            .unwrap();
+        drop(connection);
+        let exists = |connection: &Connection| -> bool {
+            connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'book_progress')",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        assert!(!exists(&open_catalog(&database).unwrap()));
+        // The next start checks the schema again.
+        assert!(exists(&open_catalog_as_new_start(&database).unwrap()));
+    }
+
+    #[test]
     fn catalog_rolls_back_a_hot_journal_left_by_an_interrupted_write() {
         let directory = tempdir().unwrap();
         let database = directory.path().join("library.sqlite3");
         let connection = open_catalog(&database).unwrap();
+        // A catalog from before WAL keeps a rollback journal; its first open rolls a hot one back.
+        connection
+            .query_row("PRAGMA journal_mode = DELETE", [], |_| Ok(()))
+            .unwrap();
         connection
             .execute(
                 "INSERT INTO books (id, source_path, file_name, title) VALUES ('kept', 'kept.epub', 'kept.epub', 'Kept')",

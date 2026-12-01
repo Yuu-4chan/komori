@@ -31,6 +31,11 @@ interface VirtualRowsOptions {
   layoutKey: string;
   /** Each row's lasting identity, by which a restored place finds the row it was left at. */
   keyOf?: (index: number) => string;
+  /**
+   * The row holding a key `keyOf` gave, at this layout or another (-1 when none does); without
+   * it, the row whose own key it is.
+   */
+  indexOf?: (key: string) => number;
   /** A place to restore once, when the list first lays out. */
   restore?: ScrollPlace;
   /** Told the place as it changes, for restoring later. */
@@ -62,6 +67,7 @@ export function useVirtualRows(
     kindEstimates,
     layoutKey,
     keyOf,
+    indexOf,
     restore: restorePlace,
     onScroll,
   }: VirtualRowsOptions,
@@ -76,6 +82,10 @@ export function useVirtualRows(
   onScrollRef.current = onScroll;
   const keyOfRef = useRef(keyOf);
   keyOfRef.current = keyOf;
+  const indexOfRef = useRef(indexOf);
+  indexOfRef.current = indexOf;
+  // The place last seen, which a change of layout (a resized window, another card size) keeps.
+  const lastPlace = useRef<ScrollPlace | undefined>(undefined);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -86,6 +96,9 @@ export function useVirtualRows(
   if (keyRef.current !== layoutKey) {
     keyRef.current = layoutKey;
     heights.current = new Map();
+    // Rows change height and books move between rows: hold the book at the view's top in place.
+    if (restore.current === undefined && lastPlace.current?.anchor)
+      restore.current = lastPlace.current;
   }
 
   const kindRef = useRef(kindOf);
@@ -123,7 +136,9 @@ export function useVirtualRows(
     const viewport = scroller.clientHeight;
     const starts = offsetsRef.current;
     const rows = starts.length - 1;
-    onScrollRef.current?.(placeAt(starts, top, scroller.scrollTop, keyOfRef.current));
+    const place = placeAt(starts, top, scroller.scrollTop, keyOfRef.current);
+    lastPlace.current = place;
+    onScrollRef.current?.(place);
     if (rows <= 0) {
       setRange((current) => (current === null ? current : null));
       return;
@@ -168,13 +183,15 @@ export function useVirtualRows(
     const place = restore.current;
     if (!scroller || !list || place === undefined || count === 0) return;
     restore.current = undefined;
+    holding.current?.();
     const target = () => {
       const anchor = place.anchor;
       const rows = offsetsRef.current.length - 1;
-      let index = -1;
-      if (anchor)
+      let index = anchor && indexOfRef.current ? indexOfRef.current(anchor.key) : -1;
+      if (anchor && !indexOfRef.current)
         for (let row = 0; row < rows && index < 0; row++)
           if (keyOfRef.current?.(row) === anchor.key) index = row;
+      if (index >= rows) index = -1;
       if (!anchor || index < 0) return place.scrollTop;
       const listTop =
         list.getBoundingClientRect().top -
@@ -202,7 +219,8 @@ export function useVirtualRows(
     window.addEventListener("keydown", stop);
     holding.current = stop;
     hold();
-  }, [count, listRef, scroller, update]);
+    // A new layout may need a restore (see `lastPlace`).
+  }, [count, layoutKey, listRef, scroller, update]);
   useEffect(() => () => holding.current?.(), []);
 
   const observer = useMemo(() => {

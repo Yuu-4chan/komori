@@ -1358,7 +1358,7 @@ mod tests {
             ))
             .unwrap();
         drop(connection);
-        let connection = open_catalog(&database).unwrap();
+        let connection = crate::library::open_catalog_as_new_start(&database).unwrap();
         let listed = list_from(&connection).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].book_title.as_deref(), Some("a.epub"));

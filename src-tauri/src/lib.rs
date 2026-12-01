@@ -81,97 +81,9 @@ pub fn run() {
             reader_background::serve_background,
         )
         .setup(|app| {
-            let catalog = library::initialize_catalog(app.handle())?;
-            // A book opened from a folder starts Komori in the Reader, shown even when it would
-            // start in the tray.
-            #[cfg(desktop)]
-            let opened_book = {
-                app.manage(opened_files::OpenedFiles::default());
-                let args: Vec<_> = std::env::args_os().collect();
-                let cwd = std::env::current_dir().unwrap_or_default();
-                opened_files::register_launch(app.handle(), &args, &cwd)
-            };
-            #[cfg_attr(not(windows), allow(unused_variables))]
-            #[cfg(desktop)]
-            let window =
-                window_size::create_main_window(app.handle(), &catalog.database, opened_book)?;
-            // The phone has one full-screen window; the system decides its size.
-            #[cfg(mobile)]
-            let window = tauri::WebviewWindowBuilder::from_config(
-                app.handle(),
-                app.config()
-                    .app
-                    .windows
-                    .first()
-                    .ok_or("Komori has no main window configuration")?,
-            )
-            .and_then(tauri::WebviewWindowBuilder::build)
-            .map_err(|error| format!("Komori window could not be created: {error}"))?;
-            // A dictionary copy cut short when Android ended Komori leaves its pack behind.
-            #[cfg(mobile)]
-            if let Ok(cache) = app.path().app_cache_dir() {
-                pc_listing::remove_dictionary_packs(&cache);
-                // An update's APK is spent once Komori starts again, updated or not.
-                updates::remove_downloads(&cache);
+            if let Err(error) = set_up(app) {
+                report_setup_failure(&error.to_string());
             }
-            // So does a PC book's download, in the cache or in the kept books.
-            #[cfg(mobile)]
-            for root in [app.path().app_cache_dir(), app.path().app_data_dir()]
-                .into_iter()
-                .flatten()
-            {
-                pc_listing::remove_partial_books(&root.join(pc_link::PC_BOOKS));
-            }
-            app.manage(library_drop::LibraryDropState::default());
-            library_drop::install(&window);
-            window_lifecycle::install(app.handle(), &catalog.database);
-            app_icon::apply(app.handle(), app_icon::saved(&catalog.database).as_deref());
-            #[cfg(windows)]
-            event_target::forward_close_to(&window);
-            #[cfg(windows)]
-            alt_menu::guard(&window);
-            // Books from before the current cover resolver get their covers in the background,
-            // the Library refreshing as they arrive; then libraries from before thumbnails get
-            // theirs, and a card that needs a cover sooner builds its own on request.
-            let database = catalog.database.clone();
-            let handle = app.handle().clone();
-            std::thread::spawn(move || {
-                if let Err(error) = library::backfill_covers_at(&database, Some(&handle)) {
-                    eprintln!("Komori covers could not be backfilled: {error}");
-                }
-                if let Err(error) = covers::build_missing_thumbnails(&database) {
-                    eprintln!("Komori cover thumbnails could not be built: {error}");
-                }
-            });
-            // Books from before Komori read languages, series, and text counts get them once,
-            // and the Library refreshes as they arrive.
-            let database = catalog.database.clone();
-            let handle = app.handle().clone();
-            std::thread::spawn(move || {
-                if let Err(error) = book_details::build_missing(&database, Some(&handle)) {
-                    eprintln!("Komori book details could not be read: {error}");
-                }
-            });
-            // Automatic snapshots, when they are on, from shortly after startup.
-            backup::start_automatic(catalog.database.clone());
-            // Discord runs on the PC only; the phone has no Discord app to tell.
-            #[cfg(desktop)]
-            app.manage(discord_presence::start(catalog.database.clone()));
-            #[cfg(desktop)]
-            let catalog_database = catalog.database.clone();
-            app.manage(catalog);
-            app.manage(backup::BackupState::default());
-            app.manage(reader_fonts::initialize(app.handle())?);
-            let dictionaries = dictionary::store::initialize_store(app.handle())?;
-            // Paired phones reach the Library and dictionaries through the PC's own server.
-            #[cfg(desktop)]
-            app.manage(devices::start(
-                catalog_database,
-                dictionaries.database().to_owned(),
-                app.handle().clone(),
-            ));
-            app.manage(dictionaries);
-            app.manage(dictionary::starter::initialize(app.handle())?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -354,4 +266,150 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Komori");
+}
+
+/// Opens the stores, the window and the background services. A failure here is reported by
+/// `report_setup_failure` rather than returned to Tauri, whose setup panic a release build
+/// (no console) shows nowhere.
+fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let catalog = library::initialize_catalog(app.handle())?;
+    // A book opened from a folder starts Komori in the Reader, shown even when it would
+    // start in the tray.
+    #[cfg(desktop)]
+    let opened_book = {
+        app.manage(opened_files::OpenedFiles::default());
+        let args: Vec<_> = std::env::args_os().collect();
+        let cwd = std::env::current_dir().unwrap_or_default();
+        opened_files::register_launch(app.handle(), &args, &cwd)
+    };
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    #[cfg(desktop)]
+    let window = window_size::create_main_window(app.handle(), &catalog.database, opened_book)?;
+    // The phone has one full-screen window; the system decides its size.
+    #[cfg(mobile)]
+    let window = tauri::WebviewWindowBuilder::from_config(
+        app.handle(),
+        app.config()
+            .app
+            .windows
+            .first()
+            .ok_or("Komori has no main window configuration")?,
+    )
+    .and_then(tauri::WebviewWindowBuilder::build)
+    .map_err(|error| format!("Komori window could not be created: {error}"))?;
+    // A dictionary copy cut short when Android ended Komori leaves its pack behind.
+    #[cfg(mobile)]
+    if let Ok(cache) = app.path().app_cache_dir() {
+        pc_listing::remove_dictionary_packs(&cache);
+        // An update's APK is spent once Komori starts again, updated or not.
+        updates::remove_downloads(&cache);
+    }
+    // So does a PC book's download, in the cache or in the kept books.
+    #[cfg(mobile)]
+    for root in [app.path().app_cache_dir(), app.path().app_data_dir()]
+        .into_iter()
+        .flatten()
+    {
+        pc_listing::remove_partial_books(&root.join(pc_link::PC_BOOKS));
+    }
+    app.manage(library_drop::LibraryDropState::default());
+    library_drop::install(&window);
+    window_lifecycle::install(app.handle(), &catalog.database);
+    app_icon::apply(app.handle(), app_icon::saved(&catalog.database).as_deref());
+    #[cfg(windows)]
+    event_target::forward_close_to(&window);
+    #[cfg(windows)]
+    alt_menu::guard(&window);
+    // Books from before the current cover resolver get their covers in the background,
+    // the Library refreshing as they arrive; then libraries from before thumbnails get
+    // theirs, and a card that needs a cover sooner builds its own on request.
+    let database = catalog.database.clone();
+    let handle = app.handle().clone();
+    std::thread::spawn(move || {
+        if let Err(error) = library::backfill_covers_at(&database, Some(&handle)) {
+            eprintln!("Komori covers could not be backfilled: {error}");
+        }
+        if let Err(error) = covers::build_missing_thumbnails(&database) {
+            eprintln!("Komori cover thumbnails could not be built: {error}");
+        }
+    });
+    // Books from before Komori read languages, series, and text counts get them once,
+    // and the Library refreshes as they arrive.
+    let database = catalog.database.clone();
+    let handle = app.handle().clone();
+    std::thread::spawn(move || {
+        if let Err(error) = book_details::build_missing(&database, Some(&handle)) {
+            eprintln!("Komori book details could not be read: {error}");
+        }
+    });
+    // Automatic snapshots, when they are on, from shortly after startup.
+    backup::start_automatic(catalog.database.clone());
+    // Discord runs on the PC only; the phone has no Discord app to tell.
+    #[cfg(desktop)]
+    app.manage(discord_presence::start(catalog.database.clone()));
+    #[cfg(desktop)]
+    let catalog_database = catalog.database.clone();
+    app.manage(catalog);
+    app.manage(backup::BackupState::default());
+    app.manage(reader_fonts::initialize(app.handle())?);
+    let dictionaries = dictionary::store::initialize_store(app.handle())?;
+    // Paired phones reach the Library and dictionaries through the PC's own server.
+    #[cfg(desktop)]
+    app.manage(devices::start(
+        catalog_database,
+        dictionaries.database().to_owned(),
+        app.handle().clone(),
+    ));
+    app.manage(dictionaries);
+    app.manage(dictionary::starter::initialize(app.handle())?);
+    Ok(())
+}
+
+/// The text a start-up failure is shown with: the known refusals in words, anything else as it
+/// came.
+fn setup_failure_text(error: &str) -> String {
+    match error {
+        failure::LIBRARY_NEWER => "Your library was saved by a newer version of Komori. Install that version to open it."
+            .into(),
+        failure::DICTIONARY_NEWER => "Your dictionaries were saved by a newer version of Komori. Install that version to open them."
+            .into(),
+        other => format!("Komori could not start: {other}"),
+    }
+}
+
+/// Shows why Komori cannot start in a native message box, then exits.
+fn report_setup_failure(error: &str) -> ! {
+    let text = setup_failure_text(error);
+    eprintln!("{text}");
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (text, caption) = (wide(&text), wide("Komori"));
+        // SAFETY: both strings are NUL-terminated UTF-16 that outlive the call; no owner window.
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                caption.as_ptr(),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }
+    std::process::exit(1);
+}
+
+#[cfg(test)]
+mod setup_failure_tests {
+    #[test]
+    fn a_start_up_failure_names_the_problem() {
+        assert!(super::setup_failure_text(crate::failure::LIBRARY_NEWER)
+            .starts_with("Your library was saved by a newer version of Komori."));
+        assert!(super::setup_failure_text(crate::failure::DICTIONARY_NEWER)
+            .starts_with("Your dictionaries were saved by a newer version of Komori."));
+        assert_eq!(
+            super::setup_failure_text("Could not read download status."),
+            "Komori could not start: Could not read download status."
+        );
+    }
 }

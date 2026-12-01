@@ -82,6 +82,35 @@ fn on_screen(position: Position, size: (i32, i32), areas: &[Area]) -> bool {
     })
 }
 
+/// The work area, in logical pixels, that a saved size is checked against: that of the screen
+/// holding the saved place (where the window's top edge must show), or the primary screen's
+/// when no place is saved or it is on no screen. `screens` are work areas in physical pixels
+/// with their scale factors.
+fn work_area_for(
+    position: Option<Position>,
+    screens: &[(Area, f64)],
+    primary: Option<Size>,
+) -> Option<Size> {
+    let Some(position) = position else {
+        return primary;
+    };
+    let (x, y) = (
+        position.x + VISIBLE_WIDTH / 2,
+        position.y + VISIBLE_HEIGHT / 2,
+    );
+    screens
+        .iter()
+        .find(|(area, _)| {
+            (area.x..area.x + area.width).contains(&x)
+                && (area.y..area.y + area.height).contains(&y)
+        })
+        .map(|(area, scale)| Size {
+            width: f64::from(area.width) / scale,
+            height: f64::from(area.height) / scale,
+        })
+        .or(primary)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 struct WindowSize {
     width: f64,
@@ -208,7 +237,7 @@ pub fn create_main_window(
         height: config.min_height.unwrap_or(0.0),
     };
     // The configured window is centered on the primary monitor.
-    let work_area = app.primary_monitor().ok().flatten().map(|monitor| {
+    let primary_area = app.primary_monitor().ok().flatten().map(|monitor| {
         let area = monitor
             .work_area()
             .size
@@ -224,6 +253,27 @@ pub fn create_main_window(
         .remember_window_size
         .then(|| load(database).ok().flatten())
         .flatten();
+    let screens: Vec<(Area, f64)> = app
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            let area = Area {
+                x: area.position.x,
+                y: area.position.y,
+                width: area.size.width as i32,
+                height: area.size.height as i32,
+            };
+            (area, monitor.scale_factor())
+        })
+        .collect();
+    // A window kept on a larger secondary screen keeps its size there.
+    let work_area = work_area_for(
+        saved.and_then(|saved| saved.position),
+        &screens,
+        primary_area,
+    );
     let size = restored(saved, default, minimum, work_area);
     config.width = size.width;
     config.height = size.height;
@@ -681,6 +731,65 @@ mod tests {
         assert_eq!(
             restored(Some(too_large), DEFAULT, MINIMUM, WORK_AREA).position,
             None
+        );
+    }
+
+    #[test]
+    fn a_size_kept_on_a_larger_second_screen_is_checked_against_that_screen() {
+        let screens = [
+            (
+                Area {
+                    x: 0,
+                    y: 0,
+                    width: 1920,
+                    height: 1032,
+                },
+                1.0,
+            ),
+            (
+                Area {
+                    x: 1920,
+                    y: 0,
+                    width: 2560,
+                    height: 1400,
+                },
+                1.0,
+            ),
+        ];
+        let large = WindowSize {
+            position: at(2100, 20),
+            ..window(2000.0, 1300.0, false)
+        };
+        let area = work_area_for(large.position, &screens, WORK_AREA);
+        assert_eq!(
+            area,
+            Some(Size {
+                width: 2560.0,
+                height: 1400.0
+            })
+        );
+        let reopened = restored(Some(large), DEFAULT, MINIMUM, area);
+        assert_eq!(reopened.position, at(2100, 20));
+        assert_eq!(reopened.size(), size(2000.0, 1300.0));
+        // Without a place, or with one off every screen, the primary screen decides.
+        let unplaced = window(2000.0, 1300.0, false);
+        let area = work_area_for(unplaced.position, &screens, WORK_AREA);
+        assert_eq!(
+            restored(Some(unplaced), DEFAULT, MINIMUM, area).size(),
+            DEFAULT
+        );
+        assert_eq!(
+            work_area_for(Some(Position { x: 9000, y: 20 }), &screens, WORK_AREA),
+            WORK_AREA
+        );
+        // A scaled screen's area is checked in logical pixels.
+        let scaled = [(screens[1].0, 2.0)];
+        assert_eq!(
+            work_area_for(large.position, &scaled, WORK_AREA),
+            Some(Size {
+                width: 1280.0,
+                height: 700.0
+            })
         );
     }
 

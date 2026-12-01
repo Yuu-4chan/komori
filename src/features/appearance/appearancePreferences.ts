@@ -689,9 +689,17 @@ export class AppearancePreferencesSaver {
    * Waits for the current and queued choices before the native window closes, retrying a choice
    * whose write failed. Resolves with whether every choice was saved.
    */
-  flush(): Promise<boolean> {
+  async flush(): Promise<boolean> {
     if (!this.writing && this.pending) this.drained = this.drain();
+    if ((await this.drained) || !this.pending) return true;
+    // The write in progress when the flush began failed; try it once more.
+    if (!this.writing) this.drained = this.drain();
     return this.drained;
+  }
+
+  /** Drops a choice not yet written, as when the saved record was replaced underneath it. */
+  discard(): void {
+    this.pending = null;
   }
 
   /** A choice stays pending until its write succeeds; the next save or flush retries it. */

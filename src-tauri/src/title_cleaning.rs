@@ -445,7 +445,7 @@ mod tests {
             )
             .unwrap();
         drop(connection);
-        let connection = crate::library::open_catalog(&database).unwrap();
+        let connection = crate::library::open_catalog_as_new_start(&database).unwrap();
         assert_eq!(title(&connection, "a").as_deref(), Some("題名 1"));
         assert_eq!(title(&connection, "b"), None);
         assert_eq!(title(&connection, "c").as_deref(), Some("物語（上）"));

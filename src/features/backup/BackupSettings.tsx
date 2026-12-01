@@ -7,13 +7,14 @@ import {
   UploadIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Select } from "../../components/ui/Select";
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
+import { ankiChanged } from "../anki/ankiApi";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import { formatSize } from "../storage/formatSize";
 import { i18n, useI18n, type MessageKey } from "../../i18n/i18n";
@@ -51,6 +52,18 @@ const refusal: Record<Exclude<PreviewStatus, "ready" | "canceled">, MessageKey> 
   missing: "backup.refusedMissing",
 };
 
+/** The settings a restore of this backup replaces, each named on its own line. */
+function replacedSettings(value: BackupPreview): MessageKey[] {
+  const named: [boolean | undefined, MessageKey][] = [
+    [value.appearance, "backup.settingsAppearance"],
+    [value.anki, "backup.settingsAnki"],
+    [value.startup, "backup.settingsStartup"],
+    [value.discord, "backup.settingsDiscord"],
+    [value.backupSettings, "backup.settingsBackup"],
+  ];
+  return named.filter(([held]) => held).map(([, key]) => key);
+}
+
 const formatTime = (time: number) => i18n().date(time, { dateStyle: "medium", timeStyle: "short" });
 
 /** A notice written when shown, so it follows the interface language. */
@@ -65,6 +78,9 @@ export function BackupSettings() {
   const { reloadAppearance } = useAppearance();
   const { t, tp, number } = useI18n();
   const [settings, setSettings] = useState<Settings>(defaultBackupSettings);
+  // Until the saved settings are read, the rows are disabled: a change would save the
+  // defaults shown for every other row over the reader's own choices.
+  const [settingsState, setSettingsState] = useState<"loading" | "loaded" | "failed">("loading");
   const [snapshots, setSnapshots] = useState<Snapshot[] | null>(null);
   const [busy, setBusy] = useState<"export" | "import" | "snapshot" | "restore" | null>(null);
   const [preview, setPreview] = useState<{
@@ -85,17 +101,27 @@ export function BackupSettings() {
     }
   }, []);
 
+  const active = useRef(true);
+  const loadSettings = useCallback(async () => {
+    setSettingsState("loading");
+    try {
+      const saved = await getBackupSettings();
+      if (!active.current) return;
+      setSettings(saved);
+      setSettingsState("loaded");
+    } catch {
+      if (active.current) setSettingsState("failed");
+    }
+  }, []);
+
   useEffect(() => {
-    let active = true;
-    getBackupSettings().then(
-      (saved) => active && setSettings(saved),
-      () => undefined,
-    );
+    active.current = true;
+    void loadSettings();
     void readSnapshots();
     return () => {
-      active = false;
+      active.current = false;
     };
-  }, [readSnapshots]);
+  }, [loadSettings, readSnapshots]);
 
   function report(message: Message | null, failure: MessageKey | null = null) {
     setNotice(() => message);
@@ -103,6 +129,7 @@ export function BackupSettings() {
   }
 
   async function change(patch: Partial<Settings>) {
+    if (settingsState !== "loaded") return;
     const next = { ...settings, ...patch };
     setSettings(next);
     try {
@@ -191,8 +218,11 @@ export function BackupSettings() {
         return;
       }
       setPreview(null);
+      // Anki actions read the restored setup instead of the one they cached.
+      window.dispatchEvent(new Event(ankiChanged));
+      // A failed reload keeps saving blocked until the restored appearance is read.
       await reloadAppearance().catch(() => undefined);
-      setSettings(await getBackupSettings().catch(() => settings));
+      await loadSettings();
       await readSnapshots();
       report(() => {
         const { t, tp } = i18n();
@@ -242,12 +272,14 @@ export function BackupSettings() {
             label={t("backup.automatic")}
             description={t("backup.automaticHint")}
             checked={settings.automatic}
+            disabled={settingsState !== "loaded"}
             onChange={(automatic) => void change({ automatic })}
           />
           <div className="settings-field">
             <Select
               label={t("backup.frequency")}
               value={settings.frequency}
+              disabled={settingsState !== "loaded"}
               options={backupFrequencies.map((option) => ({ ...option, label: t(option.label) }))}
               onChange={(frequency) => void change({ frequency })}
             />
@@ -257,6 +289,7 @@ export function BackupSettings() {
             <Select
               label={t("backup.keep")}
               value={String(settings.keep) as (typeof keepValues)[number]}
+              disabled={settingsState !== "loaded"}
               options={keepValues.map((value) => ({
                 value,
                 label: tp("backup.keepCount", Number(value)),
@@ -267,6 +300,15 @@ export function BackupSettings() {
           </div>
         </div>
 
+        {settingsState === "failed" ? (
+          <div className="library-notice library-notice--error" role="alert">
+            <WarningCircleIcon aria-hidden="true" weight="duotone" />
+            <span>{t("backup.loadSettingsFailed")}</span>
+            <Button tone="quiet" onClick={() => void loadSettings()}>
+              {t("common.tryAgain")}
+            </Button>
+          </div>
+        ) : null}
         {error ? (
           <div className="library-notice library-notice--error" role="alert">
             <WarningCircleIcon aria-hidden="true" weight="duotone" />
@@ -386,7 +428,9 @@ export function BackupSettings() {
         onConfirm={() => void confirmRestore()}
         open={preview !== null}
         returnFocus={preview?.opener}
-        title={t("backup.restoreTitle")}
+        title={t(
+          preview?.source === "snapshot" ? "backup.restoreSnapshotTitle" : "backup.restoreTitle",
+        )}
       >
         {value ? (
           <ul className="backup-preview">
@@ -406,17 +450,18 @@ export function BackupSettings() {
             </li>
             <li>{backupContents(value)}</li>
             <li>
-              {value.appearance || value.anki || value.startup
-                ? t("backup.settingsReplace", {
-                    settings: [
-                      value.appearance && t("backup.settingsAppearance"),
-                      value.anki && t("backup.settingsAnki"),
-                      value.startup && t("backup.settingsStartup"),
-                    ]
-                      .filter(Boolean)
-                      .join(t("backup.and")),
-                  })
-                : t("backup.noSettings")}
+              {replacedSettings(value).length > 0 ? (
+                <>
+                  {t("backup.settingsReplaced")}
+                  <ul>
+                    {replacedSettings(value).map((key) => (
+                      <li key={key}>{t(key)}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                t("backup.noSettings")
+              )}
             </li>
             {value.unmatchedCount > 0 ? (
               <li>

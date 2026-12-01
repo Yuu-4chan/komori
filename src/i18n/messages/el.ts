@@ -231,6 +231,8 @@ export const el: MessageCatalog = {
   "backup.refusedMissing": "Αυτό το στιγμιότυπο δεν υπάρχει πλέον.",
   "backup.saveSettingsFailed":
     "Το Komori δεν μπόρεσε να αποθηκεύσει τις ρυθμίσεις αντιγράφων ασφαλείας.",
+  "backup.loadSettingsFailed":
+    "Το Komori δεν μπόρεσε να διαβάσει τις ρυθμίσεις αντιγράφων ασφαλείας.",
   "backup.exported": "Αποθηκεύτηκε το {file} με {books} και {sessions}.",
   "backup.theBackup": "το αντίγραφο ασφαλείας",
   "backup.books_one": "{count} βιβλίο",
@@ -299,6 +301,7 @@ export const el: MessageCatalog = {
   "backup.restoreDescription":
     "Επαναφορά από {source}{details}; Το Komori αποθηκεύει πρώτα στιγμιότυπο της τρέχουσας κατάστασης.",
   "backup.restoreTitle": "Επαναφορά αυτού του αντιγράφου ασφαλείας;",
+  "backup.restoreSnapshotTitle": "Επαναφορά αυτού του στιγμιότυπου;",
   "backup.allMatch_one": "Το {count} βιβλίο αντιστοιχεί σε αυτή τη βιβλιοθήκη.",
   "backup.allMatch_other": "Και τα {count} βιβλία αντιστοιχούν σε αυτή τη βιβλιοθήκη.",
   "backup.someMatch_one": "{matched} από {count} βιβλίο αντιστοιχούν σε αυτή τη βιβλιοθήκη.",
@@ -316,11 +319,12 @@ export const el: MessageCatalog = {
   "backup.bookmarks_other": "{count} σελιδοδείκτες",
   "backup.notes_one": "{count} σημείωση",
   "backup.notes_other": "{count} σημειώσεις",
-  "backup.settingsReplace": "{settings} αντικαθιστούν τις τρέχουσες.",
-  "backup.settingsAppearance": "Οι ρυθμίσεις εμφάνισης και ανάγνωσης",
-  "backup.settingsAnki": "Οι ρυθμίσεις Anki",
-  "backup.settingsStartup": "Οι επιλογές εκκίνησης (μαζί με την εκκίνηση με τα Windows)",
-  "backup.and": " και ",
+  "backup.settingsReplaced": "Αυτές οι ρυθμίσεις αντικαθιστούν τις τρέχουσες:",
+  "backup.settingsAppearance": "Ρυθμίσεις εμφάνισης και ανάγνωσης",
+  "backup.settingsAnki": "Ρυθμίσεις Anki",
+  "backup.settingsStartup": "Επιλογές εκκίνησης (μαζί με την εκκίνηση με τα Windows)",
+  "backup.settingsDiscord": "Επιλογές κατάστασης Discord",
+  "backup.settingsBackup": "Ρυθμίσεις αντιγράφων ασφαλείας",
   "backup.noSettings": "Δεν υπάρχουν αποθηκευμένες ρυθμίσεις.",
   "backup.unmatched": "Δεν υπάρχουν σε αυτή τη βιβλιοθήκη, οπότε δεν επανήλθαν: {titles}.",
   "backup.unmatchedMore":
@@ -649,8 +653,6 @@ export const el: MessageCatalog = {
     "Αναζήτηση της κάρτας και στις υποτράπουλες της επιλεγμένης τράπουλας.",
   "ankiSettings.duplicatesHint":
     "Διπλότυπο είναι μια κάρτα με τον ίδιο τύπο σημείωσης, πρώτο πεδίο και ανάγνωση.",
-  "ankiSettings.savingButton": "Αποθήκευση…",
-  "ankiSettings.save": "Αποθήκευση ρυθμίσεων",
   "ankiSettings.createLapisTitle": "Δημιουργία τύπου σημείωσης Lapis;",
   "ankiSettings.createLapisDescription":
     "Δημιουργία του ενσωματωμένου προτύπου και της μορφοποίησης Lapis Mining (GPL-3.0, χωρίς εγγύηση), με τα αρχικά ταξινομημένα πεδία του. Δεν εισάγεται τράπουλα ή δείγματα σημειώσεων. Οι υπάρχοντες τύποι σημείωσης διατηρούνται.",

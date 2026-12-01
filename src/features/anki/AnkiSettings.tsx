@@ -5,12 +5,12 @@ import {
   CaretUpDownIcon,
   CheckIcon,
   CircleNotchIcon,
-  FloppyDiskIcon,
   PencilSimpleIcon,
   PlugsConnectedIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { registerWindowFlush } from "../../app/windowLifecycle";
 import { listDictionaries, type DictionarySummary } from "../dictionary/dictionaryApi";
 import { dictionariesChanged } from "../dictionary/sourcePolicy";
 import { defaultLookupLanguage, type LookupLanguage } from "../dictionary/lookupLanguage";
@@ -51,6 +51,8 @@ import {
 
 /** A status written when shown, so it follows the interface language. */
 type Message = () => string;
+/** How long Settings > Anki waits after an edit before saving it. */
+const AUTOSAVE_PAUSE_MS = 400;
 const say =
   (key: MessageKey, values?: Record<string, string | number>): Message =>
   () =>
@@ -81,12 +83,71 @@ export function AnkiSettings({
   const [newDeck, setNewDeck] = useState<string | null>(null);
   const revision = useRef(0);
   const operation = useRef(false);
+  // Edits save themselves once the configuration is valid, as every other settings card does.
+  // `saved` is the record native holds; `pending` waits for the short pause after an edit.
+  const saved = useRef<string | null>(null);
+  const pending = useRef<AnkiPreferences | null>(null);
+  const pause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const writing = useRef<Promise<boolean>>(Promise.resolve(true));
+  const mounted = useRef(true);
+  const writePending = useCallback((): Promise<boolean> => {
+    clearTimeout(pause.current);
+    writing.current = writing.current.then(async () => {
+      const next = pending.current;
+      if (!next) return true;
+      pending.current = null;
+      if (mounted.current) {
+        setSaveState("saving");
+        setSaveMessage(() => say("ankiSettings.saving"));
+      }
+      try {
+        await saveAnki(next);
+        saved.current = JSON.stringify(next);
+        if (mounted.current && !pending.current) {
+          setSaveState("saved");
+          setSaveMessage(() => say("ankiSettings.saved"));
+        }
+        return true;
+      } catch (error) {
+        // Kept to retry with the next edit or when the window closes.
+        pending.current ??= next;
+        if (mounted.current) {
+          setSaveState("failed");
+          setSaveMessage(() => () => `${i18n().t("ankiSettings.saveFailed")} ${ankiError(error)}`);
+        }
+        return false;
+      }
+    });
+    return writing.current;
+  }, []);
+  useEffect(() => {
+    mounted.current = true;
+    const unregister = registerWindowFlush(writePending);
+    return () => {
+      mounted.current = false;
+      unregister();
+      // Leaving the category or the page saves what is waiting.
+      void writePending();
+    };
+  }, [writePending]);
+  useEffect(() => {
+    if (!prefs || !discovery || configurationProblem(prefs, discovery)) {
+      pending.current = null;
+      clearTimeout(pause.current);
+      return;
+    }
+    if (JSON.stringify(prefs) === saved.current) return;
+    pending.current = prefs;
+    clearTimeout(pause.current);
+    pause.current = setTimeout(() => void writePending(), AUTOSAVE_PAUSE_MS);
+  }, [prefs, discovery, writePending]);
   useEffect(() => {
     operation.current = false;
     const id = ++revision.current;
     loadAnki().then(
       (value) => {
         if (revision.current === id) {
+          saved.current = JSON.stringify(lowercaseAnkiTags(value));
           setPrefs(lowercaseAnkiTags(value));
           void test(value);
         }
@@ -189,31 +250,6 @@ export function AnkiSettings({
     }
     void test(next);
   }
-  async function persist() {
-    if (!prefs || !discovery || configurationProblem(prefs, discovery) || operation.current) return;
-    operation.current = true;
-    const id = ++revision.current;
-    setBusy(true);
-    setSaveState("saving");
-    setSaveMessage(() => say("ankiSettings.saving"));
-    try {
-      await saveAnki(prefs);
-      if (id === revision.current) {
-        setSaveState("saved");
-        setSaveMessage(() => say("ankiSettings.saved"));
-      }
-    } catch (error) {
-      if (id === revision.current) {
-        setSaveState("failed");
-        setSaveMessage(() => () => `${i18n().t("ankiSettings.saveFailed")} ${ankiError(error)}`);
-      }
-    } finally {
-      if (id === revision.current) {
-        operation.current = false;
-        setBusy(false);
-      }
-    }
-  }
   async function addDeck() {
     const deck = newDeck?.trim();
     if (!prefs || !deck || operation.current) return;
@@ -237,7 +273,10 @@ export function AnkiSettings({
       setPrefs(next);
       setDiscovery(data);
       setNewDeck(null);
-      if (!configurationProblem(next, data)) await saveAnki(next);
+      if (!configurationProblem(next, data)) {
+        await saveAnki(next);
+        saved.current = JSON.stringify(next);
+      }
       if (id === revision.current) {
         setMessage(() => () => i18n().t("ankiSettings.newDeckReady", { deck }));
       }
@@ -693,22 +732,11 @@ export function AnkiSettings({
             >
               {shownProblem ?? saveMessage()}
             </p>
-            <Button
-              disabled={busy || !!problem}
-              aria-describedby={saveStatusId}
-              icon={
-                saveState === "saving" ? (
-                  <CircleNotchIcon aria-hidden="true" />
-                ) : saveState === "saved" ? (
-                  <CheckIcon aria-hidden="true" />
-                ) : (
-                  <FloppyDiskIcon aria-hidden="true" />
-                )
-              }
-              onClick={() => void persist()}
-            >
-              {saveState === "saving" ? t("ankiSettings.savingButton") : t("ankiSettings.save")}
-            </Button>
+            {saveState === "saving" ? (
+              <CircleNotchIcon aria-hidden="true" />
+            ) : saveState === "saved" && !shownProblem ? (
+              <CheckIcon aria-hidden="true" />
+            ) : null}
           </div>
         </Card>
       )}

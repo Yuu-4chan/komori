@@ -693,7 +693,7 @@ mod tests {
             )
             .unwrap();
         drop(connection);
-        let connection = open_catalog(&database).unwrap();
+        let connection = crate::library::open_catalog_as_new_start(&database).unwrap();
         assert_eq!(
             languages(&connection),
             [
