@@ -89,6 +89,10 @@ export function lookupLanguageOf(tag: string | null | undefined): LookupLanguage
 export const spacesWords = (language: LookupLanguage) =>
   language !== "ja" && language !== "zh" && language !== "th";
 
+/** Whether the language is Chinese, Japanese or Korean, where Only look up CJK text applies. */
+export const writesCjk = (language: LookupLanguage) =>
+  language === "ja" || language === "zh" || language === "ko";
+
 /**
  * Whether a headword's reading shows beside it in the Dictionary page's entries: pinyin in
  * Chinese, Hangul for a Korean word in hanja. Japanese shows its reading as furigana instead.

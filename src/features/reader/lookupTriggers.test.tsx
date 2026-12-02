@@ -50,11 +50,44 @@ describe("Lookup trigger preferences", () => {
     expect(lookupTextAllowed(japanese, "日本")).toBe(true);
   });
 
-  it("ignores a saved CJK only switch in Chinese and Thai, where Settings hides it", () => {
+  it("applies CJK only in Chinese and Korean as in Japanese, while Thai ignores a saved switch", () => {
     const settings = { ...defaultLookupTriggers, readerPopupCjkOnly: true };
     expect(lookupTextAllowed({ ...settings, lookupLanguage: "th" }, "ภาษา")).toBe(true);
     expect(lookupTextAllowed({ ...settings, lookupLanguage: "zh" }, "ABC 中文")).toBe(true);
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "zh" }, "iPhone")).toBe(false);
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "ko" }, "한국어 책")).toBe(true);
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "ko" }, "漢字")).toBe(true);
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "ko" }, "Seoul 서울")).toBe(false);
     expect(lookupTextAllowed({ ...settings, lookupLanguage: "ja" }, "walked")).toBe(false);
+    // Off, Korean still needs a letter first, as every language that spaces its words.
+    const off = { ...settings, readerPopupCjkOnly: false, lookupLanguage: "ko" as const };
+    expect(lookupTextAllowed(off, "Seoul")).toBe(true);
+    expect(lookupTextAllowed(off, "1984 서울")).toBe(false);
+  });
+
+  it("shows CJK only in Settings for Japanese, Chinese and Korean, not for Thai", async () => {
+    const saved = { ...defaultAppearance, interfaceLanguage: "en" as const };
+    const store = { load: async () => saved, save: vi.fn(async () => {}) };
+    for (const [lookupLanguage, shown] of [
+      ["ja", true],
+      ["zh", true],
+      ["ko", true],
+      ["th", false],
+    ] as const) {
+      saved.lookupLanguage = lookupLanguage;
+      render(
+        <MemoryRouter>
+          <AppearanceProvider store={store}>
+            <ReaderPopupSettings />
+          </AppearanceProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByText("Scanning and results");
+      expect(
+        screen.queryByRole("button", { name: "Only look up Japanese/CJK text" }) !== null,
+      ).toBe(shown);
+      cleanup();
+    }
   });
 
   it("keeps legacy defaults and independently rejects invalid stored fields", () => {

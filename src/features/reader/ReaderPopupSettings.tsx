@@ -19,6 +19,7 @@ import {
   shortcutPresets,
 } from "./lookupTriggers";
 import { useAppearance } from "../appearance/AppearanceProvider";
+import { writesCjk } from "../dictionary/lookupLanguage";
 import { useI18n } from "../../i18n/i18n";
 
 /**
@@ -231,7 +232,7 @@ export function ReaderPopupSettings({
           </div>
         </div>
         <div className="settings-list">
-          {lookupLanguage === "ja" && (
+          {writesCjk(lookupLanguage) && (
             <ToggleSetting
               label={t("popupSettings.cjkOnly")}
               description={t("popupSettings.cjkOnlyHint")}

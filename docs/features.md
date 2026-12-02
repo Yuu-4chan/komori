@@ -222,7 +222,7 @@ and İ/i, Greek ignores the second accent before an enclitic, Vietnamese matches
 the popup's sentence ends at ؟, । or the Greek ; as well. Thai lookups read on from the
 letter under the pointer like Chinese, and a Thai sentence ends at a space.
 Entries show the word's pronunciation when a dictionary with IPA data is on, and Anki can use it as a field.
-Only look up Japanese/CJK text, the kanji entry and JapanesePod101 are for Japanese.
+Only look up Japanese/CJK text is for Japanese, Chinese and Korean; the kanji entry and JapanesePod101 are for Japanese.
 
 ## Statistics
 

@@ -1795,8 +1795,8 @@ In the Reader, a language that spaces its words (every one but Japanese and Chin
 the word under the pointer: letters, digits, marks, and apostrophes between them, within one
 text node. Its scan then reads on across spaces up to the Scan length, so phrasal verbs and
 multi-word entries match. Spaces and punctuation still start none, and an automatic English
-lookup needs its text to start with a letter; CJK only applies to Japanese, and Settings hides
-it for English. An English sentence ends at `.`, `!` or `?` (and any closing quotes or brackets)
+lookup needs its text to start with a letter; CJK only applies to Japanese, Chinese and
+Korean, and Settings hides it for English. An English sentence ends at `.`, `!` or `?` (and any closing quotes or brackets)
 followed by whitespace, at a line break, or at the end of its block. English entries show no
 duplicate reading, furigana or pitch, and their text is marked `lang="en"`; Anki's reading and
 furigana fields hold the expression, the archive's reading for an entry without one.
@@ -1841,7 +1841,9 @@ list once for the lookup language and once for such a book's language.
 Settings > Reader popup's Scanning and results card saves `readerPopupCjkOnly`
 ("Only look up Japanese/CJK text"), default false. When enabled, automatic book
 and child-popup gestures require at least one Han, Hiragana, Katakana or Hangul
-character in the lookup text; it applies only to Japanese lookups (see Lookup language).
+character in the lookup text (in Korean, which spaces its words, the word under the pointer
+must start with one); it applies only to Japanese, Chinese and Korean lookups, where Settings
+shows it, and Thai and the other languages ignore a saved switch (see Lookup language).
 Selection, shortcut, keyboard release, Shift,
 click and hover are gated before reports/scans or native requests; rejected
 gestures preserve browser selection and ordinary context menus. Changing it
