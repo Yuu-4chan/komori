@@ -1630,6 +1630,24 @@ rule drops the words between a phrasal verb's first word and its particle (looke
 up). Japanese (`deinflect/ja.rs`) is described under `lookup_terms` below and keeps its exact
 behavior. Adding a language is a `Language` variant and its own rule table.
 
+Lookups compare text in NFC. Imports store term and term-meta headwords and readings in NFC
+(through `icu_normalizer`), and a start that is not in NFC, or holds a soft hyphen or white space
+other than one U+0020 between words, is also tried, with all its other spellings, in NFC without
+soft hyphens and with each run of white space as one space; its groups still name the start as
+the book has it. So a macOS-made book's decomposed café, Vietnamese tones written as combining
+marks, Hangul written as jamo and a precomposed Hindi ड़ (U+095C, which NFC writes as ड and the
+nukta) meet their headwords, and a phrasal verb or multi-word headword wrapped in the book's source
+(looked, a line feed and indentation, up) is found whole. No start ends before a combining mark.
+The Reader's scan reads every white space character as U+0020, keeping the document's length so a
+match maps back onto the page, and a run of them counts once toward the scan length; a soft hyphen
+between letters stays inside its word. A Japanese start that finds nothing as written also tries,
+before the next shorter start, its NFKC form (half-width ｹﾞｰﾑ), that with ASCII written
+full-width as Japanese dictionaries do (Tシャツ: Ｔシャツ), its katakana as hiragana (ドコ: どこ,
+ナンデ: なんで, ヨンダ: 読む) or else its hiragana as katakana, and a stretched hiragana spelling
+with each long-vowel mark or small vowel after a kana dropped or written as that kana's vowel
+(すごぉい, すごーい: すごい; かわいー: かわいい). A word a dictionary lists as written keeps only its
+own entries (パン is never also ぱん).
+
 English (`deinflect/en.rs`, adapted from Yomitan's `ext/js/language/en/english-transforms.js` at
 commit d3c54c1) has the classes `v` (with `v_phr`, which names the same class), `n` (`np` and
 `ns`), `adj` and `adv`, and the inflections `plural`, `possessive` (including the plural's `s'`),
@@ -1652,14 +1670,17 @@ avoir, present participles and noun plurals), followed by Komori's own past part
 adjective feminines and plurals, and adverbs in -ment. Yomitan has no Portuguese or Italian
 rules, so `deinflect/pt.rs` and `deinflect/it.rs` are Komori's own: the simple tenses, gerund and
 participles of regular verbs with their spelling changes (fiquei → ficar, cercherò → cercare,
--isc- verbs), pronouns joined to a verb (fazê-lo → fazer, parlarmi → parlare), and noun and
+-isc- verbs), pronouns joined to a verb (fazê-lo → fazer, amamo-lo → amar, fá-lo → faz, parlarmi → parlare) or inside a
+Portuguese future or conditional (dir-se-ia → diria, amá-lo-ia → amar), and noun and
 adjective plurals, feminines, diminutives, superlatives and adverbs in -mente. Their tense rules
 take only the scanned text or a verb a pronoun was removed from (class `VF`, never a dictionary
 form), so a dictionary form never takes a second tense. Irregular verbs come from the
 dictionaries' own form entries, as in English. Every language but Japanese, Chinese and Thai spaces its words, so
 its starts end at word boundaries and are tried with the same apostrophe and capitalization
 spellings as English; French, Italian and Portuguese also try a start without the elided word that
-begins it (l', d', qu'; dell', un'; d', n'), so l'homme finds homme. Their classes are `v`, `n`, `adj` and `adv`
+begins it (l', d', qu'; dell', un'; d', n'), so l'homme finds homme. A start may also end at an elided word's apostrophe
+that a letter follows, so cos'è and quand'ecco find cos' and quand', while a contraction a
+dictionary lists whole (dov'è) still comes first. Their classes are `v`, `n`, `adj` and `adv`
 (French also `aux`).
 
 Spanish (`deinflect/es.rs`) is Yomitan's `ext/js/language/es/spanish-transforms.js` at commit
@@ -1677,8 +1698,10 @@ future, honorific and formal endings (classes `p`, `f`, `eusi` and the others, n
 forms). As in Yomitan the rules work on the text split into letters, each two-letter vowel and
 final consonant in both (먹었다 → ㅁㅓㄱㅇㅓㅆㄷㅏ, 괜찮다 → ㄱㅗㅐㄴㅊㅏㄴㅎㄷㅏ), and each candidate is
 joined back into syllables: an initial consonant with its vowel, then a final consonant no vowel
-follows. Endings stack, so Korean keeps up to 512 candidates. Its classes are `v`, `adj`, `ida` and
-`n`. Yomitan's rules have no noun particles, so after their candidates Komori adds the nouns the text
+follows. Komori adds the polite -요 after the sentence endings that take it (좋네요, 할까요, 할게요:
+-요 comes off into an intermediate class only those endings accept) and the endings -잖아,
+-(으)ㄴ가/-는가 and -는데/-(으)ㄴ데. Endings stack, so Korean keeps up to 512 candidates. Its classes
+are `v`, `adj`, `ida` and `n`. Yomitan's rules have no noun particles, so after their candidates Komori adds the nouns the text
 may be with up to three particles attached (전차는, 사람들에게는), each form only after the ending it
 follows (은 after a final consonant, 는 after a vowel, 로 also after ㄹ). Outside Japanese, a start's
 readings with fewer word-form steps come first, in the order found otherwise, so 눈을 shows 눈 with
@@ -1726,9 +1749,11 @@ dictionary lists as a form entry leads on to the word that entry names, with the
 inflection names before the rules' (talossanikin: talossa, then talo as singular inessive,
 possessive, -kin). Turkish (`deinflect/tr.rs`) takes a noun's or adjective's plural, possessive,
 case and copula suffixes off in any order, restoring a softened final consonant (kitabı → kitap)
+or a high vowel dropped before a vowel suffix (şehre → şehir, oğlum → oğul, each spelling tried)
 and dropping a proper noun's apostrophe, and a verb's tense with its person ending, participle or
-converb, then its negative, ability, passive and causative suffixes, adding -mek or -mak
-(gideceğim → gitmek); its suffixes are written once with harmony letters (`I`, `A`, `D`, `C`) and
+converb (-ken after the aorist or -miş), a verbal noun -me/-mek with its case or possessive
+(yapmaya, gelmesi), then its negative (yapamam, olamaz included), ability, passive and causative
+suffixes, adding -mek or -mak (gideceğim → gitmek); its suffixes are written once with harmony letters (`I`, `A`, `D`, `C`) and
 a tense is named by its suffix (-iyor). Finnish (`deinflect/fi.rs`) takes clitics and then one
 possessive suffix off. Swedish, Norwegian and Danish (`deinflect/nordic.rs`) take a genitive -s off
 a stem not ending in s, x or z. Polish (`deinflect/pl.rs`) has verbs' past, conditional and regular
@@ -1745,9 +1770,10 @@ together (ke-…-an), each named by the affix. Dutch (`deinflect/nl.rs`) has nou
 diminutives, adjectives' -e, comparative and superlative, and regular verbs' present, past and ge-…-t
 participle, which give the stem and then -en, each restoring a respelled last syllable (bomen →
 boom, huizen → huis, loopt → lopen, zit → zitten). Hindi (`deinflect/hi.rs`) has nouns' plural and
-oblique endings, adjectives' agreement, and verbs' habitual, perfect, future (named -गा),
-subjunctive, imperative and conjunctive endings, which give the stem and then -ना, plus the
-irregular perfects of करना, जाना, देना and लेना; endings with a chandrabindu also match an anusvara.
+oblique endings (भाइयों → भाई), adjectives' agreement (नई → नया), and verbs' habitual, perfect,
+future (named -गा, bare after a vowel stem: होगा), subjunctive, imperative and conjunctive endings,
+which give the stem and then -ना, plus the irregular perfects of करना, जाना, देना and लेना and the
+imperatives दीजिए, लीजिए, दो and लो; endings with a chandrabindu also match an anusvara.
 Turkish keeps up to 256 candidates, and Indonesian, Dutch and Hindi 128. Thai and Vietnamese do not
 inflect, so they have no rules. A rule without a name (a sound change) adds no inflection name.
 
@@ -1833,7 +1859,7 @@ voice, tags and actions center on that row in parent/child popups and both previ
 
 Reader popup and Settings preview pass the same three-role policy to native term and kanji lookup. Definition sources (word and kanji) filter SQL probes and retrieval before exact, prefix and deinflected winner selection or tag resolution; excluded sources cannot determine a match or contribute definitions/tags. Frequency sources independently filter word and kanji metadata, and pitch sources independently filter word pitch metadata. Existing imported-source order, shorter starts, reading matching, deduplication, and safe DTO rendering remain intact. A retained popup/preview refreshes after policy changes or completed dictionary maintenance, clears obsolete match paint before requesting, and rejects earlier responses. The book renderer and browser selection are untouched; master/owning-trigger invalidation still dismisses Reader work.
 
-Settings > Reader popup provides one row per role (Term, Frequency and Pitch dictionaries) in a grouped list: the active sources by name under the role (`All imported sources · …`, the chosen names, `None`, or `No suitable dictionaries imported.`) and a single Choose… button, or Open dictionary settings when none is eligible. An accessible modal offers All imported sources, Selected sources, and None; Apply saves one role, Cancel/Escape preserves choices and restores opener focus. Removed and ineligible selections remain explicit and labelled unavailable; loading/failure/empty states are honest, with Retry and a Dictionary settings handoff. The popup preview in Settings > Reader popup always looks up 読む (there is no query field), reusing `ReaderLookupPopup`, `LookupEntry`, kanji content, pronunciation availability, definition disclosures, frequency expansion and Dictionary handoff. It works with master/automatic triggers disabled, has initial/searching/no-match/safe-error states, and retains a separate neutral palette preview. Palette/custom colors/radius/dimensions/reading position and visibility/voice changes update existing result presentation without lookup; source choices and collection changes refresh with disposal/stale-response rejection.
+Settings > Reader popup provides one row per role (Term, Frequency and Pitch dictionaries) in a grouped list: the active sources by name under the role (`All imported sources · …`, the chosen names, `None`, or `No suitable dictionaries imported.`) and a single Choose… button, or Open dictionary settings when none is eligible. An accessible modal offers All imported sources, Selected sources, and None; Apply saves one role, Cancel/Escape preserves choices and restores opener focus. Removed and ineligible selections remain explicit and labelled unavailable; loading/failure/empty states are honest, with Retry and a Dictionary settings handoff. The popup preview in Settings > Reader popup always looks up the lookup language's word for "read" (読む, read, lire, lesen, читать, 읽다, 读…; `previewQueries` in `ReaderLookupPreview.tsx`; there is no query field), reusing `ReaderLookupPopup`, `LookupEntry`, kanji content, pronunciation availability, definition disclosures, frequency expansion and Dictionary handoff. It works with master/automatic triggers disabled, has initial/searching/no-match/safe-error states, and retains a separate neutral palette preview. Palette/custom colors/radius/dimensions/reading position and visibility/voice changes update existing result presentation without lookup; source choices and collection changes refresh with disposal/stale-response rejection.
 
 The complete Lookup triggers card controls Mouse selection, Shift lookup, Keyboard shortcut, Click lookup, and Hover lookup, independently of book presentation. The master Enable reader popup switch gates all lookups before dictionary requests; standalone Dictionary remains independent. The adapter's optional `setLookupTriggers` updates section listeners and cancels timers without remounting/reflowing the book or changing browser selection. Disabling the master or the trigger owning a popup dismisses it, clears match paint, and rejects its pending response. Unrelated trigger changes keep the popup/result content. Reenabling requires a deliberate new gesture; an unchanged browser range's later key release does not reopen lookup.
 
@@ -1845,7 +1871,7 @@ Gesture precedence: pressing/dragging cancels hover and suppresses scans during 
 
 Popup close behavior governs Escape and outside pointer presses in both the app and book: Esc or outside click (default) accepts both, Outside click only ignores Escape, and Persistent until next lookup ignores both. An ignored Escape leaves the floating sidebar alone while a popup is open. Each new lookup replaces the previous popup. Navigation, contents jumps, scrolling/layout invalidation, book changes/disposal, master disable, and owning-trigger disable always dismiss and reject stale results. Clearing a browser selection still dismisses its selection-owned popup; pointer lookup never changes that range. Focus inside a dismissed popup returns to the reading area.
 
-`src/features/reader/popupThemes.ts` defines Reader theme (default: the current Reader theme's background and text, its highlight as the accent, and borders and tags mixed from its text, kept readable as Custom's colors are, so the popup matches the page on a dark or light book), Application (inheriting the current application colors), Classic, Paper, Night, and Custom. The three independent presets preserve the Background, Text, Accent, Border, and Tag colors. Derived semantic tokens and the light/dark color scheme are set only on the popup and its Settings preview, including readable accent ink/actions and tag-category contrasts. Plain primary, secondary, muted, and accent text maintain at least 4.5:1 contrast on each preset's background and tag surfaces. Shared glossary, pitch, frequency, Kanji, and status content inherits these scoped tokens. Popup choices never recolor the Dictionary page, application, or book. Settings > Reader popup's Lookup appearance card holds every popup design choice: six pressable palette cards (Reader theme's swatch shows the current page), Custom's colors, width, height, font size, Font (the Reader's editable font menu of usable Asian-collection fonts, with its + font manager), line height, Rounded corners and Reading position, above the 読む preview; a Rounded corners stepper (0-28 px in steps of 1, default 18 px) applies the saved radius to this preview and the actual popup only. Custom exposes the five swatch/HEX fields through ColorField. Complete colors save immediately; incomplete drafts revert on blur. Background, accent, and border stay exact. Custom semantic ink mixes toward the black/white anchor with greatest background contrast until it reaches 4.5:1 on both background and tag surfaces. A conflicting tag surface first mixes toward the background. Secondary/muted text, links, actions, and category-tag ink receive contrast protection; category hues stay scoped. Entered colors remain saved even when rendered semantic colors adjust. Custom color scheme derives from the background.
+`src/features/reader/popupThemes.ts` defines Reader theme (default: the current Reader theme's background and text, its highlight as the accent, and borders and tags mixed from its text, kept readable as Custom's colors are, so the popup matches the page on a dark or light book), Application (inheriting the current application colors), Classic, Paper, Night, and Custom. The three independent presets preserve the Background, Text, Accent, Border, and Tag colors. Derived semantic tokens and the light/dark color scheme are set only on the popup and its Settings preview, including readable accent ink/actions and tag-category contrasts. Plain primary, secondary, muted, and accent text maintain at least 4.5:1 contrast on each preset's background and tag surfaces. Shared glossary, pitch, frequency, Kanji, and status content inherits these scoped tokens. Popup choices never recolor the Dictionary page, application, or book. Settings > Reader popup's Lookup appearance card holds every popup design choice: six pressable palette cards (Reader theme's swatch shows the current page), Custom's colors, width, height, font size, Font (the Reader's editable font menu of usable Asian-collection fonts, with its + font manager), line height, Rounded corners and Reading position, above the preview; a Rounded corners stepper (0-28 px in steps of 1, default 18 px) applies the saved radius to this preview and the actual popup only. Custom exposes the five swatch/HEX fields through ColorField. Complete colors save immediately; incomplete drafts revert on blur. Background, accent, and border stay exact. Custom semantic ink mixes toward the black/white anchor with greatest background contrast until it reaches 4.5:1 on both background and tag surfaces. A conflicting tag surface first mixes toward the background. Secondary/muted text, links, actions, and category-tag ink receive contrast protection; category hues stay scoped. Entered colors remain saved even when rendered semantic colors adjust. Custom color scheme derives from the background.
 
 Successful Shift, click, and hover pointer lookups temporarily paint the longest matched start in the book as selected text looks: the same padded, rounded line marks in the current Reader Selection color. The adapter retains detached ranges for each scanned text node, skipping ruby annotations, and reports only a session-local `scanId` alongside the text, rectangle, and writing mode. `highlightPointerMatch(scanId, length)` accepts a Unicode-character length; `null` clears the paint and releases the scan. It paints the matched ranges as a layer of marks outside the section's body (`data-komori-lookup-marks`), like the selection's, colored through the adapter's existing color rules, without wrapping text, changing layout, or touching the browser selection. New scans clear the previous paint while searching; no matches or failed lookups leave no paint. Closing the popup, switching to a browser-selection lookup, changing the layout or book, and disposing the renderer clear it. Popup lookup revisions and adapter scan IDs both reject stale responses. A one-character kanji-only result highlights that character. Browser-selection lookup behavior is unchanged.
 

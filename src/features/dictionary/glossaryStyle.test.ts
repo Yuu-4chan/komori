@@ -101,6 +101,14 @@ describe("imported glossary styles", () => {
 });
 
 describe("headword furigana", () => {
+  it("gives up on a long reading that cannot be aligned at once", () => {
+    const expression = "漢あ".repeat(12);
+    const reading = "あ".repeat(47) + "い";
+    const started = performance.now();
+    expect(furiganaSegments(expression, reading)).toEqual([{ text: expression, reading }]);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
   it("aligns each kanji run with its part of the reading", () => {
     expect(furiganaSegments("読み込む", "よみこむ")).toEqual([
       { text: "読", reading: "よ" },

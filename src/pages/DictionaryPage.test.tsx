@@ -25,6 +25,7 @@ import tokensCss from "../styles/tokens.css?raw";
 import { AppearanceProvider } from "../features/appearance/AppearanceProvider";
 import { getWordAudio } from "../features/dictionary/wordAudio";
 import { MobileHeaderContext } from "../components/layout/mobileHeader";
+import { dictionariesChanged } from "../features/dictionary/sourcePolicy";
 import { DictionaryPage } from "./DictionaryPage";
 
 // The production Dictionary page lives in the app router, including the Anki
@@ -2011,6 +2012,70 @@ describe("Dictionary page", () => {
     await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "読む");
     await user.click(screen.getByRole("button", { name: /^Search$/ }));
     expect(screen.getByRole("article")).toHaveTextContent("to read");
+  });
+
+  it("reads the sources again when dictionaries change while it is open, keeping the latest answer", async () => {
+    listMock.mockResolvedValueOnce([]);
+    render(<DictionaryPage />);
+    expect(await screen.findByText("No dictionaries yet")).toBeInTheDocument();
+    // A starter dictionary finishes downloading while the page is open.
+    listMock.mockResolvedValueOnce(dictionaries);
+    act(() => void window.dispatchEvent(new Event(dictionariesChanged)));
+    await screen.findByText("Dictionaries with matches appear here.");
+    expect(screen.queryByText("No dictionaries yet")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Get dictionaries" })).toBeNull();
+    // Two changes in a row whose answers arrive out of order: the older answer is dropped.
+    let older!: (value: DictionarySummary[]) => void;
+    let newer!: (value: DictionarySummary[]) => void;
+    listMock
+      .mockReturnValueOnce(new Promise((resolve) => (older = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (newer = resolve)));
+    act(() => void window.dispatchEvent(new Event(dictionariesChanged)));
+    act(() => void window.dispatchEvent(new Event(dictionariesChanged)));
+    await act(async () => newer([dictionaries[0]]));
+    await act(async () => older([]));
+    expect(screen.getByText("Dictionaries with matches appear here.")).toBeInTheDocument();
+    expect(screen.queryByText("No dictionaries yet")).toBeNull();
+  });
+
+  it("counts only dictionaries of the lookup language for the offer and the rail", async () => {
+    const english = () =>
+      renderComponent(
+        <MemoryRouter>
+          <AppearanceProvider
+            store={{ load: async () => ({ lookupLanguage: "en" }), save: async () => {} }}
+          >
+            <DictionaryPage />
+          </AppearanceProvider>
+        </MemoryRouter>,
+      );
+    // Japanese dictionaries only.
+    listMock.mockResolvedValue(dictionaries);
+    english();
+    expect(await screen.findByText("Import ZIP archives for this language.")).toBeInTheDocument();
+    expect(screen.getByText("No dictionaries yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Get dictionaries" })).toBeInTheDocument();
+    expect(screen.queryByText("Dictionaries with matches appear here.")).toBeNull();
+    cleanup();
+    // An English frequency list supplies no definitions.
+    listMock.mockResolvedValue([
+      {
+        ...dictionaries[0],
+        id: 4,
+        title: "English frequency",
+        language: "en",
+        hasDefinitions: false,
+      },
+    ]);
+    english();
+    expect(await screen.findByText("Import ZIP archives for this language.")).toBeInTheDocument();
+    expect(screen.getByText("No dictionaries yet")).toBeInTheDocument();
+    cleanup();
+    // An English dictionary with definitions.
+    listMock.mockResolvedValue([{ ...dictionaries[0], title: "Wiktionary", language: "en" }]);
+    english();
+    expect(await screen.findByText("Dictionaries with matches appear here.")).toBeInTheDocument();
+    expect(screen.queryByText("No dictionaries yet")).toBeNull();
   });
 
   it("lists sources in the order Settings returns, not by dictionary ID", async () => {

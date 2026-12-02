@@ -128,3 +128,31 @@ it("presents native import/removal progress across remounts, keeps failed items,
     screen.getByText("Could not be removed.", { exact: false, selector: "li" }),
   ).toBeInTheDocument();
 });
+
+it("shows an import's outcome once: Close closes it, and a failure is one alert", async () => {
+  const user = userEvent.setup();
+  let answer: () => Promise<unknown> = async () => ({
+    canceled: false,
+    results: [{ fileName: "new.zip", status: "imported", title: "Source 90" }],
+  });
+  vi.mocked(listen).mockImplementation(async () => () => {});
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "list_dictionaries") return [source(10)];
+    if (command === "import_dictionaries") return answer();
+    return undefined;
+  });
+  render(<DictionarySources />);
+  await screen.findByText("Source 10");
+  await user.click(screen.getByRole("button", { name: "Add dictionaries" }));
+  const added = await screen.findByText(/1 added/);
+  await user.click(
+    within(added.closest(".library-notice")!).getByRole("button", { name: "Close" }),
+  );
+  expect(screen.queryByText(/1 added/)).toBeNull();
+  answer = async () => {
+    throw "Dictionary storage error: disk I/O error";
+  };
+  await user.click(screen.getByRole("button", { name: "Add dictionaries" }));
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+  expect(screen.getByRole("alert")).toHaveTextContent("Komori could not finish this operation");
+});

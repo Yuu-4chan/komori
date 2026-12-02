@@ -275,8 +275,57 @@ impl Language {
     /// ى as ي or ه as ة at the end; Greek also without a second accent (πρόσωπό); Vietnamese also with its
     /// tone marks placed by the older and newer rules (hòa, hoà); Turkish also tries its own lowercase and
     /// capitalized forms (I: ı, İ: i), and each without a circumflex (kâğıt: kağıt). Thai, like Japanese and Chinese, does not space its words.
-    /// Japanese and Chinese try only the text.
+    /// Japanese and Chinese try only the text. Text that is not in NFC, or that has a soft hyphen or
+    /// another space than one U+0020 between words, then also tries all of those for its NFC form
+    /// with soft hyphens removed and each run of spaces as one (see `normalized`).
     pub(crate) fn variants(self, text: &str) -> Vec<String> {
+        let mut variants = self.spellings(text);
+        let normal = normalized(text);
+        if normal != text {
+            for variant in self.spellings(&normal) {
+                if !variants.contains(&variant) {
+                    variants.push(variant);
+                }
+            }
+        }
+        variants
+    }
+
+    /// The spellings a Japanese start also tries when none of its `variants` finds anything,
+    /// each once and none of them a variant: its NFKC form (half-width ｹﾞｰﾑ: ゲーム), that with
+    /// Latin letters, digits and signs full-width (Tシャツ: Ｔシャツ), with its katakana as hiragana
+    /// (ドコ: どこ) or, without katakana, its hiragana as katakana, and the hiragana spelling with
+    /// each long-vowel mark or small vowel after a kana dropped (すごぉい, すごーい: すごい) or
+    /// written as that kana's vowel (かわいー: かわいい). Other languages have none.
+    pub(crate) fn fallback_variants(self, text: &str) -> Vec<String> {
+        if !self.is_japanese() {
+            return Vec::new();
+        }
+        let compatible = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc()
+            .normalize(text)
+            .into_owned();
+        let wide = full_width(&compatible);
+        let hiragana = kana_swapped(&compatible, true);
+        let swapped = if hiragana == compatible {
+            kana_swapped(&compatible, false)
+        } else {
+            hiragana.clone()
+        };
+        let mut fallbacks = Vec::new();
+        let written = self.variants(text);
+        for fallback in [compatible, wide, swapped]
+            .into_iter()
+            .chain(stretched_kana(&hiragana))
+        {
+            if !written.contains(&fallback) && !fallbacks.contains(&fallback) {
+                fallbacks.push(fallback);
+            }
+        }
+        fallbacks
+    }
+
+    /// `text` and its other spellings in this language (see `variants`).
+    fn spellings(self, text: &str) -> Vec<String> {
         let mut variants = vec![text.to_owned()];
         if !self.spaces_words() {
             return variants;
@@ -414,6 +463,12 @@ impl Language {
         (words.contains(&word.to_lowercase().as_str()) && !rest.is_empty()).then(|| rest.to_owned())
     }
 
+    /// Whether the language elides a word's last vowel before another (French l'homme, Italian
+    /// cos'è, Portuguese d'água), so a start may also end at that apostrophe.
+    pub(crate) fn elides(self) -> bool {
+        matches!(self, Self::French | Self::Italian | Self::Portuguese)
+    }
+
     /// Whether a lookup's starts end only at word boundaries, as in languages that space their
     /// words: `looked` is not also looked up as `look` or `lo`.
     pub(crate) fn spaces_words(self) -> bool {
@@ -443,6 +498,115 @@ fn common_class_names(rules: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// `text` in NFC, as lookups compare it and imports store headwords, so a book written in another
+/// form (é as e and U+0301, が as か and U+3099, Hangul as jamo, the precomposed Hindi ड़ U+095C)
+/// meets its dictionary.
+pub(crate) fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
+    icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(text)
+}
+
+/// `text` in NFC, without soft hyphens (U+00AD), and with each run of white space (a source's line
+/// break and indentation, a tab, a no-break space) as one U+0020, so a phrase wrapped in the book's
+/// source still meets its headword.
+fn normalized(text: &str) -> String {
+    let mut normal = String::with_capacity(text.len());
+    let mut space = false;
+    for character in nfc(text).chars() {
+        if character == '\u{AD}' {
+            continue;
+        }
+        if character.is_whitespace() {
+            if !space {
+                normal.push(' ');
+            }
+            space = true;
+        } else {
+            normal.push(character);
+            space = false;
+        }
+    }
+    normal
+}
+
+/// `text` with its ASCII letters, digits and signs as their full-width forms, as Japanese
+/// dictionaries write them in headwords (Ｔシャツ, ＣＤ).
+fn full_width(text: &str) -> String {
+    text.chars()
+        .map(|character| match character {
+            '!'..='~' => char::from_u32(character as u32 + 0xFEE0).unwrap_or(character),
+            other => other,
+        })
+        .collect()
+}
+
+/// `text` with its katakana as hiragana (`to_hiragana`), or its hiragana as katakana: the letters
+/// U+30A1–U+30F6 and U+3041–U+3096, and the iteration marks ヽヾ and ゝゞ.
+fn kana_swapped(text: &str, to_hiragana: bool) -> String {
+    text.chars()
+        .map(|character| {
+            let code = character as u32;
+            let swapped = match (to_hiragana, code) {
+                (true, 0x30A1..=0x30F6 | 0x30FD..=0x30FE) => code - 0x60,
+                (false, 0x3041..=0x3096 | 0x309D..=0x309E) => code + 0x60,
+                _ => code,
+            };
+            char::from_u32(swapped).unwrap_or(character)
+        })
+        .collect()
+}
+
+/// The vowel of a hiragana syllable, by its row in the table (あ, か, が … ゔ), or None.
+fn hiragana_vowel(character: char) -> Option<char> {
+    const VOWELS: [char; 5] = ['あ', 'い', 'う', 'え', 'お'];
+    const ROWS: [&str; 5] = [
+        "あぁかがさざただなはばぱまやゃらわゎ",
+        "いぃきぎしじちぢにひびぴみりゐ",
+        "うぅくぐすずつづっぬふぶぷむゆゅるゔ",
+        "えぇけげせぜてでねへべぺめれゑ",
+        "おぉこごそぞとどのほぼぽもよょろを",
+    ];
+    ROWS.iter()
+        .position(|row| row.contains(character))
+        .map(|row| VOWELS[row])
+}
+
+/// A stretched hiragana word's dictionary spellings (see `fallback_variants`): each long-vowel
+/// mark, wave dash or small vowel after a kana dropped, and each written as that kana's vowel.
+/// None when `text` has no such mark after a kana.
+fn stretched_kana(text: &str) -> Vec<String> {
+    let stretch = |character: char| {
+        matches!(
+            character,
+            'ー' | '〜' | '～' | 'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ'
+        )
+    };
+    let mut dropped = String::new();
+    let mut voweled = String::new();
+    let mut previous: Option<char> = None;
+    let mut stretched = false;
+    for character in text.chars() {
+        match previous.and_then(hiragana_vowel) {
+            Some(vowel) if stretch(character) => {
+                stretched = true;
+                voweled.push(vowel);
+            }
+            _ => {
+                dropped.push(character);
+                voweled.push(character);
+                previous = Some(character);
+            }
+        }
+    }
+    if !stretched {
+        return Vec::new();
+    }
+    let mut spellings = vec![dropped];
+    if !spellings.contains(&voweled) {
+        spellings.push(voweled);
+    }
+    spellings
 }
 
 /// `text` with its first letter capitalized.
@@ -659,6 +823,29 @@ fn without_arabic_article(word: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_in_another_normal_form_also_tries_its_nfc_form() {
+        assert!(Language::French
+            .variants("cafe\u{301}")
+            .contains(&"café".to_owned()));
+        assert!(Language::Korean
+            .variants("\u{1112}\u{1161}\u{11AB}")
+            .contains(&"한".to_owned()));
+        assert_eq!(nfc("प\u{95D}ता"), "पढ\u{93C}ता");
+        assert!(Language::Hindi
+            .deinflect(&nfc("प\u{95D}ता"))
+            .iter()
+            .any(|candidate| candidate.text == "पढ\u{93C}ना"));
+        assert_eq!(
+            Language::English.variants("look \n\tup"),
+            ["look \n\tup", "Look \n\tup", "look up", "Look up"]
+        );
+        assert!(Language::Japanese
+            .fallback_variants("どこ")
+            .contains(&"ドコ".to_owned()));
+        assert!(Language::English.fallback_variants("Run").is_empty());
+    }
 
     #[test]
     fn english_also_tries_ascii_apostrophes_and_capitalization() {

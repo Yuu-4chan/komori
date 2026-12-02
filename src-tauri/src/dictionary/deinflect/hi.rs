@@ -70,9 +70,15 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     endings(&mut rules, CASE, &["ों"], "ा", N, N);
     endings(&mut rules, PLURAL, &["ियाँ"], "ी", N, N);
     endings(&mut rules, CASE, &["ियों"], "ी", N, N);
+    // A stem ending in a vowel letter: भाइयों.
+    endings(&mut rules, PLURAL, &["इयाँ"], "ई", N, N);
+    endings(&mut rules, CASE, &["इयों"], "ई", N, N);
     // Adjectives agreeing with their noun: अच्छी, अच्छे.
     endings(&mut rules, FEMININE, &["ी", "ीं"], "ा", ADJ, ADJ);
     endings(&mut rules, DECLENSION, &["े"], "ा", ADJ, ADJ);
+    // An adjective in -या: नई, नए → नया.
+    endings(&mut rules, FEMININE, &["ई", "यी", "ईं"], "या", ADJ, ADJ);
+    endings(&mut rules, DECLENSION, &["ए", "ये"], "या", ADJ, ADJ);
     // Verb forms give the stem.
     endings(&mut rules, PRESENT, &["ता", "ती", "ते", "तीं"], "", V, STEM);
     endings(
@@ -113,6 +119,15 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         V,
         STEM,
     );
+    // A stem ending in a vowel sign takes the future's -गा bare: होगा, देगा, लेंगे.
+    endings(
+        &mut rules,
+        FUTURE,
+        &["गा", "गी", "गे", "ँगे", "ँगी"],
+        "",
+        V,
+        STEM,
+    );
     endings(&mut rules, "", &["ूँ", "ऊँ", "ें", "एँ"], "", V, STEM);
     endings(
         &mut rules,
@@ -149,6 +164,17 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         ("लिये", "लेना"),
     ] {
         rules.push(whole_word(PAST, form, infinitive, V, V));
+    }
+    // Imperatives not built on their stem.
+    for (form, infinitive) in [
+        ("दीजिए", "देना"),
+        ("दीजिये", "देना"),
+        ("लीजिए", "लेना"),
+        ("लीजिये", "लेना"),
+        ("दो", "देना"),
+        ("लो", "लेना"),
+    ] {
+        rules.push(whole_word(IMPERATIVE, form, infinitive, V, V));
     }
     // The stem takes the infinitive's -ना.
     rules.push(rule("", "", "ना", STEM, V));
@@ -200,6 +226,14 @@ mod tests {
             ("पढ़ने", "पढ़ना", V),
             ("खाइए", "खाना", V),
             ("बोलिए", "बोलना", V),
+            ("होगा", "होना", V),
+            ("देगा", "देना", V),
+            ("होंगे", "होना", V),
+            ("दीजिए", "देना", V),
+            ("लो", "लेना", V),
+            ("नई", "नया", ADJ),
+            ("नए", "नया", ADJ),
+            ("भाइयों", "भाई", N),
         ] {
             assert!(finds(text, base, class), "{text}: {:?}", deinflect(text));
         }

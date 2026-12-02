@@ -207,7 +207,54 @@ static TABLE: LazyLock<Vec<Rule>> = LazyLock::new(|| {
             V,
         ));
     }
+    // -lo after a form that loses its -s, -z or -r (amamo-lo, fá-lo, fê-lo, di-lo, pô-lo); an
+    // irregular form (faz, fez, diz) is left to the dictionaries' form entries.
+    for (accented, bases) in [
+        ("mo", &["mos"][..]),
+        ("á", &["az", "as"]),
+        ("ê", &["ez", "es"]),
+        ("i", &["iz", "is"]),
+        ("ô", &["ôr", "ôs"]),
+    ] {
+        for base in bases {
+            rules.extend(endings(
+                PRONOUN,
+                accented,
+                &["-lo", "-la", "-los", "-las"],
+                base,
+                0,
+                VF,
+            ));
+        }
+    }
     rules.extend(endings(PRONOUN, "", ENCLITICS, "", 0, V | VF));
+    // A pronoun inside a future or conditional (dir-se-ia, far-se-á, amá-lo-ia → diria, fará,
+    // amaria).
+    const FUTURE_ENDINGS: &[&str] = &[
+        "ei", "ás", "á", "emos", "eis", "ão", "ia", "ias", "íamos", "íeis", "iam",
+    ];
+    for ending in FUTURE_ENDINGS {
+        for pronoun in ENCLITICS {
+            rules.push(rule(
+                PRONOUN,
+                format!("{pronoun}-{ending}").leak(),
+                ending,
+                0,
+                VF,
+            ));
+        }
+        for (accented, base) in [("á", "ar"), ("ê", "er"), ("i", "ir"), ("ô", "or")] {
+            for pronoun in ["-lo", "-la", "-los", "-las"] {
+                rules.push(rule(
+                    PRONOUN,
+                    format!("{accented}{pronoun}-{ending}").leak(),
+                    format!("{base}{ending}").leak(),
+                    0,
+                    VF,
+                ));
+            }
+        }
+    }
     rules
 });
 
@@ -268,6 +315,13 @@ mod tests {
             ("comprá-las", "comprar", &[PRONOUN]),
             ("falando-lhe", "falar", &[GERUND, PRONOUN]),
             ("lembrou-se", "lembrar", &[PRETERITE, PRONOUN]),
+            ("amamo-lo", "amar", &[PRESENT, PRONOUN]),
+            ("vendemo-la", "vender", &[PRESENT, PRONOUN]),
+            ("fá-lo", "faz", &[PRONOUN]),
+            ("amá-lo-ia", "amar", &[CONDITIONAL, PRONOUN]),
+            ("dir-se-ia", "diria", &[PRONOUN]),
+            ("fá-lo-ei", "farei", &[PRONOUN]),
+            ("lembrar-se-á", "lembrar", &[FUTURE, PRONOUN]),
             ("casas", "casa", &[PLURAL]),
             ("flores", "flor", &[PLURAL]),
             ("canções", "canção", &[PLURAL]),

@@ -76,6 +76,11 @@ function publishOperation(
 export function dismissBulkOperation(operation: BulkOperation): void {
   publishOperation(operation.operationId, (current) => (current.active ? current : null));
 }
+/** Closes a store's finished `command` outcome that the page which ran it already shows. */
+export function dismissFinishedOperation(store: Store, command: string): void {
+  const current = states[store];
+  if (current && !current.active && current.command === command) publish(store, null);
+}
 /** The commands that add books one at a time, which can stop between two of them. */
 export const libraryImportCommands = [
   "import_books",

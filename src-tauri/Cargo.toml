@@ -53,6 +53,8 @@ minisign-verify = "0.2"
 icu_properties = "2"
 icu_provider = { version = "2", features = ["sync"] }
 icu_segmenter = "2.4"
+# Lookups and imported headwords in NFC, and Japanese half-width text widened (NFKC).
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 
 # The PC's file dialogs, single window and updater; Android has its own document picker, and
 # its updates are read and checked by Komori and installed by Android.

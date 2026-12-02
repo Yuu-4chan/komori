@@ -267,7 +267,7 @@ Eight categories, each a stack of cards whose settings are rows of one grouped l
   Anki and voice actions, pitch and frequency; the Dictionary style disables the last
   four), Lookup appearance (Application, Classic, Paper, Night and Custom palettes,
   width, height, font size, font, line height, corners, reading position), the real
-  preview of 読む, Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers and
+  preview of the lookup language's word for "read" (読む in Japanese), Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers and
   Scanning and results.
 - **Dictionary.** One lookup language's dictionaries at a time (a Lookup language row picks
   which; each dictionary belongs to one language, the one it was added to unless it declares

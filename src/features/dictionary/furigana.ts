@@ -27,7 +27,15 @@ export function furiganaSegments(expression: string, reading: string): FuriganaS
     else runs.push({ text: character, kana });
   }
   const sound = Array.from(reading);
+  // Each run's alignment from each reading position, once: a reading that does not align would
+  // otherwise try every split (a crafted headword froze the popup for minutes).
+  const seen = new Map<number, FuriganaSegment[] | null>();
   const match = (run: number, position: number): FuriganaSegment[] | null => {
+    const key = run * (sound.length + 1) + position;
+    if (!seen.has(key)) seen.set(key, align(run, position));
+    return seen.get(key)!;
+  };
+  const align = (run: number, position: number): FuriganaSegment[] | null => {
     if (run === runs.length) return position === sound.length ? [] : null;
     const { text, kana } = runs[run];
     if (kana) {

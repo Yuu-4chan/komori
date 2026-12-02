@@ -128,7 +128,11 @@ export function triggerEnabled(
  */
 export function lookupTextAllowed(settings: LookupTriggerPreferences, text: string): boolean {
   if (settings.lookupLanguage && spacesWords(settings.lookupLanguage)) return /^\p{L}/u.test(text);
+  // Only look up Japanese/CJK text applies to Japanese lookups (no language is Japanese), as
+  // Settings shows it only then: Chinese and Thai ignore a saved switch.
+  const japanese = !settings.lookupLanguage || settings.lookupLanguage === "ja";
   return (
+    !japanese ||
     !settings.readerPopupCjkOnly ||
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)
   );

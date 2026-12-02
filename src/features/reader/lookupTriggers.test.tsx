@@ -50,6 +50,13 @@ describe("Lookup trigger preferences", () => {
     expect(lookupTextAllowed(japanese, "日本")).toBe(true);
   });
 
+  it("ignores a saved CJK only switch in Chinese and Thai, where Settings hides it", () => {
+    const settings = { ...defaultLookupTriggers, readerPopupCjkOnly: true };
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "th" }, "ภาษา")).toBe(true);
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "zh" }, "ABC 中文")).toBe(true);
+    expect(lookupTextAllowed({ ...settings, lookupLanguage: "ja" }, "walked")).toBe(false);
+  });
+
   it("keeps legacy defaults and independently rejects invalid stored fields", () => {
     expect({ ...defaultLookupTriggers, ...normalizeLookupTriggers({}) }).toEqual(
       defaultLookupTriggers,
