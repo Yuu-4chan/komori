@@ -1680,6 +1680,7 @@ export const fi: MessageCatalog = {
   "readerTheme.newSuffix": ": uusi teema",
   "readerTheme.name": "Teeman nimi",
   "readerTheme.delete": "Poista teema",
+  "readerTheme.deleteTitle": "Poistetaanko tämä teema?",
   "readerTheme.actions": "Toiminnot: {name}",
   "fonts.loadFailed": "Ladattuja fontteja ei voitu ladata. Yritä uudelleen.",
   "fonts.desktopOnly": "Fonttien lataaminen vaatii työpöytäsovelluksen.",
@@ -1773,8 +1774,6 @@ export const fi: MessageCatalog = {
   "popupPreview.title": "Hakuikkunan esikatselu",
   "popupPreview.description":
     "{query} haettuna tuoduista sanakirjoistasi, kuten lukunäkymän hakuikkuna sen näyttää.",
-  "notes.editorDescription":
-    "Tallenna ajatus valitun katkelman kanssa. EPUB pysyy muuttumattomana.",
   "notes.save": "Tallenna muistiinpano",
   "notes.saving": "Tallennetaan muistiinpanoa…",
   "notes.note": "Muistiinpano",
@@ -1809,6 +1808,8 @@ export const fi: MessageCatalog = {
   "notes.highlighted": "Korostus tallennettu.",
   "notes.updated": "Muistiinpano päivitetty.",
   "notes.removed": "Muistiinpano poistettu.",
+  "notes.deleteNoteTitle": "Poistetaanko tämä muistiinpano?",
+  "notes.deleteHighlightTitle": "Poistetaanko tämä korostus?",
   "notes.desktopOnly": "Muistiinpanot vaativat työpöytäsovelluksen.",
   "notes.loadFailedShort": "Muistiinpanoja ei voitu ladata.",
   "notes.invalidPassage": "Katkelmassa ja muistiinpanossa on oltava 1–4 096 merkkiä.",
@@ -1837,6 +1838,7 @@ export const fi: MessageCatalog = {
   "bookmarks.saved": "Kirjanmerkki tallennettu.",
   "bookmarks.renamed": "Kirjanmerkki nimetty uudelleen.",
   "bookmarks.removed": "Kirjanmerkki poistettu.",
+  "bookmarks.deleteTitle": "Poistetaanko tämä kirjanmerkki?",
   "bookmarks.invalidLabel": "Käytä enintään 80 merkin nimeä ilman ohjausmerkkejä.",
   "bookmarks.desktopOnly": "Kirjanmerkit vaativat työpöytäsovelluksen.",
   "bookmarks.loadFailedShort": "Kirjanmerkkejä ei voitu ladata.",

@@ -66,7 +66,7 @@ or not, with Roman numerals and numeral signs anywhere beside Japanese text (`�
 (Continue reading stays while selecting) with bulk removal,
 relink and import with native progress. Drop EPUB files from Windows Explorer anywhere
 on the Library to add them; a drag overlay shows the accepted file type or a busy
-operation, and imports report progress and per-file outcomes. Authors show in full, wrapping long names.
+operation, and imports report progress and per-file outcomes. Links or text dropped anywhere but a text field do nothing. Authors show in full, wrapping long names.
 Titles drop store, edition and bonus tags in brackets, such as 【電子版】, (Kindle版), (HJ文庫), (学研ムック), [雑誌], 【単行本版特典ペーパー付き】 or
 (Light Novel), in full- or half-width brackets (even mixed, as in （電子版)), keeping a title's own
 bracketed words such as （上）. Edit… in a card's menu or the selection opens a wide dialog, fitting long titles, that shows books under a title and author of your own, kept
@@ -99,7 +99,7 @@ back. The search stays in the top bar even in an empty Library.
   and Search take the whole card under its round buttons, without the book's card, the
   tiles or the bottom progress, until Back returns to the chapters. Pinning keeps it visible and reserves
   reading space on roomy windows. Floating, it is hidden when a book opens until the
-  window's left edge, focus or S brings it. A, G, Ctrl+B and N (with no selection) open
+  window's left edge, focus or S brings it. The chapters open at the current one. A, G, Ctrl+B and N (with no selection) open
   Appearance, Images, Bookmarks and Notes and, pressed again, return to the chapters; S shows
   the chapters from any panel and, on them, hides or shows the sidebar. Ctrl+F opens Search and R
   goes to the last bookmark; a double Escape shows a floating return warning. After a jump to a
@@ -109,7 +109,7 @@ back. The search stays in the top bar even in an empty Library.
   custom themes), Background image (Choose/Replace, Remove, saved blur 0–40 px),
   Typography (editable Western and Asian font dropdowns holding only usable fonts of
   their own collection: installed presets, included and downloaded Google families,
-  added fonts and installed families; defaults Georgia and the included Noto Sans JP, and a Chinese, Japanese or Korean book's own characters
+  added fonts and installed families; defaults Georgia and the included Noto Sans JP (Times New Roman draws the Vietnamese, Greek and Cyrillic letters the Western font lacks), and a Chinese, Japanese or Korean book's own characters
   decide if the chosen Asian font fits it: one that doesn't is replaced for that book by the included
   Noto Sans JP, SC or KR (Traditional Chinese: Microsoft JhengHei), shown in the panel and announced
   briefly, while other books keep it; a font picked in such a book is saved for that language;
@@ -141,7 +141,7 @@ back. The search stays in the top bar even in an empty Library.
   reset, panning, pinch to zoom on a touch screen and Go to location, fitting the picture to the window but enlarging a small one no more than three times; clicking an unblurred book image opens it.
 - **Find in book.** Whole book or this chapter, up to 100 results with excerpts.
 - **Bookmarks and Notes.** Optional labels, B quick bookmarks, N notes from selected
-  text, editing, removal, note search and order; saved passages use the theme's
+  text, editing, removal after a confirmation, note search and order; saved passages use the theme's
   Highlight color with a little room around the letters, show the hand on hover, and
   clicking one offers Open in notes or Delete. Right-clicking selected text
   offers Look up (the popup for the whole selection, whatever the lookup triggers, while the
@@ -314,7 +314,7 @@ custom theme (Light/Dark base, Background, Surface, Text, Accent, Logo). Each pr
 logo in its accent; the custom theme's logo color is chosen. Reader themes are
 separate: Paper, Sepia, Night, Sakura, Matcha, Hojicha, Solarized, Nord, Gruvbox, Rosé
 Pine, Tokyo Night and Catppuccin Latte, Frappé, Macchiato and Mocha, plus named custom
-themes, each deleted from its swatch's context menu. Custom Reader themes are structured values, never arbitrary CSS.
+themes, each deleted from its swatch's context menu after a confirmation. Custom Reader themes are structured values, never arbitrary CSS.
 
 ## Responsive targets
 

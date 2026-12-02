@@ -354,6 +354,24 @@ describe("Library page", () => {
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(document.querySelector(".autoscroll-marker")).toBeNull();
   });
+  it("opens another page at its top", async () => {
+    listMock.mockResolvedValue([catalogBook]);
+    renderPage(
+      <MemoryRouter initialEntries={["/statistics"]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/statistics" element={<h1>Statistics page</h1>} />
+            <Route path="/settings" element={<h1>Settings page</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const content = document.getElementById("main-content")!;
+    content.scrollTop = 900;
+    fireEvent.keyDown(document.body, { key: "g", ctrlKey: true });
+    expect(await screen.findByRole("heading", { name: "Settings page" })).toBeInTheDocument();
+    expect(content.scrollTop).toBe(0);
+  });
   it("puts the top bar first in Tab order, before the page and the dock", async () => {
     listMock.mockResolvedValue([catalogBook]);
     renderPage(

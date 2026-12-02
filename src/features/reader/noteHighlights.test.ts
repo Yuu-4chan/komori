@@ -12,6 +12,7 @@ import {
   SELECTION_MARKS,
   textRanges,
 } from "./noteHighlights";
+import { notePassage } from "./noteCapture";
 
 const locator = { spineIndex: 0, sectionKey: "abcd1234", contentKey: "a".repeat(64), progress: 0 };
 describe("saved passage paint resolution", () => {
@@ -41,6 +42,24 @@ describe("saved passage paint resolution", () => {
     const ranges = noteHighlightRanges(doc, { passage: "First\nLine\nNext end", locator });
     expect(ranges.map((r) => r.toString()).join("")).toBe("FirstLineNext end");
     expect(ranges.every((r) => !r.startContainer.parentElement?.closest("[hidden]"))).toBe(true);
+  });
+  it.each([
+    ["two table cells", "<table><tr><td>alpha</td><td>beta</td></tr></table>", "alphabeta"],
+    ["a block's own text and its child", "<div>alpha<p>beta</p>gamma</div>", "alphabetagamma"],
+    ["aside and pre", "<p>alpha</p><aside>beta</aside><pre>gamma</pre>", "alphabetagamma"],
+    ["two paragraphs", "<p>alpha</p><p>beta</p>", "alphabeta"],
+  ])("resolves a passage captured across %s", (_, html, text) => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = html;
+    const whole = doc.createRange();
+    whole.selectNodeContents(doc.body);
+    const passage = notePassage(whole)!;
+    expect(passage.replace(/\s+/g, "")).toBe(text);
+    const ranges = noteHighlightRanges(doc, { passage, locator });
+    expect(ranges.map((r) => r.toString()).join("")).toBe(text);
+    // A passage saved before capture broke these blocks apart resolves as well.
+    const joined = noteHighlightRanges(doc, { passage: passage.replace(/\s+/g, ""), locator });
+    expect(joined.map((r) => r.toString()).join("")).toBe(text);
   });
   it("pads marks around their letters, joins one line's pieces and keeps lines apart", () => {
     const line = (left: number, top: number, width: number) => ({ left, top, width, height: 20 });

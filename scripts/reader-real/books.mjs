@@ -728,6 +728,64 @@ export function buildBooks() {
       files: [svgCss],
     }),
   );
+  // S30: an image-only page alone before a chapter several spreads long, right to left and
+  // left to right. The chapter's spreads start a page later, beside the image.
+  for (const [name, lang, dir, sentence] of [
+    [
+      "S30-rtl-image-spread",
+      "ar",
+      "rtl",
+      "كان يا ما كان في قديم الزمان رجل يحب القراءة كثيرا. كل يوم يذهب إلى المكتبة ويقرأ كتابا جديدا.",
+    ],
+    [
+      "S30-ltr-image-spread",
+      "en",
+      "ltr",
+      "Once upon a time there was a man who loved reading. Every day he went to the library and read a new book.",
+    ],
+  ]) {
+    const attrs = { lang, htmlAttrs: ` dir="${dir}"`, css: ["img.css"] };
+    const chapter = (i, paragraphs) => ({
+      id: `c${i}`,
+      href: `c${i}.xhtml`,
+      doc: xhtml(
+        `${i}`,
+        `<h1>${i}</h1>` +
+          Array.from(
+            { length: paragraphs },
+            (_, p) => `<p id="p${p}">[30-${pad(p, 3)}] ${sentence} ${sentence}</p>`,
+          ).join(""),
+        attrs,
+      ),
+    });
+    const sections = [
+      chapter(0, 2),
+      {
+        id: "plate",
+        href: "plate.xhtml",
+        doc: xhtml("plate", '<div><img class="page" src="plate.png" alt=""/></div>', attrs),
+      },
+      chapter(2, 60),
+      chapter(3, 1),
+    ];
+    books.push(
+      epub(name, {
+        title: `Reader real ${name}`,
+        lang,
+        ppd: dir,
+        sections,
+        navEntries: sections.map(({ href }, i) => [href, `${i}`]),
+        files: [
+          { href: "plate.png", type: "image/png", data: png(600, 900, [40, 110, 170], 3) },
+          {
+            href: "img.css",
+            type: "text/css",
+            data: "img.page{display:block;width:auto;height:95vh;margin:0 auto}",
+          },
+        ],
+      }),
+    );
+  }
   return books;
 }
 

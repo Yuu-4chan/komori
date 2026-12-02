@@ -52,6 +52,24 @@ describe("shortcut reference and exact dispatch", () => {
       }
     },
   );
+  it("matches the key's place on the keyboard under a non-Latin layout, and a Latin layout's own letter", () => {
+    const command = (init: KeyboardEventInit, context: Parameters<typeof shortcutCommand>[1]) =>
+      shortcutCommand(new KeyboardEvent("keydown", init), context);
+    // Russian: B gives "и", F "а", S "ы"; Greek: B gives "β"; Arabic: B gives "لا".
+    expect(command({ key: "и", code: "KeyB" }, "Reader")).toBe("bookmark");
+    expect(command({ key: "β", code: "KeyB" }, "Reader")).toBe("bookmark");
+    expect(command({ key: "لا", code: "KeyB" }, "Reader")).toBe("bookmark");
+    expect(command({ key: "а", code: "KeyF", ctrlKey: true }, "Reader")).toBe("find");
+    expect(command({ key: "ы", code: "KeyS", ctrlKey: true }, "Application pages")).toBe(
+      "statistics",
+    );
+    expect(command({ key: "у", code: "KeyE", altKey: true }, "Dictionary popup")).toBe("anki-add");
+    // AZERTY's A key types "q" and its Q key types "a": the letter wins.
+    expect(command({ key: "q", code: "KeyA" }, "Reader")).not.toBe("appearance");
+    expect(command({ key: "a", code: "KeyQ" }, "Reader")).toBe("appearance");
+    // A symbol on a letter key (Russian "ж" sits on the semicolon key) is not a letter.
+    expect(command({ key: "ж", code: "Semicolon" }, "Reader")).toBeNull();
+  });
   it("excludes editable targets across realms and existing control keys", () => {
     for (const html of [
       "<input>",

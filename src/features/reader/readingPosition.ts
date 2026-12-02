@@ -26,16 +26,17 @@ export function normalizeReaderLocator(value: unknown): ReaderLocator | null {
 
 export function readerPositionStore(catalogId: string): ReaderPositionStore {
   return {
+    /**
+     * The saved place, or null when the book has none. A failed read, or a stored place this
+     * version cannot read, rejects: the Reader then opens at the start without saving over it.
+     */
     async load() {
       if (!isTauri()) return null;
-      try {
-        return normalizeReaderLocator(
-          await invoke<unknown>("get_reading_position", { id: catalogId }),
-        );
-      } catch {
-        // A position is a convenience; the Reader opens at the authored start instead.
-        return null;
-      }
+      const stored = await invoke<unknown>("get_reading_position", { id: catalogId });
+      if (stored === null || stored === undefined) return null;
+      const locator = normalizeReaderLocator(stored);
+      if (!locator) throw Error("Unreadable reading position");
+      return locator;
     },
     async saveProgress({ unit, current, total }) {
       if (!isTauri() || !(total > 0)) return;

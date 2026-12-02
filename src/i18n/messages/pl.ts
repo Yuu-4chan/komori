@@ -1760,6 +1760,7 @@ export const pl: MessageCatalog = {
   "readerTheme.newSuffix": ": nowy motyw",
   "readerTheme.name": "Nazwa motywu",
   "readerTheme.delete": "Usuń motyw",
+  "readerTheme.deleteTitle": "Usunąć ten motyw?",
   "readerTheme.actions": "Akcje: {name}",
   "fonts.loadFailed": "Nie udało się wczytać pobranych czcionek. Ponów.",
   "fonts.desktopOnly": "Pobieranie czcionek wymaga aplikacji na komputer.",
@@ -1855,8 +1856,6 @@ export const pl: MessageCatalog = {
   "popupPreview.title": "Podgląd okienka",
   "popupPreview.description":
     "{query} wyszukane w zaimportowanych słownikach, tak jak pokazuje to okienko czytnika.",
-  "notes.editorDescription":
-    "Zapisz myśl przy zaznaczonym fragmencie. Plik EPUB pozostaje bez zmian.",
   "notes.save": "Zapisz notatkę",
   "notes.saving": "Zapisywanie notatki…",
   "notes.note": "Notatka",
@@ -1890,6 +1889,8 @@ export const pl: MessageCatalog = {
   "notes.highlighted": "Zapisano zakreślenie.",
   "notes.updated": "Zaktualizowano notatkę.",
   "notes.removed": "Usunięto notatkę.",
+  "notes.deleteNoteTitle": "Usunąć tę notatkę?",
+  "notes.deleteHighlightTitle": "Usunąć to zakreślenie?",
   "notes.desktopOnly": "Notatki wymagają aplikacji na komputer.",
   "notes.loadFailedShort": "Nie udało się wczytać notatek.",
   "notes.invalidPassage": "Fragment i notatka muszą mieć od 1 do 4096 znaków.",
@@ -1918,6 +1919,7 @@ export const pl: MessageCatalog = {
   "bookmarks.saved": "Zapisano zakładkę.",
   "bookmarks.renamed": "Zmieniono nazwę zakładki.",
   "bookmarks.removed": "Usunięto zakładkę.",
+  "bookmarks.deleteTitle": "Usunąć tę zakładkę?",
   "bookmarks.invalidLabel": "Użyj etykiety do 80 znaków bez znaków sterujących.",
   "bookmarks.desktopOnly": "Zakładki wymagają aplikacji na komputer.",
   "bookmarks.loadFailedShort": "Nie udało się wczytać zakładek.",

@@ -1675,6 +1675,7 @@ export const hi: MessageCatalog = {
   "readerTheme.newSuffix": ": नई थीम",
   "readerTheme.name": "थीम का नाम",
   "readerTheme.delete": "थीम हटाएँ",
+  "readerTheme.deleteTitle": "यह थीम हटाएँ?",
   "readerTheme.actions": "{name} के लिए कार्रवाइयाँ",
 
   "fonts.loadFailed": "डाउनलोड किए गए फ़ॉन्ट लोड नहीं हो सके। फिर से कोशिश करें।",
@@ -1773,7 +1774,6 @@ export const hi: MessageCatalog = {
   "popupPreview.description":
     "आपके इंपोर्ट किए गए शब्दकोशों में {query} का लुकअप, जैसा रीडर का पॉपअप दिखाता है।",
 
-  "notes.editorDescription": "चुने गए इस अंश के साथ अपना विचार रखें। EPUB नहीं बदलता।",
   "notes.save": "नोट सहेजें",
   "notes.saving": "नोट सहेजा जा रहा है…",
   "notes.note": "नोट",
@@ -1807,6 +1807,8 @@ export const hi: MessageCatalog = {
   "notes.highlighted": "हाइलाइट सहेजा गया।",
   "notes.updated": "नोट अपडेट हुआ।",
   "notes.removed": "नोट निकाला गया।",
+  "notes.deleteNoteTitle": "यह नोट हटाएँ?",
+  "notes.deleteHighlightTitle": "यह हाइलाइट हटाएँ?",
   "notes.desktopOnly": "नोट्स के लिए डेस्कटॉप ऐप चाहिए।",
   "notes.loadFailedShort": "नोट्स लोड नहीं हो सके।",
   "notes.invalidPassage": "अंश और नोट के लिए 1–4,096 अक्षर इस्तेमाल करें।",
@@ -1836,6 +1838,7 @@ export const hi: MessageCatalog = {
   "bookmarks.saved": "बुकमार्क सहेजा गया।",
   "bookmarks.renamed": "बुकमार्क का नाम बदला गया।",
   "bookmarks.removed": "बुकमार्क हटाया गया।",
+  "bookmarks.deleteTitle": "यह बुकमार्क हटाएँ?",
   "bookmarks.invalidLabel": "नियंत्रण वर्णों के बिना अधिकतम 80 अक्षरों का लेबल इस्तेमाल करें।",
   "bookmarks.desktopOnly": "बुकमार्क के लिए डेस्कटॉप ऐप चाहिए।",
   "bookmarks.loadFailedShort": "बुकमार्क लोड नहीं हो सके।",

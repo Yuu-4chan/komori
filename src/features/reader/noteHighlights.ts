@@ -27,11 +27,12 @@ export function noteHighlightResolver(document: Document): (note: NotePassage) =
     if (!firstNode) return [];
     const mappedStart = mapped.offsetAt(firstNode.node, Math.max(0, start - firstNode.offset));
     if (mappedStart === null) return [];
-    // Capture adds paragraph breaks; rendered whitespace can differ at those boundaries.
-    const pattern = note.passage
-      .split(/\s+/u)
-      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("\\s+");
+    // Capture and the text map break blocks apart differently (notes saved by an earlier
+    // version, a block's own text before a child block), so whitespace may lie between
+    // any two characters of the passage.
+    const pattern = Array.from(note.passage.replace(/\s+/gu, ""))
+      .map((character) => character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s*");
     const match = new RegExp(`^(\\s*)(${pattern})`, "u").exec(mapped.text.slice(mappedStart));
     if (!match) return [];
     const first = mapped.point(mappedStart + match[1].length);

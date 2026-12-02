@@ -1694,6 +1694,7 @@ export const de: MessageCatalog = {
   "readerTheme.newSuffix": ": neues Design",
   "readerTheme.name": "Name des Designs",
   "readerTheme.delete": "Design löschen",
+  "readerTheme.deleteTitle": "Dieses Design löschen?",
   "readerTheme.actions": "Aktionen für {name}",
   "fonts.loadFailed": "Heruntergeladene Schriften konnten nicht geladen werden. Erneut versuchen.",
   "fonts.desktopOnly": "Schrift-Downloads erfordern die Desktop-App.",
@@ -1793,8 +1794,6 @@ export const de: MessageCatalog = {
   "popupPreview.title": "Popup-Vorschau",
   "popupPreview.description":
     "{query} in deinen importierten Wörterbüchern nachgeschlagen, so wie das Leser-Popup es anzeigt.",
-  "notes.editorDescription":
-    "Halte einen Gedanken zu dieser markierten Passage fest. Die EPUB bleibt unverändert.",
   "notes.save": "Notiz speichern",
   "notes.saving": "Notiz wird gespeichert…",
   "notes.note": "Notiz",
@@ -1829,6 +1828,8 @@ export const de: MessageCatalog = {
   "notes.highlighted": "Markierung gespeichert.",
   "notes.updated": "Notiz aktualisiert.",
   "notes.removed": "Notiz entfernt.",
+  "notes.deleteNoteTitle": "Diese Notiz löschen?",
+  "notes.deleteHighlightTitle": "Diese Markierung löschen?",
   "notes.desktopOnly": "Notizen erfordern die Desktop-App.",
   "notes.loadFailedShort": "Notizen konnten nicht geladen werden.",
   "notes.invalidPassage": "Verwende 1–4096 Zeichen für Passage und Notiz.",
@@ -1857,6 +1858,7 @@ export const de: MessageCatalog = {
   "bookmarks.saved": "Lesezeichen gespeichert.",
   "bookmarks.renamed": "Lesezeichen umbenannt.",
   "bookmarks.removed": "Lesezeichen entfernt.",
+  "bookmarks.deleteTitle": "Dieses Lesezeichen löschen?",
   "bookmarks.invalidLabel":
     "Verwende eine Bezeichnung mit höchstens 80 Zeichen ohne Steuerzeichen.",
   "bookmarks.desktopOnly": "Lesezeichen erfordern die Desktop-App.",

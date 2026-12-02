@@ -3,7 +3,7 @@ import { isAndroid } from "../../app/platform";
 export type TurnDirection = "advance" | "retreat";
 
 const EXCLUDED =
-  'button, a, input, textarea, select, option, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"], [data-reader-navigation-exclude]';
+  'button, a[href], input, textarea, select, option, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"], [data-reader-navigation-exclude]';
 
 /**
  * Whether a key pressed with focus on this element of the Reader's own page reads the book:

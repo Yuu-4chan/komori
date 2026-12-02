@@ -65,11 +65,16 @@ export function ConfirmDialog({
     returnFocusRef.current = returnFocus ?? (document.activeElement as HTMLElement | null);
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
-    // A field marked `data-dialog-focus` opens focused with its text selected; else Cancel.
-    const field = dialog.querySelector<HTMLInputElement>("[data-dialog-focus]");
+    // A field marked `data-dialog-focus` opens focused, a line field with its text selected
+    // and a text area with the caret after its text; else Cancel.
+    const field = dialog.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      "[data-dialog-focus]",
+    );
     if (field) {
       field.focus();
-      field.select();
+      if (field.tagName === "TEXTAREA")
+        field.setSelectionRange(field.value.length, field.value.length);
+      else field.select();
     } else
       dialog
         .querySelector<HTMLButtonElement>(

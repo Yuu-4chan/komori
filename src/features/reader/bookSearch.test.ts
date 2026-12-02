@@ -18,6 +18,16 @@ describe("readable book search", () => {
     expect([...literalMatches(map.text, "[a.b]")]).toHaveLength(1);
   });
 
+  it("keeps terms, captions and their neighbours apart", () => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML =
+      "<dl><dt>alpha</dt><dd>beta</dd></dl><table><caption>gamma</caption><tr><td>delta</td></tr></table>" +
+      "<figure><figcaption>epsilon</figcaption></figure><p>zeta</p><details><summary>eta</summary>theta</details>";
+    expect(searchText(doc).text).toBe(
+      ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"].join("\n"),
+    );
+  });
+
   it("bounds excerpts without splitting supplementary characters or interpreting markup", () => {
     const text = "𠮷".repeat(100) + "<literal>" + "𠮷".repeat(100);
     const excerpt = matchExcerpt(text, 200, 9);

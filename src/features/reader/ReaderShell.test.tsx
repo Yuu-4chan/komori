@@ -1205,12 +1205,65 @@ describe("Reader shell", () => {
     await waitFor(() =>
       expect(secondStore.save).toHaveBeenCalledWith({ spineIndex: 0, progress: 0 }),
     );
-    // A late location from the old book is never written for either catalog ID.
-    bindings[0].onLocationChanged(at(0.9));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // A late location from the old book is never written for either catalog ID: not after
+    // either saver's one-second write interval, nor when closing flushes them.
+    vi.useFakeTimers();
+    try {
+      bindings[0].onLocationChanged(at(0.9));
+      await vi.advanceTimersByTimeAsync(2000);
+    } finally {
+      vi.useRealTimers();
+    }
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(firstStore.save).not.toHaveBeenCalledWith(at(0.9));
+    expect(secondStore.save).not.toHaveBeenCalledWith(at(0.9));
     expect(firstStore.save).toHaveBeenCalledTimes(2);
     expect(secondStore.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("never saves over a saved place that could not be read", async () => {
+    let binding: ReaderPositionBinding | undefined;
+    let publish!: (progress: ReaderBookProgress) => void;
+    const factory: ReaderRendererFactory = () => ({
+      ...pageActions,
+      mount: async (_host, _signal, _turns, _document, _contents, position, onProgress) => {
+        binding = position;
+        publish = onProgress!;
+        return "ready";
+      },
+      dispose: vi.fn(),
+    });
+    const positionStore = {
+      load: vi.fn(async () => Promise.reject(Error("database busy"))),
+      save: vi.fn(async (_locator: ReaderLocator) => undefined),
+      saveProgress: vi.fn(async () => undefined),
+    };
+    const view = render(
+      <MemoryRouter>
+        <AppearanceProvider>
+          <ReaderShell rendererFactory={factory} positionStore={positionStore} />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+    // The book opens at its start; neither that place nor a later one replaces the saved one.
+    expect(await binding!.initial).toBeNull();
+    vi.useFakeTimers();
+    try {
+      binding!.onLocationChanged({ spineIndex: 0, progress: 0 });
+      act(() =>
+        publish({ unit: "characters", current: 0, total: 100, chapter: { current: 0, total: 50 } }),
+      );
+      binding!.onLocationChanged({ spineIndex: 2, progress: 0.3 });
+      await vi.advanceTimersByTimeAsync(3000);
+    } finally {
+      vi.useRealTimers();
+    }
     view.unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(positionStore.save).not.toHaveBeenCalled();
+    expect(positionStore.saveProgress).not.toHaveBeenCalled();
   });
 
   it("flushes a pending save when the Reader is disposed and ignores later locations", async () => {
@@ -1224,7 +1277,7 @@ describe("Reader shell", () => {
       dispose: vi.fn(),
     });
     const positionStore = {
-      load: vi.fn(async () => Promise.reject(Error("storage"))),
+      load: vi.fn(async () => null),
       save: vi.fn(async (_locator: ReaderLocator) => undefined),
     };
     const view = render(
@@ -1243,9 +1296,59 @@ describe("Reader shell", () => {
     await waitFor(() =>
       expect(positionStore.save).toHaveBeenLastCalledWith({ spineIndex: 2, progress: 0.6 }),
     );
-    binding!.onLocationChanged({ spineIndex: 3, progress: 0 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.useFakeTimers();
+    try {
+      binding!.onLocationChanged({ spineIndex: 3, progress: 0 });
+      await vi.advanceTimersByTimeAsync(2000);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(positionStore.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs a link in the book as a jump that moves a reopened book's kept place", async () => {
+    let binding: ReaderPositionBinding | undefined;
+    let follow: ((destination: string) => void) | undefined;
+    let shownLink!: (shown: boolean) => void;
+    const goToLink = vi.fn(
+      (_destination: string) => new Promise<boolean>((done) => (shownLink = done)),
+    );
+    const factory: ReaderRendererFactory = () => ({
+      ...pageActions,
+      mount: async (_host, _signal, _turns, _document, _contents, position) => {
+        binding = position;
+        return "ready";
+      },
+      setLinkHandler: (handler) => (follow = handler),
+      goToLink,
+      dispose: vi.fn(),
+    });
+    const positionStore = {
+      load: vi.fn(async () => ({ spineIndex: 1, progress: 0.4 })),
+      save: vi.fn(async (_locator: ReaderLocator) => undefined),
+    };
+    render(
+      <MemoryRouter>
+        <AppearanceProvider>
+          <ReaderShell rendererFactory={factory} positionStore={positionStore} />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+    await binding!.initial;
+    // The reopened place, laid out again, stays as saved.
+    binding!.onLocationChanged({ spineIndex: 1, progress: 0.41 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(positionStore.save).not.toHaveBeenCalled();
+    // A note link within the same section is a move; another link waits for none.
+    follow!("Text/c1.xhtml#note-3");
+    follow!("Text/c1.xhtml#note-4");
+    expect(goToLink).toHaveBeenCalledExactlyOnceWith("Text/c1.xhtml#note-3");
+    binding!.onLocationChanged({ spineIndex: 1, progress: 0.7 });
+    shownLink(true);
+    await waitFor(() =>
+      expect(positionStore.save).toHaveBeenLastCalledWith({ spineIndex: 1, progress: 0.7 }),
+    );
   });
 
   it("saves where an unsettled scroll stopped when the window or the book closes", async () => {
@@ -1573,6 +1676,11 @@ describe("Reader shell", () => {
       },
       dispose: vi.fn(),
     });
+    const centered = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: centered,
+    });
     renderReader(factory);
     await screen.findByText("Reader ready");
     const marked = () =>
@@ -1588,6 +1696,12 @@ describe("Reader shell", () => {
       "location",
     );
     expect(marked()).toEqual(["Chapter 1"]);
+    // Shown, the list opens at the current chapter, as the phone's does, without taking focus.
+    expect(centered).not.toHaveBeenCalled();
+    await user.keyboard("s");
+    await waitFor(() => expect(centered).toHaveBeenCalledExactlyOnceWith({ block: "center" }));
+    expect(centered.mock.contexts[0]).toBe(screen.getByRole("button", { name: "Chapter 1" }));
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Chapter 1" }));
     // Turning into the next chapter moves the mark.
     act(() => publish(at("toc.1")));
     expect(marked()).toEqual(["Chapter 2"]);
@@ -2749,6 +2863,13 @@ describe("Reader shell", () => {
       // Deleting the chosen theme returns to Hojicha, with focus on it, and keeps the other.
       await user.pointer({ keys: "[MouseRight]", target: first });
       await user.click(screen.getByRole("menuitem", { name: "Delete theme" }));
+      // It asks first, in the theme's colors.
+      await user.click(
+        within(await screen.findByRole("alertdialog", { name: "Delete this theme?" })).getByRole(
+          "button",
+          { name: "Delete" },
+        ),
+      );
       const hojicha = within(theme).getByRole("button", { name: "Hojicha" });
       await waitFor(() => expect(hojicha).toHaveFocus());
       expect(hojicha).toHaveAttribute("aria-pressed", "true");

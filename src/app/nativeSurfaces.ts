@@ -9,6 +9,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { isAndroid } from "./platform";
+import { shortcutKey } from "./shortcutKey";
 
 export type EditableField = HTMLInputElement | HTMLTextAreaElement;
 
@@ -46,6 +47,8 @@ const TOOLTIP_DELAY_MS = 600;
 // Ctrl (or Cmd) with these opens find, find next, history, downloads, a new window, an open-file
 // dialog, print, reload, save page, or view source.
 const BROWSER_CTRL_KEYS = new Set(["f", "g", "h", "j", "n", "o", "p", "r", "s", "u"]);
+// What a dragged link, address or text carries; dropped, the browser would open it as a page.
+const DROPPED_PAGES = new Set(["text/uri-list", "text/plain", "text/html", "text/x-moz-url"]);
 // Find next, reload, and the caret browsing prompt.
 const BROWSER_KEYS = new Set(["F3", "F5", "F7", "BrowserRefresh", "BrowserSearch"]);
 const TEXT_INPUT_TYPES = new Set([
@@ -66,7 +69,7 @@ export function isBrowserShortcut(event: KeyboardEvent): boolean {
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
     event.key.length === 1 &&
-    BROWSER_CTRL_KEYS.has(event.key.toLowerCase())
+    BROWSER_CTRL_KEYS.has(shortcutKey(event))
   );
 }
 
@@ -152,7 +155,7 @@ export function guardDocument(document: Document): () => void {
     if (
       (event.ctrlKey || event.metaKey) &&
       !event.altKey &&
-      event.key.toLowerCase() === "a" &&
+      shortcutKey(event) === "a" &&
       !textEditingTarget(event.target)
     )
       event.preventDefault();
@@ -232,9 +235,15 @@ export function guardDocument(document: Document): () => void {
       event.preventDefault();
   };
   // File drops belong to the Library. Elsewhere they must not replace an app/book document.
-  // Keep propagation intact so the Library's own listeners can handle them.
+  // Keep propagation intact so the Library's own listeners can handle them. A dropped link or
+  // text would load as a page in Komori's window, so it is refused, except in a text field.
   const fileDrop = (event: DragEvent) => {
-    if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) event.preventDefault();
+    const types = Array.from(event.dataTransfer?.types ?? []);
+    if (types.includes("Files")) event.preventDefault();
+    else if (types.some((type) => DROPPED_PAGES.has(type)) && !textEditingTarget(event.target)) {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+    }
   };
 
   // Links never open a second browser window: not with Ctrl, Shift or the middle button.

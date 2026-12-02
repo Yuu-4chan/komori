@@ -1,5 +1,5 @@
 import { GearSixIcon, PlusIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { navigationItems } from "../../app/navigation";
@@ -74,6 +74,14 @@ export function AppShell() {
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [navigate, onLibrary, pathname]);
+
+  // Another page opens at its top. The Library puts its own place back.
+  const shownPath = useRef(pathname);
+  useLayoutEffect(() => {
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
+    if (!onLibrary && contentRef.current) contentRef.current.scrollTop = 0;
+  }, [pathname, onLibrary]);
 
   useEffect(() => {
     const content = contentRef.current;

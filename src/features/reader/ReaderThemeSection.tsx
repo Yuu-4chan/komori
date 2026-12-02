@@ -1,6 +1,7 @@
 import { useI18n, type MessageKey } from "../../i18n/i18n";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { DeleteConfirm } from "./DeleteConfirm";
 
 import { Button } from "../../components/ui/Button";
 import { ColorField } from "../../components/ui/ColorField";
@@ -52,6 +53,7 @@ export function ReaderCustomThemeEditor({
   onDelete?: () => void;
 }) {
   const { t } = useI18n();
+  const [deleting, setDeleting] = useState(false);
   return (
     <div className="reader-custom-theme">
       <div className="reader-custom-theme-grid">
@@ -75,11 +77,21 @@ export function ReaderCustomThemeEditor({
         <Button
           className="reader-custom-theme__delete"
           icon={<TrashIcon aria-hidden="true" />}
-          onClick={onDelete}
+          onClick={() => setDeleting(true)}
           tone="danger"
         >
           {t("readerTheme.delete")}
         </Button>
+      )}
+      {onDelete && deleting && (
+        <DeleteConfirm
+          title={t("readerTheme.deleteTitle")}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => {
+            setDeleting(false);
+            onDelete();
+          }}
+        />
       )}
     </div>
   );
@@ -106,6 +118,7 @@ export function ReaderThemeSection({
   const defaultThemeRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ theme: ReaderCustomTheme; x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const [deleting, setDeleting] = useState<ReaderCustomTheme | null>(null);
   const { t } = useI18n();
   // Shift+F10 or the context-menu key opens a custom swatch's menu under it.
   const swatchKeyDown = (event: KeyboardEvent<HTMLButtonElement>, option: ReaderCustomTheme) => {
@@ -183,12 +196,7 @@ export function ReaderThemeSection({
                   label: t("readerTheme.delete"),
                   icon: <TrashIcon aria-hidden="true" />,
                   tone: "danger",
-                  onSelect: () => {
-                    onDeleteCustomTheme(menu.theme.id);
-                    // Focus follows the Reader's default theme after deletion, once the
-                    // menu has handed focus back to the removed swatch.
-                    requestAnimationFrame(() => defaultThemeRef.current?.focus());
-                  },
+                  onSelect: () => setDeleting(menu.theme),
                 },
               ]
             : []
@@ -197,6 +205,18 @@ export function ReaderThemeSection({
         onClose={closeMenu}
         position={menu && { x: menu.x, y: menu.y }}
       />
+      {deleting && (
+        <DeleteConfirm
+          title={t("readerTheme.deleteTitle")}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            setDeleting(null);
+            onDeleteCustomTheme(deleting.id);
+            // Focus follows the Reader's default theme once the dialog has handed it back.
+            requestAnimationFrame(() => defaultThemeRef.current?.focus());
+          }}
+        />
+      )}
     </section>
   );
 }

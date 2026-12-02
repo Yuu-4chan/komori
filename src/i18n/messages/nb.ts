@@ -1664,6 +1664,7 @@ export const nb: MessageCatalog = {
   "readerTheme.newSuffix": ": nytt tema",
   "readerTheme.name": "Temanavn",
   "readerTheme.delete": "Slett tema",
+  "readerTheme.deleteTitle": "Slette dette temaet?",
   "readerTheme.actions": "Handlinger for {name}",
   "fonts.loadFailed": "Kunne ikke laste inn nedlastede skrifter. Prøv igjen.",
   "fonts.desktopOnly": "Nedlasting av skrifter krever skrivebordsappen.",
@@ -1759,8 +1760,6 @@ export const nb: MessageCatalog = {
   "popupPreview.title": "Forhåndsvisning av popup",
   "popupPreview.description":
     "{query} slått opp i de importerte ordbøkene, slik popupen i leseren viser det.",
-  "notes.editorDescription":
-    "Ta vare på en tanke sammen med dette merkede avsnittet. EPUB-filen forblir uendret.",
   "notes.save": "Lagre notat",
   "notes.saving": "Lagrer notat…",
   "notes.note": "Notat",
@@ -1794,6 +1793,8 @@ export const nb: MessageCatalog = {
   "notes.highlighted": "Uthevingen er lagret.",
   "notes.updated": "Notatet er oppdatert.",
   "notes.removed": "Notatet er fjernet.",
+  "notes.deleteNoteTitle": "Slette dette notatet?",
+  "notes.deleteHighlightTitle": "Slette denne uthevingen?",
   "notes.desktopOnly": "Notater krever skrivebordsappen.",
   "notes.loadFailedShort": "Kunne ikke laste inn notater.",
   "notes.invalidPassage": "Bruk 1–4 096 tegn for avsnittet og notatet.",
@@ -1822,6 +1823,7 @@ export const nb: MessageCatalog = {
   "bookmarks.saved": "Bokmerket er lagret.",
   "bookmarks.renamed": "Bokmerket har fått nytt navn.",
   "bookmarks.removed": "Bokmerket er fjernet.",
+  "bookmarks.deleteTitle": "Slette dette bokmerket?",
   "bookmarks.invalidLabel": "Bruk en etikett på opptil 80 tegn uten kontrolltegn.",
   "bookmarks.desktopOnly": "Bokmerker krever skrivebordsappen.",
   "bookmarks.loadFailedShort": "Kunne ikke laste inn bokmerker.",

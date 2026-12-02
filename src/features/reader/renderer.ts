@@ -70,6 +70,13 @@ export interface ReaderRenderer {
   settlePosition?(): void;
   /** Resolve an adapter-owned authored destination by its session-local identity. */
   goToContentsEntry?(entryId: string): Promise<boolean>;
+  /**
+   * Hand the book's own links (notes, cross-references) to the Reader, which runs them as
+   * its other jumps through `goToLink`. Without a handler the adapter follows them itself.
+   */
+  setLinkHandler?(handler: ((destination: string) => void) | undefined): void;
+  /** Show the place a link in the book leads to, as a book-relative href. */
+  goToLink?(destination: string): Promise<boolean>;
   /** Capture the actual displayed place without changing navigation or selection. */
   captureBookmark?(): Promise<ReaderBookmarkPlace | null>;
   /** Snapshot current selected book text and its original section identity without moving it. */

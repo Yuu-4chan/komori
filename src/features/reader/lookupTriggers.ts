@@ -1,4 +1,5 @@
 import { spacesWords, type LookupLanguage } from "../dictionary/lookupLanguage";
+import { shortcutKey } from "../../app/shortcutKey";
 
 /** Input preferences are separate from book presentation: changing them never reflows text. */
 export const shortcutPresets = [
@@ -156,7 +157,7 @@ export function matchesLookupShortcut(
     case "shift-enter":
       return event.key === "Enter" && event.shiftKey && !event.altKey && !event.ctrlKey;
     case "alt-x":
-      return event.key.toLowerCase() === "x" && event.altKey && !event.shiftKey && !event.ctrlKey;
+      return shortcutKey(event) === "x" && event.altKey && !event.shiftKey && !event.ctrlKey;
     case "ctrl-space":
       return event.key === " " && event.ctrlKey && !event.shiftKey && !event.altKey;
   }

@@ -1737,6 +1737,7 @@ export const it: MessageCatalog = {
   "readerTheme.newSuffix": ": nuovo tema",
   "readerTheme.name": "Nome del tema",
   "readerTheme.delete": "Elimina tema",
+  "readerTheme.deleteTitle": "Eliminare questo tema?",
   "readerTheme.actions": "Azioni per {name}",
   "fonts.loadFailed": "Impossibile caricare i caratteri scaricati. Riprova.",
   "fonts.desktopOnly": "Il download dei caratteri richiede l’app desktop.",
@@ -1831,8 +1832,6 @@ export const it: MessageCatalog = {
   "popupPreview.title": "Anteprima del popup",
   "popupPreview.description":
     "{query} cercato nei dizionari importati, come lo mostra il popup del lettore.",
-  "notes.editorDescription":
-    "Conserva un pensiero su questo passaggio selezionato. L’EPUB resta invariato.",
   "notes.save": "Salva nota",
   "notes.saving": "Salvataggio della nota…",
   "notes.note": "Nota",
@@ -1867,6 +1866,8 @@ export const it: MessageCatalog = {
   "notes.highlighted": "Evidenziazione salvata.",
   "notes.updated": "Nota aggiornata.",
   "notes.removed": "Nota rimossa.",
+  "notes.deleteNoteTitle": "Eliminare questa nota?",
+  "notes.deleteHighlightTitle": "Eliminare questa evidenziazione?",
   "notes.desktopOnly": "Le note richiedono l’app desktop.",
   "notes.loadFailedShort": "Impossibile caricare le note.",
   "notes.invalidPassage": "Usa da 1 a 4096 caratteri per il passaggio e la nota.",
@@ -1895,6 +1896,7 @@ export const it: MessageCatalog = {
   "bookmarks.saved": "Segnalibro salvato.",
   "bookmarks.renamed": "Segnalibro rinominato.",
   "bookmarks.removed": "Segnalibro rimosso.",
+  "bookmarks.deleteTitle": "Eliminare questo segnalibro?",
   "bookmarks.invalidLabel":
     "Usa un’etichetta di massimo 80 caratteri senza caratteri di controllo.",
   "bookmarks.desktopOnly": "I segnalibri richiedono l’app desktop.",

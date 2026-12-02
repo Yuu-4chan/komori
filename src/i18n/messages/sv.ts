@@ -1661,6 +1661,7 @@ export const sv: MessageCatalog = {
   "readerTheme.newSuffix": ": nytt tema",
   "readerTheme.name": "Temats namn",
   "readerTheme.delete": "Ta bort tema",
+  "readerTheme.deleteTitle": "Ta bort det här temat?",
   "readerTheme.actions": "Åtgärder för {name}",
   "fonts.loadFailed": "Det gick inte att läsa in nedladdade typsnitt. Försök igen.",
   "fonts.desktopOnly": "Nedladdning av typsnitt kräver skrivbordsappen.",
@@ -1755,8 +1756,6 @@ export const sv: MessageCatalog = {
   "popupPreview.title": "Förhandsvisning av popup",
   "popupPreview.description":
     "{query} uppslaget i dina importerade ordböcker, så som läsarens popup visar det.",
-  "notes.editorDescription":
-    "Spara en tanke tillsammans med det markerade stycket. EPUB-filen förblir oförändrad.",
   "notes.save": "Spara anteckning",
   "notes.saving": "Sparar anteckning…",
   "notes.note": "Anteckning",
@@ -1790,6 +1789,8 @@ export const sv: MessageCatalog = {
   "notes.highlighted": "Överstrykningen sparades.",
   "notes.updated": "Anteckningen uppdaterades.",
   "notes.removed": "Anteckningen togs bort.",
+  "notes.deleteNoteTitle": "Ta bort den här anteckningen?",
+  "notes.deleteHighlightTitle": "Ta bort den här överstrykningen?",
   "notes.desktopOnly": "Anteckningar kräver skrivbordsappen.",
   "notes.loadFailedShort": "Det gick inte att läsa in anteckningarna.",
   "notes.invalidPassage": "Använd 1–4 096 tecken för stycket och anteckningen.",
@@ -1818,6 +1819,7 @@ export const sv: MessageCatalog = {
   "bookmarks.saved": "Bokmärket sparades.",
   "bookmarks.renamed": "Bokmärket fick ett nytt namn.",
   "bookmarks.removed": "Bokmärket togs bort.",
+  "bookmarks.deleteTitle": "Ta bort det här bokmärket?",
   "bookmarks.invalidLabel": "Använd en etikett på högst 80 tecken utan styrtecken.",
   "bookmarks.desktopOnly": "Bokmärken kräver skrivbordsappen.",
   "bookmarks.loadFailedShort": "Det gick inte att läsa in bokmärkena.",

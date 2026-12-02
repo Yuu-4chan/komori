@@ -1769,6 +1769,7 @@ export const ru: MessageCatalog = {
   "readerTheme.newSuffix": ": новая тема",
   "readerTheme.name": "Название темы",
   "readerTheme.delete": "Удалить тему",
+  "readerTheme.deleteTitle": "Удалить эту тему?",
   "readerTheme.actions": "Действия для {name}",
   "fonts.loadFailed": "Не удалось загрузить скачанные шрифты. Повторите.",
   "fonts.desktopOnly": "Для загрузки шрифтов нужно настольное приложение.",
@@ -1863,8 +1864,6 @@ export const ru: MessageCatalog = {
   "popupPreview.title": "Предпросмотр окна",
   "popupPreview.description":
     "{query} в ваших импортированных словарях — так, как это покажет всплывающее окно.",
-  "notes.editorDescription":
-    "Сохраните мысль к выделенному фрагменту. EPUB остаётся без изменений.",
   "notes.save": "Сохранить заметку",
   "notes.saving": "Сохранение заметки…",
   "notes.note": "Заметка",
@@ -1899,6 +1898,8 @@ export const ru: MessageCatalog = {
   "notes.highlighted": "Выделение сохранено.",
   "notes.updated": "Заметка обновлена.",
   "notes.removed": "Заметка удалена.",
+  "notes.deleteNoteTitle": "Удалить эту заметку?",
+  "notes.deleteHighlightTitle": "Удалить это выделение?",
   "notes.desktopOnly": "Для заметок нужно настольное приложение.",
   "notes.loadFailedShort": "Не удалось загрузить заметки.",
   "notes.invalidPassage": "Фрагмент и заметка должны содержать от 1 до 4096 символов.",
@@ -1927,6 +1928,7 @@ export const ru: MessageCatalog = {
   "bookmarks.saved": "Закладка сохранена.",
   "bookmarks.renamed": "Закладка переименована.",
   "bookmarks.removed": "Закладка удалена.",
+  "bookmarks.deleteTitle": "Удалить эту закладку?",
   "bookmarks.invalidLabel": "Используйте название до 80 символов без управляющих символов.",
   "bookmarks.desktopOnly": "Для закладок нужно настольное приложение.",
   "bookmarks.loadFailedShort": "Не удалось загрузить закладки.",

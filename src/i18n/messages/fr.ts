@@ -1749,6 +1749,7 @@ export const fr: MessageCatalog = {
   "readerTheme.newSuffix": " : nouveau thème",
   "readerTheme.name": "Nom du thème",
   "readerTheme.delete": "Supprimer le thème",
+  "readerTheme.deleteTitle": "Supprimer ce thème ?",
   "readerTheme.actions": "Actions pour {name}",
   "fonts.loadFailed": "Impossible de charger les polices téléchargées. Réessayez.",
   "fonts.desktopOnly": "Le téléchargement de polices nécessite l’application de bureau.",
@@ -1847,8 +1848,6 @@ export const fr: MessageCatalog = {
   "popupPreview.title": "Aperçu du popup",
   "popupPreview.description":
     "{query} recherché dans vos dictionnaires importés, tel que le popup du lecteur l’affiche.",
-  "notes.editorDescription":
-    "Gardez une réflexion sur ce passage sélectionné. L’EPUB reste inchangé.",
   "notes.save": "Enregistrer la note",
   "notes.saving": "Enregistrement de la note…",
   "notes.note": "Note",
@@ -1884,6 +1883,8 @@ export const fr: MessageCatalog = {
   "notes.highlighted": "Surlignage enregistré.",
   "notes.updated": "Note mise à jour.",
   "notes.removed": "Note retirée.",
+  "notes.deleteNoteTitle": "Supprimer cette note ?",
+  "notes.deleteHighlightTitle": "Supprimer ce surlignage ?",
   "notes.desktopOnly": "Les notes nécessitent l’application de bureau.",
   "notes.loadFailedShort": "Impossible de charger les notes.",
   "notes.invalidPassage": "Utilisez de 1 à 4 096 caractères pour le passage et la note.",
@@ -1912,6 +1913,7 @@ export const fr: MessageCatalog = {
   "bookmarks.saved": "Signet enregistré.",
   "bookmarks.renamed": "Signet renommé.",
   "bookmarks.removed": "Signet retiré.",
+  "bookmarks.deleteTitle": "Supprimer ce signet ?",
   "bookmarks.invalidLabel":
     "Utilisez un libellé de 80 caractères au plus, sans caractères de contrôle.",
   "bookmarks.desktopOnly": "Les signets nécessitent l’application de bureau.",

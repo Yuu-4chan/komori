@@ -1,12 +1,18 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
+import { registerWindowFlush } from "../../app/windowLifecycle";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import type { BookmarkStore, ReaderBookmark } from "./bookmarks";
 import { ReaderShell } from "./ReaderShell";
 import type { ReaderRenderer, ReaderRendererFactory } from "./renderer";
+
+vi.mock("../../app/windowLifecycle", async (importOriginal) => {
+  const lifecycle = await importOriginal<typeof import("../../app/windowLifecycle")>();
+  return { ...lifecycle, registerWindowFlush: vi.fn(lifecycle.registerWindowFlush) };
+});
 
 const locator = {
   spineIndex: 1,
@@ -58,6 +64,12 @@ async function open() {
   await userEvent.click(screen.getByRole("button", { name: /^Bookmarks/ }));
 }
 
+/** Confirms the deletion dialog a delete control opens. */
+async function confirmDelete(user: { click: (element: Element) => Promise<void> } = userEvent) {
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+  );
+}
 describe("Reader bookmarks", () => {
   it("includes a native duplicate missing from an older list and hides capture errors", async () => {
     const adapter = renderer();
@@ -73,6 +85,42 @@ describe("Reader bookmarks", () => {
     expect(screen.queryByText("private/archive.xhtml")).not.toBeInTheDocument();
   });
 
+  it("keeps the window open until a bookmark being saved is written", async () => {
+    const adapter = renderer();
+    const bookmarks = store();
+    let written!: () => void;
+    vi.mocked(bookmarks.create).mockImplementationOnce(
+      (place, label) =>
+        new Promise((resolve) => {
+          written = () => resolve({ duplicate: false, bookmark: { ...first, ...place, label } });
+        }),
+    );
+    const registered = vi.mocked(registerWindowFlush).mock.calls.length;
+    render(shell(() => adapter, bookmarks));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Save current place" }));
+    await waitFor(() => expect(bookmarks.create).toHaveBeenCalled());
+    // Closing the window runs every flusher registered since the Reader opened.
+    let closed = false;
+    void Promise.all(
+      vi
+        .mocked(registerWindowFlush)
+        .mock.calls.slice(registered)
+        .map(([flush]) => flush()),
+    ).then(() => (closed = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(closed).toBe(false);
+    await act(async () => written());
+    await waitFor(() => expect(closed).toBe(true));
+  });
+
+  it("shows a place's percentage as the footer does, never rounded up", async () => {
+    const bookmarks = store([{ ...first, locator: { ...locator, progress: 0.996 } }]);
+    render(shell(() => renderer(), bookmarks));
+    await open();
+    expect(await screen.findByText(/Section 2 · 99%/)).toBeInTheDocument();
+  });
+
   it("keeps bookmarks manageable without an open source", async () => {
     const bookmarks = store([first]);
     render(shell(undefined, bookmarks));
@@ -83,6 +131,7 @@ describe("Reader bookmarks", () => {
     );
     expect(screen.getByRole("button", { name: "Save current place" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Remove Study" }));
+    await confirmDelete();
     await waitFor(() => expect(bookmarks.remove).toHaveBeenCalledWith(first.id));
   });
 
@@ -156,6 +205,11 @@ describe("Reader bookmarks", () => {
     const remove = screen.getByRole("button", { name: "Remove Renamed" });
     remove.focus();
     await user.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("alertdialog", { name: "Delete this bookmark?" }),
+    ).toBeInTheDocument();
+    expect(bookmarks.remove).not.toHaveBeenCalled();
+    await confirmDelete(user);
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Jump to Renamed" })).not.toBeInTheDocument(),
     );
@@ -199,7 +253,13 @@ describe("Reader bookmarks", () => {
       Error("Could not save bookmarks. Try again."),
     );
     await userEvent.click(screen.getByRole("button", { name: "Remove Study" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not save"));
+    await confirmDelete();
+    await waitFor(() =>
+      expect(within(screen.getByRole("alertdialog")).getByRole("alert")).toHaveTextContent(
+        "Could not save",
+      ),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Jump to Study" })).toBeInTheDocument();
     expect(screen.queryByText("private path")).not.toBeInTheDocument();
   });

@@ -1,5 +1,6 @@
 import { i18n, type MessageKey } from "../../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
+import { registerWindowFlush } from "../../app/windowLifecycle";
 
 import { bookmarkTextValid, GoneError, type BookmarkStore, type ReaderBookmark } from "./bookmarks";
 import type { ReaderBookmarkPlace } from "./renderer";
@@ -39,6 +40,10 @@ export function useBookmarks(store?: BookmarkStore) {
       actions: 0,
     };
     session.current = current;
+    // Closing the window waits for a bookmark being added, renamed or removed, as for notes.
+    const stopFlush = registerWindowFlush(async () => {
+      await current.pending;
+    });
     setState({
       store,
       status: store ? "loading" : "empty",
@@ -63,6 +68,7 @@ export function useBookmarks(store?: BookmarkStore) {
       );
     return () => {
       current.active = false;
+      stopFlush();
     };
   }, [store, reload]);
   const visible =

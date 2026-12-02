@@ -1653,6 +1653,7 @@ export const tr: MessageCatalog = {
   "readerTheme.newSuffix": ": yeni tema",
   "readerTheme.name": "Tema adı",
   "readerTheme.delete": "Temayı sil",
+  "readerTheme.deleteTitle": "Bu tema silinsin mi?",
   "readerTheme.actions": "Eylemler: {name}",
   "fonts.loadFailed": "İndirilen yazı tipleri yüklenemedi. Yeniden deneyin.",
   "fonts.desktopOnly": "Yazı tipi indirmek için masaüstü uygulaması gerekir.",
@@ -1745,7 +1746,6 @@ export const tr: MessageCatalog = {
   "popupPreview.title": "Açılır pencere önizlemesi",
   "popupPreview.description":
     "İçe aktardığınız sözlüklerde aranan {query}, okuyucunun açılır penceresinde göründüğü gibi.",
-  "notes.editorDescription": "Seçili pasajla birlikte bir düşünce saklayın. EPUB değişmeden kalır.",
   "notes.save": "Notu kaydet",
   "notes.saving": "Not kaydediliyor…",
   "notes.note": "Not",
@@ -1779,6 +1779,8 @@ export const tr: MessageCatalog = {
   "notes.highlighted": "Vurgu kaydedildi.",
   "notes.updated": "Not güncellendi.",
   "notes.removed": "Not kaldırıldı.",
+  "notes.deleteNoteTitle": "Bu not silinsin mi?",
+  "notes.deleteHighlightTitle": "Bu vurgu silinsin mi?",
   "notes.desktopOnly": "Notlar için masaüstü uygulaması gerekir.",
   "notes.loadFailedShort": "Notlar yüklenemedi.",
   "notes.invalidPassage": "Pasaj ve not için 1–4.096 karakter kullanın.",
@@ -1806,6 +1808,7 @@ export const tr: MessageCatalog = {
   "bookmarks.saved": "Yer işareti kaydedildi.",
   "bookmarks.renamed": "Yer işareti yeniden adlandırıldı.",
   "bookmarks.removed": "Yer işareti kaldırıldı.",
+  "bookmarks.deleteTitle": "Bu yer işareti silinsin mi?",
   "bookmarks.invalidLabel":
     "Denetim karakteri içermeyen, en fazla 80 karakterlik bir etiket kullanın.",
   "bookmarks.desktopOnly": "Yer işaretleri için masaüstü uygulaması gerekir.",

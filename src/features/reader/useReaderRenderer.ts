@@ -306,6 +306,34 @@ export function useReaderRenderer(
     })();
     return true;
   }
+  /**
+   * A link in the book is a jump like a contents entry's: it waits for no other, moves the
+   * kept place, is not reading for Statistics, and a presentation chosen meanwhile follows it.
+   */
+  function followLink(destination: string): void {
+    const active = activeRef.current;
+    if (!active?.ready || active.navigationPending || !active.renderer.goToLink) return;
+    active.navigationPending = true;
+    active.jumped = true;
+    active.place.kept = false;
+    const { factory } = active;
+    setState((current) => (current.factory === factory ? { ...current, turning: true } : current));
+    void (async () => {
+      try {
+        await active.renderer.goToLink!(destination);
+      } catch {
+        // A link that leads nowhere leaves the page as it was.
+      } finally {
+        active.navigationPending = false;
+        if (activeRef.current === active) {
+          setState((current) =>
+            current.factory === factory ? { ...current, turning: false } : current,
+          );
+          applyPresentation();
+        }
+      }
+    })();
+  }
   useEffect(() => {
     if (lookupTriggers) activeRef.current?.renderer.setLookupTriggers?.(lookupTriggers);
   }, [lookupTriggers]);
@@ -424,7 +452,12 @@ export function useReaderRenderer(
     // reading it, and a synced PC or phone would take it for reading. So does a place a sync
     // brought (`goToPosition`). A reflow keeps the place too; another section, as a link in
     // the book leads to, is a move.
-    const place: { kept: boolean; section: number | null } = { kept: false, section: null };
+    // A saved place that could not be read is not overwritten from this opening.
+    const place: { kept: boolean; section: number | null; held: boolean } = {
+      kept: false,
+      section: null,
+      held: false,
+    };
     const position: ReaderPositionBinding | undefined = saver && {
       initial: positionStore
         .load()
@@ -433,11 +466,14 @@ export function useReaderRenderer(
           place.section = saved?.spineIndex ?? null;
           return saved;
         })
-        .catch(() => null),
+        .catch(() => {
+          place.held = true;
+          return null;
+        }),
       onLocationChanged: (locator) => {
         if (place.kept && place.section !== null && locator.spineIndex !== place.section)
           place.kept = false;
-        if (active && !place.kept) saver.update(locator);
+        if (active && !place.kept && !place.held) saver.update(locator);
       },
     };
 
@@ -476,6 +512,7 @@ export function useReaderRenderer(
     try {
       renderer = factory();
       if (triggersRef.current) renderer.setLookupTriggers?.(triggersRef.current);
+      renderer.setLinkHandler?.(followLink);
       const mounted = {
         factory,
         renderer,
@@ -506,7 +543,7 @@ export function useReaderRenderer(
           position,
           (progress) => {
             if (!active) return;
-            if (progress.total > 0 && !place.kept) {
+            if (progress.total > 0 && !place.kept && !place.held) {
               const { unit, current, total } = progress;
               progressSaver?.update({ unit, current, total });
             }
