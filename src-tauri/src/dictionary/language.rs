@@ -275,8 +275,24 @@ impl Language {
     /// ى as ي or ه as ة at the end; Greek also without a second accent (πρόσωπό); Vietnamese also with its
     /// tone marks placed by the older and newer rules (hòa, hoà); Turkish also tries its own lowercase and
     /// capitalized forms (I: ı, İ: i), and each without a circumflex (kâğıt: kağıt). Thai, like Japanese and Chinese, does not space its words.
-    /// Japanese and Chinese try only the text.
+    /// Japanese and Chinese try only the text. Text that is not in NFC, or that has a soft hyphen or
+    /// another space than one U+0020 between words, then also tries all of those for its NFC form
+    /// with soft hyphens removed and each run of spaces as one (see `normalized`).
     pub(crate) fn variants(self, text: &str) -> Vec<String> {
+        let mut variants = self.spellings(text);
+        let normal = normalized(text);
+        if normal != text {
+            for variant in self.spellings(&normal) {
+                if !variants.contains(&variant) {
+                    variants.push(variant);
+                }
+            }
+        }
+        variants
+    }
+
+    /// `text` and its other spellings in this language (see `variants`).
+    fn spellings(self, text: &str) -> Vec<String> {
         let mut variants = vec![text.to_owned()];
         if !self.spaces_words() {
             return variants;
@@ -414,6 +430,12 @@ impl Language {
         (words.contains(&word.to_lowercase().as_str()) && !rest.is_empty()).then(|| rest.to_owned())
     }
 
+    /// Whether the language elides a word's last vowel before another (French l'homme, Italian
+    /// cos'è, Portuguese d'água), so a start may also end at that apostrophe.
+    pub(crate) fn elides(self) -> bool {
+        matches!(self, Self::French | Self::Italian | Self::Portuguese)
+    }
+
     /// Whether a lookup's starts end only at word boundaries, as in languages that space their
     /// words: `looked` is not also looked up as `look` or `lo`.
     pub(crate) fn spaces_words(self) -> bool {
@@ -443,6 +465,36 @@ fn common_class_names(rules: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// `text` in NFC, as lookups compare it and imports store headwords, so a book written in another
+/// form (é as e and U+0301, が as か and U+3099, Hangul as jamo, the precomposed Hindi ड़ U+095C)
+/// meets its dictionary.
+pub(crate) fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
+    icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(text)
+}
+
+/// `text` in NFC, without soft hyphens (U+00AD), and with each run of white space (a source's line
+/// break and indentation, a tab, a no-break space) as one U+0020, so a phrase wrapped in the book's
+/// source still meets its headword.
+fn normalized(text: &str) -> String {
+    let mut normal = String::with_capacity(text.len());
+    let mut space = false;
+    for character in nfc(text).chars() {
+        if character == '\u{AD}' {
+            continue;
+        }
+        if character.is_whitespace() {
+            if !space {
+                normal.push(' ');
+            }
+            space = true;
+        } else {
+            normal.push(character);
+            space = false;
+        }
+    }
+    normal
 }
 
 /// `text` with its first letter capitalized.
@@ -659,6 +711,25 @@ fn without_arabic_article(word: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_in_another_normal_form_also_tries_its_nfc_form() {
+        assert!(Language::French
+            .variants("cafe\u{301}")
+            .contains(&"café".to_owned()));
+        assert!(Language::Korean
+            .variants("\u{1112}\u{1161}\u{11AB}")
+            .contains(&"한".to_owned()));
+        assert_eq!(nfc("प\u{95D}ता"), "पढ\u{93C}ता");
+        assert!(Language::Hindi
+            .deinflect(&nfc("प\u{95D}ता"))
+            .iter()
+            .any(|candidate| candidate.text == "पढ\u{93C}ना"));
+        assert_eq!(
+            Language::English.variants("look \n\tup"),
+            ["look \n\tup", "Look \n\tup", "look up", "Look up"]
+        );
+    }
 
     #[test]
     fn english_also_tries_ascii_apostrophes_and_capitalization() {

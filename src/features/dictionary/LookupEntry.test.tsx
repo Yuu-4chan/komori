@@ -231,6 +231,33 @@ describe("dictionary parts", () => {
 });
 
 describe("Dictionary page readings", () => {
+  it("show pinyin and Hangul beside the headword, and no reading in English or Russian", () => {
+    const entry = (expression: string, reading: string, language: "zh" | "ko" | "en" | "ru") =>
+      render(
+        <LookupEntry
+          canPlayAudio={false}
+          group={{ ...good, expression, reading }}
+          language={language}
+          onSearchTerm={() => {}}
+          showDictionaryNames={false}
+          showFrequency={false}
+          showPitch={false}
+          showVoiceAction={false}
+          start={null}
+        />,
+      );
+    entry("学习", "xué xí", "zh");
+    expect(screen.getByRole("article", { name: "学习 (xué xí)" })).toHaveTextContent("xué xí");
+    entry("學校", "학교", "ko");
+    expect(screen.getByRole("article", { name: "學校 (학교)" })).toHaveTextContent("학교");
+    entry("walk", "wɔːk", "en");
+    expect(screen.getByRole("article", { name: "walk" })).not.toHaveTextContent("wɔːk");
+    entry("собака", "соба́ка", "ru");
+    expect(screen.getByRole("article", { name: "собака" })).not.toHaveTextContent("соба́ка");
+  });
+});
+
+describe("Popup dictionary-style readings", () => {
   it("show pinyin and Hangul beside the headword, and no reading in English", () => {
     const entry = (expression: string, reading: string, language: "zh" | "ko" | "en") =>
       render(

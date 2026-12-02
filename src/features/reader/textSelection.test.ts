@@ -496,6 +496,25 @@ describe("English scanning and sentences", () => {
     view.cleanup();
   });
 
+  it("reads a source's line break and indentation as spaces, a run counting once toward the length", () => {
+    const view = englishBook("<p>she looked\n      up at him, then hy\u00adphen\tsigns.</p>", {
+      readerPopupScanLength: 12,
+    });
+    view.at("looked", 2);
+    view.shift();
+    const { text } = view.report.mock.calls[0][0];
+    // Twelve characters with the indentation as one, and the document's length kept.
+    expect(text).toBe("looked       up at");
+    expect(view.scans.mock.calls[0][0][0].toString()).toBe("looked\n      up at");
+    // A soft hyphen between letters stays in the word.
+    view.at("phen", 1);
+    view.shift();
+    expect(view.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: "hy\u00adphen sign" }),
+    );
+    view.cleanup();
+  });
+
   it("starts a scan on the letter a combining mark belongs to, never on the mark", () => {
     const view = englishBook("<p>นับเป็นเรื่องดี คำชี้แจง</p>", { lookupLanguage: "th" });
     // ั sits above น and shares its box, so the pointer on น can find the mark.

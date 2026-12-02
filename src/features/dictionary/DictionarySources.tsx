@@ -30,7 +30,11 @@ import { Select } from "../../components/ui/Select";
 import { useSelection } from "../selection/useSelection";
 import { selectAllKey, selectionKeyTarget } from "../selection/selectionKeyboard";
 import { SelectionCheckbox } from "../../components/ui/SelectionBox";
-import { useBulkOperation, operationLabel } from "../operations/bulkOperation";
+import {
+  dismissFinishedOperation,
+  operationLabel,
+  useBulkOperation,
+} from "../operations/bulkOperation";
 import { OperationNotice } from "../operations/OperationNotice";
 import { StarterDictionaries } from "./StarterDictionaries";
 import { starterActive, useStarterDictionaries } from "./useStarterDictionaries";
@@ -310,6 +314,8 @@ export function DictionarySources({
       await refresh();
     } catch (error) {
       setBulkRemoveError(errorMessage(error));
+      // The dialog says why; the same message behind it would say it twice.
+      if (mounted.current) dismissFinishedOperation("dictionaries", "remove_dictionaries");
     } finally {
       setBulkRemoving(false);
     }
@@ -334,6 +340,7 @@ export function DictionarySources({
     } catch (error) {
       const message = errorMessage(error);
       setRemoveError(() => () => message);
+      if (mounted.current) dismissFinishedOperation("dictionaries", "remove_dictionary");
     } finally {
       setRemoving(false);
     }
@@ -496,14 +503,23 @@ export function DictionarySources({
             pendingOrder={pendingOrder}
           />
         </div>
-        {importError ? (
+        {/* A failed import's operation notice above already says why; one alert is enough. */}
+        {importError && !(operation?.command === "import_dictionaries" && operation.error) ? (
           <div className="library-notice" role="alert">
             <span>{t("dictionarySources.addFailed", { error: importError })}</span>
             <NoticeClose onClose={() => setImportError(null)} />
           </div>
         ) : null}
         {importResult ? (
-          <ImportNotice result={importResult} onClose={() => setImportResult(null)} />
+          <ImportNotice
+            result={importResult}
+            onClose={() => {
+              // The finished operation holds the same result: closing one closes both.
+              setImportResult(null);
+              if (operation?.command === "import_dictionaries")
+                setClosedImport(operation.operationId);
+            }}
+          />
         ) : operation?.command === "import_dictionaries" &&
           !operation.active &&
           operation.result &&

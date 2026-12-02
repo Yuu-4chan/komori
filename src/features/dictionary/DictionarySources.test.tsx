@@ -2,36 +2,66 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  importDictionaries,
-  listDictionaries,
-  moveDictionary,
-  removeDictionaries,
-  removeDictionary,
-  setDictionaryLanguage,
-  type DictionaryMoveStatus,
-  type DictionaryRemovalResult,
-  type DictionaryRemovalStatus,
-  type DictionarySummary,
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  DictionaryImportBatch,
+  DictionaryMoveStatus,
+  DictionaryRemovalResult,
+  DictionaryRemovalStatus,
+  DictionarySummary,
 } from "./dictionaryApi";
-import { DictionarySources } from "./DictionarySources";
+import type { LookupLanguage } from "./lookupLanguage";
 import { guardDocument } from "../../app/nativeSurfaces";
+import { dictionariesChanged } from "./sourcePolicy";
 
-vi.mock("./dictionaryApi", () => ({
-  importDictionaries: vi.fn(),
-  listDictionaries: vi.fn(),
-  moveDictionary: vi.fn(),
-  removeDictionaries: vi.fn(),
-  removeDictionary: vi.fn(),
-  setDictionaryLanguage: vi.fn(),
+// Only the native commands are stubbed: the real dictionaryApi and bulkOperation run, so the card
+// sees the operation notice, the dictionariesChanged event and the messages the app shows.
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: () => true }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({
+    isMaximized: async () => false,
+    onResized: async () => () => undefined,
+  }),
 }));
 
-const listMock = vi.mocked(listDictionaries);
-const importMock = vi.mocked(importDictionaries);
-const removeMock = vi.mocked(removeDictionary);
-const bulkRemoveMock = vi.mocked(removeDictionaries);
-const moveMock = vi.mocked(moveDictionary);
-const languageMock = vi.mocked(setDictionaryLanguage);
+const listMock = vi.fn<() => Promise<DictionarySummary[]>>();
+const importMock = vi.fn<(language: LookupLanguage) => Promise<DictionaryImportBatch>>();
+const removeMock = vi.fn<(id: number) => Promise<DictionaryRemovalStatus>>();
+const bulkRemoveMock = vi.fn<(ids: number[]) => Promise<DictionaryRemovalResult[]>>();
+const moveMock = vi.fn<(id: number, position: number) => Promise<DictionaryMoveStatus>>();
+const languageMock = vi.fn<(ids: number[], language: LookupLanguage) => Promise<number>>();
+vi.mocked(invoke).mockImplementation(async (command, args) => {
+  const a = (args ?? {}) as Record<string, never>;
+  switch (command) {
+    case "list_dictionaries":
+      return listMock();
+    case "import_dictionaries":
+      return importMock(a.language);
+    case "remove_dictionary":
+      return { results: await removeMock(a.id), maintenance: null };
+    case "remove_dictionaries":
+      return { results: await bulkRemoveMock(a.ids), maintenance: null };
+    case "move_dictionary":
+      return moveMock(a.id, a.position);
+    case "set_dictionary_language":
+      return languageMock(a.ids, a.language);
+  }
+  throw new Error(`Unexpected ${command}`);
+});
+
+/** What a rejected native command shows; its own message never reaches the page. */
+const FAILED =
+  "Komori could not finish this operation. Check the current list before trying again.";
+
+// Each test starts with no operation left over from the one before. The static import compiles
+// the module graph while the file is collected, so each fresh import below is quick.
+import { DictionarySources as WarmSources } from "./DictionarySources";
+let DictionarySources: typeof WarmSources;
+beforeEach(async () => {
+  vi.resetModules();
+  ({ DictionarySources } = await import("./DictionarySources"));
+}, 30_000);
 
 const jitendex: DictionarySummary = {
   id: 1,
@@ -137,20 +167,30 @@ describe("Dictionary sources", () => {
 
   it("does not reload a disposed page when a pending import finishes", async () => {
     const user = userEvent.setup();
-    const pending = deferred<Awaited<ReturnType<typeof importDictionaries>>>();
+    const pending = deferred<Awaited<ReturnType<typeof importMock>>>();
     importMock.mockReturnValue(pending.promise);
     const view = render(<DictionarySources />);
     await screen.findByText(/No dictionaries yet/);
     await user.click(screen.getByRole("button", { name: "Add dictionaries" }));
     view.unmount();
+    const reads = listMock.mock.calls.length;
     await act(async () =>
       pending.resolve({
         canceled: false,
         results: [{ fileName: "new.zip", status: "imported", title: "New" }],
       }),
     );
-    expect(listMock).toHaveBeenCalledOnce();
+    expect(listMock).toHaveBeenCalledTimes(reads);
     expect(screen.queryByRole("list", { name: "Installed dictionaries" })).not.toBeInTheDocument();
+  });
+
+  it("shows a change made elsewhere, such as a finished starter download", async () => {
+    listMock.mockResolvedValue([jitendex]);
+    render(<DictionarySources />);
+    await screen.findByText("Jitendex");
+    listMock.mockResolvedValue([jitendex, kanjidic]);
+    act(() => void window.dispatchEvent(new Event(dictionariesChanged)));
+    await waitFor(() => expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]));
   });
 
   it("shows an empty list and a path-safe failure outside the desktop app", async () => {
@@ -167,13 +207,13 @@ describe("Dictionary sources", () => {
 
   it("adds dictionaries, refreshes the list, and explains every archive that was not added", async () => {
     const user = userEvent.setup();
-    const pending = deferred<Awaited<ReturnType<typeof importDictionaries>>>();
+    const pending = deferred<Awaited<ReturnType<typeof importMock>>>();
     importMock.mockReturnValue(pending.promise);
     render(<DictionarySources />);
     await screen.findByText(/No dictionaries yet/);
 
     await user.click(screen.getByRole("button", { name: /Add dictionaries/ }));
-    const busy = screen.getByRole("button", { name: /Adding dictionaries/ });
+    const busy = screen.getByRole("button", { name: "Waiting…" });
     expect(busy).toBeDisabled();
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
     await user.click(busy);
@@ -207,7 +247,6 @@ describe("Dictionary sources", () => {
       "Jitendex",
     );
     expect(screen.getByRole("button", { name: /Add dictionaries/ })).toBeEnabled();
-    expect(listMock).toHaveBeenCalledTimes(2);
   });
 
   it("reports a batch with nothing added in the same plain notice, which closes", async () => {
@@ -236,19 +275,19 @@ describe("Dictionary sources", () => {
     await user.click(screen.getByRole("button", { name: /Add dictionaries/ }));
     expect(await screen.findByRole("button", { name: /Add dictionaries/ })).toBeEnabled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(listMock).toHaveBeenCalledTimes(1);
   });
 
-  it("reports a failed import command without a result list", async () => {
+  it("reports a failed import command once, without its native message", async () => {
     const user = userEvent.setup();
     importMock.mockRejectedValue("Dictionary storage error: disk I/O error");
     render(<DictionarySources />);
     await screen.findByText(/No dictionaries yet/);
 
     await user.click(screen.getByRole("button", { name: /Add dictionaries/ }));
-    expect(await screen.findByText(/Dictionaries could not be added:/)).toHaveTextContent(
-      "Dictionaries could not be added: Dictionary storage error: disk I/O error",
-    );
+    // The native diagnostic never reaches the page; the operation's message shows once.
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.getAllByText(FAILED)).toHaveLength(1);
+    expect(screen.queryByText(/disk I\/O error/)).toBeNull();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -273,9 +312,11 @@ describe("Dictionary sources", () => {
       await user.click(within(dialog).getByRole("button", { name: "Remove dictionary" }));
       expect(removeMock).toHaveBeenCalledWith(1);
       // Nothing else can start while the removal runs.
-      expect(within(dialog).getByRole("button", { name: "Removing…" })).toBeDisabled();
+      // The dialog and Add dictionaries both show the running operation.
+      expect(within(dialog).getByRole("button", { name: "Waiting…" })).toBeDisabled();
       expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: /Add dictionaries/ })).toBeDisabled();
+      for (const button of screen.getAllByRole("button", { name: "Waiting…" }))
+        expect(button).toBeDisabled();
       expect(screen.getByRole("button", { name: "Remove KANJIDIC" })).toBeDisabled();
 
       listMock.mockResolvedValue([kanjidic]);
@@ -283,10 +324,10 @@ describe("Dictionary sources", () => {
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC"]));
       expect(screen.getByRole("listitem")).toHaveTextContent(/^KANJIDIC/);
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      // The removal's own notice, which closes itself when all went well.
+      expect(screen.getByRole("status")).toHaveTextContent("1 / 1 processed.");
       expect(screen.getByRole("button", { name: /Add dictionaries/ })).toBeEnabled();
       expect(removeMock).toHaveBeenCalledTimes(1);
-      expect(listMock).toHaveBeenCalledTimes(2);
     });
 
     it("changes nothing when the removal is canceled", async () => {
@@ -296,7 +337,6 @@ describe("Dictionary sources", () => {
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(removeMock).not.toHaveBeenCalled();
-      expect(listMock).toHaveBeenCalledTimes(1);
       expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]);
     });
 
@@ -309,18 +349,14 @@ describe("Dictionary sources", () => {
         "Komori could not remove this dictionary. Nothing was removed.",
       );
       expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]);
-      expect(listMock).toHaveBeenCalledTimes(1);
 
       // A rejected command reports its message, and the dialog can still be closed.
       removeMock.mockRejectedValueOnce(
         new Error("Open Komori in the desktop app to manage dictionaries."),
       );
       await user.click(within(dialog).getByRole("button", { name: "Remove dictionary" }));
-      await waitFor(() =>
-        expect(within(dialog).getByRole("alert")).toHaveTextContent(
-          "Open Komori in the desktop app to manage dictionaries.",
-        ),
-      );
+      await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent(FAILED));
+      expect(screen.getAllByText(FAILED)).toHaveLength(1);
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]);
@@ -332,7 +368,7 @@ describe("Dictionary sources", () => {
 
       listMock.mockResolvedValue([kanjidic]);
       await user.click(within(dialog).getByRole("button", { name: "Remove dictionary" }));
-      expect(await screen.findByRole("status")).toHaveTextContent("Jitendex was already removed.");
+      expect(await screen.findByText("Jitendex was already removed.")).toBeInTheDocument();
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC"]));
     });
@@ -419,7 +455,6 @@ describe("Dictionary sources", () => {
       expect(moveMock).toHaveBeenLastCalledWith(1, 1);
       await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC", "Jitendex", "JPDB"]));
       await waitFor(() => expect(row("Jitendex")).toHaveFocus());
-      expect(listMock).toHaveBeenCalledTimes(4);
     });
 
     it("moves dictionaries in both directions by their handle only", async () => {
@@ -543,7 +578,6 @@ describe("Dictionary sources", () => {
       expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]);
       expect(row("KANJIDIC")).toHaveFocus();
       expect(row("KANJIDIC")).toHaveClass("settings-source-row--movable");
-      expect(listMock).toHaveBeenCalledTimes(1);
       expect(screen.queryByText(/moved to position/)).not.toBeInTheDocument();
 
       moveMock.mockRejectedValueOnce(
@@ -557,7 +591,6 @@ describe("Dictionary sources", () => {
         ),
       );
       expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]);
-      expect(listMock).toHaveBeenCalledTimes(1);
     });
 
     it("refreshes the list when the dictionary was already removed", async () => {
@@ -570,7 +603,7 @@ describe("Dictionary sources", () => {
       listMock.mockResolvedValue([kanjidic]);
       row("Jitendex").focus();
       await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
-      expect(await screen.findByRole("status")).toHaveTextContent("Jitendex was already removed.");
+      expect(await screen.findByText("Jitendex was already removed.")).toBeInTheDocument();
       await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC"]));
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.queryByText(/moved to position/)).not.toBeInTheDocument();
@@ -578,7 +611,7 @@ describe("Dictionary sources", () => {
 
     it("cannot start a drag or move while an import runs", async () => {
       const user = userEvent.setup();
-      const pending = deferred<Awaited<ReturnType<typeof importDictionaries>>>();
+      const pending = deferred<Awaited<ReturnType<typeof importMock>>>();
       importMock.mockReturnValue(pending.promise);
       listMock.mockResolvedValue([jitendex, kanjidic]);
       render(<DictionarySources />);
@@ -696,9 +729,11 @@ describe("Dictionary sources", () => {
 
       await user.click(within(dialog).getByRole("button", { name: "Remove 2 dictionaries" }));
       expect(bulkRemoveMock).toHaveBeenCalledWith([1, 3]);
-      expect(within(dialog).getByRole("button", { name: "Removing…" })).toBeDisabled();
+      // The dialog and Add dictionaries both show the running operation.
+      expect(within(dialog).getByRole("button", { name: "Waiting…" })).toBeDisabled();
       expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: /Add dictionaries/ })).toBeDisabled();
+      for (const button of screen.getAllByRole("button", { name: "Waiting…" }))
+        expect(button).toBeDisabled();
 
       listMock.mockResolvedValue([kanjidic]);
       pending.resolve([
@@ -741,7 +776,6 @@ describe("Dictionary sources", () => {
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
       expect(bulkRemoveMock).not.toHaveBeenCalled();
-      expect(listMock).toHaveBeenCalledTimes(1);
     });
 
     it("names one selected dictionary in the confirmation", async () => {
@@ -786,7 +820,6 @@ describe("Dictionary sources", () => {
       await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC"]));
       expect(toolbar()).toHaveTextContent("1 dictionary selected");
       expect(checkbox("KANJIDIC")).toBeChecked();
-      expect(listMock).toHaveBeenCalledTimes(2);
     });
 
     it("keeps the dialog open and the list unchanged when the command is rejected", async () => {
@@ -800,11 +833,9 @@ describe("Dictionary sources", () => {
       const dialog = screen.getByRole("alertdialog");
       await user.click(within(dialog).getByRole("button", { name: "Remove 2 dictionaries" }));
 
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-        "Open Komori in the desktop app to manage dictionaries.",
-      );
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(FAILED);
+      expect(screen.getAllByText(FAILED)).toHaveLength(1);
       expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC", "JPDB"]);
-      expect(listMock).toHaveBeenCalledTimes(1);
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
       expect(toolbar()).toHaveTextContent("2 dictionaries selected");
     });

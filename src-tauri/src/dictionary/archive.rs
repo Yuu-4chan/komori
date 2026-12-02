@@ -11,6 +11,8 @@ use serde::{
 use serde_json::value::RawValue;
 use zip::{read::ZipReadOptions, ZipArchive};
 
+use super::language::nfc;
+
 const INDEX_ENTRY: &str = "index.json";
 const MAX_INDEX_BYTES: u64 = 1024 * 1024;
 
@@ -288,13 +290,15 @@ impl DictionaryArchive {
             if !row.5.get().starts_with('[') {
                 return Err("glossary is not an array");
             }
+            // Headwords are stored in NFC, as lookups compare them (see `language::nfc`).
+            let expression = nfc(&row.0).into_owned();
             let reading = if row.1.is_empty() {
-                row.0.clone()
+                expression.clone()
             } else {
-                row.1
+                nfc(&row.1).into_owned()
             };
             Ok(TermEntry {
-                expression: row.0,
+                expression,
                 reading,
                 definition_tags: row.2.unwrap_or_default(),
                 rules: row.3.unwrap_or_default(),
@@ -318,7 +322,7 @@ impl DictionaryArchive {
                 _ => return Err("unknown term meta mode"),
             };
             Ok(TermMetaEntry {
-                expression: row.0,
+                expression: nfc(&row.0).into_owned(),
                 mode,
                 data: row.2,
             })

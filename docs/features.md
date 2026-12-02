@@ -222,7 +222,7 @@ and İ/i, Greek ignores the second accent before an enclitic, Vietnamese matches
 the popup's sentence ends at ؟, । or the Greek ; as well. Thai lookups read on from the
 letter under the pointer like Chinese, and a Thai sentence ends at a space.
 Entries show the word's pronunciation when a dictionary with IPA data is on, and Anki can use it as a field.
-Only look up Japanese/CJK text, the kanji entry and JapanesePod101 are for Japanese.
+Only look up Japanese/CJK text is for Japanese, Chinese and Korean; the kanji entry and JapanesePod101 are for Japanese.
 
 ## Statistics
 
@@ -267,7 +267,7 @@ Eight categories, each a stack of cards whose settings are rows of one grouped l
   Anki and voice actions, pitch and frequency; the Dictionary style disables the last
   four), Lookup appearance (Application, Classic, Paper, Night and Custom palettes,
   width, height, font size, font, line height, corners, reading position), the real
-  preview of 読む, Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers and
+  preview of the lookup language's word for "read" (読む in Japanese), Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers and
   Scanning and results.
 - **Dictionary.** One lookup language's dictionaries at a time (a Lookup language row picks
   which; each dictionary belongs to one language, the one it was added to unless it declares

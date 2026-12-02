@@ -238,9 +238,11 @@ fn doubled(
 }
 
 fn past() -> Vec<Rule> {
+    // The -e stem first: hoped is hope, since hop doubles its p (hopped). A wrong -e stem
+    // (walke) finds nothing, so the order matters only when both are words.
     let mut rules = vec![
-        rule(PAST, "ed", "", V, V),
         rule(PAST, "ed", "e", V, V),
+        rule(PAST, "ed", "", V, V),
         rule(PAST, "ied", "y", V, V),
         rule(PAST, "cked", "c", V, V),
     ];
@@ -255,8 +257,8 @@ fn past() -> Vec<Rule> {
 
 fn ing() -> Vec<Rule> {
     let mut rules = vec![
-        rule(ING, "ing", "", V, V),
         rule(ING, "ing", "e", V, V),
+        rule(ING, "ing", "", V, V),
         rule(ING, "ying", "ie", V, V),
         rule(ING, "cking", "c", V, V),
     ];
@@ -301,14 +303,14 @@ static TABLE: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(ADVERB, "ly", "", ADV, ADJ),
         rule(ADVERB, "ily", "y", ADV, ADJ),
         rule(ADVERB, "ly", "le", ADV, ADJ),
-        rule(COMPARATIVE, "er", "", ADJ, ADJ),
         rule(COMPARATIVE, "er", "e", ADJ, ADJ),
+        rule(COMPARATIVE, "er", "", ADJ, ADJ),
         rule(COMPARATIVE, "ier", "y", ADJ, ADJ),
     ]);
     rules.extend(doubled(COMPARATIVE, "bdgmnt", "er", ADJ, ADJ));
     rules.extend([
-        rule(SUPERLATIVE, "est", "", ADJ, ADJ),
         rule(SUPERLATIVE, "est", "e", ADJ, ADJ),
+        rule(SUPERLATIVE, "est", "", ADJ, ADJ),
         rule(SUPERLATIVE, "iest", "y", ADJ, ADJ),
     ]);
     rules.extend(doubled(SUPERLATIVE, "bdgmnt", "est", ADJ, ADJ));
@@ -324,8 +326,8 @@ static TABLE: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         prefix(WILL, "will ", "", V, V),
         prefix(NEGATIVE_IMPERATIVE, "don't ", "", V, V),
         prefix(NEGATIVE_IMPERATIVE, "do not ", "", V, V),
-        rule(ABLE, "able", "", ADJ, V),
         rule(ABLE, "able", "e", ADJ, V),
+        rule(ABLE, "able", "", ADJ, V),
         rule(ABLE, "iable", "y", ADJ, V),
     ]);
     rules.extend(doubled(ABLE, "bdgklmnprstz", "able", ADJ, V));

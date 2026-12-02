@@ -97,8 +97,13 @@ function LookupEntryContent({
     () => (showAnkiAction ? termCardSources(group, { sentence, bookTitle, bookId }) : []),
     [group, showAnkiAction, sentence, bookTitle, bookId],
   );
-  const reading = group.reading !== group.expression ? group.reading : null;
   const japanese = language === "ja";
+  // Readings show only in languages that have them (kana, pinyin, Hangul for hanja), as in the
+  // popup's dictionary style: a Russian stressed spelling or an English IPA reading does not.
+  const reading =
+    group.reading !== group.expression && (japanese || readsBeside(language))
+      ? group.reading
+      : null;
   const above = japanese && readingPosition === "above" && reading !== null;
   // Each pitch pattern is drawn on the reading in the Pitch row.
   const patterns = useMemo(

@@ -1,4 +1,4 @@
-import { spacesWords, type LookupLanguage } from "../dictionary/lookupLanguage";
+import { spacesWords, writesCjk, type LookupLanguage } from "../dictionary/lookupLanguage";
 import { shortcutKey } from "../../app/shortcutKey";
 
 /** Input preferences are separate from book presentation: changing them never reflows text. */
@@ -122,16 +122,22 @@ export function triggerEnabled(
   }
 }
 
+const CJK_TEXT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const CJK_START = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
 /**
- * Automatic Reader gestures accept kana, Han (including extensions), and Hangul when CJK only is
- * on; a language that spaces its words accepts text starting with a letter instead.
+ * Automatic Reader gestures in a language that spaces its words need text starting with a letter.
+ * In Japanese, Chinese and Korean, CJK only also needs kana, Han (including extensions) or Hangul:
+ * anywhere in the text, or in Korean, which spaces its words, in the word under the pointer.
  */
 export function lookupTextAllowed(settings: LookupTriggerPreferences, text: string): boolean {
-  if (settings.lookupLanguage && spacesWords(settings.lookupLanguage)) return /^\p{L}/u.test(text);
-  return (
-    !settings.readerPopupCjkOnly ||
-    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)
-  );
+  const language = settings.lookupLanguage;
+  const spaced = !!language && spacesWords(language);
+  if (spaced && !/^\p{L}/u.test(text)) return false;
+  // Only look up Japanese/CJK text applies to Japanese (no language is Japanese), Chinese and
+  // Korean lookups, as Settings shows it only then: Thai and the others ignore a saved switch.
+  if (!settings.readerPopupCjkOnly || (language && !writesCjk(language))) return true;
+  return (spaced ? CJK_START : CJK_TEXT).test(text);
 }
 
 export function editableTarget(target: EventTarget | null): boolean {

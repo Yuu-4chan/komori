@@ -363,6 +363,38 @@ describe("real lookup preview", () => {
     );
   }
 
+  it("looks up the lookup language's word for read", async () => {
+    vi.mocked(listDictionaries).mockResolvedValue([{ ...dictionaries[0], language: "en" }]);
+    vi.mocked(lookupTerms).mockResolvedValue({
+      text: "read",
+      groups: [
+        {
+          ...result.groups[0],
+          expression: "read",
+          reading: "read",
+          text: "read",
+          pitches: [],
+          frequencies: [],
+          terms: [{ ...result.groups[0].terms[0], rules: "v", glossary: ["to look at words"] }],
+        },
+      ],
+    });
+    const store = {
+      load: vi.fn(async () => ({ readerPopupEnabled: false, lookupLanguage: "en" as const })),
+      save: vi.fn(async (_preferences: AppearancePreferences) => {}),
+    };
+    render(
+      <MemoryRouter>
+        <AppearanceProvider store={store}>
+          <ReaderPopupSettings />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    const preview = await screen.findByRole("region", { name: "Lookup: read" });
+    expect(await within(preview).findByText("to look at words")).toBeInTheDocument();
+    expect(vi.mocked(lookupTerms).mock.calls.map(([query]) => query)).toEqual(["read"]);
+  });
+
   it("always looks up 読む, with the popup off, and keeps results through behavior changes", async () => {
     open({
       readerPopupEnabled: false,

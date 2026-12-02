@@ -135,6 +135,21 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     for (soft, hard) in [("b", "p"), ("c", "ç"), ("d", "t"), ("ğ", "k"), ("g", "k")] {
         rules.push(rule("", soft, hard, NV, N));
     }
+    // A high vowel dropped before a vowel suffix (şehre, ismi, oğlum, aklıma: şehir, isim,
+    // oğul, akıl): every spelling is tried, and the dictionary keeps the real one.
+    const CONSONANTS: &[&str] = &[
+        "b", "c", "ç", "d", "f", "g", "ğ", "h", "k", "l", "m", "n", "p", "r", "s", "ş", "t", "v",
+        "y", "z",
+    ];
+    for before in CONSONANTS {
+        for last in ["r", "l", "z", "m", "n"] {
+            for vowel in ["ı", "i", "u", "ü"] {
+                let dropped = format!("{before}{last}").leak();
+                let restored = format!("{before}{vowel}{last}").leak();
+                rules.push(rule("", dropped, restored, NV, N));
+            }
+        }
+    }
     // Tenses with their person endings, participles and converbs, applying to the searched
     // word or a noun form of it (geldiğimde: geldiğim).
     let verb = |rules: &mut Vec<Rule>, name, patterns: &[&str], after: &[&str], base| {
@@ -181,6 +196,21 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         "",
     );
     verb(&mut rules, NEGATIVE, &["mAm", "mAyIz"], &[""], "");
+    // The negative of -ebil: yapamam, olamaz.
+    verb(
+        &mut rules,
+        NEGATIVE,
+        &["AmAm", "yAmAm", "AmAyIz", "yAmAyIz"],
+        &[""],
+        "",
+    );
+    verb(
+        &mut rules,
+        NEGATIVE,
+        &["AmAz", "yAmAz"],
+        &["sIn", "", "sInIz", "lAr"],
+        "",
+    );
     verb(&mut rules, "-se", &["sA"], SHORT_PERSONS, "");
     verb(
         &mut rules,
@@ -211,6 +241,25 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         GERUND,
         &[
             "Ip", "yIp", "ArAk", "yArAk", "IncA", "yIncA", "ken", "mAdAn",
+        ],
+        &[""],
+        "",
+    );
+    // -ken after the aorist or -miş (giderken, gelmişken).
+    verb(
+        &mut rules,
+        GERUND,
+        &["rken", "Irken", "Arken", "mAzken", "mIşken"],
+        &[""],
+        "",
+    );
+    // The verbal nouns -me and -mek with a case or possessive (yapmaya, gelmesi).
+    verb(
+        &mut rules,
+        "verbal noun",
+        &[
+            "mAyA", "mAyI", "mAdA", "mAdAn", "mAnIn", "mAylA", "mAsI", "mAsInI", "mAsInA",
+            "mAsIndA", "mAsIndAn", "mAktA", "mAktAn", "mAklA",
         ],
         &[""],
         "",
@@ -265,6 +314,10 @@ mod tests {
             ("İstanbul'da", "İstanbul"),
             ("güzeldi", "güzel"),
             ("öğrenciyim", "öğrenci"),
+            ("şehre", "şehir"),
+            ("ismi", "isim"),
+            ("oğlum", "oğul"),
+            ("aklıma", "akıl"),
         ] {
             assert!(finds(text, base, N), "{text}: {:?}", deinflect(text));
         }
@@ -287,6 +340,11 @@ mod tests {
             ("geldiğimde", "gelmek"),
             ("gelmez", "gelmek"),
             ("yazmış", "yazmak"),
+            ("yapamam", "yapmak"),
+            ("olamaz", "olmak"),
+            ("giderken", "gitmek"),
+            ("yapmaya", "yapmak"),
+            ("gelmesi", "gelmek"),
         ] {
             assert!(finds(text, base, V), "{text}: {:?}", deinflect(text));
         }

@@ -1121,9 +1121,16 @@ fn lookup_longest_start_in(
     let mut text: Option<&str> = None;
     let mut groups: Vec<TermGroup> = Vec::new();
     let mut listed_starts = 0;
-    for start in starts
-        .filter(|start| !start.is_empty() && (!language.spaces_words() || ends_word(&query, start)))
-    {
+    for start in starts.filter(|start| {
+        !start.is_empty()
+            && !query[start.len()..]
+                .chars()
+                .next()
+                .is_some_and(|next| COMBINING_MARK.is_match(next.encode_utf8(&mut [0; 4])))
+            && (!language.spaces_words()
+                || ends_word(&query, start)
+                || (language.elides() && ends_elision(&query, start)))
+    }) {
         let mut variants = Vec::new();
         for variant in language.variants(start) {
             let exact = probe
@@ -1221,7 +1228,8 @@ fn add_transcriptions(
 }
 
 /// Whether `start`, a start of `query`, ends a word: it does not end in a space, and the query
-/// ends with it or goes on with a character that is not a letter, digit or apostrophe (`looked`
+/// ends with it or goes on with a character that is not a letter, digit, mark, joiner, soft
+/// hyphen or apostrophe (`looked`
 /// in `looked up`, `up` in `up.`, but not `look` in `looked` or `cat` in `cat's`).
 static COMBINING_MARK: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"^\p{M}$").expect("valid pattern"));
@@ -1230,7 +1238,10 @@ fn ends_word(query: &str, start: &str) -> bool {
     // Combining marks (a virama, a nukta, Arabic short vowels) and joiners belong to their word.
     let word = |character: char| {
         character.is_alphanumeric()
-            || matches!(character, '\'' | '\u{2019}' | '\u{200C}' | '\u{200D}')
+            || matches!(
+                character,
+                '\'' | '\u{2019}' | '\u{200C}' | '\u{200D}' | '\u{AD}'
+            )
             || COMBINING_MARK.is_match(character.encode_utf8(&mut [0; 4]))
     };
     !start.ends_with(char::is_whitespace)
@@ -1238,6 +1249,18 @@ fn ends_word(query: &str, start: &str) -> bool {
             .chars()
             .next()
             .is_none_or(|next| !word(next))
+}
+
+/// Whether `start`, a start of `query`, ends with an elided word's apostrophe that a letter
+/// follows (cos' in cos'è, quand' in quand'ecco), which French, Italian and Portuguese
+/// dictionaries list as words of their own.
+fn ends_elision(query: &str, start: &str) -> bool {
+    start.ends_with(['\'', '\u{2019}'])
+        && start.chars().rev().nth(1).is_some_and(char::is_alphabetic)
+        && query[start.len()..]
+            .chars()
+            .next()
+            .is_some_and(char::is_alphabetic)
 }
 
 /// The shorter start to list first when `text`, the longest matching start, is that start plus a
@@ -5944,7 +5967,11 @@ mod tests {
                         ["特に","とくに","adv","",0,["especially"],3,""],
                         ["特","とく","n","",0,["special"],4,""],
                         ["今日","きょう","n","",0,["today"],5,""],
-                        ["今日は","こんにちは","int","",0,["hello"],6,""]]"#,
+                        ["今日は","こんにちは","int","",0,["hello"],6,""],
+                        ["嗅ぐ","かぐ","v5","v5",0,["to smell"],7,""],
+                        ["会","かい","n","",0,["meeting"],8,""],
+                        ["何","なに","pn","",0,["what"],9,""],
+                        ["何も","なにも","adv","",0,["nothing"],10,""]]"#,
                 ),
             ],
         );
@@ -5962,7 +5989,11 @@ mod tests {
                         ["誰が","freq",{"reading":"たが","frequency":48528}],
                         ["特","freq",550],
                         ["特に","freq",{"value":390}],
-                        ["今日","freq",94]]"#,
+                        ["今日","freq",94],
+                        ["会","freq",50],
+                        ["嗅ぐ","freq",20000],
+                        ["何","freq",100],
+                        ["何も","freq",1000]]"#,
                 ),
             ],
         );
@@ -6021,6 +6052,20 @@ mod tests {
         );
         // An exact whole query keeps only its own groups.
         assert_eq!(order("誰が"), ("誰が".into(), pairs(&[("誰が", "たが")])));
+        // A longest start reached as an inflection never yields: かいで is 嗅ぐ (-te), however
+        // much rarer than 会 (かい) and で.
+        assert_eq!(
+            order("かいで"),
+            (
+                "かいで".into(),
+                pairs(&[("かいで", "かぐ"), ("かい", "かい")])
+            )
+        );
+        // Exactly ten times rarer is not more than ten times: the longest start stays first.
+        assert_eq!(
+            order("何もない"),
+            ("何も".into(), pairs(&[("何も", "なにも"), ("何", "なに")]))
+        );
         // Each frequency row carries its source's declared mode, or none.
         let modes = serde_json::to_value(
             &lookup_longest_start_from_store(&connection, "誰が")
@@ -6157,6 +6202,280 @@ mod tests {
                 "食べさせられた".into(),
                 vec!["食べさせる".into(), "食べる".into()]
             )
+        );
+    }
+
+    /// Each group of a lookup in `language` as (text, expression).
+    fn language_lookup(
+        connection: &Connection,
+        query: &str,
+        language: Language,
+    ) -> Vec<(String, String)> {
+        let sources = language_sources(connection, &SourcePolicy::default(), language).unwrap();
+        lookup_longest_start_in(connection, query, &sources, language, None, GLOSSARY_LIMITS)
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|group| (group.text, group.expression))
+            .collect()
+    }
+
+    fn pairs(groups: &[(&str, &str)]) -> Vec<(String, String)> {
+        groups
+            .iter()
+            .map(|&(text, expression)| (text.to_owned(), expression.to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn text_in_another_normal_form_or_wrapped_in_the_source_meets_its_headword() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        for (name, language, terms) in [
+            (
+                "fr",
+                "fr",
+                r#"[["café","","n","n",0,["coffee"],1,""],["école","","n","n",0,["school"],2,""]]"#,
+            ),
+            ("vi", "vi", r#"[["Tiếng","","n","n",0,["language"],1,""]]"#),
+            // A Hindi dictionary that writes ढ़ precomposed (U+095D) is stored in NFC.
+            (
+                "hi",
+                "hi",
+                "[[\"प\u{95D}ना\",\"\",\"v\",\"v\",0,[\"to read\"],1,\"\"]]",
+            ),
+            (
+                "en",
+                "en",
+                r#"[["look","","v","v",0,["to see"],1,""],["look up","","v","v",0,["to search"],2,""],["hyphen","","n","n",0,["a mark"],3,""]]"#,
+            ),
+        ] {
+            let archive = fixture_with(
+                directory.path(),
+                &format!("{name}.zip"),
+                &[
+                    (
+                        "index.json",
+                        &format!(
+                            r#"{{"title":"{name}","revision":"1","format":3,"sourceLanguage":"{language}"}}"#
+                        ),
+                    ),
+                    ("term_bank_1.json", terms),
+                ],
+            );
+            assert_eq!(
+                import_one_into(&mut connection, &archive, Language::Japanese).0,
+                ImportStatus::Imported
+            );
+        }
+        let stored: String = connection
+            .query_row(
+                "SELECT expression FROM terms t JOIN dictionaries d ON d.id = t.dictionary WHERE d.language = 'hi'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, "पढ\u{93C}ना");
+        // Decomposed text (a macOS-made book) names its matched text as scanned.
+        assert_eq!(
+            language_lookup(&connection, "cafe\u{301} noir", Language::French),
+            pairs(&[("cafe\u{301}", "café")])
+        );
+        assert_eq!(
+            language_lookup(&connection, "E\u{301}cole", Language::French),
+            pairs(&[("E\u{301}cole", "école")])
+        );
+        assert_eq!(
+            language_lookup(
+                &connection,
+                "Tie\u{302}\u{301}ng Việt",
+                Language::Vietnamese
+            ),
+            pairs(&[("Tie\u{302}\u{301}ng", "Tiếng")])
+        );
+        // Precomposed ढ़ in the book, through the Hindi rules (written decomposed).
+        assert_eq!(
+            language_lookup(&connection, "प\u{95D}ता है", Language::Hindi),
+            pairs(&[("प\u{95D}ता", "पढ\u{93C}ना")])
+        );
+        // A line break and the source's indentation between a phrasal verb's words, a tab, a
+        // no-break space; the matched text covers them as the book has them.
+        assert_eq!(
+            language_lookup(&connection, "looked\n   up at him", Language::English),
+            pairs(&[("looked\n   up", "look up"), ("looked", "look")])
+        );
+        assert_eq!(
+            language_lookup(&connection, "looked\tup", Language::English),
+            pairs(&[("looked\tup", "look up"), ("looked", "look")])
+        );
+        assert_eq!(
+            language_lookup(&connection, "look\u{A0}up", Language::English),
+            pairs(&[("look\u{A0}up", "look up")])
+        );
+        // A soft hyphen stays inside its word.
+        assert_eq!(
+            language_lookup(&connection, "hy\u{AD}phen.", Language::English),
+            pairs(&[("hy\u{AD}phen", "hyphen")])
+        );
+    }
+
+    #[test]
+    fn a_ranked_group_leads_its_start_outside_japanese_too() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        for (name, language, bank, rows) in [
+            (
+                "en",
+                "en",
+                "term_bank_1.json",
+                r#"[["running","","n","n",0,["the act"],1,""],["run","","v","v",0,["to move fast"],2,""]]"#,
+            ),
+            (
+                "en-ranks",
+                "en",
+                "term_meta_bank_1.json",
+                r#"[["run","freq",120]]"#,
+            ),
+        ] {
+            let archive = fixture_with(
+                directory.path(),
+                &format!("{name}.zip"),
+                &[
+                    (
+                        "index.json",
+                        &format!(
+                            r#"{{"title":"{name}","revision":"1","format":3,"sourceLanguage":"{language}","frequencyMode":"rank-based"}}"#
+                        ),
+                    ),
+                    (bank, rows),
+                ],
+            );
+            assert_eq!(
+                import_one_into(&mut connection, &archive, Language::Japanese).0,
+                ImportStatus::Imported
+            );
+        }
+        // A start's first ranked group leads, in every language (architecture.md, Lookup
+        // language): an unranked exact word follows a ranked dictionary form.
+        assert_eq!(
+            language_lookup(&connection, "Running fast", Language::English),
+            pairs(&[("Running", "run"), ("Running", "running")])
+        );
+    }
+
+    #[test]
+    fn an_elided_word_is_a_start_and_an_e_stem_leads_its_bare_stem() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        for (name, language, terms) in [
+            (
+                "it",
+                "it",
+                r#"[["cos'","","n","n",0,["what"],1,""],["essere","","v","v",0,["to be"],2,""],["quand'","","adv","adv",0,["when"],3,""]]"#,
+            ),
+            (
+                "it2",
+                "it",
+                r#"[["dov'è","","adv","adv",0,["where is"],1,""],["dov'","","adv","adv",0,["where"],2,""]]"#,
+            ),
+            (
+                "fr",
+                "fr",
+                r#"[["homme","","n","n",0,["man"],1,""],["aujourd'hui","","adv","adv",0,["today"],2,""],["aujourd","","n","n",0,["not a word"],3,""]]"#,
+            ),
+            (
+                "en",
+                "en",
+                r#"[["hop","","v","v",0,["to jump"],1,""],["hope","","v","v",0,["to wish"],2,""],["us","","pron","",0,["we"],3,""],["use","","v","v",0,["to employ"],4,""]]"#,
+            ),
+        ] {
+            let archive = fixture_with(
+                directory.path(),
+                &format!("{name}.zip"),
+                &[
+                    (
+                        "index.json",
+                        &format!(
+                            r#"{{"title":"{name}","revision":"1","format":3,"sourceLanguage":"{language}"}}"#
+                        ),
+                    ),
+                    ("term_bank_1.json", terms),
+                ],
+            );
+            import_one_into(&mut connection, &archive, Language::Japanese);
+        }
+        let first = |query: &str, language| {
+            language_lookup(&connection, query, language)
+                .into_iter()
+                .next()
+        };
+        let pair = |text: &str, expression: &str| Some((text.to_owned(), expression.to_owned()));
+        assert_eq!(
+            first("cos'è successo", Language::Italian),
+            pair("cos'", "cos'")
+        );
+        assert_eq!(
+            first("Quand\u{2019}ecco", Language::Italian),
+            pair("Quand\u{2019}", "quand'")
+        );
+        // A whole contraction the dictionary lists wins.
+        assert_eq!(
+            first("dov'è andato", Language::Italian),
+            pair("dov'è", "dov'è")
+        );
+        // French elision and a whole word with an apostrophe are unchanged.
+        assert_eq!(
+            language_lookup(&connection, "l'homme", Language::French),
+            pairs(&[("l'homme", "homme")])
+        );
+        assert_eq!(
+            language_lookup(&connection, "aujourd'hui il", Language::French),
+            pairs(&[("aujourd'hui", "aujourd'hui")])
+        );
+        // English: a verb in -e before the bare stem it also looks like.
+        for (query, expression) in [("hoped", "hope"), ("hoping", "hope"), ("using", "use")] {
+            assert_eq!(first(query, Language::English), pair(query, expression));
+        }
+    }
+
+    #[test]
+    fn japanese_is_looked_up_as_written_and_a_decomposed_kana_is_one_character() {
+        let directory = tempdir().unwrap();
+        let archive = fixture_with(
+            directory.path(),
+            "ja.zip",
+            &[
+                (
+                    "index.json",
+                    r#"{"title":"ja","revision":"1","format":3,"sourceLanguage":"ja"}"#,
+                ),
+                (
+                    "term_bank_1.json",
+                    r#"[["ファン","","n","",0,["fan"],1,""],
+                        ["踏む","ふむ","v5","v5",0,["to step on"],2,""],
+                        ["シーン","","n","",0,["scene"],3,""],
+                        ["死ぬ","しぬ","v5","v5",0,["to die"],4,""],
+                        ["か","","prt","",0,["question particle"],5,""],
+                        ["が","","prt","",0,["subject particle"],6,""]]"#,
+                ),
+            ],
+        );
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        import_one_into(&mut connection, &archive, Language::Japanese);
+        // A katakana word before a particle is that word, never a kana reading of the two
+        // (ファンで is not ふんで, a form of 踏む).
+        assert_eq!(
+            language_lookup(&connection, "ファンです", Language::Japanese),
+            pairs(&[("ファン", "ファン")])
+        );
+        assert_eq!(
+            language_lookup(&connection, "シーンで", Language::Japanese),
+            pairs(&[("シーン", "シーン")])
+        );
+        // A decomposed が is one character: no start ends before its mark.
+        assert_eq!(
+            language_lookup(&connection, "か\u{3099}", Language::Japanese),
+            pairs(&[("か\u{3099}", "が")])
         );
     }
 
@@ -6569,6 +6888,23 @@ mod tests {
             connection
                 .execute_batch("UPDATE dictionaries SET language = 'tr'; PRAGMA user_version = 9;")
                 .unwrap();
+        }
+        // A step that fails part way leaves version 9 and every reading as it was; the next
+        // open retries it.
+        {
+            let connection = Connection::open(&database).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TRIGGER refuse BEFORE UPDATE ON terms BEGIN SELECT RAISE(ABORT, 'x'); END;",
+                )
+                .unwrap();
+        }
+        assert!(open_store(&database).is_err());
+        {
+            let connection = Connection::open(&database).unwrap();
+            assert_eq!(pragma(&connection, "user_version"), 9);
+            assert_eq!(stored_reading(&connection, "daimî"), "daimî");
+            connection.execute_batch("DROP TRIGGER refuse;").unwrap();
         }
         let connection = open_store(&database).unwrap();
         assert_eq!(pragma(&connection, "user_version"), SCHEMA_VERSION);
@@ -8428,6 +8764,81 @@ mod tests {
     }
 
     #[test]
+    fn a_failing_migration_step_leaves_the_store_at_its_last_version() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join(DATABASE_FILE_NAME);
+        let first = fixture_with(directory.path(), "first.zip", &fixture_entries());
+        let mut connection = open_store(&database).unwrap();
+        assert_eq!(
+            import_one(&mut connection, &first).0,
+            ImportStatus::Imported
+        );
+        let columns = |connection: &Connection| -> Vec<String> {
+            connection
+                .prepare("SELECT name FROM pragma_table_info('dictionaries')")
+                .unwrap()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        let version = |connection: &Connection| -> i64 {
+            connection
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap()
+        };
+        // A version 4 store that already has a position column: step 5's ALTER fails inside
+        // its transaction.
+        connection
+            .execute_batch(
+                "ALTER TABLE dictionaries DROP COLUMN has_definitions;
+                 ALTER TABLE dictionaries DROP COLUMN has_frequency;
+                 ALTER TABLE dictionaries DROP COLUMN has_pitch;
+                 ALTER TABLE dictionaries DROP COLUMN language;
+                 PRAGMA user_version = 4;",
+            )
+            .unwrap();
+        let before = columns(&connection);
+        let terms: i64 = connection
+            .query_row("SELECT count(*) FROM terms", [], |row| row.get(0))
+            .unwrap();
+        drop(connection);
+        assert!(open_store(&database).is_err());
+        let connection = Connection::open(&database).unwrap();
+        assert_eq!(version(&connection), 4);
+        assert_eq!(columns(&connection), before);
+        let after: i64 = connection
+            .query_row("SELECT count(*) FROM terms", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(after, terms);
+        // A version 5 store with a glossary that cannot be read: step 6 fails, and no
+        // has_definitions column is left behind.
+        let database = directory.path().join("five.sqlite3");
+        let mut connection = open_store(&database).unwrap();
+        assert_eq!(
+            import_one(&mut connection, &first).0,
+            ImportStatus::Imported
+        );
+        connection
+            .execute_batch(
+                "ALTER TABLE dictionaries DROP COLUMN has_definitions;
+                 ALTER TABLE dictionaries DROP COLUMN has_frequency;
+                 ALTER TABLE dictionaries DROP COLUMN has_pitch;
+                 ALTER TABLE dictionaries DROP COLUMN language;
+                 DELETE FROM kanji;
+                 UPDATE terms SET glossary = 'damaged';
+                 PRAGMA user_version = 5;",
+            )
+            .unwrap();
+        let before = columns(&connection);
+        drop(connection);
+        assert!(open_store(&database).is_err());
+        let connection = Connection::open(&database).unwrap();
+        assert_eq!(version(&connection), 5);
+        assert_eq!(columns(&connection), before);
+    }
+
+    #[test]
     fn version_four_stores_keep_import_order() {
         let directory = tempdir().unwrap();
         let database = directory.path().join(DATABASE_FILE_NAME);
@@ -8661,6 +9072,7 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         let expected = lookup_from_store(&connection, "読む").unwrap();
+        let states = stored_states(&connection);
         // The first renumbered row is written, then the second is refused.
         connection
             .execute_batch(
@@ -8671,6 +9083,9 @@ mod tests {
 
         assert!(move_in_store(&mut connection, 2, 0).is_err());
         assert_eq!(listed_ids(&connection), [1, 2]);
+        // Every position as before: a half-applied renumbering would leave 2 at position 1 too,
+        // which the order by position, then ID, would hide.
+        assert_eq!(stored_states(&connection), states);
         assert_eq!(lookup_from_store(&connection, "読む").unwrap(), expected);
     }
 

@@ -493,7 +493,8 @@ function clusterStart(range: Range, data: string): Range {
 /**
  * In a language that spaces its words, the first character of the word holding a scanned
  * character, so a scan reads the whole word wherever the pointer is on it. A word is letters,
- * digits, marks, and apostrophes between them (don't, cat’s), within one text node.
+ * digits, marks, and apostrophes and soft hyphens between them (don't, cat’s), within one text
+ * node.
  */
 export function wordStart(
   range: Range | null,
@@ -518,7 +519,7 @@ export function wordStart(
     const previous = before(start);
     const apostrophe = before(previous.at);
     if (word.test(previous.character)) start = previous.at;
-    else if (/['\u2019]/u.test(previous.character) && word.test(apostrophe.character))
+    else if (/['\u2019\u00ad]/u.test(previous.character) && word.test(apostrophe.character))
       start = apostrophe.at;
     else break;
   }
@@ -621,7 +622,9 @@ const endOf = (match: RegExpExecArray | RegExpMatchArray) => match.index! + matc
 
 /**
  * Read inline text after the character, stopping at the block, a line break, or the scan length
- * (at most 256 code points).
+ * (at most 256 code points). Each white space character reads as U+0020, so a phrase wrapped or
+ * indented in the book's source meets its headword, and a run of them counts once toward the
+ * scan length; the text keeps the document's length, so a match maps back onto `ranges`.
  */
 export function textFromCharacter(range: Range, length = 256): { text: string; ranges: Range[] } {
   const document = range.startContainer.ownerDocument!;
@@ -652,9 +655,11 @@ export function textFromCharacter(range: Range, length = 256): { text: string; r
     const content = (node as Text).data.slice(start);
     let end = start;
     for (const character of content) {
-      text += character;
+      const space = /\s/u.test(character);
+      const run = space && text.endsWith(" ");
+      text += space ? " " : character;
       end += character.length;
-      if (--remaining === 0) break;
+      if (!run && --remaining === 0) break;
     }
     if (end > start) {
       const part = document.createRange();
