@@ -784,12 +784,13 @@ class EpubRenderer implements ReaderRenderer {
   private sectionHooks: unknown[] = [];
   /** The last published reading point, which a scroll keeping it in view does not change. */
   private published?: { spineIndex: number; progress: number };
+  /** Runs the book's own links as the Reader's jumps; without it the adapter follows them. */
+  private linkHandler?: (destination: string) => void;
   /**
    * A restored place and what was published for it, once it is. Before the image pages are
    * paired, the place shows on a spread of its section alone; pairing them shows it again
    * from here, not from that spread's first text, while the reader has not moved on.
    */
-  private linkHandler?: (destination: string) => void;
   private restoredPlace?: {
     anchor: ReflowAnchor;
     published?: { spineIndex: number; progress: number };
