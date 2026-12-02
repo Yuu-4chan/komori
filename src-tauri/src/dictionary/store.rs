@@ -1131,33 +1131,25 @@ fn lookup_longest_start_in(
                 || ends_word(&query, start)
                 || (language.elides() && ends_elision(&query, start)))
     }) {
-        let listed = groups.len();
-        let mut exact = false;
-        // A Japanese start's other spellings (ドコ: どこ) are tried only when it finds nothing as
-        // written, so a word listed in katakana keeps only its own entries.
-        for spellings in [language.variants(start), language.fallback_variants(start)] {
-            if groups.len() > listed {
-                break;
-            }
-            let mut variants = Vec::new();
-            for variant in spellings {
-                let found = probe
-                    .exists(params![variant, sources.definitions.sql_ids()])
-                    .map_err(storage_error)?;
-                exact |= found;
-                variants.push((variant, found));
-            }
-            add_start_groups(
-                connection,
-                &mut rules_probe,
-                start,
-                &variants,
-                &mut groups,
-                sources,
-                language,
-                limits,
-            )?;
+        let mut variants = Vec::new();
+        for variant in language.variants(start) {
+            let exact = probe
+                .exists(params![variant, sources.definitions.sql_ids()])
+                .map_err(storage_error)?;
+            variants.push((variant, exact));
         }
+        let exact = variants.iter().any(|(_, exact)| *exact);
+        let listed = groups.len();
+        add_start_groups(
+            connection,
+            &mut rules_probe,
+            start,
+            &variants,
+            &mut groups,
+            sources,
+            language,
+            limits,
+        )?;
         if groups.len() == listed {
             continue;
         }
@@ -6447,8 +6439,7 @@ mod tests {
     }
 
     #[test]
-    fn japanese_text_in_katakana_half_width_or_stretched_meets_its_headword_when_nothing_else_does()
-    {
+    fn japanese_is_looked_up_as_written_and_a_decomposed_kana_is_one_character() {
         let directory = tempdir().unwrap();
         let archive = fixture_with(
             directory.path(),
@@ -6460,46 +6451,32 @@ mod tests {
                 ),
                 (
                     "term_bank_1.json",
-                    r#"[["どこ","","","",0,["where"],1,""],
-                        ["ド","","","",0,["doh"],2,""],
-                        ["ナン","","","",0,["naan"],3,""],
-                        ["何で","なんで","","",0,["why"],4,""],
-                        ["ゲーム","","","",0,["game"],5,""],
-                        ["Ｔシャツ","ティーシャツ","","",0,["T-shirt"],6,""],
-                        ["凄い","すごい","adj-i","adj-i",0,["amazing"],7,""],
-                        ["守護","しゅご","","",0,["protection"],8,""],
-                        ["可愛い","かわいい","adj-i","adj-i",0,["cute"],9,""],
-                        ["パン","","","",0,["bread"],10,""],
-                        ["ぱん","","","",0,["onomatopoeia"],11,""],
-                        ["読む","よむ","v5","v5",0,["to read"],12,""],
-                        ["が","","prt","",0,["subject particle"],13,""]]"#,
+                    r#"[["ファン","","n","",0,["fan"],1,""],
+                        ["踏む","ふむ","v5","v5",0,["to step on"],2,""],
+                        ["シーン","","n","",0,["scene"],3,""],
+                        ["死ぬ","しぬ","v5","v5",0,["to die"],4,""],
+                        ["か","","prt","",0,["question particle"],5,""],
+                        ["が","","prt","",0,["subject particle"],6,""]]"#,
                 ),
             ],
         );
         let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
         import_one_into(&mut connection, &archive, Language::Japanese);
-        let first = |query: &str| {
-            language_lookup(&connection, query, Language::Japanese)
-                .into_iter()
-                .next()
-                .unwrap()
-        };
-        let pair = |text: &str, expression: &str| (text.to_owned(), expression.to_owned());
-        assert_eq!(first("ドコ行くの"), pair("ドコ", "どこ"));
-        assert_eq!(first("ナンデ？"), pair("ナンデ", "何で"));
-        assert_eq!(first("ヨンダ"), pair("ヨンダ", "読む"));
-        assert_eq!(first("ｹﾞｰﾑをする"), pair("ｹﾞｰﾑ", "ゲーム"));
-        assert_eq!(first("Tシャツを"), pair("Tシャツ", "Ｔシャツ"));
-        assert_eq!(first("すごぉい！"), pair("すごぉい", "凄い"));
-        assert_eq!(first("すごーい"), pair("すごーい", "凄い"));
-        assert_eq!(first("かわいー"), pair("かわいー", "可愛い"));
-        // A word found as written keeps only its own entries.
+        // A katakana word before a particle is that word, never a kana reading of the two
+        // (ファンで is not ふんで, a form of 踏む).
         assert_eq!(
-            language_lookup(&connection, "パンを", Language::Japanese),
-            pairs(&[("パン", "パン")])
+            language_lookup(&connection, "ファンです", Language::Japanese),
+            pairs(&[("ファン", "ファン")])
+        );
+        assert_eq!(
+            language_lookup(&connection, "シーンで", Language::Japanese),
+            pairs(&[("シーン", "シーン")])
         );
         // A decomposed が is one character: no start ends before its mark.
-        assert_eq!(first("か\u{3099}"), pair("か\u{3099}", "が"));
+        assert_eq!(
+            language_lookup(&connection, "か\u{3099}", Language::Japanese),
+            pairs(&[("か\u{3099}", "が")])
+        );
     }
 
     #[test]

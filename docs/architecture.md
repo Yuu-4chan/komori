@@ -1640,13 +1640,9 @@ nukta) meet their headwords, and a phrasal verb or multi-word headword wrapped i
 (looked, a line feed and indentation, up) is found whole. No start ends before a combining mark.
 The Reader's scan reads every white space character as U+0020, keeping the document's length so a
 match maps back onto the page, and a run of them counts once toward the scan length; a soft hyphen
-between letters stays inside its word. A Japanese start that finds nothing as written also tries,
-before the next shorter start, its NFKC form (half-width ｹﾞｰﾑ), that with ASCII written
-full-width as Japanese dictionaries do (Tシャツ: Ｔシャツ), its katakana as hiragana (ドコ: どこ,
-ナンデ: なんで, ヨンダ: 読む) or else its hiragana as katakana, and a stretched hiragana spelling
-with each long-vowel mark or small vowel after a kana dropped or written as that kana's vowel
-(すごぉい, すごーい: すごい; かわいー: かわいい). A word a dictionary lists as written keeps only its
-own entries (パン is never also ぱん).
+between letters stays inside its word. Japanese is looked up as written (after NFC): no katakana
+start also tries its hiragana spelling, its half-width or stretched forms, since a katakana word
+before a particle would then read as a verb form (ファンで as ふんで, a form of 踏む; シーンで as 死ぬ).
 
 English (`deinflect/en.rs`, adapted from Yomitan's `ext/js/language/en/english-transforms.js` at
 commit d3c54c1) has the classes `v` (with `v_phr`, which names the same class), `n` (`np` and

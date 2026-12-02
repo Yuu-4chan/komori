@@ -291,39 +291,6 @@ impl Language {
         variants
     }
 
-    /// The spellings a Japanese start also tries when none of its `variants` finds anything,
-    /// each once and none of them a variant: its NFKC form (half-width ｹﾞｰﾑ: ゲーム), that with
-    /// Latin letters, digits and signs full-width (Tシャツ: Ｔシャツ), with its katakana as hiragana
-    /// (ドコ: どこ) or, without katakana, its hiragana as katakana, and the hiragana spelling with
-    /// each long-vowel mark or small vowel after a kana dropped (すごぉい, すごーい: すごい) or
-    /// written as that kana's vowel (かわいー: かわいい). Other languages have none.
-    pub(crate) fn fallback_variants(self, text: &str) -> Vec<String> {
-        if !self.is_japanese() {
-            return Vec::new();
-        }
-        let compatible = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc()
-            .normalize(text)
-            .into_owned();
-        let wide = full_width(&compatible);
-        let hiragana = kana_swapped(&compatible, true);
-        let swapped = if hiragana == compatible {
-            kana_swapped(&compatible, false)
-        } else {
-            hiragana.clone()
-        };
-        let mut fallbacks = Vec::new();
-        let written = self.variants(text);
-        for fallback in [compatible, wide, swapped]
-            .into_iter()
-            .chain(stretched_kana(&hiragana))
-        {
-            if !written.contains(&fallback) && !fallbacks.contains(&fallback) {
-                fallbacks.push(fallback);
-            }
-        }
-        fallbacks
-    }
-
     /// `text` and its other spellings in this language (see `variants`).
     fn spellings(self, text: &str) -> Vec<String> {
         let mut variants = vec![text.to_owned()];
@@ -528,85 +495,6 @@ fn normalized(text: &str) -> String {
         }
     }
     normal
-}
-
-/// `text` with its ASCII letters, digits and signs as their full-width forms, as Japanese
-/// dictionaries write them in headwords (Ｔシャツ, ＣＤ).
-fn full_width(text: &str) -> String {
-    text.chars()
-        .map(|character| match character {
-            '!'..='~' => char::from_u32(character as u32 + 0xFEE0).unwrap_or(character),
-            other => other,
-        })
-        .collect()
-}
-
-/// `text` with its katakana as hiragana (`to_hiragana`), or its hiragana as katakana: the letters
-/// U+30A1–U+30F6 and U+3041–U+3096, and the iteration marks ヽヾ and ゝゞ.
-fn kana_swapped(text: &str, to_hiragana: bool) -> String {
-    text.chars()
-        .map(|character| {
-            let code = character as u32;
-            let swapped = match (to_hiragana, code) {
-                (true, 0x30A1..=0x30F6 | 0x30FD..=0x30FE) => code - 0x60,
-                (false, 0x3041..=0x3096 | 0x309D..=0x309E) => code + 0x60,
-                _ => code,
-            };
-            char::from_u32(swapped).unwrap_or(character)
-        })
-        .collect()
-}
-
-/// The vowel of a hiragana syllable, by its row in the table (あ, か, が … ゔ), or None.
-fn hiragana_vowel(character: char) -> Option<char> {
-    const VOWELS: [char; 5] = ['あ', 'い', 'う', 'え', 'お'];
-    const ROWS: [&str; 5] = [
-        "あぁかがさざただなはばぱまやゃらわゎ",
-        "いぃきぎしじちぢにひびぴみりゐ",
-        "うぅくぐすずつづっぬふぶぷむゆゅるゔ",
-        "えぇけげせぜてでねへべぺめれゑ",
-        "おぉこごそぞとどのほぼぽもよょろを",
-    ];
-    ROWS.iter()
-        .position(|row| row.contains(character))
-        .map(|row| VOWELS[row])
-}
-
-/// A stretched hiragana word's dictionary spellings (see `fallback_variants`): each long-vowel
-/// mark, wave dash or small vowel after a kana dropped, and each written as that kana's vowel.
-/// None when `text` has no such mark after a kana.
-fn stretched_kana(text: &str) -> Vec<String> {
-    let stretch = |character: char| {
-        matches!(
-            character,
-            'ー' | '〜' | '～' | 'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ'
-        )
-    };
-    let mut dropped = String::new();
-    let mut voweled = String::new();
-    let mut previous: Option<char> = None;
-    let mut stretched = false;
-    for character in text.chars() {
-        match previous.and_then(hiragana_vowel) {
-            Some(vowel) if stretch(character) => {
-                stretched = true;
-                voweled.push(vowel);
-            }
-            _ => {
-                dropped.push(character);
-                voweled.push(character);
-                previous = Some(character);
-            }
-        }
-    }
-    if !stretched {
-        return Vec::new();
-    }
-    let mut spellings = vec![dropped];
-    if !spellings.contains(&voweled) {
-        spellings.push(voweled);
-    }
-    spellings
 }
 
 /// `text` with its first letter capitalized.
@@ -841,10 +729,6 @@ mod tests {
             Language::English.variants("look \n\tup"),
             ["look \n\tup", "Look \n\tup", "look up", "Look up"]
         );
-        assert!(Language::Japanese
-            .fallback_variants("どこ")
-            .contains(&"ドコ".to_owned()));
-        assert!(Language::English.fallback_variants("Run").is_empty());
     }
 
     #[test]
