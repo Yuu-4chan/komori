@@ -116,7 +116,7 @@ describe("website contrast", () => {
       /\.viewer :focus-visible\s*\{[^}]*outline-color:\s*(#[0-9a-f]{3,6})/u,
     )?.[1];
     expect(ring, "the viewer sets its own focus ring color").toBeDefined();
-    const full = ring.length === 4 ? `#${[...ring.slice(1)].map((c) => c + c).join("")}` : ring;
+    const full = ring.length === 4 ? `#${ring.slice(1).replace(/./gu, "$&$&")}` : ring;
     for (const theme of themes) {
       const behind = mix(black, hex(theme.bg), Number(backdrop) / 100);
       expect(contrast(hex(full), behind), theme.name).toBeGreaterThanOrEqual(3);
