@@ -768,7 +768,7 @@ function LanguageRow({
   return (
     <div className={separate ? "language-row language-row--separate" : "language-row"}>
       <span className={`language-row__dot language-row__dot--${color}`} />
-      <strong>{label}</strong>
+      <strong title={label}>{label}</strong>
       <span>{value}</span>
     </div>
   );

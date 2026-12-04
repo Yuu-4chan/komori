@@ -349,6 +349,20 @@ describe("the Library's selection bar", () => {
   });
 });
 
+describe("Statistics' language legend", () => {
+  it("puts a row's value under its name in a narrow legend, rather than cutting the name", () => {
+    expect(
+      rules(statistics).find((r) => r.selector === ".language-breakdown__legend")?.body,
+    ).toMatch(/container-type:\s*inline-size;/);
+    const narrow =
+      /@container \(max-width: [\d.]+rem\) \{([\s\S]*?)\n\}/.exec(statistics)?.[1] ?? "";
+    expect(narrow).toMatch(
+      /\.language-row\s*\{[^}]*grid-template-columns:\s*0\.55rem minmax\(0, 1fr\);/,
+    );
+    expect(narrow).toMatch(/\.language-row > span:last-child\s*\{[^}]*grid-column:\s*2;/);
+  });
+});
+
 describe("CJK characters", () => {
   it("draws the character explorer's tiles in the lookup font, which follows each tile's language", () => {
     const tile = rules(statistics).find(({ selector }) => selector === ".character-tile strong");

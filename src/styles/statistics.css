@@ -982,6 +982,7 @@ div.statistics-card__empty p {
   min-width: 0;
   display: grid;
   gap: 0.55rem;
+  container-type: inline-size;
 }
 
 .language-row {
@@ -1000,6 +1001,20 @@ div.statistics-card__empty p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In a narrow legend the value goes under the name, so the name keeps the row's width. */
+@container (max-width: 17rem) {
+  .language-row {
+    grid-template-columns: 0.55rem minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .language-row > span:last-child {
+    grid-column: 2;
+    color: var(--text-muted);
+    font-size: var(--font-size-1);
+  }
 }
 
 .language-row__dot {
