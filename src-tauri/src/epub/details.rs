@@ -5,7 +5,7 @@
 //! for Chinese, Japanese, and Korean books, words for the rest.
 
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     io::{Read, Seek},
 };
 
@@ -39,8 +39,11 @@ pub(crate) struct TextStatistics {
     pub(crate) language: &'static str,
     /// Letters and numbers, as the Reader counts characters.
     pub(crate) characters: i64,
-    /// Every distinct Han ideograph, in code point order.
+    /// Every distinct Han ideograph of the text in the book's language, in code point order.
     pub(crate) kanji: String,
+    /// The same for paragraphs in another of the three languages, by language (`zh` for the
+    /// Chinese translation of a Japanese book's afterword); a character in both is in both.
+    pub(crate) other_kanji: BTreeMap<&'static str, String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -348,14 +351,79 @@ fn count_spine<R: Read + Seek>(
 struct TextCounter {
     characters: i64,
     letters: i64,
-    cjk: i64,
-    kana: i64,
-    hangul: i64,
-    kanji: BTreeSet<char>,
+    scripts: Scripts,
+    /// The paragraph being read, up to the next block element or line break.
+    paragraph: Paragraph,
+    /// The ideographs of the document being read.
+    document: DocumentKanji,
+    /// The book's ideographs by the language of their paragraphs, and those of documents where
+    /// no paragraph's language could be told.
+    kanji: BTreeMap<&'static str, BTreeSet<char>>,
+    untold: BTreeSet<char>,
     words: i64,
     word: WordState,
     /// Thai, Lao, Khmer or Myanmar text not yet split into words.
     spaceless: String,
+}
+
+/// Chinese, Japanese, and Korean letters, and those of them kana or Hangul.
+#[derive(Default, Clone, Copy)]
+struct Scripts {
+    cjk: i64,
+    kana: i64,
+    hangul: i64,
+}
+
+impl Scripts {
+    fn add(&mut self, script: &Script) {
+        self.cjk += 1;
+        match script {
+            Script::Han => {}
+            Script::Kana => self.kana += 1,
+            Script::Hangul => self.hangul += 1,
+        }
+    }
+
+    /// Japanese when kana are at least 5% of the letters, else Korean when Hangul is half, else
+    /// Chinese.
+    fn language(&self) -> &'static str {
+        if self.kana * 20 >= self.cjk {
+            "ja"
+        } else if self.hangul * 2 >= self.cjk {
+            "ko"
+        } else {
+            "zh"
+        }
+    }
+}
+
+#[derive(Default)]
+struct Paragraph {
+    scripts: Scripts,
+    /// Whether it has a character only Chinese writes.
+    chinese: bool,
+    ideographs: Vec<char>,
+}
+
+impl Paragraph {
+    /// Japanese or Korean by its kana or Hangul, as a book is; Chinese only with a character
+    /// Japanese never writes, since Japanese headings, names and addresses have no kana either.
+    fn language(&self) -> Option<&'static str> {
+        if self.scripts.cjk == 0 {
+            return None;
+        }
+        match self.scripts.language() {
+            "zh" if !self.chinese => None,
+            language => Some(language),
+        }
+    }
+}
+
+#[derive(Default)]
+struct DocumentKanji {
+    /// Per language its paragraphs' ideographs, and how many they are with repeats.
+    told: BTreeMap<&'static str, (usize, BTreeSet<char>)>,
+    untold: (usize, BTreeSet<char>),
 }
 
 /// Where the text is relative to a word: a run of letters, numbers, and marks, joined into one
@@ -404,9 +472,11 @@ impl TextCounter {
             let Some((name, closing, self_closing)) = tag_name(tag) else {
                 continue;
             };
-            // As on the page, a block or line break ends a word; an inline tag does not.
+            // As on the page, a block or line break ends a word and a paragraph; an inline tag
+            // does not.
             if WORD_BREAKING_ELEMENTS.contains(&name.as_str()) {
                 self.end_word();
+                self.end_paragraph();
             }
             if !matches!(name.as_str(), "head" | "script" | "style" | "rt" | "rp") {
                 continue;
@@ -421,6 +491,50 @@ impl TextCounter {
             self.count_text(rest);
         }
         self.end_word();
+        self.end_document();
+    }
+
+    /// Puts the paragraph's ideographs with its language's, or with the document's untold ones.
+    fn end_paragraph(&mut self) {
+        let language = self.paragraph.language();
+        let ideographs = self.paragraph.ideographs.drain(..);
+        match language {
+            Some(language) => {
+                let (count, kanji) = self.document.told.entry(language).or_default();
+                *count += ideographs.len();
+                kanji.extend(ideographs);
+            }
+            None => {
+                let (count, kanji) = &mut self.document.untold;
+                *count += ideographs.len();
+                kanji.extend(ideographs);
+            }
+        }
+        self.paragraph.scripts = Scripts::default();
+        self.paragraph.chinese = false;
+    }
+
+    /// Puts the document's untold ideographs, such as its headings', with the language most of
+    /// its told ones are in when that language has more of its ideographs than they are, or else
+    /// with the book's untold ones: a bibliography's one Chinese title leaves its Japanese
+    /// entries, which have no kana either, Japanese.
+    fn end_document(&mut self) {
+        self.end_paragraph();
+        let document = std::mem::take(&mut self.document);
+        let (untold_count, untold) = document.untold;
+        let main = document
+            .told
+            .iter()
+            .filter(|(_, (count, _))| *count > 0 && *count >= untold_count)
+            .max_by_key(|(_, (count, _))| *count)
+            .map(|(language, _)| *language);
+        match main {
+            Some(language) => self.kanji.entry(language).or_default().extend(untold),
+            None => self.untold.extend(untold),
+        }
+        for (language, (_, kanji)) in document.told {
+            self.kanji.entry(language).or_default().extend(kanji);
+        }
     }
 
     /// Ends the word in progress, splitting any spaceless text into its words.
@@ -469,46 +583,44 @@ impl TextCounter {
         if letter {
             self.letters += 1;
         }
-        match script(character) {
-            Some(Script::Han) => {
-                self.cjk += 1;
-                if is_ideograph(character) {
-                    self.kanji.insert(character);
-                }
-            }
-            Some(Script::Kana) => {
-                self.cjk += 1;
-                self.kana += 1;
-            }
-            Some(Script::Hangul) => {
-                self.cjk += 1;
-                self.hangul += 1;
-            }
-            None => {}
+        let Some(found) = script(character) else {
+            return;
+        };
+        self.scripts.add(&found);
+        self.paragraph.scripts.add(&found);
+        if matches!(found, Script::Han) && is_ideograph(character) {
+            self.paragraph.ideographs.push(character);
+            self.paragraph.chinese |= ONLY_CHINESE.binary_search(&character).is_ok();
         }
     }
 
     /// The words of text the Reader counts in words: with letters, under half of them CJK.
     fn words(&self) -> Option<i64> {
-        (self.letters > 0 && self.cjk * 2 < self.letters).then_some(self.words)
+        (self.letters > 0 && self.scripts.cjk * 2 < self.letters).then_some(self.words)
     }
 
-    /// The Reader counts characters for text at least half CJK letters; so does this.
+    /// The Reader counts characters for text at least half CJK letters; so does this. The
+    /// book's kanji are those of its language's paragraphs and of every paragraph whose
+    /// language could not be told.
     fn statistics(self) -> Option<TextStatistics> {
-        if self.letters == 0 || self.cjk * 2 < self.letters {
+        if self.letters == 0 || self.scripts.cjk * 2 < self.letters {
             return None;
         }
-        let language = if self.kana * 20 >= self.cjk {
-            "ja"
-        } else if self.hangul * 2 >= self.cjk {
-            "ko"
-        } else {
-            "zh"
-        };
+        let language = self.scripts.language();
+        let mut kanji = self.untold;
+        let mut other_kanji = BTreeMap::new();
+        for (found, characters) in self.kanji {
+            if found == language {
+                kanji.extend(characters);
+            } else if !characters.is_empty() {
+                other_kanji.insert(found, characters.into_iter().collect());
+            }
+        }
         Some(TextStatistics {
             language,
             characters: self.characters,
-            kanji: self.kanji.into_iter().collect(),
+            kanji: kanji.into_iter().collect(),
+            other_kanji,
         })
     }
 }
@@ -593,6 +705,14 @@ fn script(character: char) -> Option<Script> {
         _ => None,
     }
 }
+
+/// Characters frequent in Chinese that Japanese never writes, in code point order: simplified
+/// forms Japanese writes otherwise, and pronouns and particles of either script.
+const ONLY_CHINESE: &[char] = &[
+    '东', '个', '为', '么', '书', '们', '們', '关', '动', '发', '吗', '吧', '呢', '啊', '嗎', '她',
+    '妳', '它', '实', '对', '开', '您', '时', '现', '经', '给', '见', '让', '话', '语', '说', '车',
+    '过', '还', '这', '這', '长', '门', '问', '马', '麼',
+];
 
 /// CJK unified and compatibility ideographs: kanji, hanzi, and hanja, not radicals or marks.
 fn is_ideograph(character: char) -> bool {
@@ -714,15 +834,15 @@ mod tests {
         );
         // 漢字を読む + ＡＢ１ + 一一二; punctuation, spaces, and entities like &amp; are not counted.
         assert_eq!(counter.characters, 11);
+        assert_eq!(counter.scripts.kana, 2);
         assert_eq!(
-            counter.kanji.iter().collect::<String>(),
+            counter.statistics().unwrap().kanji,
             "一二字漢読"
                 .chars()
                 .collect::<BTreeSet<_>>()
                 .into_iter()
                 .collect::<String>()
         );
-        assert_eq!(counter.kana, 2);
     }
 
     #[test]
@@ -745,6 +865,69 @@ mod tests {
             .statistics()
             .is_none());
         assert!(counted("<p>…</p>").statistics().is_none());
+    }
+
+    fn sorted(text: &str) -> String {
+        text.chars().collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
+    #[test]
+    fn kanji_go_with_the_language_of_their_paragraph() {
+        let mut counter = TextCounter::default();
+        // A Japanese chapter quoting a line of Chinese, its heading and an address without kana.
+        counter.count_markup(
+            "<body><h1>第一章</h1><p>今日は朝から雨が降っていて、学校へ行く道も暗かった。</p>\
+             <p>他说：“我们走吧。”</p><p>東京都千代田区</p></body>",
+        );
+        // An afterword in Chinese: its heading and last line have nothing only Chinese writes.
+        counter.count_markup("<body><h1>后记</h1><p>这是我们的故事。</p><br/>谢谢</body>");
+        // A colophon of kanji alone.
+        counter.count_markup("<body><p>発行所　株式会社</p></body>");
+        // A bibliography whose one Chinese title leaves its Japanese entries, also without kana,
+        // Japanese.
+        counter.count_markup(
+            "<body><p>『殷墟妇好墓考古发掘』科学出版社</p><p>落合淳思『殷』中公新書</p>             <p>白川静『字統』平凡社</p></body>",
+        );
+        // A Korean line, whose hanja are not Japanese either.
+        counter.count_markup("<body><p>한국어로 漢字를 읽는다</p></body>");
+        let statistics = counter.statistics().unwrap();
+        assert_eq!(statistics.language, "ja");
+        assert_eq!(
+            statistics.kanji,
+            sorted("第一章今日朝雨降学校行道暗東京都千代田区発行所株式会社落合淳思殷中公新書白川静字統平凡社")
+        );
+        assert_eq!(
+            statistics.other_kanji,
+            BTreeMap::from([
+                ("ko", sorted("漢字")),
+                (
+                    "zh",
+                    sorted("他说我们走吧后记这是的故事谢殷墟妇好墓考古发掘科学出版社")
+                ),
+            ])
+        );
+
+        // A Chinese book quoting a Japanese title.
+        let chinese = counted(&format!(
+            "{}<p>雨の日に読む本</p>",
+            "<p>今天下雨，我们在家看书。</p>".repeat(6)
+        ))
+        .statistics()
+        .unwrap();
+        assert_eq!(chinese.language, "zh");
+        assert_eq!(chinese.kanji, sorted("今天下雨我们在家看书"));
+        assert_eq!(
+            chinese.other_kanji,
+            BTreeMap::from([("ja", sorted("雨日読本"))])
+        );
+    }
+
+    #[test]
+    fn only_chinese_is_in_code_point_order() {
+        assert!(ONLY_CHINESE.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(ONLY_CHINESE
+            .iter()
+            .all(|&character| is_ideograph(character)));
     }
 
     #[test]
@@ -771,6 +954,7 @@ mod tests {
             },
             text: text.map(|language| TextStatistics {
                 language,
+                other_kanji: BTreeMap::new(),
                 characters: 1,
                 kanji: String::new(),
             }),

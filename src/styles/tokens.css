@@ -114,6 +114,8 @@
     "Noto Serif JP", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Microsoft YaHei",
     "Microsoft JhengHei", "Malgun Gothic", serif;
   --font-lookup: var(--font-lookup-ja);
+  /* Chinese in a Song serif, the Mincho's counterpart, where it stands beside Japanese. */
+  --font-serif-zh: "Noto Serif SC", "Noto Serif TC", "Source Han Serif SC", SimSun, serif;
   --font-size-1: 0.6875rem;
   --font-size-2: 0.8125rem;
   --font-size-3: 0.9375rem;
