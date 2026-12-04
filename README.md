@@ -80,7 +80,7 @@
   with the reading, definitions, frequency, word audio and book cover, in a deck for each
   lookup language. The Lapis note type is bundled.
 - **Discord.** If you turn it on, your Discord status shows the book you're reading and your
-  progress, or which part of Komori you're using.
+  progress.
 - **On your phone too.** The Android app has the same Library, Reader, lookup, Dictionary and
   Statistics, made for touch: tap a word to look it up, long press to select, and add words
   to AnkiDroid.
@@ -144,7 +144,8 @@ without any dictionary.
 Komori has no account, telemetry or analytics. Your library, reading history, notes and
 dictionaries stay in `%APPDATA%\app.komori.reader` on your computer. It uses the network
 only to check for updates (which you can turn off), to fetch word audio when you ask for it,
-and to download starter dictionaries or the Reader fonts you choose. It talks to Anki, and to
+to download starter dictionaries or the Reader fonts you choose, and to look up the selected
+text on Wikipedia when you choose it. It talks to Anki, and to
 Discord when you turn on the Discord status, only on your own computer. On Android, the same
 data stays in Komori's private app storage, and the phone talks to your PC only over your own
 network, after you connect them. See [docs/privacy.md](docs/privacy.md) for details.

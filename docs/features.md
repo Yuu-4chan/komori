@@ -47,10 +47,10 @@ deepest one. A long press selects text for Komori's toolbar (note, highlight, co
 search); on a highlight or note it offers Delete instead of Highlight. Reopening Komori after
 Android ends it opens the last book where it was. Dictionary searches from the keyboard, its
 sources a row of chips. Statistics is the PC page in two columns. Settings has General
-(language, application theme, Restore last book, Automatic series), Reader popup (appearance and scanning),
+(language, application theme, Restore last book), Library (book folders on the phone and Automatic series), Reader popup (appearance and scanning),
 Dictionary (ZIPs imported from the phone, starter downloads, order, removal and word audio),
 Anki, Statistics (recording, session start Auto, First character read or Manual, jump and
-idle limits), Sync and About.
+idle limits), Sync (pairing with a PC, its books, Keep on this phone, copying its dictionaries, and what syncs) and About (version and Check for updates).
 
 ## Library
 
@@ -247,12 +247,12 @@ midnight, so each day's reading counts on that day.
 
 ## Settings
 
-Eight categories, each a stack of cards whose settings are rows of one grouped list:
+Nine categories in three groups (Application: General, Storage, Shortcuts; Reading: Reader popup, Dictionary, Statistics; Integrations: Anki, Discord, Devices), each a stack of cards whose settings are rows of one grouped list:
 
 - **General.** Appearance (Application language, App icon (sixteen tinted icons for
   the taskbar, Alt+Tab and tray; beige by default), then application themes and the
   custom theme, initially Hojicha), Library (card size and book folders) and Startup and behavior (launch
-  at startup, restore last book, remember window size and position, minimize to tray, middle-click
+  at startup, start in tray, restore last book, remember window size and position, minimize to tray, middle-click
   autoscroll, check for updates automatically) with an Updates row (version, Check for
   updates). A found update opens a dialog with its changes, Later and Install and restart. The interface reads in English, Japanese, Simplified or Traditional
   Chinese, Korean, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Dutch, Polish,
@@ -282,10 +282,14 @@ Eight categories, each a stack of cards whose settings are rows of one grouped l
   interrupted requests, each with Check and Forget. Duplicate scope initially covers the entire collection.
 - **Discord.** Discord status (off by default): shows the open book in Discord with its
   title, book progress as a percentage, chapter progress and reading speed, each of
-  which can be hidden; outside the Reader, Komori pages (on by default) shows the page in
-  use: Browsing the library, Using the dictionary, Viewing statistics or Changing settings;
-  and Idle after 5 minutes without reading or using the page, or with nothing to show. Its
-  Komori button opens Komori's website.
+  which can be hidden, while a book is open in the shown window. In the tray, elsewhere in
+  Komori, or after 60 minutes without reading, the status is cleared. Its image opens
+  Komori's website.
+- **Devices.** Allow phones to connect (off by default) lets phones on the same network pair
+  with this PC and read its Library: Address, Port and a Pairing code with New code, then
+  Paired phones, each with when it last connected and Remove. A paired phone lists the PC's
+  books, opens or keeps them, can copy its dictionaries, and syncs places, bookmarks, notes,
+  reading statistics and settings both ways.
 
 The application and Reader themes default to Hojicha. The Library initially sorts
 by Title and shows Series, Language, Last read and Unique kanji, with automatic series. Reader popup mouse
