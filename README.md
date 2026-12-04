@@ -185,8 +185,8 @@ The executable is `src-tauri/target/release/komori.exe`, and the installer is in
 `src-tauri/target/release/bundle/nsis/`. It includes `LICENSE`, `NOTICE` and
 `THIRD-PARTY-NOTICES.txt`. The first release build downloads Tauri's NSIS bundling tools.
 
-Published releases are built by the Release workflow with `pnpm tauri:release`, which also
-signs the installer for the updater and writes `latest.json`; see
+Published releases are built by the Release workflow with `pnpm tauri:build`; a separate step
+then signs the installer for the updater and writes `latest.json`; see
 [docs/release-checklist.md](docs/release-checklist.md).
 
 The Android app builds with `pnpm android:build` (debug APKs for arm64 phones and the x86_64

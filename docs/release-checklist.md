@@ -26,14 +26,15 @@ The updater signing key and its password never enter the repository, a build out
 - Keep an offline backup of the key file and the password. Installed copies trust only this key: without it no installed copy can be updated again.
 - The Android release keystore is separate. Locally, a release APK is signed only when `KOMORI_ANDROID_KEYSTORE_FILE` names the keystore and `KOMORI_ANDROID_KEYSTORE_PASSWORD` unlocks it (the key has the same password); otherwise `pnpm tauri android build --apk` leaves it unsigned. In the repository, the secrets are `KOMORI_ANDROID_KEYSTORE` with the keystore file base64-encoded and `KOMORI_ANDROID_KEYSTORE_PASSWORD`. The workflow writes the keystore to the runner's temporary folder only for the build and deletes it after.
 - Keep an offline backup of the keystore and its password too: without them no installed phone copy can be updated, only replaced after uninstalling, which deletes its data.
-- `pnpm tauri:release` refuses to write `latest.json` unless the installer's signature verifies against the public key in `tauri.conf.json`, so a wrong key is caught before anything is uploaded.
+- The key reaches only the signing step: the workflow builds with `pnpm tauri:build` without it, then signs with `node scripts/release-sign.mjs`, which runs only the Tauri signer (a test fails if any other step holds the key). Locally, `pnpm tauri:release` does the same in order, but the key is in the shell for the whole build.
+- `pnpm tauri:release` and the workflow's manifest step refuse to write `latest.json` unless the installer's signature verifies against the public key in `tauri.conf.json`, so a wrong key is caught before anything is uploaded.
 
 ## Making a release
 
 1. Add the `CHANGELOG.md` section, set the version in the four files, and set it in the README's download buttons and their version line (a test checks them). The buttons link to the release's own files, so they work once it is published.
 2. Run `pnpm validate:full`, and `pnpm validate:release` when the Reader, the window lifecycle, the CSP or the updater changed.
 3. Optionally, run the Release workflow by hand (Actions > Release > Run workflow). It builds, checks and signs without releasing; the files are in its `komori-release` artifact.
-4. Tag and push: `git tag v<version>` and `git push origin v<version>`. The workflow checks that the tag names the version, runs `pnpm validate:release`, builds and signs with the secrets, runs `node scripts/check-release.mjs`, builds the signed arm64 APK on Linux and checks its signature, package, version and that it is not debuggable, and attaches the release files to a draft release.
+4. Tag and push: `git tag v<version>` and `git push origin v<version>`. The workflow checks that the tag names the version, runs `pnpm validate:release`, builds without the signing key, signs in a separate step with the secrets, runs `node scripts/check-release.mjs`, builds the signed arm64 APK on Linux and checks its signature, package, version and that it is not debuggable, and attaches the release files to a draft release.
 5. Download the draft's files, compare them with `SHA256SUMS.txt`, and run the manual checks below with that installer and APK.
 6. Publish the draft. Installed copies find the update on their next check.
 7. On a machine with the previous release installed, check that it finds and installs the update (check U2).
