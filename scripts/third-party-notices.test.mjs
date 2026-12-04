@@ -1,6 +1,25 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fallbackText, licenseChoices, thirdPartyNotices } from "./third-party-notices.mjs";
+import {
+  androidLibraries,
+  fallbackText,
+  licenseChoices,
+  noticeTarget,
+  thirdPartyNotices,
+} from "./third-party-notices.mjs";
+
+/** Source files under `directory` whose header says they are adapted from other work. */
+const adaptedSources = (directory) =>
+  readdirSync(directory).flatMap((name) => {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) return adaptedSources(path);
+    if (!/\.(rs|ts|tsx|mjs|js|css)$/u.test(name)) return [];
+    const header = readFileSync(path, "utf8").split("\n").slice(0, 5).join("\n");
+    return /adapted (and modified )?from/iu.test(header) ? [path.replaceAll("\\", "/")] : [];
+  });
 
 // Binaries must carry the notices of everything they bundle; the release build generates them.
 describe("third-party notices", () => {
@@ -74,4 +93,47 @@ describe("third-party notices", () => {
     expect(scripts.build).toMatch(/^node scripts\/reader-fonts\.mjs && /u);
     expect(release.bundle.resources.fonts).toBe("reader-fonts");
   });
+
+  it("names every adapted source file in NOTICE and the notices", () => {
+    const sources = [...adaptedSources("src-tauri/src"), ...adaptedSources("src")];
+    expect(sources).toContain("src-tauri/src/dictionary/deinflect/ar.rs");
+    expect(sources).toContain("src-tauri/src/dictionary/deinflect/el.rs");
+    const notice = readFileSync("NOTICE", "utf8").replace(/\s+/gu, " ");
+    const script = readFileSync("scripts/third-party-notices.mjs", "utf8");
+    for (const source of sources) {
+      const name = source.slice(source.lastIndexOf("/") + 1);
+      // Named by path, or by file name in a list after one ("de.rs, es.rs and ko.rs").
+      const named = new RegExp(`[ /]${name.replace(".", "\\.")}(?![\\w.])`, "u");
+      expect(notice, source).toMatch(named);
+      expect(script, source).toMatch(named);
+    }
+    expect(notice).toContain("JP-study");
+  });
+
+  it("lists the phone's crates and AndroidX libraries when Tauri builds for Android", () => {
+    expect(noticeTarget("android")).toBe("aarch64-linux-android");
+    expect(noticeTarget(undefined)).toBe("x86_64-pc-windows-msvc");
+    expect(androidLibraries(process.cwd()).map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["webkit", "appcompat", "material"]),
+    );
+    const notices = thirdPartyNotices(process.cwd(), "android");
+    expect(notices).toMatch(/^androidx\.webkit:webkit \S+ \(android\) — Apache-2\.0$/mu);
+    expect(notices).toContain("Apache License\n                        Version 2.0");
+    expect(notices).toMatch(/^jni \S+ \(crate\)/mu);
+    expect(notices).not.toMatch(/^webview2-com \S+ \(crate\)/mu);
+  }, 300_000);
+
+  it("copies LICENSE and NOTICE beside the notices, into the frontend both apps embed", () => {
+    const folder = mkdtempSync(join(tmpdir(), "komori-notices-"));
+    try {
+      execFileSync(process.execPath, [
+        "scripts/third-party-notices.mjs",
+        join(folder, "THIRD-PARTY-NOTICES.txt"),
+      ]);
+      for (const name of ["LICENSE", "NOTICE"])
+        expect(readFileSync(join(folder, name), "utf8")).toBe(readFileSync(name, "utf8"));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 300_000);
 });

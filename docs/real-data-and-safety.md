@@ -82,12 +82,14 @@ failed maintenance never restores a deleted entry or damages a surviving record.
   Native code casts those objects and resolves their private paths; arbitrary
   path strings, archive bytes and messages from other origins/routes are refused.
   Directories and unrelated files are ignored; source files are never moved or rewritten.
-- Starter dictionary downloads accept only native-curated source IDs (five
-  freely licensed sources credited in `ACKNOWLEDGEMENTS.md`). Source/license
+- Starter dictionary downloads accept only native-curated source IDs (freely
+  licensed sources credited in `ACKNOWLEDGEMENTS.md`: five Japanese sources from
+  GitHub releases and the frequency list's publisher, and Wiktionary dictionaries
+  from a pinned Hugging Face dataset). Source/license
   browser links are also resolved by ID natively. WinHTTP HTTPS downloads (on
   Android, Komori's reqwest client with Mozilla's roots) are size/time bounded; automatic redirects are disabled, with one repository-scoped
-  GitHub release asset redirect allowed. GitHub-hosted snapshots require their
-  pinned SHA-256; the frequency list, served by its publisher's API without a
+  GitHub release asset redirect, or one redirect to an `.hf.co` host for a Hugging Face
+  file, allowed. GitHub- and Hugging Face-hosted files require their pinned SHA-256; the frequency list, served by its publisher's API without a
   pinned digest, requires strict ZIP integrity, index/title/role and expansion
   checks. All use the existing transactional bank importer. Only
   Komori's `starter-dictionaries` journal and fixed staging names are written or

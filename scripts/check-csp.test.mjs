@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
@@ -111,5 +111,17 @@ describe("production CSP checker", () => {
 
   it("refuses repeated tokens in an exact source list", () => {
     expect(check(mutate("default-src", ["'self'", "'self'"])).status).toBe(1);
+  });
+
+  it("ships the checked policy: no configuration overlay sets its own", () => {
+    const overlays = readdirSync("src-tauri").filter((name) =>
+      /^tauri\..+\.conf\.json$/u.test(name),
+    );
+    expect(overlays).toContain("tauri.release.conf.json");
+    expect(overlays).toContain("tauri.android.conf.json");
+    for (const name of overlays) {
+      const overlay = JSON.parse(readFileSync(`src-tauri/${name}`, "utf8"));
+      expect(overlay.app?.security, name).toBeUndefined();
+    }
   });
 });

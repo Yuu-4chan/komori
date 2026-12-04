@@ -2049,6 +2049,7 @@ export const ar: MessageCatalog = {
   "failure.dictionaryNewer": "حُفظت قواميسك بإصدار أحدث من Komori.",
   "failure.updateCheck": "تعذّر على Komori التحقق من التحديثات. تحقق من اتصالك وأعد المحاولة.",
   "failure.updateInstall": "تعذّر تنزيل التحديث أو التحقق منه. أعد المحاولة لاحقًا.",
+  "failure.updateSignature": "تعذّر تنزيل التحديث أو التحقق منه. أعد المحاولة لاحقًا.",
   "failure.updateGone": "تحقق من التحديثات مجددًا قبل التثبيت.",
   "failure.updateAllow": "اسمح لـKomori بتثبيت التطبيقات، ثم اضغط «تثبيت» مجددًا.",
   "devices.title": "الأجهزة",

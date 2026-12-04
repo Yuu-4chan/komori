@@ -1991,6 +1991,8 @@ export const es: MessageCatalog = {
     "Komori no pudo buscar actualizaciones. Comprueba tu conexión e inténtalo de nuevo.",
   "failure.updateInstall":
     "No se pudo descargar ni verificar la actualización. Inténtalo más tarde.",
+  "failure.updateSignature":
+    "No se pudo descargar ni verificar la actualización. Inténtalo más tarde.",
   "failure.updateGone": "Vuelve a buscar actualizaciones antes de instalar.",
   "failure.updateAllow": "Permite que Komori instale aplicaciones y vuelve a tocar Instalar.",
   "devices.title": "Dispositivos",

@@ -2011,6 +2011,8 @@ export const pl: MessageCatalog = {
     "Komori nie może sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.",
   "failure.updateInstall":
     "Nie udało się pobrać lub zweryfikować aktualizacji. Spróbuj ponownie później.",
+  "failure.updateSignature":
+    "Nie udało się pobrać lub zweryfikować aktualizacji. Spróbuj ponownie później.",
   "failure.updateGone": "Przed instalacją ponownie sprawdź aktualizacje.",
   "failure.updateAllow":
     "Zezwól Komori na instalowanie aplikacji, a potem ponownie stuknij Zainstaluj.",

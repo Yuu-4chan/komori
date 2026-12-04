@@ -113,10 +113,10 @@
   --sunken: light-dark(color-mix(in srgb, var(--t-text) 7%, transparent), rgb(0 0 0 / 28%));
   --text: var(--t-text);
   --secondary: color-mix(in srgb, var(--t-text) 80%, var(--t-bg));
-  --muted: color-mix(in srgb, var(--t-text) 62%, var(--t-bg));
+  --muted: color-mix(in srgb, var(--t-text) 70%, var(--t-bg));
   --line: color-mix(in srgb, var(--t-text) 12%, transparent);
   --line-strong: color-mix(in srgb, var(--t-text) 20%, transparent);
-  --accent: light-dark(color-mix(in oklab, var(--t-accent) 86%, #000), var(--t-accent));
+  --accent: light-dark(color-mix(in oklab, var(--t-accent) 80%, #000), var(--t-accent));
   --accent-soft: color-mix(in srgb, var(--t-accent) 15%, transparent);
   --button: light-dark(color-mix(in oklab, var(--t-accent) 58%, var(--t-text)), var(--t-accent));
   --button-hover: light-dark(
@@ -731,6 +731,11 @@ kbd {
 .viewer__bar div {
   display: flex;
   gap: 8px;
+}
+
+/* The viewer is dark in every theme, so its focus ring is white, not the page's accent. */
+.viewer :focus-visible {
+  outline-color: #fff;
 }
 
 .viewer button {

@@ -1819,6 +1819,8 @@ export const ko: MessageCatalog = {
   "failure.dictionaryNewer": "사전이 더 새로운 버전의 Komori로 저장되었습니다.",
   "failure.updateCheck": "업데이트를 확인할 수 없습니다. 연결을 확인한 뒤 다시 시도하세요.",
   "failure.updateInstall": "업데이트를 다운로드하거나 확인할 수 없습니다. 나중에 다시 시도하세요.",
+  "failure.updateSignature":
+    "업데이트를 다운로드하거나 확인할 수 없습니다. 나중에 다시 시도하세요.",
   "failure.updateGone": "설치하기 전에 업데이트를 다시 확인하세요.",
   "failure.updateAllow": "Komori의 앱 설치를 허용한 다음 설치를 다시 탭하세요.",
   "devices.title": "기기",

@@ -85,8 +85,24 @@ pub async fn install_update(app: AppHandle, state: State<'_, UpdateState>) -> Re
     update
         .download_and_install(|_, _| {}, || {})
         .await
-        .map_err(|_| failure::UPDATE_INSTALL)?;
+        .map_err(|error| install_failure(&error))?;
     app.restart();
+}
+
+/// The failure a download and install ends in: a signature that does not verify, or does not
+/// name the announced version, has its own key, so a refused update is told apart from one that
+/// could not be downloaded or run.
+#[cfg(desktop)]
+fn install_failure(error: &tauri_plugin_updater::Error) -> &'static str {
+    use tauri_plugin_updater::Error;
+    match error {
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::SignedVersionMismatch { .. }
+        | Error::MissingSignedVersion => failure::UPDATE_SIGNATURE,
+        _ => failure::UPDATE_INSTALL,
+    }
 }
 
 /// The phone's update check: the release `latest.json` announces, when it is newer.
@@ -221,6 +237,32 @@ mod tests {
         let cut = notes(Some(&long));
         assert_eq!(cut.chars().count(), super::NOTES_LIMIT + 1);
         assert!(cut.ends_with('…'));
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn a_refused_signature_has_its_own_failure() {
+        use crate::failure;
+        use tauri_plugin_updater::Error;
+        for error in [
+            Error::SignatureUtf8("x".into()),
+            Error::MissingSignedVersion,
+            Error::SignedVersionMismatch {
+                signed: "9.9.9".into(),
+                announced: "9.9.10".into(),
+            },
+            Error::Minisign(minisign_verify::Error::InvalidSignature),
+        ] {
+            assert_eq!(
+                super::install_failure(&error),
+                failure::UPDATE_SIGNATURE,
+                "{error}"
+            );
+        }
+        assert_eq!(
+            super::install_failure(&Error::InvalidUpdaterFormat),
+            failure::UPDATE_INSTALL
+        );
     }
 }
 

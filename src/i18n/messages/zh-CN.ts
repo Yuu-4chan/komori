@@ -1746,6 +1746,7 @@ export const zhCN: MessageCatalog = {
   "failure.dictionaryNewer": "你的词典由更新版本的Komori保存。",
   "failure.updateCheck": "Komori无法检查更新。请检查网络连接后重试。",
   "failure.updateInstall": "无法下载或验证更新。请稍后重试。",
+  "failure.updateSignature": "无法下载或验证更新。请稍后重试。",
   "failure.updateGone": "安装前请重新检查更新。",
   "failure.updateAllow": "请允许Komori安装应用，然后再次点按“安装”。",
   "devices.title": "设备",

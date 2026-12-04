@@ -74,23 +74,23 @@ const READER_WHEEL_STEP_STEP: i64 = 10;
 const READER_FONT_SIZES: std::ops::RangeInclusive<i64> = 8..=72;
 /// The lookup popup's definition text size in pixels; the rest of its text scales with it.
 const READER_POPUP_FONT_SIZES: std::ops::RangeInclusive<i64> = 8..=48;
-/// Reader line height as a multiple of the font size, in steps of 0.05. Absent, each
-/// book keeps its own. Keep in step with `src/features/reader/presentation.ts`.
+/// Reader line height as a multiple of the font size, in steps of 0.05. Absent, the
+/// frontend's default applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_LINE_HEIGHTS: std::ops::RangeInclusive<f64> = 1.0..=3.0;
 const READER_LINE_HEIGHT_STEPS_PER_UNIT: f64 = 20.0;
-/// Reader font weight of the book's normal text, in steps of 100. Absent, each book
-/// keeps its own. Keep in step with `src/features/reader/presentation.ts`.
+/// Reader font weight of the book's normal text, in steps of 100. Absent, the
+/// frontend's default applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_FONT_WEIGHTS: std::ops::RangeInclusive<i64> = 100..=900;
-/// Reader paragraph indentation in em, in steps of 0.5. Absent, each book keeps its
-/// own. Keep in step with `src/features/reader/presentation.ts`.
+/// Reader paragraph indentation in em, in steps of 0.5. Absent, the frontend's default
+/// applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_PARAGRAPH_INDENTS: std::ops::RangeInclusive<f64> = 0.0..=20.0;
 const READER_PARAGRAPH_INDENT_STEPS_PER_EM: f64 = 2.0;
 /// Reader space before and after each paragraph in CSS pixels, in steps of 2. Absent,
-/// each book keeps its own. Keep in step with `src/features/reader/presentation.ts`.
+/// the frontend's default applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_PARAGRAPH_MARGINS: std::ops::RangeInclusive<i64> = 0..=200;
 const READER_PARAGRAPH_MARGIN_STEP: i64 = 2;
-/// Reader left and right page margin in CSS pixels, in steps of 4. Absent, the Reader
-/// keeps its automatic margins. Keep in step with `src/features/reader/presentation.ts`.
+/// Reader left and right page margin in CSS pixels, in steps of 4. Absent, the
+/// frontend's default applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_SIDE_MARGINS: std::ops::RangeInclusive<i64> = 0..=400;
 /// Reader letter and word spacing in whole CSS pixels; 0 keeps each book's own. Keep in
 /// step with `src/features/reader/presentation.ts`.
@@ -98,14 +98,14 @@ const READER_LETTER_SPACINGS: std::ops::RangeInclusive<i64> = -10..=60;
 const READER_WORD_SPACINGS: std::ops::RangeInclusive<i64> = -20..=120;
 const READER_SIDE_MARGIN_STEP: i64 = 4;
 /// Reader max height of the reading area in CSS pixels, in steps of 10. Absent, the
-/// Reader fills the window's height. Keep in step with `src/features/reader/presentation.ts`.
+/// frontend's default applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_MAX_HEIGHTS: std::ops::RangeInclusive<i64> = 100..=1_000_000;
 const READER_MAX_HEIGHT_STEP: i64 = 10;
-/// Reader writing mode. Absent, each book keeps its own. Keep in step with
-/// `src/features/reader/presentation.ts`.
-const READER_WRITING_MODES: [&str; 2] = ["horizontal", "vertical"];
-/// Reader text orientation of vertical text. Absent, each book keeps its own. Keep in
+/// Reader writing mode. Absent, the frontend's default (horizontal) applies. Keep in
 /// step with `src/features/reader/presentation.ts`.
+const READER_WRITING_MODES: [&str; 2] = ["horizontal", "vertical"];
+/// Reader text orientation of vertical text. Absent, the frontend's default (mixed)
+/// applies. Keep in step with `src/features/reader/presentation.ts`.
 const READER_TEXT_ORIENTATIONS: [&str; 2] = ["mixed", "upright"];
 /// Reader view mode. Absent, books are paginated. Keep in step with
 /// `src/features/reader/presentation.ts`.

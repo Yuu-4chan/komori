@@ -1970,6 +1970,8 @@ export const nl: MessageCatalog = {
     "Komori kan niet op updates controleren. Controleer je verbinding en probeer het opnieuw.",
   "failure.updateInstall":
     "De update kan niet worden gedownload of geverifieerd. Probeer het later opnieuw.",
+  "failure.updateSignature":
+    "De update kan niet worden gedownload of geverifieerd. Probeer het later opnieuw.",
   "failure.updateGone": "Controleer opnieuw op updates voordat je installeert.",
   "failure.updateAllow": "Sta Komori toe apps te installeren en tik opnieuw op Installeren.",
   "devices.title": "Apparaten",

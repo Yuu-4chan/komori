@@ -19,7 +19,7 @@ Komori shows an error page when an EPUB is damaged or not a valid EPUB. Try anot
 ## Nothing happens when I select a word
 
 - Lookup needs at least one dictionary that supplies definitions. Settings > Dictionary can download a few curated open dictionaries, or add your own ZIP archives.
-- By default, lookup starts with **Shift** over the text or the **Shift+Enter** shortcut on a selection. Mouse selection, click and hover lookup can be turned on in Settings > Reader popup.
+- By default, lookup starts with **Shift** over the text, a **middle click** on a word, or the **Shift+Enter** shortcut on a selection. Mouse selection, other clicks and hover lookup can be turned on in Settings > Reader popup.
 - Make sure **Reader lookup popup** is on in Settings > Reader popup.
 
 ## A dictionary will not import
@@ -28,11 +28,11 @@ Komori imports dictionary ZIP archives with a root `index.json` in format 2 or 3
 
 ## Starter dictionary or font downloads fail
 
-Check your internet connection, proxy and firewall, then retry. Downloads use HTTPS to GitHub and, for the frequency list, its publisher's site. You can always import dictionary ZIP files you downloaded yourself.
+Check your internet connection, proxy and firewall, then retry. Downloads use HTTPS to GitHub, Hugging Face (the Wiktionary dictionaries, served from its `*.hf.co` hosts) and, for the frequency list, its publisher's site. You can always import dictionary ZIP files you downloaded yourself.
 
 ## Voice is unavailable or finds no audio
 
-Voice plays a recording from the sources in Settings > Dictionary > Word audio, which need an internet connection. The button is unavailable when the list is empty: add JapanesePod101 back or another source. When no source has the word, the button says there is no audio for it; a source you add (such as a local audio server) may have it.
+Voice plays a recording from the sources in Settings > Dictionary > Word audio, which need an internet connection. The button is unavailable when the list is empty: add JapanesePod101 or Wikimedia Commons back, or another source. When no source has the word, the button says there is no audio for it; a source you add (such as a local audio server) may have it.
 
 ## Checking for updates fails
 

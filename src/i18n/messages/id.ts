@@ -1853,6 +1853,7 @@ export const id: MessageCatalog = {
   "failure.updateCheck":
     "Komori tidak dapat memeriksa pembaruan. Periksa koneksi Anda dan coba lagi.",
   "failure.updateInstall": "Pembaruan tidak dapat diunduh atau diverifikasi. Coba lagi nanti.",
+  "failure.updateSignature": "Pembaruan tidak dapat diunduh atau diverifikasi. Coba lagi nanti.",
   "failure.updateGone": "Periksa pembaruan lagi sebelum memasang.",
   "failure.updateAllow": "Izinkan Komori memasang aplikasi, lalu ketuk Pasang lagi.",
   "devices.title": "Perangkat",

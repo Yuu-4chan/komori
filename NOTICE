@@ -11,7 +11,10 @@ Komori includes the following GPL-licensed material:
 - Lapis Anki note type (src-tauri/vendor/lapis), unmodified, from
   https://github.com/donkuri/lapis at commit
   f4eb29bd4129ae1dde068c64cf6557b7603462dc, by Ruri, itokatsu, kuri and
-  contributors. GPL-3.0; license in src-tauri/vendor/lapis/LICENSE.txt.
+  contributors. GPL-3.0; license in src-tauri/vendor/lapis/LICENSE.txt. Lapis
+  includes logic from rudnam's JP-study, https://github.com/rudnam/JP-study,
+  with modifications, reused with its author's permission as the Lapis README
+  records (src-tauri/vendor/lapis/UPSTREAM.md).
 
 - Japanese deinflection rules (src-tauri/src/dictionary/deinflect/ja.rs),
   adapted and modified from Yomitan's ext/js/language/ja/japanese-transforms.js,
@@ -35,9 +38,17 @@ Komori includes the following GPL-licensed material:
   https://github.com/yomidevs/yomitan at commit d3c54c1.
   Copyright (C) 2024-2026 Yomitan Authors. GPL-3.0-or-later.
 
+- Arabic and Modern Greek deinflection rules
+  (src-tauri/src/dictionary/deinflect/ar.rs and el.rs), adapted and modified
+  from Yomitan's ext/js/language/ar/arabic-transforms.js and
+  ext/js/language/el/modern-greek-transforms.js,
+  https://github.com/yomidevs/yomitan at commit d3c54c1.
+  Copyright (C) 2024-2026 Yomitan Authors. GPL-3.0-or-later.
+
 Komori also includes five Reader fonts (src-tauri/fonts): Klee One, Noto Sans
 JP, Noto Sans KR, Noto Sans SC and Zen Old Mincho, from Google Fonts, each under
 the SIL Open Font License 1.1 with its license beside it.
 
-Binary distributions also include THIRD-PARTY-NOTICES.txt, generated at build
-time with the license notices of every bundled npm package and Rust crate.
+Binary distributions, the Windows installer and the Android app, also include
+THIRD-PARTY-NOTICES.txt, generated at build time with the license notices of
+every bundled npm package, Rust crate and, in the Android app, AndroidX library.
