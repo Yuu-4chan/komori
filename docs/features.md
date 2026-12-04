@@ -234,7 +234,7 @@ finished first, each opening a popup with its time, sessions, characters or word
 days read, last read and the day it was finished, chosen in a calendar (it then counts as
 finished on that day) or reset (a book completed without a session keeps its day in the Library, with no reset);
 Library overview, language breakdown, completion
-and the character explorer whose tiles open their Dictionary search.
+and the character explorer whose tiles open their Dictionary search (each paragraph counts in its own language, so a Chinese afterword in a Japanese book counts as Chinese; Chinese tiles in a Song serif beside the Japanese Mincho).
 Completion shows 300 books until Show all.
 Reader statistics pause while Komori's window is unfocused, hidden or minimized
 and resume on returning; P pauses and resumes a session in every start mode, and a

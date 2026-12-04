@@ -1255,6 +1255,10 @@ div.statistics-card__empty p {
   line-height: 1;
 }
 
+.character-tile strong:lang(zh) {
+  font-family: var(--font-serif-zh);
+}
+
 .character-tile span {
   color: var(--text-muted);
   font-size: var(--font-size-1);

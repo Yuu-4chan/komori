@@ -8,7 +8,7 @@
 //! so an older Komori still opens the catalog. Sessions outlive their book's removal, keeping
 //! the title it had, until the reader deletes them from Settings. Sources are never read here.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -796,8 +796,9 @@ pub struct KanjiEntry {
     completed: bool,
 }
 
-/// Groups the counted kanji of Japanese and Chinese books, most widespread first. A book is
-/// completed when its saved progress reached its total.
+/// Groups the counted kanji of Japanese and Chinese books and paragraphs, most widespread first;
+/// a book counts once in each script. A book is completed when its saved progress reached its
+/// total.
 pub(crate) fn kanji_from(connection: &Connection) -> Result<Vec<LibraryKanji>, String> {
     kanji_skipping(connection, &HashSet::new())
 }
@@ -810,12 +811,12 @@ pub(crate) fn kanji_skipping(
 ) -> Result<Vec<LibraryKanji>, String> {
     let mut statement = connection
         .prepare(
-            "SELECT details.book_id, details.language, details.kanji,
+            "SELECT details.book_id, details.language, details.kanji, details.other_kanji,
                     coalesce(progress.current_units >= progress.total_units
                              AND progress.total_units > 0, 0)
                FROM book_details AS details
                LEFT JOIN book_progress AS progress ON progress.book_id = details.book_id
-              WHERE details.kanji IS NOT NULL AND details.kanji <> ''",
+              WHERE details.kanji <> '' OR details.other_kanji IS NOT NULL",
         )
         .map_err(storage_error)?;
     let rows = statement
@@ -823,8 +824,9 @@ pub(crate) fn kanji_skipping(
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, Option<String>>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, bool>(3)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, bool>(4)?,
             ))
         })
         .map_err(storage_error)?;
@@ -832,19 +834,36 @@ pub(crate) fn kanji_skipping(
     type Kanji = BTreeMap<char, (i64, bool)>;
     let mut groups: BTreeMap<&'static str, (i64, Kanji)> = BTreeMap::new();
     for row in rows {
-        let (book, language, kanji, completed) = row.map_err(storage_error)?;
+        let (book, language, kanji, other_kanji, completed) = row.map_err(storage_error)?;
         if skip.contains(&book) {
             continue;
         }
-        let Some(script) = script_of(language.as_deref()) else {
-            continue;
-        };
-        let (books, entries) = groups.entry(script).or_default();
-        *books += 1;
-        for character in kanji.chars() {
-            let entry = entries.entry(character).or_default();
-            entry.0 += 1;
-            entry.1 |= completed;
+        // A book's paragraphs in another language count in that language's script, as the
+        // Chinese translation of a Japanese book's afterword counts as Chinese.
+        let other: BTreeMap<String, String> = other_kanji
+            .and_then(|other| serde_json::from_str(&other).ok())
+            .unwrap_or_default();
+        let mut scripts: BTreeMap<&'static str, BTreeSet<char>> = BTreeMap::new();
+        let own = language.as_deref().zip(kanji.as_deref());
+        let other = other
+            .iter()
+            .map(|(language, kanji)| (language.as_str(), kanji.as_str()));
+        for (language, kanji) in own.into_iter().chain(other) {
+            if let Some(script) = script_of(Some(language)) {
+                scripts.entry(script).or_default().extend(kanji.chars());
+            }
+        }
+        for (script, kanji) in scripts {
+            if kanji.is_empty() {
+                continue;
+            }
+            let (books, entries) = groups.entry(script).or_default();
+            *books += 1;
+            for character in kanji {
+                let entry = entries.entry(character).or_default();
+                entry.0 += 1;
+                entry.1 |= completed;
+            }
         }
     }
     Ok(groups
@@ -1502,6 +1521,45 @@ mod tests {
                 ("人".into(), 1, false),
                 ("月".into(), 1, true),
                 ("本".into(), 1, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn kanji_of_paragraphs_in_another_language_count_in_its_script() {
+        let directory = tempdir().unwrap();
+        let connection = catalog(directory.path());
+        let insert = |id: &str, language: &str, kanji: &str, other: Option<&str>| {
+            connection
+                .execute(
+                    "INSERT INTO book_details
+                       (book_id, details_version, language, kanji, other_kanji)
+                     VALUES (?1, 6, ?2, ?3, ?4)",
+                    params![id, language, kanji, other],
+                )
+                .unwrap();
+        };
+        // A Japanese book with a Chinese afterword and a Korean line, which no script shows.
+        insert(BOOK, "ja", "日本", Some(r#"{"ko":"韓","zh":"们日"}"#));
+        insert(OTHER, "zh-Hans", "们", Some("not JSON"));
+        type Summary = Vec<(String, i64, Vec<(String, i64)>)>;
+        let summary: Summary = kanji_from(&connection)
+            .unwrap()
+            .into_iter()
+            .map(|group| {
+                let kanji = group.kanji.into_iter();
+                (
+                    group.language,
+                    group.books,
+                    kanji.map(|entry| (entry.character, entry.books)).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                ("ja".into(), 1, vec![("日".into(), 1), ("本".into(), 1)]),
+                ("zh".into(), 2, vec![("们".into(), 2), ("日".into(), 1)]),
             ]
         );
     }

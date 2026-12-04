@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// Bump to count every book again after the counting rules change.
-pub(crate) const DETAILS_VERSION: i64 = 5;
+pub(crate) const DETAILS_VERSION: i64 = 6;
 /// Tells the Library that more books have their details.
 pub(crate) const DETAILS_EVENT: &str = "library-details-updated";
 const MAX_SERIES_IDS: usize = 10_000;
@@ -50,7 +50,8 @@ pub(crate) fn create_tables(connection: &Connection) -> Result<(), String> {
                unique_kanji INTEGER,
                kanji TEXT,
                source_stamp TEXT,
-               words INTEGER
+               words INTEGER,
+               other_kanji TEXT
              );
              CREATE TABLE IF NOT EXISTS book_series (
                book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
@@ -70,18 +71,23 @@ pub(crate) fn create_tables(connection: &Connection) -> Result<(), String> {
              );",
         )
         .map_err(storage_error)?;
-    // Version 2 adds word counts; the version bump counts every book again.
-    let worded: bool = connection
-        .query_row(
-            "SELECT count(*) FROM pragma_table_info('book_details') WHERE name = 'words'",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(storage_error)?;
-    if !worded {
-        connection
-            .execute_batch("ALTER TABLE book_details ADD COLUMN words INTEGER;")
+    // Version 2 adds word counts and version 6 the kanji of paragraphs in another language; each
+    // version bump counts every book again.
+    for (column, kind) in [("words", "INTEGER"), ("other_kanji", "TEXT")] {
+        let present: bool = connection
+            .query_row(
+                "SELECT count(*) FROM pragma_table_info('book_details') WHERE name = ?1",
+                [column],
+                |row| row.get(0),
+            )
             .map_err(storage_error)?;
+        if !present {
+            connection
+                .execute_batch(&format!(
+                    "ALTER TABLE book_details ADD COLUMN {column} {kind};"
+                ))
+                .map_err(storage_error)?;
+        }
     }
     reshow_languages(connection)
 }
@@ -159,12 +165,18 @@ pub(crate) fn store(
     stamp: Option<&str>,
 ) -> Result<(), String> {
     let text = details.text.as_ref();
+    // `{"zh":"…"}`: the kanji of paragraphs in another language, by language; none without.
+    let other_kanji = text
+        .filter(|text| !text.other_kanji.is_empty())
+        .map(|text| serde_json::to_string(&text.other_kanji))
+        .transpose()
+        .map_err(|error| error.to_string())?;
     connection
         .execute(
             "INSERT INTO book_details
                (book_id, details_version, declared_language, language, series, series_index,
-                characters, unique_kanji, kanji, source_stamp, words)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+                characters, unique_kanji, kanji, source_stamp, words, other_kanji)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
               WHERE EXISTS (SELECT 1 FROM books WHERE id = ?1)
              ON CONFLICT(book_id) DO UPDATE
                 SET details_version = excluded.details_version,
@@ -176,7 +188,8 @@ pub(crate) fn store(
                     unique_kanji = excluded.unique_kanji,
                     kanji = excluded.kanji,
                     source_stamp = excluded.source_stamp,
-                    words = excluded.words",
+                    words = excluded.words,
+                    other_kanji = excluded.other_kanji",
             params![
                 id,
                 DETAILS_VERSION,
@@ -189,6 +202,7 @@ pub(crate) fn store(
                 text.map(|text| text.kanji.as_str()),
                 stamp,
                 details.words,
+                other_kanji,
             ],
         )
         .map(|_| ())
