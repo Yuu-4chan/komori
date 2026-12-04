@@ -125,6 +125,17 @@ describe("design tokens", () => {
     expect(tokens).toMatch(/--danger-ink:/);
   });
 
+  it("marks a state in a readable accent token, never the decorative accent itself", () => {
+    const decorative = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css).flatMap(({ selector, body }) =>
+        [...body.matchAll(/(?:^|;|\s)([\w-]+):\s*(?:[^;]*\s)?var\(--accent-base\);/g)]
+          .filter((match) => !match[1].startsWith("--"))
+          .map((match) => `${name}: ${selector} { ${match[1]} }`),
+      ),
+    );
+    expect(decorative).toEqual([]);
+  });
+
   it("draws text on the accent action in the on-accent colour", () => {
     const literal = Object.entries(sheets).flatMap(([name, css]) =>
       rules(css)

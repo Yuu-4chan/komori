@@ -1303,7 +1303,7 @@
 }
 
 .mobile-field__input:focus {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 16%, transparent);
 }
 

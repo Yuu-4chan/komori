@@ -274,7 +274,7 @@
 .reader-sidebar__progress-bar > span {
   display: block;
   height: 100%;
-  background: var(--accent-base);
+  background: var(--accent-ink);
   border-radius: inherit;
 }
 
@@ -631,18 +631,18 @@
 }
 
 .reader-contents__item[data-progress="read"] > ::before {
-  background: var(--accent-base);
-  border-color: var(--accent-base);
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
 }
 
 .reader-contents__item[data-progress="read"] > ::after {
-  background: var(--accent-base);
+  background: var(--accent-ink);
 }
 
 .reader-contents__item[data-progress="current"] > ::before {
   width: 15px;
   height: 15px;
-  border: 3px solid var(--accent-base);
+  border: 3px solid var(--accent-ink);
 }
 
 .reader-contents__entry {
@@ -866,7 +866,7 @@
 .reader-theme-swatch--active,
 .reader-theme-swatch--active:not(:disabled):hover {
   color: var(--accent-strong);
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-base) 12%, transparent);
 }
 
@@ -2397,7 +2397,7 @@ blockquote.reader-note-passage {
   overflow: auto;
   padding: 0.8rem;
   margin: 1rem 0;
-  border-inline-start: 3px solid var(--accent-base);
+  border-inline-start: 3px solid var(--accent-ink);
 }
 .reader-note-field {
   display: grid;

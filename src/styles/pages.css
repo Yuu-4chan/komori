@@ -328,7 +328,7 @@
   box-shadow: var(--shadow-xs);
 }
 .lookup-theme-card[aria-pressed="true"] {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .lookup-theme-card:focus-visible {
@@ -851,7 +851,7 @@
 }
 
 .app-icon-option[aria-checked="true"] {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 18%, transparent);
 }
 
@@ -886,7 +886,7 @@
 }
 
 .app-theme-option[aria-checked="true"] {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 18%, transparent);
 }
 

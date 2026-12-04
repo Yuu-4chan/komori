@@ -136,7 +136,8 @@
 .dictionary-source:hover {
   background: var(--surface-subtle);
 }
-.dictionary-source--active {
+.dictionary-source--active,
+.dictionary-source--active:hover {
   background: var(--accent-faint);
   border-color: var(--border-accent);
 }

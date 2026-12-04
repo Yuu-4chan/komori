@@ -120,6 +120,11 @@
   border-color: color-mix(in srgb, var(--accent-base) 30%, var(--border-soft));
 }
 
+.toolbar-pill--active:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+}
+
 .toolbar-pill--active .toolbar-pill__icon {
   color: var(--accent-ink);
 }
@@ -201,7 +206,7 @@
 }
 
 .book-search:focus-within {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 16%, transparent);
 }
 
@@ -306,8 +311,14 @@
 .floating-menu__option:focus-visible,
 .floating-menu__toggle:hover,
 .floating-menu__toggle:focus-visible {
-  outline: 0;
   background: var(--accent-soft);
+}
+
+/* Keyboard focus takes the shared ring as well as the hover tint. */
+.floating-menu__option:focus-visible,
+.floating-menu__toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .floating-menu__text {
@@ -495,7 +506,7 @@
 }
 
 .library-book--selected .library-book__cover {
-  outline: 0.1875rem solid var(--accent-base);
+  outline: 0.1875rem solid var(--accent-ink);
   outline-offset: 0.2rem;
 }
 
@@ -837,7 +848,7 @@
 }
 
 .library-book--list.library-book--selected {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 18%, transparent);
 }
 
