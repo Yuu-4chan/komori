@@ -77,7 +77,7 @@ export function GroupName({ name, onRename, className }: GroupNameProps) {
         className={`group-name-field${className ? ` ${className}` : ""}`}
         disabled={saving}
         enterKeyHint="done"
-        maxLength={500}
+        maxLength={200}
         onBlur={(event) => void save(event.currentTarget.value)}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onClick={(event) => event.stopPropagation()}

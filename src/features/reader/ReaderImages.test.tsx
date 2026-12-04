@@ -185,6 +185,16 @@ describe("Reader images", () => {
     // From the sidebar's images the viewer is docked beside them: not modal, nor a focus trap.
     expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-modal");
     expect(first).toHaveAttribute("aria-current", "true");
+    // In the mirrored interface Previous sits on the right, so the left arrow goes forward.
+    document.documentElement.dir = "rtl";
+    try {
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(screen.getByText(/Image 2 of 2/)).toBeInTheDocument();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(screen.getByText(/Image 1 of 2/)).toBeInTheDocument();
+    } finally {
+      document.documentElement.dir = "";
+    }
     await userEvent.keyboard("+");
     expect(screen.getByText("125%")).toBeInTheDocument();
     await userEvent.keyboard("r");
