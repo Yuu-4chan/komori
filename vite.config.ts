@@ -25,7 +25,8 @@ export default defineConfig({
       ignored: ["**/src-tauri/**"],
     },
   },
-  envPrefix: ["VITE_", "TAURI_"],
+  // Only the build platform and debug flags reach the frontend, never TAURI_SIGNING_*.
+  envPrefix: ["VITE_", "TAURI_ENV_"],
   build: {
     // WebView2 on Windows and Android System WebView are both Chromium.
     target: ["windows", "android"].includes(process.env.TAURI_ENV_PLATFORM ?? "")

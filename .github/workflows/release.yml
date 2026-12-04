@@ -29,8 +29,6 @@ jobs:
     if: github.repository == 'Yuu-4chan/komori'
     runs-on: windows-2025
     timeout-minutes: 150
-    permissions:
-      contents: write
     defaults:
       run:
         # Stop at the first failing command, native ones included.
@@ -67,13 +65,19 @@ jobs:
 
       - run: pnpm validate:release
 
-      - name: Build and sign the installer
+      # The build runs without the signing key: no build script, proc-macro or package step can
+      # read it. Only the next step, which runs the Tauri signer alone, has it.
+      - run: pnpm tauri:build
+
+      - name: Sign the installer
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "The TAURI_SIGNING_PRIVATE_KEY secret is not set." }
-          pnpm tauri:release
+          node scripts/release-sign.mjs
+
+      - run: node scripts/release-manifest.mjs
 
       - name: Check the release output
         run: |
@@ -168,7 +172,7 @@ jobs:
             exit 1
           fi
           version=$(node -p "require('./package.json').version")
-          pnpm tauri signer sign "release/Komori_${version}_android-arm64.apk" > /dev/null
+          node node_modules/@tauri-apps/cli/tauri.js signer sign "release/Komori_${version}_android-arm64.apk" > /dev/null
           test -s "release/Komori_${version}_android-arm64.apk.sig"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -1595,7 +1595,7 @@ scenario("update-signatures", async () => {
       check(
         label,
         `${name} is refused`,
-        installed.includes("failure.updateInstall"),
+        installed.includes("failure.updateSignature"),
         installed.slice(0, 200),
       );
     } else {

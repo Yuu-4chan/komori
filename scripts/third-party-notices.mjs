@@ -1,16 +1,28 @@
 // Writes THIRD-PARTY-NOTICES.txt for a Komori binary: the license notices of every npm package
-// in the locked production closure and every Rust crate the Windows executable links, plus the
-// material Komori vendors or adapts. Identical license texts are printed once, after the list of
+// in the locked production closure and every Rust crate the executable links (the Windows one, or
+// the phone's when Tauri builds for Android), the phone's AndroidX libraries, plus the material
+// Komori vendors or adapts. LICENSE and NOTICE are copied beside it, so the frontend both apps
+// embed carries all three. Identical license texts are printed once, after the list of
 // packages they cover. A package with no license file and no known license fails the build.
 // Usage: node scripts/third-party-notices.mjs [output] (default dist/THIRD-PARTY-NOTICES.txt)
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const target = "x86_64-pc-windows-msvc";
+/** The Rust target whose linked crates the notices list, by the platform Tauri builds for. */
+export const noticeTarget = (platform) =>
+  platform === "android" ? "aarch64-linux-android" : "x86_64-pc-windows-msvc";
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._ ].*)?$/i;
 // Texts for packages that declare a license but ship no file; MIT and BSD take a copyright line.
 const templates = { MIT: "MIT.txt", "BSD-3-Clause": "BSD-3-Clause.txt", "MPL-2.0": "MPL-2.0.txt" };
@@ -116,8 +128,8 @@ function npmPackages(root) {
   return packages;
 }
 
-/** The crates the Windows executable links, as locked in Cargo.lock. */
-function cargoPackages(root) {
+/** The crates the executable for `target` links, as locked in Cargo.lock. */
+function cargoPackages(root, target) {
   const rustupCargo = join(
     homedir(),
     ".cargo",
@@ -175,8 +187,22 @@ function cargoPackages(root) {
   });
 }
 
+/**
+ * The phone's Java and Kotlin libraries: the app module's Gradle dependencies (with the AndroidX
+ * and Kotlin libraries they bring), all Apache-2.0.
+ */
+export function androidLibraries(root) {
+  const gradle = readFileSync(
+    join(root, "src-tauri", "gen", "android", "app", "build.gradle.kts"),
+    "utf8",
+  );
+  return [...gradle.matchAll(/^\s*implementation\("([^:"]+):([^:"]+):([^"]+)"\)/gmu)].map(
+    ([, group, name, version]) => ({ group, name, version }),
+  );
+}
+
 /** Material that is not a package: vendored, adapted, or linked from outside a package. */
-function extraEntries(root, crates) {
+function extraEntries(root, crates, platform) {
   const gpl = read(join(root, "LICENSE"));
   const mit = read(join(root, "scripts", "licenses", "MIT.txt"));
   const bsd = read(join(root, "scripts", "licenses", "BSD-3-Clause.txt"));
@@ -187,7 +213,7 @@ function extraEntries(root, crates) {
       version: "f4eb29b",
       license: "GPL-3.0",
       source: "https://github.com/donkuri/lapis",
-      note: "by Ruri, itokatsu, kuri and contributors; unmodified (src-tauri/vendor/lapis)",
+      note: "by Ruri, itokatsu, kuri and contributors, building on rudnam's JP-study (https://github.com/rudnam/JP-study); unmodified (src-tauri/vendor/lapis)",
       texts: [gpl],
     },
     {
@@ -218,6 +244,15 @@ function extraEntries(root, crates) {
       texts: [gpl],
     },
     {
+      kind: "adapted",
+      name: "Yomitan Arabic and Modern Greek transforms",
+      version: "d3c54c1",
+      license: "GPL-3.0-or-later",
+      source: "https://github.com/yomidevs/yomitan",
+      note: "Copyright (C) 2024-2026 Yomitan Authors; adapted and modified in src-tauri/src/dictionary/deinflect/ar.rs and el.rs",
+      texts: [gpl],
+    },
+    {
       kind: "runtime",
       name: "Rust standard library",
       version: "",
@@ -240,6 +275,19 @@ function extraEntries(root, crates) {
       texts: [read(join(root, "src-tauri", "fonts", font.id, "OFL.txt"))],
     });
   }
+  if (platform === "android") {
+    const apache = read(join(root, "scripts", "licenses", "Apache-2.0.txt"));
+    for (const library of androidLibraries(root))
+      entries.push({
+        kind: "android",
+        name: `${library.group}:${library.name}`,
+        version: library.version,
+        license: "Apache-2.0",
+        source: `https://maven.google.com/web/index.html#${library.group}:${library.name}`,
+        note: "with the AndroidX and Kotlin libraries it depends on",
+        texts: [apache],
+      });
+  }
   const webview = crates.find((crate) => crate.name === "webview2-com-sys");
   if (webview) {
     entries.push({
@@ -255,10 +303,10 @@ function extraEntries(root, crates) {
 }
 
 /** The complete notices text for the current lockfiles and installed packages. */
-export function thirdPartyNotices(root = process.cwd()) {
+export function thirdPartyNotices(root = process.cwd(), platform = process.env.TAURI_ENV_PLATFORM) {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  const crates = cargoPackages(root);
-  const entries = [...npmPackages(root), ...crates, ...extraEntries(root, crates)];
+  const crates = cargoPackages(root, noticeTarget(platform));
+  const entries = [...npmPackages(root), ...crates, ...extraEntries(root, crates, platform)];
   const groups = new Map();
   const texts = new Map();
   const missing = [];
@@ -318,6 +366,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const text = thirdPartyNotices(root);
     mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, text);
+    for (const name of ["LICENSE", "NOTICE"])
+      copyFileSync(join(root, name), join(dirname(output), name));
     console.log(`Third-party notices: ${relative(root, output)}`);
   } catch (error) {
     console.error(`Could not write third-party notices: ${error.message}`);

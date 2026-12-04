@@ -1746,6 +1746,7 @@ export const zhTW: MessageCatalog = {
   "failure.dictionaryNewer": "你的詞典由更新版本的Komori儲存。",
   "failure.updateCheck": "Komori無法檢查更新。請檢查網路連線後重試。",
   "failure.updateInstall": "無法下載或驗證更新。請稍後重試。",
+  "failure.updateSignature": "無法下載或驗證更新。請稍後重試。",
   "failure.updateGone": "安裝前請重新檢查更新。",
   "failure.updateAllow": "請允許Komori安裝應用程式，然後再次點按「安裝」。",
   "devices.title": "裝置",

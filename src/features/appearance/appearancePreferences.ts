@@ -225,7 +225,7 @@ export interface AppearancePreferences
   libraryGroup: LibraryGroup;
   /** The narrowest a Library grid card may be, in px. */
   libraryCardSize: number;
-  /** Whether books without a series take one from numbered titles they share; off by default. */
+  /** Whether books without a series take one from numbered titles they share; on by default. */
   librarySeriesFromTitles: boolean;
   /** How far one mouse wheel step scrolls a continuous book, in CSS pixels. */
   readerWheelStep: number;

@@ -1811,6 +1811,7 @@ export const th: MessageCatalog = {
   "failure.dictionaryNewer": "พจนานุกรมของคุณถูกบันทึกโดย Komori เวอร์ชันที่ใหม่กว่า",
   "failure.updateCheck": "Komori ตรวจหาอัปเดตไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "failure.updateInstall": "ดาวน์โหลดหรือตรวจสอบอัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
+  "failure.updateSignature": "ดาวน์โหลดหรือตรวจสอบอัปเดตไม่ได้ ลองอีกครั้งภายหลัง",
   "failure.updateGone": "ตรวจหาอัปเดตอีกครั้งก่อนติดตั้ง",
   "failure.updateAllow": "อนุญาตให้ Komori ติดตั้งแอป แล้วแตะ “ติดตั้ง” อีกครั้ง",
   "devices.title": "อุปกรณ์",

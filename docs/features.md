@@ -23,39 +23,40 @@ Back, the dock and the Reader's Back return to where a page was left, tapping th
 and the page keeps still under an open sheet, which a swipe down closes. The Library shows the
 count of books, search, Add books (the system document picker, several EPUBs at once), the
 books to continue and the books as a grid of covers or a list with progress and the
-characters or words read, with the PC's status filter, grouping (series, language, author, each
+characters or words read, with Show (All, On this phone or On PC, each with its count, once paired with a PC), the PC's status filter, grouping (series, language, author, each
 group a row that scrolls sideways under a heading with its count of books, opening the group's page, which gives what was read of its characters or words beside its books: `23 books · 29.7K / 1.8M Ch.`), sort and direction
 in its view sheet; books stay where they are, and a moved or deleted one offers Relink and Remove.
 A long press selects a book or a group's books, then taps select more, with Done and Select all
 staying at the top as the page scrolls, and a bar of icons (each named for screen readers) offers Information for one book (its details, the series opening its page), Series…
-(which also renames or removes a series), Edit…, Mark as completed and
+(which also renames or removes a series), Edit…, Mark as completed, Mark as unread and
 Remove, with Keep on this phone for the PC's books; Remove asks first, and takes a PC book's copy off
 the phone unless Also remove from the Library is on (with no copy here, it removes the book from the PC's Library).
 Double-tapping a series or author group page's title renames the group, the PC's books on the PC. The Reader is read by touch: in paginated and VN
-views tap the sides to turn a page (in the book's page progression), tap the paragraph in VN
+views tap the sides to turn a page (in the book's page progression; Tap to turn pages turns this off, not swipes), tap the paragraph in VN
 view to read on, swipe in paginated view,
 scroll in continuous views, where a tap anywhere shows the controls, optionally turn pages with
 the volume keys, start or pause counting the reading session from the play button between the
 clock and the session time in the top pill, and tap the middle, the clock or the footer for the controls: two rows of a pill between round
-buttons, Back, the title and Search at the top, Appearance (theme, font size, line height,
-page margin, writing and view mode), the chapter and a bookmark toggle at the bottom. Either
+buttons, Back, the title and Search at the top, Appearance (the Reader themes with custom themes and New, the PC's Appearance rows but the
+background image, Pages, Maximum text width, Reader max height and Wheel step, and a Touch card:
+Tap a word to look it up, Tap to turn pages and Volume keys turn pages), the chapter and a bookmark toggle at the bottom. Either
 pill opens Contents: Images, Bookmarks, Notes, the chapters and a position slider. A footer
 too wide for one line takes two. The status and navigation bars hide
-while reading. A tap on a word looks it up in the PC's popup, below a word high on the
+while reading. With Tap a word to look it up on, a tap on a word looks it up in the PC's popup, below a word high on the
 screen and above one low on it, tap a word in it for the next lookup, and Back closes the
 deepest one. A long press selects text for Komori's toolbar (note, highlight, copy, look up,
 search); on a highlight or note it offers Delete instead of Highlight. Reopening Komori after
 Android ends it opens the last book where it was. Dictionary searches from the keyboard, its
 sources a row of chips. Statistics is the PC page in two columns. Settings has General
-(language, application theme, Restore last book, Automatic series), Reader popup (appearance and scanning),
+(language, application theme, Restore last book), Library (book folders on the phone and Automatic series), Reader popup (appearance and scanning),
 Dictionary (ZIPs imported from the phone, starter downloads, order, removal and word audio),
 Anki, Statistics (recording, session start Auto, First character read or Manual, jump and
-idle limits), Sync and About.
+idle limits), Sync (pairing with a PC, its books, Keep on this phone, copying its dictionaries, and what syncs) and About (version and Check for updates).
 
 ## Library
 
 A Calibre-like Library of real covers and progress: Continue reading (books read past their start) as the first group under the toolbar, a row with See all and a page of its own like any group, its heading giving how much of its books is read, narrowed by search and filters;
-grid/list, search, status filters, Cards details, sort (Author sorts by name, then title) and direction, which order groups too; grouping by series,
+grid/list, search, status filters, Cards details, sort (Recently opened, Date added, Title, Author by name then title, Progress, Characters or Words) and direction, which order groups too; grouping by series,
 language or first author (`A & B`, `A／B` and `A、B` group under A) as carousels whose headings give the group's books and its characters or words (`120K / 1.6M characters` once any of them is read, `1.6M characters` before; the Library spells the unit out, the phone's group pages keep `Ch.`), with See all pages, which keep a saved sort of their own (their carousels' books follow it too) and which a card's series or language chip opens too;
 double-clicking a series or author group's name (on its heading or its page) renames it in place, Enter or leaving the field saving and Escape keeping the name, each book keeping its volume, a name another group has joining the two; Automatic series in Settings > General, on
 by default, makes series in this order: what you set by hand, then numbered file names
@@ -167,7 +168,7 @@ Dictionary's result entries, compact: headword (kept close to its definitions' s
 it, ★ beside it for a common word, every frequency in small boxes, a Pitch row with each pattern drawn on the reading, then each dictionary's name (which
 folds its definitions) with its tags in small italics and its numbered definitions.
 Headword kanji and dictionary links open child popups up to the saved level. Each entry
-has Voice (a recorded pronunciation from the word audio sources) and, left to right, Open in Dictionary, Open card in Anki (when a card
+has Voice (a recorded pronunciation from the word audio sources) and, left to right, Open in Dictionary, Edit in Anki Browser (when a card
 exists), and the one-click Anki + action on its headword row, as identical plain icons; a
 single kanji is an ordinary entry with its On/Kun readings, frequencies, meanings and stats,
 and no Anki action.
@@ -233,7 +234,7 @@ the end, or shown completed in the Library: marked completed or moved to the end
 finished first, each opening a popup with its time, sessions, characters or words read, speed,
 days read, last read and the day it was finished, chosen in a calendar (it then counts as
 finished on that day) or reset (a book completed without a session keeps its day in the Library, with no reset);
-Library overview, language breakdown, completion
+Library overview (books, words counted, CJK characters, completed books and Current streak with the month's best), language breakdown, completion
 and the character explorer whose tiles open their Dictionary search (each paragraph counts in its own language, so a Chinese afterword in a Japanese book counts as Chinese; Chinese tiles in a Song serif beside the Japanese Mincho).
 Completion shows 300 books until Show all.
 Reader statistics pause while Komori's window is unfocused, hidden or minimized
@@ -247,12 +248,12 @@ midnight, so each day's reading counts on that day.
 
 ## Settings
 
-Eight categories, each a stack of cards whose settings are rows of one grouped list:
+Nine categories in three groups (Application: General, Storage, Shortcuts; Reading: Reader popup, Dictionary, Statistics; Integrations: Anki, Discord, Devices), each a stack of cards whose settings are rows of one grouped list:
 
 - **General.** Appearance (Application language, App icon (sixteen tinted icons for
   the taskbar, Alt+Tab and tray; beige by default), then application themes and the
   custom theme, initially Hojicha), Library (card size and book folders) and Startup and behavior (launch
-  at startup, restore last book, remember window size and position, minimize to tray, middle-click
+  at startup, start in tray, restore last book, remember window size and position, minimize to tray, middle-click
   autoscroll, check for updates automatically) with an Updates row (version, Check for
   updates). A found update opens a dialog with its changes, Later and Install and restart. The interface reads in English, Japanese, Simplified or Traditional
   Chinese, Korean, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Dutch, Polish,
@@ -265,10 +266,12 @@ Eight categories, each a stack of cards whose settings are rows of one grouped l
 - **Shortcuts.** Every binding by context, on one set of aligned columns.
 - **Reader popup.** In order: Reader lookup popup (enable, popup style, dictionary names,
   Anki and voice actions, pitch and frequency; the Dictionary style disables the last
-  four), Lookup appearance (Application, Classic, Paper, Night and Custom palettes,
+  four), Lookup appearance (Reader theme, the default, Application, Classic, Paper, Night and Custom palettes,
   width, height, font size, font, line height, corners, reading position), the real
-  preview of the lookup language's word for "read" (読む in Japanese), Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers and
-  Scanning and results.
+  preview of the lookup language's word for "read" (読む in Japanese), Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers (keyboard shortcut,
+  mouse selection, click, hover and Shift lookup, Shortcut preset, Scan delay, Mouse trigger
+  and Popup close behavior) and Scanning and results (Only look up Japanese/CJK text for
+  Japanese, Chinese and Korean, Scan length, Maximum results and Child popup levels).
 - **Dictionary.** One lookup language's dictionaries at a time (a Lookup language row picks
   which; each dictionary belongs to one language, the one it was added to unless it declares
   another, and existing ones are Japanese). Add dictionaries (and, when empty, starter downloads: Wiktionary dictionaries and IPA pronunciations for every lookup language, with definitions in up to 20 languages, with Definitions in choosing their language, saved, following the interface language until chosen; for Japanese also five curated open dictionaries: two Japanese–English dictionaries, a word frequency list, a kanji dictionary and a proper-name dictionary, credited in `ACKNOWLEDGEMENTS.md`), the sources in
@@ -276,16 +279,20 @@ Eight categories, each a stack of cards whose settings are rows of one grouped l
   Select all, Move to… (another language), Remove and ✕ to clear it. Word audio lists the recording sources in order
   (JapanesePod101, for Japanese only, and Wikimedia Commons, for every language, by default; audio URLs and audio list URLs with `{term}`,
   `{reading}` and `{language}`) with Move up/down and Remove, and adds new ones.
-- **Statistics.** Recording, session start, jump limit and confirmed deletions.
+- **Statistics.** Recording, session start, jump limit, Stop counting after and confirmed deletions.
 - **Anki.** New deck creates a deck in Anki named as you choose (the lookup language at first), with the Lapis note type, and selects it. Connection (port, key, Test connection, the bundled Lapis license), card
   configuration (deck, note type, field contents table, tags, duplicates) and
   interrupted requests, each with Check and Forget. Duplicate scope initially covers the entire collection.
 - **Discord.** Discord status (off by default): shows the open book in Discord with its
   title, book progress as a percentage, chapter progress and reading speed, each of
-  which can be hidden; outside the Reader, Komori pages (on by default) shows the page in
-  use: Browsing the library, Using the dictionary, Viewing statistics or Changing settings;
-  and Idle after 5 minutes without reading or using the page, or with nothing to show. Its
-  Komori button opens Komori's website.
+  which can be hidden, while a book is open in the shown window. In the tray, elsewhere in
+  Komori, or after 60 minutes without reading, the status is cleared. Its image opens
+  Komori's website.
+- **Devices.** Allow phones to connect (off by default) lets phones on the same network pair
+  with this PC and read its Library: Address, Port and a Pairing code with New code, then
+  Paired phones, each with when it last connected and Remove. A paired phone lists the PC's
+  books, opens or keeps them, can copy its dictionaries, and syncs places, bookmarks, notes,
+  reading statistics and settings both ways.
 
 The application and Reader themes default to Hojicha. The Library initially sorts
 by Title and shows Series, Language, Last read and Unique kanji, with automatic series. Reader popup mouse

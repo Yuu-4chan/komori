@@ -14,8 +14,8 @@ that lets programs talk to [Anki](https://apps.ankiweb.net).
 [Yomitan](https://github.com/yomidevs/yomitan) (and Yomichan before it) shaped how Komori looks
 words up.
 
-- Komori's Japanese, English, French, Spanish, Korean and German deinflection rules and the
-  engine that applies them are adapted from Yomitan's transforms for those languages and its
+- Komori's Japanese, English, French, Spanish, Korean, German, Arabic and Modern Greek
+  deinflection rules and the engine that applies them are adapted from Yomitan's transforms for those languages and its
   language transformer (GPL-3.0-or-later). The Portuguese, Italian and Russian rules are
   Komori's own, written in the same form.
 - The kanji code-point ranges, the dictionary tag category colors and the frequency harmonic and

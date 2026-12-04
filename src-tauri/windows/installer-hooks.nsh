@@ -44,11 +44,15 @@ FunctionEnd
 
 ; An update keeps the association and the thumbnail handler; uninstalling removes Komori's file
 ; class and its Open with entry, and leaves other apps' entries and the .epub default as they are.
-!macro NSIS_HOOK_PREUNINSTALL
+; This runs after the uninstaller's "Komori is running" check: cancelling there must leave Komori
+; installed with its Open with entry and thumbnails. The thumbnail DLL is the last file left in the
+; install folder, so the folder goes with it, at the next restart when Explorer still holds it.
+!macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Classes\.epub\OpenWithProgids" "${KOMORI_EPUB_CLASS}"
     DeleteRegKey HKCU "Software\Classes\${KOMORI_EPUB_CLASS}"
     Call un.KomoriUnregisterThumbnails
+    RMDir /REBOOTOK "$INSTDIR"
   ${EndIf}
 !macroend
 

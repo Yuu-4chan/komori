@@ -1928,6 +1928,7 @@ export const hi: MessageCatalog = {
   "failure.dictionaryNewer": "आपके शब्दकोश Komori के नए संस्करण से सहेजे गए थे।",
   "failure.updateCheck": "Komori अपडेट नहीं जाँच सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
   "failure.updateInstall": "अपडेट डाउनलोड या सत्यापित नहीं हो सका। बाद में फिर से कोशिश करें।",
+  "failure.updateSignature": "अपडेट डाउनलोड या सत्यापित नहीं हो सका। बाद में फिर से कोशिश करें।",
   "failure.updateGone": "इंस्टॉल करने से पहले अपडेट फिर से जाँचें।",
   "failure.updateAllow":
     "Komori को ऐप इंस्टॉल करने की अनुमति दें, फिर “इंस्टॉल करें” पर दोबारा टैप करें।",

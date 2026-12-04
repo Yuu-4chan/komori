@@ -40,15 +40,13 @@
 
 ## Screenshots
 
-<!-- To be replaced with screenshots of a public-domain book and the starter dictionaries. -->
+| Library                                                                    | Reader                                                       | Lookup popup                                                                   | Dictionary                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| <img src="site/assets/img/windows-library.webp" alt="Library" width="400"> | <img src="docs/images/reader.webp" alt="Reader" width="400"> | <img src="site/assets/img/windows-lookup.webp" alt="Lookup popup" width="400"> | <img src="site/assets/img/windows-dictionary.webp" alt="Dictionary" width="400"> |
 
-| Library                                                        | Reader                                                       | Lookup popup                                                             | Dictionary                                                           |
-| -------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| <img src="docs/images/library.webp" alt="Library" width="400"> | <img src="docs/images/reader.webp" alt="Reader" width="400"> | <img src="docs/images/lookup-popup.webp" alt="Lookup popup" width="400"> | <img src="docs/images/dictionary.webp" alt="Dictionary" width="400"> |
-
-| Statistics                                                           | Kanji grid                                                           | Settings                                                         |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| <img src="docs/images/statistics.webp" alt="Statistics" width="400"> | <img src="docs/images/kanji-grid.webp" alt="Kanji grid" width="400"> | <img src="docs/images/settings.webp" alt="Settings" width="400"> |
+| Statistics                                                                       | Character explorer                                                           | Settings                                                         |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| <img src="site/assets/img/windows-statistics.webp" alt="Statistics" width="400"> | <img src="docs/images/kanji-grid.webp" alt="Character explorer" width="400"> | <img src="docs/images/settings.webp" alt="Settings" width="400"> |
 
 ## Features
 
@@ -80,7 +78,7 @@
   with the reading, definitions, frequency, word audio and book cover, in a deck for each
   lookup language. The Lapis note type is bundled.
 - **Discord.** If you turn it on, your Discord status shows the book you're reading and your
-  progress, or which part of Komori you're using.
+  progress.
 - **On your phone too.** The Android app has the same Library, Reader, lookup, Dictionary and
   Statistics, made for touch: tap a word to look it up, long press to select, and add words
   to AnkiDroid.
@@ -144,7 +142,8 @@ without any dictionary.
 Komori has no account, telemetry or analytics. Your library, reading history, notes and
 dictionaries stay in `%APPDATA%\app.komori.reader` on your computer. It uses the network
 only to check for updates (which you can turn off), to fetch word audio when you ask for it,
-and to download starter dictionaries or the Reader fonts you choose. It talks to Anki, and to
+to download starter dictionaries or the Reader fonts you choose, and to look up the selected
+text on Wikipedia when you choose it. It talks to Anki, and to
 Discord when you turn on the Discord status, only on your own computer. On Android, the same
 data stays in Komori's private app storage, and the phone talks to your PC only over your own
 network, after you connect them. See [docs/privacy.md](docs/privacy.md) for details.
@@ -185,8 +184,8 @@ The executable is `src-tauri/target/release/komori.exe`, and the installer is in
 `src-tauri/target/release/bundle/nsis/`. It includes `LICENSE`, `NOTICE` and
 `THIRD-PARTY-NOTICES.txt`. The first release build downloads Tauri's NSIS bundling tools.
 
-Published releases are built by the Release workflow with `pnpm tauri:release`, which also
-signs the installer for the updater and writes `latest.json`; see
+Published releases are built by the Release workflow with `pnpm tauri:build`; a separate step
+then signs the installer for the updater and writes `latest.json`; see
 [docs/release-checklist.md](docs/release-checklist.md).
 
 The Android app builds with `pnpm android:build` (debug APKs for arm64 phones and the x86_64

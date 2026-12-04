@@ -1987,6 +1987,8 @@ export const it: MessageCatalog = {
   "failure.updateCheck":
     "Komori non ha potuto cercare aggiornamenti. Controlla la connessione e riprova.",
   "failure.updateInstall": "Impossibile scaricare o verificare l’aggiornamento. Riprova più tardi.",
+  "failure.updateSignature":
+    "Impossibile scaricare o verificare l’aggiornamento. Riprova più tardi.",
   "failure.updateGone": "Cerca di nuovo gli aggiornamenti prima di installare.",
   "failure.updateAllow": "Consenti a Komori di installare app, poi tocca di nuovo Installa.",
   "devices.title": "Dispositivi",

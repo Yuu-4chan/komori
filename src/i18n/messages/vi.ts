@@ -1831,6 +1831,7 @@ export const vi: MessageCatalog = {
   "failure.dictionaryNewer": "Từ điển của bạn được lưu bởi phiên bản Komori mới hơn.",
   "failure.updateCheck": "Komori không thể kiểm tra cập nhật. Hãy kiểm tra kết nối và thử lại.",
   "failure.updateInstall": "Không thể tải xuống hoặc xác minh bản cập nhật. Hãy thử lại sau.",
+  "failure.updateSignature": "Không thể tải xuống hoặc xác minh bản cập nhật. Hãy thử lại sau.",
   "failure.updateGone": "Hãy kiểm tra cập nhật lại trước khi cài đặt.",
   "failure.updateAllow": "Hãy cho phép Komori cài đặt ứng dụng, rồi chạm Cài đặt lần nữa.",
   "devices.title": "Thiết bị",
