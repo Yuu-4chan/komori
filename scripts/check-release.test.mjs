@@ -1,6 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { icoImages, namedSources, pathsIn, peSubsystem, peVersions } from "./check-release.mjs";
+import {
+  icoImages,
+  namedSources,
+  pathsIn,
+  peSubsystem,
+  peVersions,
+  uninstallOrderProblems,
+} from "./check-release.mjs";
 
 /** A minimal PE image: DOS header, PE signature, subsystem and a fixed version resource. */
 function pe(subsystem, [major, minor, patch]) {
@@ -63,5 +70,46 @@ describe("release checks", () => {
     }
     ico.write("abcde", 38, "latin1");
     expect(icoImages(ico).map((image) => image.toString("latin1"))).toEqual(["ab", "cde"]);
+  });
+
+  it("keep the uninstaller's removals after its running-app check", () => {
+    const hooks = readFileSync("src-tauri/windows/installer-hooks.nsh", "utf8");
+    // Tauri's template: the pre-uninstall hook, then the running-app check whose Cancel aborts,
+    // then the files, and the post-uninstall hook at the end of the section.
+    const template = [
+      "Section Uninstall",
+      "  !ifmacrodef NSIS_HOOK_PREUNINSTALL",
+      "    !insertmacro NSIS_HOOK_PREUNINSTALL",
+      "  !endif",
+      '  !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"',
+      '  Delete "$INSTDIR\${MAINBINARYNAME}.exe"',
+      "  !ifmacrodef NSIS_HOOK_POSTUNINSTALL",
+      "    !insertmacro NSIS_HOOK_POSTUNINSTALL",
+      "  !endif",
+      "SectionEnd",
+    ].join("\n");
+    expect(uninstallOrderProblems(hooks, template)).toEqual([]);
+    const generated = "src-tauri/target/release/nsis/x64/installer.nsi";
+    if (existsSync(generated))
+      expect(uninstallOrderProblems(hooks, readFileSync(generated, "utf8"))).toEqual([]);
+
+    // The order before 2.6.1: the removals in the pre-uninstall hook.
+    expect(
+      uninstallOrderProblems(
+        hooks.replace("!macro NSIS_HOOK_POSTUNINSTALL", "!macro NSIS_HOOK_PREUNINSTALL"),
+        template,
+      ),
+    ).toEqual([
+      "NSIS_HOOK_PREUNINSTALL removes something before the running-app check",
+      "NSIS_HOOK_POSTUNINSTALL does not unregister the thumbnail handler",
+    ]);
+    const hookFirst = template.replace(
+      /( {2}!insertmacro CheckIfAppIsRunning[^\n]*\n)([\s\S]*?)( {2}!ifmacrodef NSIS_HOOK_POSTUNINSTALL\n.*\n.*\n)/u,
+      "$3$1$2",
+    );
+    expect(hookFirst).not.toBe(template);
+    expect(uninstallOrderProblems(hooks, hookFirst)).toEqual([
+      "the uninstaller does not run the post-uninstall hook after its running-app check",
+    ]);
   });
 });

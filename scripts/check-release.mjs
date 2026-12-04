@@ -57,6 +57,41 @@ export const namedSources = [
   "src-tauri/fonts",
 ];
 
+/** The bodies of the `!macro <name> ... !macroend` blocks of an NSIS file, by name. */
+export function nsisMacros(text) {
+  const macro = /^!macro (\S+)[^\n]*\n([\s\S]*?)^!macroend/gmu;
+  return new Map(
+    [...text.replace(/\r\n/gu, "\n").matchAll(macro)].map((match) => [match[1], match[2]]),
+  );
+}
+
+const nsisRemoval = /\b(?:Delete|DeleteRegKey|DeleteRegValue|RMDir)\b|\bCall un\./u;
+
+/**
+ * Why Komori's uninstall hooks could run before the uninstaller's "Komori is running" check,
+ * whose Cancel stops the uninstall: Komori's own removals (Open with, thumbnail handler and its
+ * DLL) belong in the post-uninstall hook, which the generated script inserts after the check.
+ */
+export function uninstallOrderProblems(hooks, nsi) {
+  const problems = [];
+  const macros = nsisMacros(hooks);
+  if (nsisRemoval.test(macros.get("NSIS_HOOK_PREUNINSTALL") ?? ""))
+    problems.push("NSIS_HOOK_PREUNINSTALL removes something before the running-app check");
+  if (!/Call un\.KomoriUnregisterThumbnails/u.test(macros.get("NSIS_HOOK_POSTUNINSTALL") ?? ""))
+    problems.push("NSIS_HOOK_POSTUNINSTALL does not unregister the thumbnail handler");
+  if (nsi !== undefined) {
+    const start = nsi.indexOf("Section Uninstall");
+    const section = start < 0 ? "" : nsi.slice(start, nsi.indexOf("SectionEnd", start));
+    const running = section.indexOf("!insertmacro CheckIfAppIsRunning");
+    const post = section.indexOf("!insertmacro NSIS_HOOK_POSTUNINSTALL");
+    if (running < 0 || post < 0 || post < running)
+      problems.push(
+        "the uninstaller does not run the post-uninstall hook after its running-app check",
+      );
+  }
+  return problems;
+}
+
 /** Paths in text a user reads, other than those `allowed` names on purpose. */
 export function pathsIn(text, allowed = []) {
   return [...text.matchAll(absolutePath), ...text.matchAll(sourcePath)]
@@ -153,6 +188,23 @@ function main(root = process.cwd(), args = process.argv.slice(2)) {
       thirdParty.includes(name),
     ),
     "THIRD-PARTY-NOTICES.txt covers EPUB.js, Phosphor, Inter and the Rust crates",
+  );
+
+  // ---------- installer hooks and the thumbnail handler ----------
+  const hooks = read("src-tauri/windows/installer-hooks.nsh");
+  check(
+    nsi.includes("installer-hooks.nsh") && nsi.includes("!insertmacro NSIS_HOOK_POSTINSTALL"),
+    "the installer runs Komori's installer hooks",
+  );
+  const order = uninstallOrderProblems(hooks, nsi);
+  check(
+    order.length === 0,
+    `the uninstaller removes Open with and thumbnails only after its running-app check ${order.join("; ")}`,
+  );
+  const dllSource = nsi.match(/File \/a "\/oname=komori-thumbnails\.dll" "([^"]+)"/u)?.[1];
+  check(
+    dllSource !== undefined && existsSync(dllSource),
+    `the installer installs the thumbnail handler komori-thumbnails.dll from ${dllSource ?? "(nowhere)"}`,
   );
 
   // ---------- included Reader fonts ----------
