@@ -537,7 +537,10 @@ export function GlossaryText({
   );
 }
 
-/** Use the popup's parser and exact inline joins, dropping imported styles, URLs and metadata. */
+/**
+ * Use the popup's parser and exact inline joins, keeping only the styles, data, titles and
+ * http(s) URLs that parser checked.
+ */
 export function glossaryCardContent(value: unknown): GlossaryCardNode[][] {
   function content(nodes: GlossaryNode[], parent = "", joined = false): GlossaryCardNode[] {
     return nodes.flatMap((node, index): GlossaryCardNode[] => {
