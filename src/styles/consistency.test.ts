@@ -374,6 +374,17 @@ describe("Statistics' language legend", () => {
   });
 });
 
+describe("the mirrored interface", () => {
+  it("points a closed disclosure's chevron left in Arabic", () => {
+    const rule = rules(tokens).find(
+      ({ selector }) =>
+        selector.startsWith(':root[dir="rtl"]') && /lookup-source__caret/.test(selector),
+    );
+    expect(rule?.selector).toMatch(/settings-disclosure:not\(\[open\]\)/);
+    expect(rule?.body).toMatch(/transform:\s*rotate\(90deg\);/);
+  });
+});
+
 describe("CJK characters", () => {
   it("draws the character explorer's tiles in the lookup font, which follows each tile's language", () => {
     const tile = rules(statistics).find(({ selector }) => selector === ".character-tile strong");

@@ -226,6 +226,16 @@
   --inline-sign: -1;
 }
 
+/* A closed disclosure's chevron points along the reading direction: left in Arabic. */
+:root[dir="rtl"]
+  :is(
+    .settings-disclosure:not([open]) > summary > svg,
+    .dictionary-kanji__stats:not([open]) summary > svg,
+    .lookup-source--closed .lookup-source__caret
+  ) {
+  transform: rotate(90deg);
+}
+
 /* Arrows and carets that point along the reading direction (Back, previous, next, open). */
 :root[dir="rtl"] .flip-rtl {
   transform: scaleX(-1);

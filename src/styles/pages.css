@@ -239,11 +239,11 @@
   background: var(--accent-action);
 }
 .settings-navigation button[aria-current="page"] .settings-navigation__icon {
-  background: color-mix(in srgb, #ffffff 18%, transparent);
+  background: color-mix(in srgb, var(--text-on-accent) 18%, transparent);
   box-shadow: none;
 }
 .settings-navigation button[aria-current="page"] small {
-  color: color-mix(in srgb, #ffffff 78%, transparent);
+  color: var(--text-on-accent);
 }
 .settings-navigation strong {
   font-size: var(--font-size-2);

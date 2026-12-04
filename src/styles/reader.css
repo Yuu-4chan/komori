@@ -2535,15 +2535,6 @@ blockquote.reader-note-passage {
   margin-top: var(--space-4);
   padding-inline-end: var(--space-1);
 }
-.font-manager__list section + section {
-  margin-top: var(--space-4);
-}
-.font-manager__list h3 {
-  margin: 0 0 var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--font-size-2);
-  font-weight: 550;
-}
 /* The name on the left and every weight on the right, wrapping there when a family has many. */
 .font-manager__row {
   display: grid;
