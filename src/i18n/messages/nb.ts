@@ -1911,6 +1911,8 @@ export const nb: MessageCatalog = {
     "Komori kunne ikke se etter oppdateringer. Sjekk tilkoblingen og prøv igjen.",
   "failure.updateInstall":
     "Oppdateringen kunne ikke lastes ned eller bekreftes. Prøv igjen senere.",
+  "failure.updateSignature":
+    "Oppdateringen kunne ikke lastes ned eller bekreftes. Prøv igjen senere.",
   "failure.updateGone": "Se etter oppdateringer igjen før du installerer.",
   "failure.updateAllow": "Gi Komori tillatelse til å installere apper, og trykk Installer igjen.",
   "devices.title": "Enheter",

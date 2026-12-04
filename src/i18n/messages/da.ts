@@ -1902,6 +1902,8 @@ export const da: MessageCatalog = {
     "Komori kunne ikke søge efter opdateringer. Tjek din forbindelse, og prøv igen.",
   "failure.updateInstall":
     "Opdateringen kunne ikke downloades eller verificeres. Prøv igen senere.",
+  "failure.updateSignature":
+    "Opdateringen kunne ikke downloades eller verificeres. Prøv igen senere.",
   "failure.updateGone": "Søg efter opdateringer igen, før du installerer.",
   "failure.updateAllow": "Tillad Komori at installere apps, og tryk så på Installer igen.",
   "devices.title": "Enheder",

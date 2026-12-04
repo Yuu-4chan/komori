@@ -1897,6 +1897,8 @@ export const tr: MessageCatalog = {
     "Komori güncellemeleri denetleyemedi. Bağlantınızı denetleyip yeniden deneyin.",
   "failure.updateInstall":
     "Güncelleme indirilemedi veya doğrulanamadı. Daha sonra yeniden deneyin.",
+  "failure.updateSignature":
+    "Güncelleme indirilemedi veya doğrulanamadı. Daha sonra yeniden deneyin.",
   "failure.updateGone": "Yüklemeden önce güncellemeleri yeniden denetleyin.",
   "failure.updateAllow":
     "Komori’nin uygulama yüklemesine izin verin, sonra yeniden Yükle’ye dokunun.",

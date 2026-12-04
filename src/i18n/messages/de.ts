@@ -1950,6 +1950,8 @@ export const de: MessageCatalog = {
     "Komori konnte nicht nach Updates suchen. Prüfe deine Verbindung und versuche es erneut.",
   "failure.updateInstall":
     "Das Update konnte nicht heruntergeladen oder geprüft werden. Versuche es später erneut.",
+  "failure.updateSignature":
+    "Das Update konnte nicht heruntergeladen oder geprüft werden. Versuche es später erneut.",
   "failure.updateGone": "Suche vor der Installation erneut nach Updates.",
   "failure.updateAllow":
     "Erlaube Komori, Apps zu installieren, und tippe dann erneut auf Installieren.",

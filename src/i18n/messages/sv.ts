@@ -1907,6 +1907,8 @@ export const sv: MessageCatalog = {
     "Komori kunde inte söka efter uppdateringar. Kontrollera anslutningen och försök igen.",
   "failure.updateInstall":
     "Uppdateringen kunde inte laddas ned eller verifieras. Försök igen senare.",
+  "failure.updateSignature":
+    "Uppdateringen kunde inte laddas ned eller verifieras. Försök igen senare.",
   "failure.updateGone": "Sök efter uppdateringar igen innan du installerar.",
   "failure.updateAllow": "Tillåt Komori att installera appar och tryck sedan på Installera igen.",
   "devices.title": "Enheter",

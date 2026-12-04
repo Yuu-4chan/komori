@@ -1834,6 +1834,8 @@ export const ja: MessageCatalog = {
     "アップデートを確認できませんでした。接続を確認して、もう一度お試しください。",
   "failure.updateInstall":
     "アップデートをダウンロードまたは検証できませんでした。後でもう一度お試しください。",
+  "failure.updateSignature":
+    "アップデートをダウンロードまたは検証できませんでした。後でもう一度お試しください。",
   "failure.updateGone": "インストールする前に、もう一度アップデートを確認してください。",
   "failure.updateAllow":
     "Komoriにアプリのインストールを許可してから、もう一度「インストール」をタップしてください。",

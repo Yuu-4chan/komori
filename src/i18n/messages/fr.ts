@@ -2006,6 +2006,8 @@ export const fr: MessageCatalog = {
     "Komori n’a pas pu rechercher de mises à jour. Vérifiez votre connexion et réessayez.",
   "failure.updateInstall":
     "La mise à jour n’a pas pu être téléchargée ou vérifiée. Réessayez plus tard.",
+  "failure.updateSignature":
+    "La mise à jour n’a pas pu être téléchargée ou vérifiée. Réessayez plus tard.",
   "failure.updateGone": "Recherchez de nouveau les mises à jour avant d’installer.",
   "failure.updateAllow":
     "Autorisez Komori à installer des applications, puis touchez à nouveau Installer.",

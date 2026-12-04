@@ -1925,6 +1925,7 @@ export const fi: MessageCatalog = {
   "failure.updateCheck":
     "Komori ei voinut tarkistaa päivityksiä. Tarkista yhteys ja yritä uudelleen.",
   "failure.updateInstall": "Päivitystä ei voitu ladata tai tarkistaa. Yritä myöhemmin uudelleen.",
+  "failure.updateSignature": "Päivitystä ei voitu ladata tai tarkistaa. Yritä myöhemmin uudelleen.",
   "failure.updateGone": "Tarkista päivitykset uudelleen ennen asennusta.",
   "failure.updateAllow": "Salli Komorin asentaa sovelluksia ja napauta sitten Asenna uudelleen.",
   "devices.title": "Laitteet",

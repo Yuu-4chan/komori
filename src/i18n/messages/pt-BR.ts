@@ -1928,6 +1928,8 @@ export const ptBR: MessageCatalog = {
     "O Komori não conseguiu procurar atualizações. Verifique sua conexão e tente de novo.",
   "failure.updateInstall":
     "Não foi possível baixar ou verificar a atualização. Tente de novo mais tarde.",
+  "failure.updateSignature":
+    "Não foi possível baixar ou verificar a atualização. Tente de novo mais tarde.",
   "failure.updateGone": "Procure atualizações de novo antes de instalar.",
   "failure.updateAllow": "Permita que o Komori instale apps e toque em Instalar de novo.",
   "devices.title": "Dispositivos",

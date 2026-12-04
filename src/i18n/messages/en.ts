@@ -1977,6 +1977,7 @@ export const en = {
   "failure.dictionaryNewer": "Your dictionaries were saved by a newer version of Komori.",
   "failure.updateCheck": "Komori could not check for updates. Check your connection and try again.",
   "failure.updateInstall": "The update could not be downloaded or verified. Try again later.",
+  "failure.updateSignature": "The update could not be downloaded or verified. Try again later.",
   "failure.updateGone": "Check for updates again before installing.",
   "failure.updateAllow": "Allow Komori to install apps, then tap Install again.",
   "devices.title": "Devices",
