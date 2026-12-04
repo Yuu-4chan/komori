@@ -53,6 +53,7 @@ export const namedSources = [
   "src-tauri/src/dictionary/deinflect/ja.rs",
   "src-tauri/src/dictionary/deinflect/en.rs",
   "src-tauri/src/dictionary/deinflect/de.rs",
+  "src-tauri/src/dictionary/deinflect/ar.rs",
   "src-tauri/vendor/",
   "src-tauri/fonts",
 ];
