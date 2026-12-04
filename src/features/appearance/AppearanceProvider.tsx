@@ -558,24 +558,20 @@ export function AppearanceProvider({
 
   const shownTheme = useMemo(() => resolveAppTheme(theme, appCustomTheme), [theme, appCustomTheme]);
 
+  // Presets bring their own accent; only the custom theme uses the saved one.
+  const shownAccent = resolveAppAccent(theme, accentColor);
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = shownTheme.base;
     root.dataset.appTheme = theme;
     root.style.colorScheme = shownTheme.base;
-    for (const [name, value] of Object.entries(appThemeTokens(shownTheme))) {
+    for (const [name, value] of Object.entries(appThemeTokens(shownTheme, shownAccent))) {
       root.style.setProperty(name, value);
     }
 
     const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     metaTheme?.setAttribute("content", shownTheme.background);
-  }, [theme, shownTheme]);
-
-  // Presets bring their own accent; only the custom theme uses the saved one.
-  const shownAccent = resolveAppAccent(theme, accentColor);
-  useEffect(() => {
-    document.documentElement.style.setProperty("--accent-base", shownAccent);
-  }, [shownAccent]);
+  }, [theme, shownTheme, shownAccent]);
 
   const value = useMemo(
     () => ({

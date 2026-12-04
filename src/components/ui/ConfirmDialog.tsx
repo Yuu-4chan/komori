@@ -105,6 +105,14 @@ export function ConfirmDialog({
         event.preventDefault();
         if (!busy) onCancel();
       }}
+      // Chromium may close a modal dialog itself after repeated Escapes (its close watcher), even
+      // though Cancel was refused: while busy, open it again so its result can still show.
+      onClose={(event) => {
+        const dialog = event.currentTarget;
+        if (!busy) onCancel();
+        else if (typeof dialog.showModal === "function") dialog.showModal();
+        else dialog.setAttribute("open", "");
+      }}
       onClick={backdrop.onClick}
       onPointerDown={backdrop.onPointerDown}
       ref={dialogRef}

@@ -99,3 +99,36 @@ it("closes on a backdrop click, not on a drag from inside released over the back
   await user.click(dialog);
   expect(onCancel).toHaveBeenCalledOnce();
 });
+
+it("reopens a busy dialog the browser closed itself, and cancels an idle one", () => {
+  const onCancel = vi.fn();
+  const { rerender } = render(
+    <ConfirmDialog
+      busy
+      confirmLabel="Remove"
+      onCancel={onCancel}
+      onConfirm={vi.fn()}
+      open
+      title="Remove"
+    />,
+  );
+  const dialog = screen.getByRole("alertdialog") as HTMLDialogElement;
+  // As Chromium's close watcher does after repeated Escapes, whatever `cancel` asked.
+  dialog.removeAttribute("open");
+  fireEvent(dialog, new Event("close"));
+  expect(dialog).toHaveAttribute("open");
+  expect(onCancel).not.toHaveBeenCalled();
+
+  rerender(
+    <ConfirmDialog
+      confirmLabel="Remove"
+      onCancel={onCancel}
+      onConfirm={vi.fn()}
+      open
+      title="Remove"
+    />,
+  );
+  dialog.removeAttribute("open");
+  fireEvent(dialog, new Event("close"));
+  expect(onCancel).toHaveBeenCalledOnce();
+});

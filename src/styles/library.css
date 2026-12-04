@@ -72,7 +72,7 @@
   color: var(--text-primary);
   background: var(--surface-raised);
   border: 1px solid var(--border-soft);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   box-shadow: 0 1px 2px color-mix(in srgb, #0c1224 7%, transparent);
   cursor: pointer;
   transition:
@@ -120,6 +120,11 @@
   border-color: color-mix(in srgb, var(--accent-base) 30%, var(--border-soft));
 }
 
+.toolbar-pill--active:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+}
+
 .toolbar-pill--active .toolbar-pill__icon {
   color: var(--accent-ink);
 }
@@ -152,7 +157,7 @@
   display: flex;
   gap: 2px;
   background: color-mix(in srgb, var(--text-primary) 6%, var(--surface-main));
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
 }
 
 .book-view-toggle__button {
@@ -161,7 +166,7 @@
   place-items: center;
   color: var(--text-muted);
   background: transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-out),
@@ -201,7 +206,7 @@
 }
 
 .book-search:focus-within {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 16%, transparent);
 }
 
@@ -256,7 +261,7 @@
   gap: 1px;
   background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--border-medium) 80%, transparent);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px) saturate(1.6);
   animation: floating-menu-in 140ms var(--ease-out);
@@ -276,7 +281,7 @@
 .floating-menu__section-label {
   padding: 0.45rem 0.6rem 0.3rem;
   color: var(--text-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-1);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -306,8 +311,14 @@
 .floating-menu__option:focus-visible,
 .floating-menu__toggle:hover,
 .floating-menu__toggle:focus-visible {
-  outline: 0;
   background: var(--accent-soft);
+}
+
+/* Keyboard focus takes the shared ring as well as the hover tint. */
+.floating-menu__option:focus-visible,
+.floating-menu__toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .floating-menu__text {
@@ -495,7 +506,7 @@
 }
 
 .library-book--selected .library-book__cover {
-  outline: 0.1875rem solid var(--accent-base);
+  outline: 0.1875rem solid var(--accent-ink);
   outline-offset: 0.2rem;
 }
 
@@ -666,7 +677,7 @@
   background: var(--surface-subtle);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-pill);
-  font-size: 0.66rem;
+  font-size: var(--font-size-1);
   white-space: nowrap;
 }
 
@@ -695,7 +706,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: var(--font-size-1);
   font-weight: 650;
 }
@@ -761,7 +772,7 @@
   min-width: 2.2rem;
   text-align: end;
   color: var(--text-secondary);
-  font-size: 0.68rem;
+  font-size: var(--font-size-1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -770,7 +781,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -837,7 +848,7 @@
 }
 
 .library-book--list.library-book--selected {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 18%, transparent);
 }
 
@@ -902,7 +913,11 @@
   padding-block: 0.4rem;
   padding-inline: 1rem 0.4rem;
   display: flex;
+  /* A long translation wraps onto a second line inside the pill rather than running past the
+     window's edge with Remove and Done. */
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
   color: var(--text-primary);
   background: color-mix(in srgb, var(--surface-raised) 90%, transparent);
@@ -953,7 +968,7 @@
   gap: 0.35rem;
   color: var(--text-primary);
   background: transparent;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   font-size: var(--font-size-2);
   font-weight: 650;
   white-space: nowrap;
@@ -979,7 +994,7 @@
 }
 
 .library-selection-bar__button--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .library-selection-bar__button--danger:hover:not(:disabled) {
@@ -1000,7 +1015,8 @@
   outline-offset: 1px;
 }
 
-@media (max-width: 760px) {
+/* The hint goes first when room runs short: below 1,300 px most languages' actions fill the bar. */
+@media (max-width: 1299px) {
   .library-selection-bar__hint {
     display: none;
   }
@@ -1101,7 +1117,7 @@
   display: inline-flex;
   align-items: center;
   color: var(--accent-ink);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-2);
   font-weight: 650;
   text-decoration: none;

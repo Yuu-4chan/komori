@@ -522,7 +522,7 @@
 }
 
 .mobile-sheet-row--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .mobile-sheet-row:disabled {
@@ -811,7 +811,7 @@
   padding: 0.75rem;
   align-items: flex-start;
   gap: 0.625rem;
-  border-radius: 0.9375rem;
+  border-radius: var(--radius-md);
 }
 
 .mobile-shell .statistics-metric__icon {
@@ -885,7 +885,7 @@
 
 .mobile-shell .statistics-calendar {
   padding: 0.625rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
 }
 
 .mobile-shell .statistics-calendar__weekdays span {
@@ -899,7 +899,7 @@
 .mobile-shell .statistics-calendar__day,
 .mobile-shell .statistics-calendar__blank {
   min-height: 2.25rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xs);
 }
 
 .mobile-shell .statistics-calendar__day {
@@ -1303,7 +1303,7 @@
 }
 
 .mobile-field__input:focus {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 16%, transparent);
 }
 
@@ -1341,7 +1341,7 @@
 
 .mobile-sync__problem {
   margin: 0;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: 0.8125rem;
 }
 
@@ -1485,7 +1485,7 @@
 
 .mobile-sync__unpair {
   min-height: 3.25rem;
-  color: var(--danger);
+  color: var(--danger-ink);
   background: var(--surface-card);
   border: 1px solid var(--border-soft);
   border-radius: 1rem;
@@ -1585,7 +1585,7 @@
   color: inherit;
   background: var(--surface-card);
   border: 1px solid var(--border-soft);
-  border-radius: 0.9375rem;
+  border-radius: var(--radius-md);
   font: inherit;
   text-align: start;
   text-decoration: none;
@@ -1938,7 +1938,7 @@ button.mobile-group-heading .mobile-select-mark {
 }
 
 .mobile-selection-bar__action--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 /* Controls drawn smaller than the phone's own (--mobile-control) take a touch that size, so

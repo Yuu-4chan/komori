@@ -67,7 +67,14 @@ describe("Settings > Devices", () => {
     const synced = screen.getByText("Pixel 8").closest(".settings-row") as HTMLElement;
     expect(synced.textContent).toContain("Last synced 3 minutes ago");
     expect(synced.textContent).not.toContain("Last connected");
+    // Removing a phone asks first, as the phone's own Unpair does.
     await userEvent.click(within(phone).getByRole("button", { name: "Remove" }));
+    let dialog = screen.getByRole("alertdialog", { name: "Unpair from Galaxy S24?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(api.removeDevice).not.toHaveBeenCalled();
+    await userEvent.click(within(phone).getByRole("button", { name: "Remove" }));
+    dialog = screen.getByRole("alertdialog", { name: "Unpair from Galaxy S24?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     expect(api.removeDevice).toHaveBeenCalledWith("phone-1");
     expect(await screen.findByText("No phones paired")).toBeTruthy();
   });

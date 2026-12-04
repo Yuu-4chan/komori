@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { anchorFor, mixColor, readable, readableSurface } from "../appearance/colorContrast";
 import type { ReaderThemeColors } from "./readerThemes";
 
 /** Keep the IDs in step with native appearance validation. */
@@ -72,48 +73,14 @@ const palettes = {
 
 export const defaultPopupPalette: ReaderPopupPalette = { ...palettes.classic };
 
-const rgb = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
-const luminance = (hex: string) =>
-  rgb(hex).reduce((sum, byte, index) => {
-    const channel = byte / 255;
-    return (
-      sum +
-      (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4) *
-        [0.2126, 0.7152, 0.0722][index]
-    );
-  }, 0);
-const contrast = (first: string, second: string) => {
-  const a = luminance(first),
-    b = luminance(second);
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-};
-const mixColor = (first: string, second: string, share: number) => {
-  const other = rgb(second);
-  return (
-    "#" +
-    rgb(first)
-      .map((byte, index) =>
-        Math.round(byte * (1 - share) + other[index] * share)
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")
-  );
-};
-
-/** Keep the chosen color when readable, otherwise mix only as far as needed. */
-function readable(color: string, anchor: string, surfaces: string[]): string {
-  for (let step = 0; step <= 100; step++) {
-    const candidate = mixColor(color, anchor, step / 100);
-    if (surfaces.every((surface) => contrast(candidate, surface) >= 4.5)) return candidate;
-  }
-  return anchor;
-}
+/** The sheet's shadow for its own background: soft navy on a light one, deep black on a dark one. */
+const popupScheme = (scheme: "light" | "dark") => ({
+  "--popup-shadow": `var(--popup-shadow-${scheme})`,
+});
 
 function customPaletteStyle(palette: ReaderPopupPalette): CSSProperties {
   const { background, accent, border } = palette;
-  const anchor =
-    contrast("#000000", background) >= contrast("#ffffff", background) ? "#000000" : "#ffffff";
+  const anchor = anchorFor(background);
   // Opposing background/tag colors cannot share readable ink. Bring only the tag surface
   // toward the background until the background's anchor is readable on both.
   const tag = readableSurface(palette.tag, background, anchor);
@@ -144,7 +111,8 @@ function customPaletteStyle(palette: ReaderPopupPalette): CSSProperties {
     "--border-accent": mixColor(border, accent, 0.38),
     "--popup-tag": tag,
   };
-  return { ...tokens, colorScheme: anchor === "#ffffff" ? "dark" : "light" } as CSSProperties;
+  const scheme = anchor === "#ffffff" ? "dark" : "light";
+  return { ...tokens, ...popupScheme(scheme), colorScheme: scheme } as CSSProperties;
 }
 
 /**
@@ -163,14 +131,6 @@ export function readerThemePalette({
     border: mixColor(background, text, 0.2),
     tag: mixColor(background, text, 0.08),
   };
-}
-
-function readableSurface(tag: string, background: string, anchor: string): string {
-  for (let step = 0; step <= 100; step++) {
-    const candidate = mixColor(tag, background, step / 100);
-    if (contrast(anchor, candidate) >= 4.5) return candidate;
-  }
-  return background;
 }
 
 /** Scoped to a popup or its preview. Application inherits the existing tokens unchanged, and
@@ -192,6 +152,7 @@ export function popupThemeStyle(
   const actionHover = `color-mix(in srgb, ${accent} ${dark ? 60 : 50}%, ${dark ? "#05060a" : "#0c1020"})`;
   return {
     colorScheme: dark ? "dark" : "light",
+    ...popupScheme(dark ? "dark" : "light"),
     "--surface-main": background,
     "--surface-card": background,
     "--surface-subtle": tag,

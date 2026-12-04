@@ -91,6 +91,8 @@
 
   --warning: #d79624;
   --danger: #d65e6a;
+  /* Danger as text: leans toward the text color to read on any surface (appThemes.ts clamps it). */
+  --danger-ink: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
   /* Statistics series colors (languages, units, metric icons), readable on light and dark. */
   --stat-blue: var(--accent-base);
   --stat-green: #54b788;
@@ -130,7 +132,10 @@
   --space-12: 3rem;
 
   --radius-xs: 0.5rem;
+  /* Library toolbar controls and segmented choices. */
+  --radius-control: 0.7rem;
   --radius-sm: 0.75rem;
+  --radius-menu: 0.85rem;
   --radius-md: 0.9375rem;
   --radius-lg: 1.125rem;
   --radius-xl: 1.5rem;
@@ -140,6 +145,11 @@
   --shadow-sm: 0 7px 20px rgba(22, 39, 84, 0.075);
   --shadow-shell: 0 12px 38px rgba(28, 48, 91, 0.09);
   --shadow-float: 0 10px 32px rgba(22, 39, 84, 0.13), 0 1px 3px rgba(22, 39, 84, 0.06);
+
+  /* The lookup sheet's offset shadows; a popup palette picks the one for its own background. */
+  --popup-shadow-light: 0 24px 64px rgba(12, 16, 32, 0.2), 0 6px 18px rgba(12, 16, 32, 0.1);
+  --popup-shadow-dark: 0 24px 64px rgba(0, 0, 0, 0.5);
+  --popup-shadow: var(--popup-shadow-light);
 
   --duration-fast: 120ms;
   --duration-normal: 190ms;
@@ -214,6 +224,16 @@
 /* Arabic mirrors the interface; book and dictionary text keep their own direction. */
 :root[dir="rtl"] {
   --inline-sign: -1;
+}
+
+/* A closed disclosure's chevron points along the reading direction: left in Arabic. */
+:root[dir="rtl"]
+  :is(
+    .settings-disclosure:not([open]) > summary > svg,
+    .dictionary-kanji__stats:not([open]) summary > svg,
+    .lookup-source--closed .lookup-source__caret
+  ) {
+  transform: rotate(90deg);
 }
 
 /* Arrows and carets that point along the reading direction (Back, previous, next, open). */

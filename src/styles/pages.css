@@ -70,7 +70,7 @@
   width: 1.25rem;
   height: 1.25rem;
   flex: none;
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .library-notice ul {
@@ -229,21 +229,21 @@
   flex: none;
   display: grid;
   place-items: center;
-  color: #ffffff;
+  color: var(--text-on-accent);
   background: var(--accent-action);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xs);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, #000000 8%, transparent);
 }
 .settings-navigation button[aria-current="page"] {
-  color: #ffffff;
+  color: var(--text-on-accent);
   background: var(--accent-action);
 }
 .settings-navigation button[aria-current="page"] .settings-navigation__icon {
-  background: color-mix(in srgb, #ffffff 18%, transparent);
+  background: color-mix(in srgb, var(--text-on-accent) 18%, transparent);
   box-shadow: none;
 }
 .settings-navigation button[aria-current="page"] small {
-  color: color-mix(in srgb, #ffffff 78%, transparent);
+  color: var(--text-on-accent);
 }
 .settings-navigation strong {
   font-size: var(--font-size-2);
@@ -328,7 +328,7 @@
   box-shadow: var(--shadow-xs);
 }
 .lookup-theme-card[aria-pressed="true"] {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .lookup-theme-card:focus-visible {
@@ -338,7 +338,7 @@
 .lookup-theme-card__preview {
   width: 100%;
   height: 78px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
@@ -756,7 +756,7 @@
 }
 
 .settings-source-row__remove.icon-button:not(:disabled):hover {
-  color: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
+  color: var(--danger-ink);
   background: color-mix(in srgb, var(--danger) 10%, var(--surface-card));
 }
 
@@ -831,7 +831,7 @@
   place-items: center;
   background: none;
   border: 1px solid transparent;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-out),
@@ -851,7 +851,7 @@
 }
 
 .app-icon-option[aria-checked="true"] {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 18%, transparent);
 }
 
@@ -886,7 +886,7 @@
 }
 
 .app-theme-option[aria-checked="true"] {
-  border-color: var(--accent-base);
+  border-color: var(--accent-ink);
   box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--accent-base) 18%, transparent);
 }
 
@@ -1307,5 +1307,5 @@
 }
 
 .devices-problem {
-  color: var(--danger);
+  color: var(--danger-ink);
 }

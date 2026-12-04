@@ -251,12 +251,11 @@ export function ReaderImageViewer({
         if (event.key === "Escape") {
           event.preventDefault();
           onClose();
-        } else if (event.key === "ArrowLeft") {
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          // The arrow toward the previous button goes back: on the right in the mirrored interface.
           event.preventDefault();
-          step(-1);
-        } else if (event.key === "ArrowRight") {
-          event.preventDefault();
-          step(1);
+          const back = document.documentElement.dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+          step(event.key === back ? -1 : 1);
         } else if (event.key === "+" || event.key === "=") {
           event.preventDefault();
           changeZoom(0.25);
@@ -343,7 +342,7 @@ export function ReaderImageViewer({
             disabled={index === 0 || navigationBusy}
             onClick={() => step(-1)}
           >
-            <CaretLeftIcon weight="bold" />
+            <CaretLeftIcon className="flip-rtl" weight="bold" />
           </IconButton>
           <div
             ref={stageRef}
@@ -438,7 +437,7 @@ export function ReaderImageViewer({
             disabled={index === session.items.length - 1 || navigationBusy}
             onClick={() => step(1)}
           >
-            <CaretRightIcon weight="bold" />
+            <CaretRightIcon className="flip-rtl" weight="bold" />
           </IconButton>
         </div>
         <div className="reader-image-viewer__details">

@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { useI18n } from "../../i18n/i18n";
 import { timeAgo } from "../library/libraryView";
@@ -28,6 +29,8 @@ export function DevicesSettings() {
   const portId = useId();
   const [view, setView] = useState<DevicesView | null>(null);
   const [port, setPort] = useState("");
+  // The phone whose removal waits for confirmation.
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"read" | "save" | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -182,7 +185,7 @@ export function DevicesSettings() {
               <Button
                 tone="danger"
                 disabled={busy}
-                onClick={() => void change(() => removeDevice(device.id))}
+                onClick={() => setRemoving({ id: device.id, name: device.name })}
               >
                 {t("devices.remove")}
               </Button>
@@ -195,6 +198,18 @@ export function DevicesSettings() {
           {t("common.tryAgain")}
         </Button>
       )}
+      <ConfirmDialog
+        busy={busy}
+        confirmLabel={t("devices.remove")}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          const { id } = removing;
+          void change(() => removeDevice(id)).then(() => setRemoving(null));
+        }}
+        open={removing !== null}
+        title={t("sync.unpairTitle", { name: removing?.name ?? "" })}
+      />
     </Card>
   );
 }

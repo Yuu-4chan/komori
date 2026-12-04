@@ -765,6 +765,12 @@ describe("Statistics", () => {
         .getAllByRole("button", { name: /Look up/ })
         .map((tile) => tile.textContent),
     ).toEqual(["読1 book", "書1 book"]);
+    // The tile's language picks its font (the lookup font follows `lang`).
+    expect(
+      within(explorer)
+        .getAllByRole("button", { name: /Look up/ })[0]!
+        .querySelector("strong"),
+    ).toHaveAttribute("lang", "ja");
     await user.click(within(explorer).getByRole("button", { name: "Chinese" }));
     expect(explorer).toHaveTextContent("No Chinese books with counted kanji yet.");
     await user.click(within(explorer).getByRole("button", { name: "Japanese" }));

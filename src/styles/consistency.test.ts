@@ -71,6 +71,156 @@ describe("shared control finish", () => {
   });
 });
 
+describe("design tokens", () => {
+  /** Every declaration of a property, with where it is. */
+  const declarations = (property: RegExp) =>
+    Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css).flatMap(({ selector, body }) =>
+        [...body.matchAll(new RegExp(`(?:^|;|\\s)(${property.source}):\\s*([^;]+);`, "g"))].map(
+          (match) => ({ sheet: name, where: `${name}: ${selector}`, value: match[2].trim() }),
+        ),
+      ),
+    );
+  // The base values, not the wide-window ones the 1800 px breakpoint sets.
+  const base = tokens.slice(
+    tokens.indexOf(":root {"),
+    tokens.indexOf("@media (min-width: 1800px)"),
+  );
+  const tokenValues = (prefix: string) =>
+    new Map(
+      [...base.matchAll(new RegExp(`(--${prefix}[\\w-]*):\\s*([\\d.]+(?:rem|px));`, "g"))].map(
+        (match) => [match[2], match[1]],
+      ),
+    );
+  const px = (value: string) =>
+    value.endsWith("rem") ? `${Number.parseFloat(value) * 16}px` : value;
+
+  it("uses the token where a literal font size or radius has a token's value", () => {
+    const sizes = tokenValues("font-size-");
+    const radii = tokenValues("radius-");
+    for (const [value, name] of [...radii]) radii.set(px(value), name);
+    const literal = /^[\d.]+(?:rem|px)$/;
+    const same = [
+      // The phone keeps its own fixed scale; the desktop's sizes grow on wide windows.
+      ...declarations(/font-size/).filter(
+        ({ sheet, value }) =>
+          !sheet.startsWith("mobile") && literal.test(value) && sizes.has(value),
+      ),
+      ...declarations(/border-radius/).filter(
+        ({ value }) => literal.test(value) && radii.has(value),
+      ),
+    ];
+    expect(same).toEqual([]);
+  });
+
+  it("writes danger text in the readable danger ink, never the plain danger colour", () => {
+    const plain = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css)
+        .filter(({ body }) =>
+          /(?:^|[;\s])color:\s*(?:var\(--danger\)|color-mix\([^;]*--danger)/.test(body),
+        )
+        .map(({ selector }) => `${name}: ${selector}`),
+    );
+    expect(plain).toEqual([]);
+    expect(tokens).toMatch(/--danger-ink:/);
+  });
+
+  it("marks a state in a readable accent token, never the decorative accent itself", () => {
+    const decorative = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css).flatMap(({ selector, body }) =>
+        [...body.matchAll(/(?:^|;|\s)([\w-]+):\s*(?:[^;]*\s)?var\(--accent-base\);/g)]
+          .filter((match) => !match[1].startsWith("--"))
+          .map((match) => `${name}: ${selector} { ${match[1]} }`),
+      ),
+    );
+    expect(decorative).toEqual([]);
+  });
+
+  it("draws text on the accent action in the on-accent colour", () => {
+    const literal = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css)
+        .filter(
+          ({ body }) =>
+            /background:\s*var\(--accent-action\)/.test(body) && /(?:^|[;\s])color:\s*#/.test(body),
+        )
+        .map(({ selector }) => `${name}: ${selector}`),
+    );
+    expect(literal).toEqual([]);
+  });
+
+  // Sizes, radii, shadows and colours still written out, per sheet. Lower a number when a literal
+  // gives way to a token; never raise one: a new size or colour belongs in tokens.css.
+  const ceilings: Record<string, Record<string, number>> = {
+    // The Reader's sidebar and popup are drawn in px; the phone keeps its own fixed scale.
+    fontSize: { dictionary: 3, reader: 41, shell: 1, statistics: 3, mobile: 72, mobileReader: 25 },
+    radius: {
+      components: 2,
+      library: 3,
+      pages: 1,
+      reader: 9,
+      shell: 2,
+      statistics: 3,
+      mobile: 20,
+      mobileReader: 5,
+    },
+    shadow: {
+      components: 2,
+      dictionary: 2,
+      globals: 1,
+      library: 6,
+      pages: 2,
+      reader: 7,
+      statistics: 1,
+      mobile: 3,
+      mobileReader: 1,
+    },
+    // Over covers, images and the Windows close button, which keep fixed colours.
+    color: { components: 3, library: 5, reader: 14, shell: 2, mobile: 1, mobileReader: 1 },
+  };
+  const counts = {
+    fontSize: declarations(/font-size/).filter(({ value }) => /^[\d.]+(?:rem|px|em)$/.test(value)),
+    radius: declarations(/border-radius/).filter(({ value }) => /^[\d.]+(?:rem|px)/.test(value)),
+    shadow: declarations(/box-shadow/).filter(({ value }) => /rgba?\(|#[\da-f]{3}/i.test(value)),
+    color: declarations(/color|background|background-color|border-color/).filter(({ value }) =>
+      /^(#[\da-f]{3,8}|rgba?\([^)]*\))$/i.test(value),
+    ),
+  };
+
+  it("adds no new literal size, radius, shadow or colour where tokens exist", () => {
+    const over = Object.entries(counts).flatMap(([kind, found]) =>
+      Object.keys(sheets)
+        .map((sheet) => ({
+          kind,
+          sheet,
+          count: found.filter((entry) => entry.sheet === sheet).length,
+          ceiling: ceilings[kind]![sheet] ?? 0,
+        }))
+        .filter(({ count, ceiling }) => count > ceiling),
+    );
+    expect(over).toEqual([]);
+  });
+});
+
+describe("disabled controls", () => {
+  const all = Object.values(sheets).flatMap(rules);
+
+  it("dims every disabled control, selects included, and lights no hover border on one", () => {
+    const dimmed = all.find(
+      ({ selector, body }) =>
+        /^:where\(/.test(selector) && /:disabled/.test(selector) && /opacity:/.test(body),
+    );
+    expect(dimmed?.selector.split(/[(),\s]+/)).toContain("select");
+    expect(dimmed?.body).toMatch(/cursor:\s*not-allowed;/);
+    const hovers = all
+      .filter(({ selector }) =>
+        /\.(select-control select|text-field__input|color-field__hex)[^,\s]*:hover/.test(selector),
+      )
+      .flatMap(({ selector }) => selector.split(/,\s*/));
+    expect(hovers.length).toBeGreaterThanOrEqual(3);
+    expect(hovers.filter((selector) => !selector.includes(":not(:disabled)"))).toEqual([]);
+  });
+});
+
 describe("native text selection", () => {
   it("selects nothing on the interface by dragging, and keeps copyable content selectable", () => {
     const declared = (value: string) =>
@@ -199,6 +349,47 @@ describe("application frame", () => {
   it("centers an empty Library's top bar buttons without the search's reserved width", () => {
     const empty = rules(shell).find((rule) => rule.selector === ".app-topbar__search:empty");
     expect(empty?.body).toMatch(/display:\s*none;/);
+  });
+});
+
+describe("the Library's selection bar", () => {
+  it("wraps inside the window rather than running Remove and Done past its edge", () => {
+    const bar = rules(library).find(({ selector }) => selector === ".library-selection-bar");
+    expect(bar?.body).toMatch(/flex-wrap:\s*wrap;/);
+    expect(bar?.body).toMatch(/max-width:\s*calc\(100vw - 2rem\);/);
+  });
+});
+
+describe("Statistics' language legend", () => {
+  it("puts a row's value under its name in a narrow legend, rather than cutting the name", () => {
+    expect(
+      rules(statistics).find((r) => r.selector === ".language-breakdown__legend")?.body,
+    ).toMatch(/container-type:\s*inline-size;/);
+    const narrow =
+      /@container \(max-width: [\d.]+rem\) \{([\s\S]*?)\n\}/.exec(statistics)?.[1] ?? "";
+    expect(narrow).toMatch(
+      /\.language-row\s*\{[^}]*grid-template-columns:\s*0\.55rem minmax\(0, 1fr\);/,
+    );
+    expect(narrow).toMatch(/\.language-row > span:last-child\s*\{[^}]*grid-column:\s*2;/);
+  });
+});
+
+describe("the mirrored interface", () => {
+  it("points a closed disclosure's chevron left in Arabic", () => {
+    const rule = rules(tokens).find(
+      ({ selector }) =>
+        selector.startsWith(':root[dir="rtl"]') && /lookup-source__caret/.test(selector),
+    );
+    expect(rule?.selector).toMatch(/settings-disclosure:not\(\[open\]\)/);
+    expect(rule?.body).toMatch(/transform:\s*rotate\(90deg\);/);
+  });
+});
+
+describe("CJK characters", () => {
+  it("draws the character explorer's tiles in the lookup font, which follows each tile's language", () => {
+    const tile = rules(statistics).find(({ selector }) => selector === ".character-tile strong");
+    expect(tile?.body).toMatch(/font-family:\s*var\(--font-lookup\);/);
+    expect(tokens).toMatch(/\[lang\|="zh"\]\s*\{\s*--font-lookup:/);
   });
 });
 
