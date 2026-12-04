@@ -6,6 +6,15 @@
  * `src-tauri/src/appearance_preferences.rs`.
  */
 import type { MessageKey } from "../../i18n/i18n";
+import {
+  anchorFor,
+  contrast,
+  mixColor,
+  readable,
+  readableContrast,
+  readableShare,
+  readableSurface,
+} from "./colorContrast";
 
 export type AppThemeBase = "light" | "dark";
 
@@ -173,30 +182,78 @@ export function resolveAppTheme(id: string, custom: AppThemeColors): AppThemeCol
   return { base, background, surface, text, logo };
 }
 
+/** `first` with `share` percent of it over `second`, as `#rrggbb`. */
 const mix = (first: string, share: number, second: string) =>
-  `color-mix(in srgb, ${first} ${share}%, ${second})`;
+  mixColor(first, second, 1 - share / 100);
 
 /**
- * Every derived surface token for a theme. Cards lift toward white in light themes and
- * toward the text color in dark ones; borders and secondary text are the text color
- * softened into the surface, so any custom colors stay coherent.
+ * Every derived token for a theme and its accent, as `#rrggbb`. Cards lift toward white on a
+ * light surface and toward the text color on a dark one (whatever the base says); borders and
+ * secondary text are the text color softened into the surface. Text, accent text and the action
+ * color are then moved toward black or white only as far as AA contrast needs, on every surface
+ * they sit on, so any custom colors stay readable.
  */
-export function appThemeTokens(colors: AppThemeColors): Record<string, string> {
-  const { base, background, surface, text, logo } = colors;
-  const light = base === "light";
-  const card = light ? mix(surface, 45, "#ffffff") : mix(text, 5, surface);
+export function appThemeTokens(colors: AppThemeColors, accent: string): Record<string, string> {
+  const { base, surface, text, logo } = colors;
+  const dark = base === "dark";
+  const anchor = anchorFor(surface);
+  const lightSurface = anchor === "#000000";
+  // Black or white always reads on the surface; every other surface comes toward it only as far
+  // as that ink needs to read there too, so one text color can serve them all.
+  const near = (color: string) => readableSurface(color, surface, anchor);
+  const background = near(colors.background);
+  const card = near(lightSurface ? mix(surface, 45, "#ffffff") : mix(text, 5, surface));
+  const subtle = near(lightSurface ? mix(background, 55, surface) : mix(text, 3, surface));
+  const raised = near(lightSurface ? mix(surface, 15, "#ffffff") : mix(text, 8, surface));
+  const soft = near(dark ? mix(accent, 24, surface) : mix(accent, 14, card));
+  const faint = near(dark ? mix(accent, 11, surface) : mix(accent, 7, card));
+  // Text also sits on the accent's own tints: a selected row, a quiet button, the Library's hero.
+  const surfaces = [
+    background,
+    surface,
+    card,
+    subtle,
+    raised,
+    soft,
+    faint,
+    near(mix(accent, 9, card)),
+  ];
+  const primary = readable(text, anchor, surfaces);
+  const ink = readable(
+    dark ? mix(accent, 64, primary) : mix(accent, 58, primary),
+    anchor,
+    surfaces,
+  );
+  const darkest = dark ? "#05060a" : "#0c1020";
+  const mixedAction = mix(accent, dark ? 70 : 62, darkest);
+  const mixedHover = mix(accent, dark ? 60 : 50, darkest);
+  // White labels on the action color, darkened a little if need be; on a bright accent that
+  // would need much more, black labels on the accent's own action color instead.
+  const darkening = readableShare(mixedAction, darkest, ["#ffffff"]);
+  const blackLabels = darkening > 0.25 && contrast("#000000", mixedAction) >= readableContrast;
+  const action = blackLabels ? mixedAction : mixColor(mixedAction, darkest, darkening);
+  const hover = blackLabels
+    ? readable(mix(accent, dark ? 80 : 72, "#ffffff"), "#ffffff", ["#000000"])
+    : readable(mixedHover, darkest, ["#ffffff"]);
   return {
     "--surface-app": background,
     "--surface-sidebar": background,
     "--surface-main": surface,
     "--surface-card": card,
-    "--surface-subtle": light ? mix(background, 55, surface) : mix(text, 3, surface),
-    "--surface-raised": light ? "#ffffff" : mix(text, 8, surface),
-    "--text-primary": text,
-    "--text-secondary": mix(text, 74, surface),
-    "--text-muted": mix(text, 68, surface),
-    "--border-soft": mix(text, light ? 9 : 10, surface),
-    "--border-medium": mix(text, light ? 15 : 16, surface),
+    "--surface-subtle": subtle,
+    "--surface-raised": raised,
+    "--text-primary": primary,
+    "--text-secondary": readable(mix(primary, 74, surface), anchor, surfaces),
+    "--text-muted": readable(mix(primary, 68, surface), anchor, surfaces),
+    "--text-on-accent": blackLabels ? "#000000" : "#ffffff",
+    "--border-soft": mix(primary, lightSurface ? 9 : 10, surface),
+    "--border-medium": mix(primary, lightSurface ? 15 : 16, surface),
+    "--accent-base": accent,
+    "--accent-ink": ink,
+    "--accent-action": action,
+    "--accent-action-hover": hover,
+    "--accent-soft": soft,
+    "--accent-faint": faint,
     "--logo-base": logo,
   };
 }

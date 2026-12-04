@@ -1,46 +1,139 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeAppearancePreferences } from "./appearancePreferences";
+import { contrast, mixColor } from "./colorContrast";
 import {
   appPresetThemes,
   appThemeTokens,
+  defaultAppCustomTheme,
+  type AppThemeColors,
   isAppThemeId,
   normalizeAppCustomTheme,
   resolveAppTheme,
 } from "./appThemes";
 
 describe("Application themes", () => {
-  it("keeps small muted labels readable on preset Library surfaces", () => {
-    // Evaluate the actual sRGB token expressions, including the hero's accent tint.
-    const color = (value: string): number[] => {
-      if (value.startsWith("#")) {
-        return [1, 3, 5].map((offset) => parseInt(value.slice(offset, offset + 2), 16) / 255);
-      }
-      const match = /^color-mix\(in srgb, (#[\da-f]{6}) (\d+)%, (.+)\)$/.exec(value)!;
-      const share = Number(match[2]) / 100;
-      return color(match[1]).map(
-        (channel, index) => channel * share + color(match[3])[index] * (1 - share),
-      );
+  const surfaceTokens = [
+    "--surface-app",
+    "--surface-main",
+    "--surface-card",
+    "--surface-subtle",
+    "--surface-raised",
+  ];
+  /** Every text token's lowest contrast on the surfaces it sits on, and the action's label. */
+  const lowest = (colors: AppThemeColors, accent: string) => {
+    const tokens = appThemeTokens(colors, accent);
+    const surfaces = surfaceTokens.map((name) => tokens[name]!);
+    const on = (ink: string, extra: string[] = []) =>
+      Math.min(...[...surfaces, ...extra].map((surface) => contrast(ink, surface)));
+    const tints = [tokens["--accent-soft"]!, tokens["--accent-faint"]!];
+    return {
+      primary: on(tokens["--text-primary"]!),
+      secondary: on(tokens["--text-secondary"]!),
+      muted: on(tokens["--text-muted"]!),
+      // Muted labels also sit on the Library hero's faint accent tint.
+      mutedOnTint: contrast(
+        tokens["--text-muted"]!,
+        mixColor(tokens["--surface-card"]!, accent, 0.09),
+      ),
+      accentInk: on(tokens["--accent-ink"]!, tints),
+      onAction: Math.min(
+        contrast(tokens["--text-on-accent"]!, tokens["--accent-action"]!),
+        contrast(tokens["--text-on-accent"]!, tokens["--accent-action-hover"]!),
+      ),
     };
-    const luminance = (channels: number[]) =>
-      channels
-        .map((channel) =>
-          channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
-        )
-        .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-    for (const theme of appPresetThemes) {
-      const tokens = appThemeTokens(theme);
-      const ink = luminance(color(tokens["--text-muted"]));
-      for (const surface of [
-        theme.surface,
-        tokens["--surface-card"],
-        `color-mix(in srgb, ${theme.accent} 9%, ${tokens["--surface-card"]})`,
-      ]) {
-        const paper = luminance(color(surface));
-        const ratio = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
-        expect(ratio, `${theme.label} muted label on ${surface}`).toBeGreaterThanOrEqual(4.5);
-      }
-    }
+  };
+  const readableEverywhere = (colors: AppThemeColors, accent: string, what: string) => {
+    for (const [token, ratio] of Object.entries(lowest(colors, accent)))
+      expect(ratio, `${what}: ${token}`).toBeGreaterThanOrEqual(4.5);
+  };
+
+  it("keeps every preset's text, accent text and action labels readable on its surfaces", () => {
+    for (const theme of appPresetThemes) readableEverywhere(theme, theme.accent, theme.id);
+  });
+
+  it("keeps a custom theme readable whatever colors and accent the reader picks", () => {
+    const hojicha = resolveAppTheme("hojicha", defaultAppCustomTheme);
+    const dark = resolveAppTheme("dark", defaultAppCustomTheme);
+    const palettes: [string, AppThemeColors][] = [
+      ["hojicha", hojicha],
+      ["dark", dark],
+      ["dark colours on the light base", { ...dark, base: "light" }],
+      ["light colours on the dark base", { ...hojicha, base: "dark" }],
+      [
+        "mid grey, white text, dark",
+        {
+          base: "dark",
+          background: "#6e6e6e",
+          surface: "#7a7a7a",
+          text: "#ffffff",
+          logo: "#7a7a7a",
+        },
+      ],
+      [
+        "mid grey, black text, light",
+        {
+          base: "light",
+          background: "#808080",
+          surface: "#8c8c8c",
+          text: "#000000",
+          logo: "#8c8c8c",
+        },
+      ],
+      ["text the surface's colour", { ...hojicha, text: hojicha.surface }],
+      ["dark text the surface's colour", { ...dark, text: dark.surface }],
+      [
+        "white everything",
+        {
+          base: "light",
+          background: "#ffffff",
+          surface: "#ffffff",
+          text: "#ffffff",
+          logo: "#ffffff",
+        },
+      ],
+      [
+        "black everything",
+        {
+          base: "dark",
+          background: "#000000",
+          surface: "#000000",
+          text: "#000000",
+          logo: "#000000",
+        },
+      ],
+    ];
+    const accents = [
+      "#ffff00",
+      "#00ff00",
+      "#00ffff",
+      "#ffffff",
+      "#000000",
+      "#0000ff",
+      "#ff0000",
+      "#7a7a7a",
+    ];
+    for (const [name, colors] of palettes)
+      for (const accent of [...accents, colors.surface])
+        readableEverywhere(colors, accent, `${name} + ${accent}`);
+  });
+
+  it("keeps a preset's own colours where they already read", () => {
+    const tokens = appThemeTokens(resolveAppTheme("light", defaultAppCustomTheme), "#5874df");
+    expect(tokens["--text-primary"]).toBe("#162340");
+    expect(tokens["--text-on-accent"]).toBe("#ffffff");
+  });
+
+  it("lifts raised controls from the surface, not to fixed white, so dark colours on Light still read", () => {
+    const dark = resolveAppTheme("dark", defaultAppCustomTheme);
+    const tokens = appThemeTokens({ ...dark, base: "light" }, "#7b93f0");
+    expect(tokens["--surface-raised"]).not.toBe("#ffffff");
+    expect(contrast(tokens["--text-primary"]!, tokens["--surface-raised"]!)).toBeGreaterThan(10);
+  });
+
+  it("puts black labels on a bright accent rather than muddying it", () => {
+    const tokens = appThemeTokens(resolveAppTheme("hojicha", defaultAppCustomTheme), "#ffff00");
+    expect(tokens["--text-on-accent"]).toBe("#000000");
   });
 
   it("offers light and dark presets and the custom theme", () => {
@@ -74,6 +167,7 @@ describe("Application themes", () => {
   it("derives every surface token from a theme's colors", () => {
     const tokens = appThemeTokens(
       resolveAppTheme("midnight", resolveAppTheme("light", {} as never)),
+      "#7aa2f7",
     );
     expect(tokens["--surface-app"]).toBe("#111219");
     expect(tokens["--surface-main"]).toBe("#181a24");
@@ -88,8 +182,15 @@ describe("Application themes", () => {
       "--text-primary",
       "--text-secondary",
       "--text-muted",
+      "--text-on-accent",
       "--border-soft",
       "--border-medium",
+      "--accent-base",
+      "--accent-ink",
+      "--accent-action",
+      "--accent-action-hover",
+      "--accent-soft",
+      "--accent-faint",
       "--logo-base",
     ]);
     expect(tokens["--logo-base"]).toBe("#7aa2f7");
