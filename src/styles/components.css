@@ -853,8 +853,17 @@
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.select-control select:hover {
+.select-control select:not(:disabled):hover {
   border-color: var(--border-accent);
+}
+
+.select-control select:disabled {
+  cursor: not-allowed;
+}
+
+/* The chevrons dim with the field they belong to. */
+.select-control:has(select:disabled) svg {
+  opacity: 0.52;
 }
 
 .select-control select:focus-visible {
@@ -1032,8 +1041,8 @@
   font-weight: 650;
 }
 
-.color-field__hex:hover,
-.text-field__input:hover {
+.color-field__hex:not(:disabled):hover,
+.text-field__input:not(:disabled):hover {
   border-color: var(--border-accent);
 }
 

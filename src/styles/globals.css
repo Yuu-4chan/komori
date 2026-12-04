@@ -157,7 +157,7 @@ textarea,
   -webkit-user-drag: none;
 }
 
-:where(button, input):disabled {
+:where(button, input, select, textarea):disabled {
   cursor: not-allowed;
   opacity: 0.52;
 }

@@ -117,7 +117,7 @@ describe("design tokens", () => {
     const plain = Object.entries(sheets).flatMap(([name, css]) =>
       rules(css)
         .filter(({ body }) =>
-          /(?:^|[;\s])color:\s*(?:var\(--danger\)|color-mix\([^;]*--danger)/.test(body),
+          /(?:^|[;\s])color:\s*(?:var\(--danger\)|color-mix\([^;]*--danger)/.test(body),
         )
         .map(({ selector }) => `${name}: ${selector}`),
     );
@@ -187,6 +187,26 @@ describe("design tokens", () => {
         .filter(({ count, ceiling }) => count > ceiling),
     );
     expect(over).toEqual([]);
+  });
+});
+
+describe("disabled controls", () => {
+  const all = Object.values(sheets).flatMap(rules);
+
+  it("dims every disabled control, selects included, and lights no hover border on one", () => {
+    const dimmed = all.find(
+      ({ selector, body }) =>
+        /^:where\(/.test(selector) && /:disabled/.test(selector) && /opacity:/.test(body),
+    );
+    expect(dimmed?.selector.split(/[(),\s]+/)).toContain("select");
+    expect(dimmed?.body).toMatch(/cursor:\s*not-allowed;/);
+    const hovers = all
+      .filter(({ selector }) =>
+        /\.(select-control select|text-field__input|color-field__hex)[^,\s]*:hover/.test(selector),
+      )
+      .flatMap(({ selector }) => selector.split(/,\s*/));
+    expect(hovers.length).toBeGreaterThanOrEqual(3);
+    expect(hovers.filter((selector) => !selector.includes(":not(:disabled)"))).toEqual([]);
   });
 });
 
