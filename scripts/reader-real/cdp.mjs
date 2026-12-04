@@ -2,6 +2,8 @@
 // protocol events and synthetic key and wheel input sent to the page only.
 export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Longer than any one step waits in the page, such as a settle or a reopen.
+const REPLY_TIMEOUT_MS = 300_000;
 const keyCodes = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27 };
 
 export async function connect(port, { timeoutMs = 60000 } = {}) {
@@ -45,10 +47,18 @@ export async function connect(port, { timeoutMs = 60000 } = {}) {
     for (const resolve of pending.values()) resolve({ error: { message: "socket closed" } });
     pending.clear();
   };
+  // A hung page, or a command sent after the app died, fails the step instead of stalling the run.
   const send = (method, params = {}) =>
     new Promise((resolve) => {
       const id = ++next;
-      pending.set(id, resolve);
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        resolve({ error: { message: `no reply to ${method} in ${REPLY_TIMEOUT_MS / 1000} s` } });
+      }, REPLY_TIMEOUT_MS);
+      pending.set(id, (reply) => {
+        clearTimeout(timer);
+        resolve(reply);
+      });
       socket.send(JSON.stringify({ id, method, params }));
     });
   const evaluate = async (expression) => {

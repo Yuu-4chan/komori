@@ -1002,10 +1002,25 @@ scenario("many-sections", async () => {
   const frames = () => evaluate(`document.querySelectorAll("iframe").length`);
   // The end of the section before can lie above the scroll container, inside the viewport.
   const shownFirst = () => evaluate("__readerReal.firstVisible({ clipped: true })");
-  for (const viewMode of ["continuous", "semi-continuous"]) {
+  for (const viewMode of ["continuous", "semi-continuous", "vn"]) {
     const label = `many sections ${viewMode}`;
+    await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
+    await startAt(bookId[book], 600);
     const started = Date.now();
-    const opened = await open(book, { readerViewMode: viewMode }, 600);
+    // When the Reader is ready: its first page shows, while the rest of the book loads.
+    await evaluate(`(() => {
+      const started = performance.now();
+      window.__readyMs = undefined;
+      __readerReal.open(${JSON.stringify(bookId[book])});
+      const poll = () => {
+        if (__readerReal.adapter()?.ready) window.__readyMs = Math.round(performance.now() - started);
+        else setTimeout(poll, 20);
+      };
+      poll();
+      return true;
+    })()`);
+    const opened = await reopened();
+    const readyMs = await evaluate("window.__readyMs");
     const first = await shownFirst();
     check(
       label,
@@ -1013,19 +1028,96 @@ scenario("many-sections", async () => {
       opened.settled.settled && first?.section === 600 && first.offset < 40,
       `${at(first)} in ${Date.now() - started} ms`,
     );
+    // The book's first chapter holds 1000 sections, which semi-continuous view lays out whole.
+    if (viewMode !== "semi-continuous")
+      check(label, "shows its first page within 3 s", readyMs <= 3000, `${readyMs} ms`);
+    else
+      console.log(
+        `  (semi-continuous shows section 600, in a 1000-section chapter, in ${readyMs} ms)`,
+      );
     const loaded = await frames();
     check(label, "keeps only the sections near it loaded", loaded > 0 && loaded < 300, loaded);
     const jumped = await evaluate('__readerReal.adapter().goToContentsEntry("toc.1")');
     await settle();
     const shown = await shownFirst();
     check(label, "opens a distant chapter", jumped && shown?.section === 1000, at(shown));
-    await scroll(500, 4);
-    await settle();
-    const next = await shownFirst();
-    check(label, "the wheel moves on from it", after(next, shown), at(next));
+    if (viewMode !== "vn") {
+      await scroll(500, 4);
+      await settle();
+      const next = await shownFirst();
+      check(label, "the wheel moves on from it", after(next, shown), at(next));
+    }
     const saved = await savedMatchesPublished(book);
     check(label, "saves the published locator", saved.ok, JSON.stringify(saved.published));
     check(label, "still keeps only the sections near it loaded", (await frames()) < 300);
+    // A jump as soon as the book shows, while the rest of it still loads.
+    await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
+    await startAt(bookId[book], 600);
+    await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
+    for (let i = 0; i < 300 && !(await evaluate("!!__readerReal.adapter()?.ready")); i++)
+      await delay(50);
+    const jumpStarted = Date.now();
+    const reached = await evaluate('__readerReal.adapter().goToContentsEntry("toc.1")');
+    const jumpMs = Date.now() - jumpStarted;
+    await evaluate("__readerReal.still()");
+    const landed = await shownFirst();
+    // Semi-continuous view shows its long first chapter whole, so the destination is added
+    // already; in the other views the jump waits until the load adds it.
+    check(
+      label,
+      "opens a distant chapter while the book loads",
+      reached && landed?.section === 1000 && (viewMode !== "semi-continuous" || jumpMs <= 3000),
+      `${at(landed)} in ${jumpMs} ms`,
+    );
+    await settle(30000);
+    if (viewMode === "semi-continuous") {
+      // A chapter of 50 sections shows without the rest of the book read or laid out.
+      await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
+      await startAt(bookId[book], 1020);
+      const opening = Date.now();
+      await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
+      for (let i = 0; i < 600 && !(await evaluate("!!__readerReal.adapter()?.ready")); i++)
+        await delay(50);
+      const shownMs = Date.now() - opening;
+      await evaluate("__readerReal.still()");
+      const shown = await shownFirst();
+      check(
+        label,
+        "shows a later chapter's first page within 3 s",
+        shown?.section === 1020 && shownMs <= 3000,
+        `${at(shown)} in ${shownMs} ms`,
+      );
+      await settle(30000);
+    }
+    if (viewMode === "continuous") {
+      // A wheel from the book's start while the rest of it loads always shows text.
+      await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
+      await startAt(bookId[book], 0);
+      await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
+      for (let i = 0; i < 300 && !(await evaluate("!!__readerReal.adapter()?.ready")); i++)
+        await delay(50);
+      const center = await evaluate(
+        `(() => { const r = document.querySelector(".reader-viewport").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+      );
+      const blank = [];
+      let previous;
+      let advancing = 0;
+      for (let step = 0; step < 15; step++) {
+        await cdp.wheel(center.x, center.y, 700);
+        await delay(450);
+        const shown = await shownFirst();
+        if (!shown) blank.push(step);
+        else if (previous && after(shown, previous)) advancing++;
+        previous = shown ?? previous;
+      }
+      check(
+        label,
+        "a fast wheel while the book loads always shows text",
+        !blank.length && advancing >= 12,
+        `blank at steps [${blank}], ${advancing} of 14 steps moved on, last ${at(previous)}`,
+      );
+      await settle(30000);
+    }
   }
 });
 
