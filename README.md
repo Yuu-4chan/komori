@@ -40,15 +40,13 @@
 
 ## Screenshots
 
-<!-- To be replaced with screenshots of a public-domain book and the starter dictionaries. -->
+| Library                                                                    | Reader                                                       | Lookup popup                                                                   | Dictionary                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| <img src="site/assets/img/windows-library.webp" alt="Library" width="400"> | <img src="docs/images/reader.webp" alt="Reader" width="400"> | <img src="site/assets/img/windows-lookup.webp" alt="Lookup popup" width="400"> | <img src="site/assets/img/windows-dictionary.webp" alt="Dictionary" width="400"> |
 
-| Library                                                        | Reader                                                       | Lookup popup                                                             | Dictionary                                                           |
-| -------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| <img src="docs/images/library.webp" alt="Library" width="400"> | <img src="docs/images/reader.webp" alt="Reader" width="400"> | <img src="docs/images/lookup-popup.webp" alt="Lookup popup" width="400"> | <img src="docs/images/dictionary.webp" alt="Dictionary" width="400"> |
-
-| Statistics                                                           | Kanji grid                                                           | Settings                                                         |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| <img src="docs/images/statistics.webp" alt="Statistics" width="400"> | <img src="docs/images/kanji-grid.webp" alt="Kanji grid" width="400"> | <img src="docs/images/settings.webp" alt="Settings" width="400"> |
+| Statistics                                                                       | Character explorer                                                           | Settings                                                         |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| <img src="site/assets/img/windows-statistics.webp" alt="Statistics" width="400"> | <img src="docs/images/kanji-grid.webp" alt="Character explorer" width="400"> | <img src="docs/images/settings.webp" alt="Settings" width="400"> |
 
 ## Features
 
