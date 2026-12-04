@@ -253,7 +253,11 @@ mod tests {
             },
             Error::Minisign(minisign_verify::Error::InvalidSignature),
         ] {
-            assert_eq!(super::install_failure(&error), failure::UPDATE_SIGNATURE, "{error}");
+            assert_eq!(
+                super::install_failure(&error),
+                failure::UPDATE_SIGNATURE,
+                "{error}"
+            );
         }
         assert_eq!(
             super::install_failure(&Error::InvalidUpdaterFormat),
