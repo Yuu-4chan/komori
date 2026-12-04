@@ -1443,7 +1443,8 @@ inline/ruby markup. It uses the existing navigation queue and point-display logi
 in paginated, continuous and semi-continuous views and both writing modes. A jump
 dismisses lookup/highlights, publishes resume/progress, and hands focus to the book
 under the contents-jump rule. The match it lands on is marked in the selection color
-(a CSS Custom Highlight, `data-komori-search-marks`) for 3.5 s, fading out over its last
+(rounded boxes behind the text in the layer note highlights use, `paintMarks`, whose
+`div` carries `data-komori-search-marks`) for 3.5 s, fading out over its last
 second, so the eye finds it on the page; the next search jump replaces it.
 A floating sidebar that covers the marked match (or any floating sidebar in a compact
 layout) steps aside after the jump, keeping its results. Failure retains result focus. Query/scope changes,
@@ -1506,7 +1507,9 @@ change are ignored; the adapter clears its per-book fingerprint cache on disposa
 schema-6 catalog, without a version bump. Each native UUID belongs to one catalog
 book (`ON DELETE CASCADE`) and holds a bookmark locator, selected passage, note
 body, and creation/update times. At most 1,000 notes belong to a book. Passage and
-body are trimmed, nonempty plain text of at most 4,096 Unicode characters each;
+body are plain text of at most 4,096 Unicode characters each, without leading or
+trailing whitespace (native refuses untrimmed text rather than trimming it); the passage
+is nonempty, and an empty body makes a highlight;
 LF and tab are allowed, other control characters are refused. The catalog-scoped
 `list_reader_notes`, `create_reader_note`, `edit_reader_note` and
 `remove_reader_note` commands validate IDs, text and the canonical bookmark
@@ -2026,7 +2029,7 @@ Each entry's headword makes each character `isKanji` accepts a keyboard-accessib
 
 Each dictionary's tags come from its terms' resolved `tags`: each name once, keeping the first returned definition when several of its terms resolve it (a name returned only by name keeps a later term's definition). Tags are ordered by that definition's `order`, lowest first; equal orders keep their source order across the dictionary's terms, and names no matching dictionary defines follow every defined tag in source order. A tag whose notes are not blank shows its trimmed notes as a tooltip (`title`) and accessible description (`aria-description`) and has a dotted underline and help cursor; it takes the pointer so the tooltip can show. A tag without notes is plain text as before. Tags are muted italic text; their categories do not color them, except that a `popular` tag becomes a gold star beside the headword, out of the frequency row. Tag score is not used for display.
 
-The Dictionary page shows its results with the Reader lookup popup's entries (`LookupEntry`) on a borderless floating sheet in application colors: headword (with the popup's saved reading position), notes for a shorter matched start or inflections, pronunciation and Anki action, frequency boxes (six, then `+N more`), then each source's name with its tags and its numbered, collapsible definitions, so every matching source is named on its own definitions. Dictionary names, pitch, and frequency always show there, and entries offer no Open in Dictionary action. A one-kanji query's kanji entry leads the sheet, like the word entries under it. A result's first two entries render with its first frame and the rest once the page is idle (a common word's entry can hold thousands of elements), in the same order; entries out of view skip style and layout (`content-visibility: auto`, standing in at `--lookup-entry-placeholder-height` until first shown). The source rail lists All sources and only the enabled dictionaries with matching definition or kanji rows for the current results, in Settings order, so frequency and pitch dictionaries never appear; before a search it says that dictionaries with matches appear there.
+The Dictionary page shows its results with the Reader lookup popup's entries (`LookupEntry`) on a borderless floating sheet in application colors: headword (with the popup's saved reading position), notes for a shorter matched start or inflections, pronunciation and Anki action, frequency boxes (every one), then each source's name with its tags and its numbered, collapsible definitions, so every matching source is named on its own definitions. Dictionary names, pitch, and frequency always show there, and entries offer no Open in Dictionary action. A one-kanji query's kanji entry leads the sheet, like the word entries under it. A result's first two entries render with its first frame and the rest once the page is idle (a common word's entry can hold thousands of elements), in the same order; entries out of view skip style and layout (`content-visibility: auto`, standing in at `--lookup-entry-placeholder-height` until first shown). The source rail lists All sources and the dictionaries with matching definition or kanji rows for the current results, in Settings order, so frequency and pitch dictionaries never appear; before a search it says that dictionaries with matches appear there.
 
 Frequency boxes show each returned row's dictionary title beside its display value, in returned order, a source's consecutive rows sharing its box; long titles truncate with the full title as the box's tooltip.
 
