@@ -1,4 +1,5 @@
-//! Komori's HTTP client, for word audio and, on the phone, the starter dictionaries. TLS uses
+//! Komori's HTTP client, for word audio, Wikipedia, Reader font downloads, the starter
+//! dictionaries and, on the phone, the update check. TLS uses
 //! rustls with ring; on the PC it checks certificates with the system's own store. Android's
 //! needs Java set up from the app, so the phone checks them against Mozilla's roots instead.
 
