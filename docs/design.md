@@ -127,5 +127,6 @@ Each dictionary's definitions sit under its name, a small tinted label that fold
 - **Don't** mark a single choice with checkboxes, or explain a setting's obvious behavior in prose.
 - **Don't** name Yomitan in interface text; only a dictionary's licence credit may name its packager.
 - **Don't** use the decorative accent directly where readable action or ink tokens exist.
+- **Don't** write out a size, radius, shadow or colour a token already holds, or add a new literal one: add a token instead (`src/styles/consistency.test.ts` refuses both, counting the literals left per sheet).
 - **Don't** hide existing Library controls to simplify a layout.
 - **Don't** turn imported dictionary styling into application design tokens.

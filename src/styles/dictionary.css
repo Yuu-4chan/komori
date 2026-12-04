@@ -228,7 +228,7 @@
   flex-direction: column;
   color: var(--text-primary);
   background: var(--surface-card);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   box-shadow:
     0 18px 48px color-mix(in srgb, #0c1020 10%, transparent),
     0 4px 14px color-mix(in srgb, #0c1020 6%, transparent);

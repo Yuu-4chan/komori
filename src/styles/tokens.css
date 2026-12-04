@@ -130,7 +130,10 @@
   --space-12: 3rem;
 
   --radius-xs: 0.5rem;
+  /* Library toolbar controls and segmented choices. */
+  --radius-control: 0.7rem;
   --radius-sm: 0.75rem;
+  --radius-menu: 0.85rem;
   --radius-md: 0.9375rem;
   --radius-lg: 1.125rem;
   --radius-xl: 1.5rem;

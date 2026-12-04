@@ -71,6 +71,113 @@ describe("shared control finish", () => {
   });
 });
 
+describe("design tokens", () => {
+  /** Every declaration of a property, with where it is. */
+  const declarations = (property: RegExp) =>
+    Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css).flatMap(({ selector, body }) =>
+        [...body.matchAll(new RegExp(`(?:^|;|\\s)(${property.source}):\\s*([^;]+);`, "g"))].map(
+          (match) => ({ sheet: name, where: `${name}: ${selector}`, value: match[2].trim() }),
+        ),
+      ),
+    );
+  // The base values, not the wide-window ones the 1800 px breakpoint sets.
+  const base = tokens.slice(
+    tokens.indexOf(":root {"),
+    tokens.indexOf("@media (min-width: 1800px)"),
+  );
+  const tokenValues = (prefix: string) =>
+    new Map(
+      [...base.matchAll(new RegExp(`(--${prefix}[\\w-]*):\\s*([\\d.]+(?:rem|px));`, "g"))].map(
+        (match) => [match[2], match[1]],
+      ),
+    );
+  const px = (value: string) =>
+    value.endsWith("rem") ? `${Number.parseFloat(value) * 16}px` : value;
+
+  it("uses the token where a literal font size or radius has a token's value", () => {
+    const sizes = tokenValues("font-size-");
+    const radii = tokenValues("radius-");
+    for (const [value, name] of [...radii]) radii.set(px(value), name);
+    const literal = /^[\d.]+(?:rem|px)$/;
+    const same = [
+      // The phone keeps its own fixed scale; the desktop's sizes grow on wide windows.
+      ...declarations(/font-size/).filter(
+        ({ sheet, value }) =>
+          !sheet.startsWith("mobile") && literal.test(value) && sizes.has(value),
+      ),
+      ...declarations(/border-radius/).filter(
+        ({ value }) => literal.test(value) && radii.has(value),
+      ),
+    ];
+    expect(same).toEqual([]);
+  });
+
+  it("draws text on the accent action in the on-accent colour", () => {
+    const literal = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css)
+        .filter(
+          ({ body }) =>
+            /background:\s*var\(--accent-action\)/.test(body) && /(?:^|[;\s])color:\s*#/.test(body),
+        )
+        .map(({ selector }) => `${name}: ${selector}`),
+    );
+    expect(literal).toEqual([]);
+  });
+
+  // Sizes, radii, shadows and colours still written out, per sheet. Lower a number when a literal
+  // gives way to a token; never raise one: a new size or colour belongs in tokens.css.
+  const ceilings: Record<string, Record<string, number>> = {
+    // The Reader's sidebar and popup are drawn in px; the phone keeps its own fixed scale.
+    fontSize: { dictionary: 3, reader: 41, shell: 1, statistics: 3, mobile: 72, mobileReader: 25 },
+    radius: {
+      components: 2,
+      library: 3,
+      pages: 1,
+      reader: 9,
+      shell: 2,
+      statistics: 3,
+      mobile: 20,
+      mobileReader: 5,
+    },
+    shadow: {
+      components: 2,
+      dictionary: 2,
+      globals: 1,
+      library: 6,
+      pages: 2,
+      reader: 7,
+      statistics: 1,
+      mobile: 3,
+      mobileReader: 1,
+    },
+    // Over covers, images and the Windows close button, which keep fixed colours.
+    color: { components: 3, library: 5, reader: 14, shell: 2, mobile: 1, mobileReader: 1 },
+  };
+  const counts = {
+    fontSize: declarations(/font-size/).filter(({ value }) => /^[\d.]+(?:rem|px|em)$/.test(value)),
+    radius: declarations(/border-radius/).filter(({ value }) => /^[\d.]+(?:rem|px)/.test(value)),
+    shadow: declarations(/box-shadow/).filter(({ value }) => /rgba?\(|#[\da-f]{3}/i.test(value)),
+    color: declarations(/color|background|background-color|border-color/).filter(({ value }) =>
+      /^(#[\da-f]{3,8}|rgba?\([^)]*\))$/i.test(value),
+    ),
+  };
+
+  it("adds no new literal size, radius, shadow or colour where tokens exist", () => {
+    const over = Object.entries(counts).flatMap(([kind, found]) =>
+      Object.keys(sheets)
+        .map((sheet) => ({
+          kind,
+          sheet,
+          count: found.filter((entry) => entry.sheet === sheet).length,
+          ceiling: ceilings[kind]![sheet] ?? 0,
+        }))
+        .filter(({ count, ceiling }) => count > ceiling),
+    );
+    expect(over).toEqual([]);
+  });
+});
+
 describe("native text selection", () => {
   it("selects nothing on the interface by dragging, and keeps copyable content selectable", () => {
     const declared = (value: string) =>

@@ -229,13 +229,13 @@
   flex: none;
   display: grid;
   place-items: center;
-  color: #ffffff;
+  color: var(--text-on-accent);
   background: var(--accent-action);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xs);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, #000000 8%, transparent);
 }
 .settings-navigation button[aria-current="page"] {
-  color: #ffffff;
+  color: var(--text-on-accent);
   background: var(--accent-action);
 }
 .settings-navigation button[aria-current="page"] .settings-navigation__icon {
@@ -338,7 +338,7 @@
 .lookup-theme-card__preview {
   width: 100%;
   height: 78px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
@@ -831,7 +831,7 @@
   place-items: center;
   background: none;
   border: 1px solid transparent;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-out),

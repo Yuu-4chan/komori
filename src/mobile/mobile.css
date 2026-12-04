@@ -811,7 +811,7 @@
   padding: 0.75rem;
   align-items: flex-start;
   gap: 0.625rem;
-  border-radius: 0.9375rem;
+  border-radius: var(--radius-md);
 }
 
 .mobile-shell .statistics-metric__icon {
@@ -885,7 +885,7 @@
 
 .mobile-shell .statistics-calendar {
   padding: 0.625rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
 }
 
 .mobile-shell .statistics-calendar__weekdays span {
@@ -899,7 +899,7 @@
 .mobile-shell .statistics-calendar__day,
 .mobile-shell .statistics-calendar__blank {
   min-height: 2.25rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-xs);
 }
 
 .mobile-shell .statistics-calendar__day {
@@ -1585,7 +1585,7 @@
   color: inherit;
   background: var(--surface-card);
   border: 1px solid var(--border-soft);
-  border-radius: 0.9375rem;
+  border-radius: var(--radius-md);
   font: inherit;
   text-align: start;
   text-decoration: none;

@@ -615,7 +615,7 @@ li:only-child > .mobile-chapter .mobile-chapter__dot::before {
   gap: 0.125rem;
   color: var(--text-primary);
   background: var(--surface-main);
-  border-radius: 1.125rem;
+  border-radius: var(--radius-lg);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
   animation: mobile-fade var(--duration-fast) var(--ease-out);
   user-select: none;
@@ -703,7 +703,7 @@ dialog.reader-image-viewer .reader-image-viewer__nav.icon-button {
   gap: 0.875rem;
   color: var(--text-primary);
   background: var(--surface-main);
-  border-radius: 1.5rem;
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-float);
 }
 
@@ -744,7 +744,7 @@ dialog.reader-image-viewer .reader-image-viewer__nav.icon-button {
   place-items: center;
   color: var(--text-primary);
   background: var(--surface-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
   font-size: 1.25rem;
 }
 

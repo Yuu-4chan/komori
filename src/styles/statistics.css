@@ -185,7 +185,7 @@
   flex: none;
   color: color-mix(in srgb, var(--stat-tone) 78%, var(--text-primary));
   background: color-mix(in srgb, var(--stat-tone) 13%, var(--stat-surface));
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
 }
 
 .statistics-metric__icon--green {
@@ -452,7 +452,7 @@ div.statistics-card__empty p {
 
 .statistics-day-detail > strong {
   margin-top: 0.55rem;
-  font-size: 1.125rem;
+  font-size: var(--font-size-4);
 }
 
 .statistics-day-detail__primary {
@@ -1112,7 +1112,7 @@ div.statistics-card__empty p {
   color: var(--text-muted);
   background: var(--surface-raised);
   border: 1px solid var(--border-medium);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
 }
 
 .character-search:focus-within {
@@ -1257,7 +1257,7 @@ div.statistics-card__empty p {
   color: var(--accent-ink);
   background: var(--accent-faint);
   border: 1px solid var(--border-accent);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-2);

@@ -1083,7 +1083,7 @@
   color: var(--text-primary);
   background: color-mix(in srgb, var(--surface-raised) 94%, transparent);
   border: 1px solid color-mix(in srgb, var(--border-medium) 80%, transparent);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-menu);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(20px) saturate(1.6);
   overscroll-behavior: contain;
@@ -1260,7 +1260,7 @@
 }
 
 .selection-box[data-checked="true"] {
-  color: #ffffff;
+  color: var(--text-on-accent);
   background: var(--accent-action);
   border-color: var(--accent-action);
 }
