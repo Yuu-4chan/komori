@@ -21,6 +21,8 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
  */
 export async function installUpdate(): Promise<void> {
   if (!isTauri()) throw Error("Updates need the Komori app.");
-  await flushPendingWrites();
+  // The PC's installer ends Komori without the window-close save, so this is the last one.
+  if (!(await flushPendingWrites()))
+    console.warn("Komori could not save every change before installing the update.");
   await invoke("install_update");
 }
