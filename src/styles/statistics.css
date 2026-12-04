@@ -1234,7 +1234,7 @@ div.statistics-card__empty p {
 }
 
 .character-tile strong {
-  font-family: "Noto Serif JP", "Yu Mincho", serif;
+  font-family: var(--font-lookup);
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1;

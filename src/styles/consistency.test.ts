@@ -341,6 +341,14 @@ describe("application frame", () => {
   });
 });
 
+describe("CJK characters", () => {
+  it("draws the character explorer's tiles in the lookup font, which follows each tile's language", () => {
+    const tile = rules(statistics).find(({ selector }) => selector === ".character-tile strong");
+    expect(tile?.body).toMatch(/font-family:\s*var\(--font-lookup\);/);
+    expect(tokens).toMatch(/\[lang\|="zh"\]\s*\{\s*--font-lookup:/);
+  });
+});
+
 describe("Statistics tiles", () => {
   it("wraps a tile's hint to a second line rather than cutting it to one", () => {
     const hint = rules(statistics).find(({ selector }) => selector === ".statistics-metric small");
