@@ -21,7 +21,7 @@ Manual failures with real files outrank green synthetic tests: reproduce the pro
 
 - `pnpm install` installs the pinned dependencies.
 - `pnpm tauri:dev` runs Komori with the Vite development server.
-- `pnpm validate:task` runs formatting, lint, type, CSP, frontend and native checks with concise evidence.
+- `pnpm validate:task` runs formatting, lint, type, CSP, frontend and native checks with concise evidence, including clippy on the phone's native code (`--target aarch64-linux-android --lib`) when the Android target and `NDK_HOME` are present; elsewhere that check is reported as skipped.
 - `pnpm validate:full` runs the same checks as the full local gate.
 - `pnpm validate:release` additionally builds the frontend and runs the real-engine smoke test (`pnpm test:reader-real`) on synthetic EPUBs under an isolated app identifier, including the built WebView's effective CSP and the updater refusing installers not signed by the release key.
 - `pnpm android:dev` runs Komori on the connected Android device or emulator with the Vite development server; `pnpm android:build` builds the debug APKs for arm64 phones and the x86_64 emulator under `src-tauri/gen/android/app/build/outputs/apk/`. Both need the Android SDK and NDK (`ANDROID_HOME`, `NDK_HOME`) and a JDK (`JAVA_HOME`).
