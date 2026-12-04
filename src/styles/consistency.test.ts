@@ -341,6 +341,14 @@ describe("application frame", () => {
   });
 });
 
+describe("the Library's selection bar", () => {
+  it("wraps inside the window rather than running Remove and Done past its edge", () => {
+    const bar = rules(library).find(({ selector }) => selector === ".library-selection-bar");
+    expect(bar?.body).toMatch(/flex-wrap:\s*wrap;/);
+    expect(bar?.body).toMatch(/max-width:\s*calc\(100vw - 2rem\);/);
+  });
+});
+
 describe("CJK characters", () => {
   it("draws the character explorer's tiles in the lookup font, which follows each tile's language", () => {
     const tile = rules(statistics).find(({ selector }) => selector === ".character-tile strong");

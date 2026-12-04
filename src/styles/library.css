@@ -902,7 +902,11 @@
   padding-block: 0.4rem;
   padding-inline: 1rem 0.4rem;
   display: flex;
+  /* A long translation wraps onto a second line inside the pill rather than running past the
+     window's edge with Remove and Done. */
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
   color: var(--text-primary);
   background: color-mix(in srgb, var(--surface-raised) 90%, transparent);
@@ -1000,7 +1004,8 @@
   outline-offset: 1px;
 }
 
-@media (max-width: 760px) {
+/* The hint goes first when room runs short: below 1,300 px most languages' actions fill the bar. */
+@media (max-width: 1299px) {
   .library-selection-bar__hint {
     display: none;
   }
