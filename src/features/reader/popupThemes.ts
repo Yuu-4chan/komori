@@ -73,6 +73,11 @@ const palettes = {
 
 export const defaultPopupPalette: ReaderPopupPalette = { ...palettes.classic };
 
+/** The sheet's shadow for its own background: soft navy on a light one, deep black on a dark one. */
+const popupScheme = (scheme: "light" | "dark") => ({
+  "--popup-shadow": `var(--popup-shadow-${scheme})`,
+});
+
 function customPaletteStyle(palette: ReaderPopupPalette): CSSProperties {
   const { background, accent, border } = palette;
   const anchor = anchorFor(background);
@@ -106,7 +111,8 @@ function customPaletteStyle(palette: ReaderPopupPalette): CSSProperties {
     "--border-accent": mixColor(border, accent, 0.38),
     "--popup-tag": tag,
   };
-  return { ...tokens, colorScheme: anchor === "#ffffff" ? "dark" : "light" } as CSSProperties;
+  const scheme = anchor === "#ffffff" ? "dark" : "light";
+  return { ...tokens, ...popupScheme(scheme), colorScheme: scheme } as CSSProperties;
 }
 
 /**
@@ -146,6 +152,7 @@ export function popupThemeStyle(
   const actionHover = `color-mix(in srgb, ${accent} ${dark ? 60 : 50}%, ${dark ? "#05060a" : "#0c1020"})`;
   return {
     colorScheme: dark ? "dark" : "light",
+    ...popupScheme(dark ? "dark" : "light"),
     "--surface-main": background,
     "--surface-card": background,
     "--surface-subtle": tag,

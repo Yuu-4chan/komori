@@ -146,6 +146,11 @@
   --shadow-shell: 0 12px 38px rgba(28, 48, 91, 0.09);
   --shadow-float: 0 10px 32px rgba(22, 39, 84, 0.13), 0 1px 3px rgba(22, 39, 84, 0.06);
 
+  /* The lookup sheet's offset shadows; a popup palette picks the one for its own background. */
+  --popup-shadow-light: 0 24px 64px rgba(12, 16, 32, 0.2), 0 6px 18px rgba(12, 16, 32, 0.1);
+  --popup-shadow-dark: 0 24px 64px rgba(0, 0, 0, 0.5);
+  --popup-shadow: var(--popup-shadow-light);
+
   --duration-fast: 120ms;
   --duration-normal: 190ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

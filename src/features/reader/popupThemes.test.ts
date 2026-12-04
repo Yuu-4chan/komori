@@ -76,8 +76,11 @@ describe("popup preset readability", () => {
       expect(
         contrast(tokens["--text-on-accent"], tokens["--accent-action"]),
       ).toBeGreaterThanOrEqual(4.5);
-      // Root theme/accent substitutions must not enter these scoped color expressions.
-      expect(Object.values(tokens).some((value) => value.includes("var("))).toBe(false);
+      // Root theme/accent substitutions must not enter these scoped color expressions; the shadow
+      // names one of the root's two fixed shadows.
+      const { "--popup-shadow": shadow, ...colors } = tokens;
+      expect(Object.values(colors).some((value) => value.includes("var("))).toBe(false);
+      expect(shadow).toMatch(/^var\(--popup-shadow-(light|dark)\)$/);
     },
   );
 
@@ -93,6 +96,8 @@ describe("popup preset readability", () => {
       expect(tokens["--accent-base"]).toBe(page.highlight);
       const dark = luminance(color(page.background)) < 0.2;
       expect(tokens.colorScheme).toBe(dark ? "dark" : "light");
+      // A dark page's sheet takes the deep shadow, or its edge vanishes into the page.
+      expect(tokens["--popup-shadow"]).toBe(`var(--popup-shadow-${dark ? "dark" : "light"})`);
       for (const foreground of ["--text-primary", "--text-secondary", "--accent-ink"])
         for (const surface of ["--surface-card", "--popup-tag"])
           expect(contrast(tokens[foreground], tokens[surface])).toBeGreaterThanOrEqual(4.5);

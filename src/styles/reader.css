@@ -1121,14 +1121,8 @@
   overflow: hidden;
   color: var(--text-primary);
   background: var(--surface-card);
-  box-shadow:
-    0 24px 64px rgba(12, 16, 32, 0.2),
-    0 6px 18px rgba(12, 16, 32, 0.1);
+  box-shadow: var(--popup-shadow);
   animation: reader-lookup-in 140ms var(--ease-out);
-}
-:root[data-theme="dark"] .reader-lookup[data-popup-theme="application"],
-.reader-lookup[data-popup-theme="night"] {
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 @keyframes reader-lookup-in {
   from {
