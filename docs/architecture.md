@@ -1886,16 +1886,15 @@ Popup style Dictionary (Settings → Reader popup) renders each headword with `D
 
 Starter dictionaries (`dictionary/starter.rs`) are a native-owned onboarding
 workflow. The empty Dictionary page links to Settings > Dictionary, where readers
-can independently download five curated, freely licensed sources (two Japanese–English
-dictionaries, a word frequency list, a kanji dictionary and a proper-name dictionary;
-`ACKNOWLEDGEMENTS.md` credits each), or use the manual ZIP picker. The offer is one grouped list, a row
-per source with its description, attribution, Source and license links, and a
-Download (or Retry) button whose accessible name includes the source. The offer names
-each publisher, its attribution and CC BY-SA 4.0 license; source/license actions
-accept only a curated ID and resolve the browser address natively. The two
-Japanese–English dictionaries overlap, so the offer explains that either provides
-initial definitions; frequency alone supplies metadata, not definitions. Installations
-without a starter workflow keep the ordinary source management.
+can independently download curated, freely licensed sources for the chosen lookup language
+(for Japanese, two Japanese–English dictionaries, a word frequency list, a kanji dictionary
+and a proper-name dictionary; for every lookup language, Wiktionary dictionaries and their
+IPA; `ACKNOWLEDGEMENTS.md` credits each), or use the manual ZIP picker. The offer is one
+grouped list, a row per source with its description, attribution, Source and license
+links, and a Download (or Retry) button whose accessible name includes the source;
+source/license actions accept only a curated ID and resolve the browser address natively.
+A frequency list alone supplies metadata, not definitions. Installations without a starter
+workflow keep the ordinary source management.
 
 `get_starter_dictionaries`, `download_starter_dictionary`,
 `dismiss_starter_dictionaries` and `open_starter_information` expose only curated
@@ -1915,7 +1914,8 @@ keeps its statuses and starts the new ones ready. The frequency list comes from 
 HTTPS and normal certificate verification, 10/15-second request timeouts, a
 600-second transfer bound and a 128 MiB download cap. Automatic redirects are
 disabled: only one GitHub redirect to the corresponding repository's signed
-release-assets path is accepted; other redirects are refused. Content lengths,
+release-assets path, or for a Hugging Face file one redirect to an `.hf.co` host, is
+accepted; other redirects are refused. Content lengths,
 nonempty payloads, pinned hashes where available, ZIP CRCs, duplicate entry names,
 20,000-entry/2 GiB expanded bounds, 512 MiB per-entry bounds, the dictionary index,
 expected source title and required term, metadata or kanji bank are checked before import.
