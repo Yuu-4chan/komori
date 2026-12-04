@@ -1597,9 +1597,10 @@ child popups, the Dictionary page, Anki and word audio follow it at once. The fr
 `language` to `lookup_terms` and `lookup_kanji` only when it is not Japanese, and native code
 reads it as `Language` (`src-tauri/src/dictionary/language.rs`), Japanese when absent.
 
-Dutch, Polish, Swedish, Norwegian (Bokmål), Danish, Finnish, Greek, Turkish, Arabic, Hindi, Thai,
-Vietnamese and Indonesian have no deinflection rules: their lookups find dictionary forms and the
-inflected forms their dictionaries list as entries of their own. Dictionaries mostly write Arabic
+Dutch, Polish, Swedish, Norwegian (Bokmål), Danish, Finnish, Greek, Turkish, Arabic, Hindi and
+Indonesian have rule tables of their own under `src-tauri/src/dictionary/deinflect/`. Thai and
+Vietnamese have no deinflection rules: their lookups find dictionary forms and the inflected forms
+their dictionaries list as entries of their own. Dictionaries mostly write Arabic
 headwords with their short vowels (U+064B–U+065F, U+0670) and books mostly without, so an import
 stores a reading's bare spelling (`without_arabic_marks`, also dropping tatweel) as the reading, and
 Arabic starts are also tried bare and without the article al- and the wa-, fa-, bi- or ka- joined
