@@ -891,7 +891,7 @@ div.statistics-card__empty p {
 
 .statistics-book-dialog__finished small {
   flex-basis: 100%;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: var(--font-size-1);
 }
 

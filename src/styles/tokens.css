@@ -91,6 +91,8 @@
 
   --warning: #d79624;
   --danger: #d65e6a;
+  /* Danger as text: leans toward the text color to read on any surface (appThemes.ts clamps it). */
+  --danger-ink: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
   /* Statistics series colors (languages, units, metric icons), readable on light and dark. */
   --stat-blue: var(--accent-base);
   --stat-green: #54b788;

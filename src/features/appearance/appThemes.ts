@@ -193,6 +193,9 @@ const mix = (first: string, share: number, second: string) =>
  * color are then moved toward black or white only as far as AA contrast needs, on every surface
  * they sit on, so any custom colors stay readable.
  */
+/** `--danger` in tokens.css. */
+const danger = "#d65e6a";
+
 export function appThemeTokens(colors: AppThemeColors, accent: string): Record<string, string> {
   const { base, surface, text, logo } = colors;
   const dark = base === "dark";
@@ -248,6 +251,11 @@ export function appThemeTokens(colors: AppThemeColors, accent: string): Record<s
     "--text-on-accent": blackLabels ? "#000000" : "#ffffff",
     "--border-soft": mix(primary, lightSurface ? 9 : 10, surface),
     "--border-medium": mix(primary, lightSurface ? 15 : 16, surface),
+    // Danger text, also on its own faint tint (a hovered Remove).
+    "--danger-ink": readable(mix(danger, 65, primary), anchor, [
+      ...surfaces,
+      near(mix(danger, 10, raised)),
+    ]),
     "--accent-base": accent,
     "--accent-ink": ink,
     "--accent-action": action,

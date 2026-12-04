@@ -70,7 +70,7 @@
   width: 1.25rem;
   height: 1.25rem;
   flex: none;
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .library-notice ul {
@@ -756,7 +756,7 @@
 }
 
 .settings-source-row__remove.icon-button:not(:disabled):hover {
-  color: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
+  color: var(--danger-ink);
   background: color-mix(in srgb, var(--danger) 10%, var(--surface-card));
 }
 
@@ -1307,5 +1307,5 @@
 }
 
 .devices-problem {
-  color: var(--danger);
+  color: var(--danger-ink);
 }

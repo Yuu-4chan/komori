@@ -113,6 +113,18 @@ describe("design tokens", () => {
     expect(same).toEqual([]);
   });
 
+  it("writes danger text in the readable danger ink, never the plain danger colour", () => {
+    const plain = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css)
+        .filter(({ body }) =>
+          /(?:^|[;\s])color:\s*(?:var\(--danger\)|color-mix\([^;]*--danger)/.test(body),
+        )
+        .map(({ selector }) => `${name}: ${selector}`),
+    );
+    expect(plain).toEqual([]);
+    expect(tokens).toMatch(/--danger-ink:/);
+  });
+
   it("draws text on the accent action in the on-accent colour", () => {
     const literal = Object.entries(sheets).flatMap(([name, css]) =>
       rules(css)

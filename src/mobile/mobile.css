@@ -522,7 +522,7 @@
 }
 
 .mobile-sheet-row--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .mobile-sheet-row:disabled {
@@ -1341,7 +1341,7 @@
 
 .mobile-sync__problem {
   margin: 0;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: 0.8125rem;
 }
 
@@ -1485,7 +1485,7 @@
 
 .mobile-sync__unpair {
   min-height: 3.25rem;
-  color: var(--danger);
+  color: var(--danger-ink);
   background: var(--surface-card);
   border: 1px solid var(--border-soft);
   border-radius: 1rem;
@@ -1938,7 +1938,7 @@ button.mobile-group-heading .mobile-select-mark {
 }
 
 .mobile-selection-bar__action--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 /* Controls drawn smaller than the phone's own (--mobile-control) take a touch that size, so

@@ -695,7 +695,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: var(--font-size-1);
   font-weight: 650;
 }
@@ -979,7 +979,7 @@
 }
 
 .library-selection-bar__button--danger {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .library-selection-bar__button--danger:hover:not(:disabled) {

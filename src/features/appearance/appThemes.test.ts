@@ -37,6 +37,7 @@ describe("Application themes", () => {
         mixColor(tokens["--surface-card"]!, accent, 0.09),
       ),
       accentInk: on(tokens["--accent-ink"]!, tints),
+      dangerInk: on(tokens["--danger-ink"]!),
       onAction: Math.min(
         contrast(tokens["--text-on-accent"]!, tokens["--accent-action"]!),
         contrast(tokens["--text-on-accent"]!, tokens["--accent-action-hover"]!),
@@ -185,6 +186,7 @@ describe("Application themes", () => {
       "--text-on-accent",
       "--border-soft",
       "--border-medium",
+      "--danger-ink",
       "--accent-base",
       "--accent-ink",
       "--accent-action",

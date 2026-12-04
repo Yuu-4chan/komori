@@ -157,12 +157,12 @@
 }
 
 .context-menu .context-menu__item--danger {
-  color: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
+  color: var(--danger-ink);
 }
 
 .context-menu .context-menu__item--danger:not(:disabled):hover,
 .context-menu .context-menu__item--danger:not(:disabled):focus-visible {
-  color: color-mix(in srgb, var(--danger) 72%, var(--text-primary));
+  color: var(--danger-ink);
   background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised));
 }
 
@@ -286,7 +286,7 @@
 }
 
 .confirm-dialog .confirm-dialog__error {
-  color: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
+  color: var(--danger-ink);
   font-weight: 650;
 }
 
@@ -1044,7 +1044,7 @@
 }
 
 .color-field__hex--invalid {
-  color: var(--danger);
+  color: var(--danger-ink);
   border-color: color-mix(in srgb, var(--danger) 55%, var(--border-medium));
 }
 

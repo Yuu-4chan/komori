@@ -374,7 +374,7 @@
 }
 
 .reader-sidebar p.reader-sidebar__availability {
-  color: var(--danger);
+  color: var(--danger-ink);
   font-weight: 700;
 }
 
@@ -414,7 +414,7 @@
 }
 
 .reader-sidebar__error {
-  color: var(--danger) !important;
+  color: var(--danger-ink) !important;
 }
 
 .reader-bookmarks,
@@ -1054,7 +1054,7 @@
 }
 
 .reader-viewport__message[role="alert"] > svg {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 .reader-viewport__message h2 {
