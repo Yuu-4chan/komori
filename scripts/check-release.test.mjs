@@ -82,7 +82,7 @@ describe("release checks", () => {
       "    !insertmacro NSIS_HOOK_PREUNINSTALL",
       "  !endif",
       '  !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"',
-      '  Delete "$INSTDIR\${MAINBINARYNAME}.exe"',
+      '  Delete "$INSTDIR\\${MAINBINARYNAME}.exe"',
       "  !ifmacrodef NSIS_HOOK_POSTUNINSTALL",
       "    !insertmacro NSIS_HOOK_POSTUNINSTALL",
       "  !endif",
