@@ -95,6 +95,17 @@ export const libraryCache = {
   setLastPage(path: string) {
     lastPage = path;
   },
+  /**
+   * Forgets the listing and where its pages were, as after a backup was restored: the next
+   * showing lists the restored catalog instead of first showing the one from before.
+   */
+  forgetCatalog() {
+    books = null;
+    places = new Map();
+    rowOffsets = new Map();
+    stale = true;
+    touched = new Set();
+  },
   /** For tests, which each start from an empty session. */
   reset() {
     books = null;
