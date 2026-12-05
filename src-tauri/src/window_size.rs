@@ -298,8 +298,17 @@ pub fn create_main_window(
     }
 
     // WebView2's own suggestions list under text fields is browser chrome, not Komori's.
+    // Komori's protocols count as local to Tauri, so the window shows only Komori's own pages.
+    let dev_url = crate::protocol_security::dev_url(app);
     let window = WebviewWindowBuilder::from_config(app, &config)
-        .and_then(|builder| builder.general_autofill_enabled(false).build())
+        .and_then(|builder| {
+            builder
+                .general_autofill_enabled(false)
+                .on_navigation(move |url| {
+                    crate::protocol_security::allows_navigation(url, dev_url.as_ref())
+                })
+                .build()
+        })
         .map_err(|error| format!("Komori window could not be created: {error}"))?;
     if let Some(position) = size.position {
         let areas: Vec<Area> = window

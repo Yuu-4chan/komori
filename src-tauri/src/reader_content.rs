@@ -651,11 +651,10 @@ fn response(
     kind: Option<&str>,
     origin: Option<&str>,
 ) -> Response<Vec<u8>> {
-    let mut builder = Response::builder()
+    let mut builder = crate::protocol_security::resource_headers(Response::builder())
         .status(status)
         .header(header::CONTENT_TYPE, kind.unwrap_or("text/plain"))
         .header(header::CACHE_CONTROL, "no-store")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header("Vary", "Origin");
     if let Some(origin) = origin {
         builder = builder.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
@@ -871,6 +870,10 @@ mod tests {
         let listed = get(&database, &archives, &path);
         assert_eq!(listed.headers()[header::CACHE_CONTROL], "no-store");
         assert_eq!(listed.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert_eq!(
+            listed.headers()[header::CONTENT_SECURITY_POLICY],
+            crate::protocol_security::PROTOCOL_CSP
+        );
         assert_eq!(
             listed.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
             ORIGIN

@@ -35,6 +35,7 @@ mod pc_link;
 mod pc_listing;
 #[cfg(any(mobile, test))]
 mod phone_update;
+mod protocol_security;
 mod reader_background;
 mod reader_content;
 mod reader_fonts;
@@ -296,7 +297,12 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             .first()
             .ok_or("Komori has no main window configuration")?,
     )
-    .and_then(tauri::WebviewWindowBuilder::build)
+    .and_then(|builder| {
+        let dev_url = protocol_security::dev_url(app.handle());
+        builder
+            .on_navigation(move |url| protocol_security::allows_navigation(url, dev_url.as_ref()))
+            .build()
+    })
     .map_err(|error| format!("Komori window could not be created: {error}"))?;
     // A dictionary copy cut short when Android ended Komori leaves its pack behind.
     #[cfg(mobile)]

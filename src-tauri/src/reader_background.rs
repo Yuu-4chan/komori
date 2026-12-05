@@ -272,11 +272,10 @@ fn handle_request(database: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u
     }
 }
 fn response(status: StatusCode, bytes: Vec<u8>) -> Response<Vec<u8>> {
-    Response::builder()
+    crate::protocol_security::resource_headers(Response::builder())
         .status(status)
         .header(header::CONTENT_TYPE, "image/png")
         .header(header::CACHE_CONTROL, "no-store")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .body(bytes)
         .expect("static headers")
 }
@@ -414,9 +413,11 @@ mod tests {
             handle_request(&database, &post).status(),
             StatusCode::METHOD_NOT_ALLOWED
         );
+        let missing = handle_request(&database, &request(&format!("/{id}")));
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
         assert_eq!(
-            handle_request(&database, &request(&format!("/{id}"))).status(),
-            StatusCode::NOT_FOUND
+            missing.headers()[header::CONTENT_SECURITY_POLICY],
+            crate::protocol_security::PROTOCOL_CSP
         );
     }
 }
