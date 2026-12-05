@@ -11,10 +11,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
     path::Path,
-    sync::{Arc, Mutex},
-    time::Duration,
+    sync::{Arc, LazyLock, Mutex},
+    time::{Duration, Instant},
 };
 use tauri::State;
 
@@ -27,6 +28,10 @@ const MAX_LIST: usize = 256 * 1024;
 const MAX_LIST_ENTRIES: usize = 8;
 const MAX_TERM: usize = 256;
 const CACHED: usize = 16;
+/// How long one lookup may take over all its sources and requests, so the audio button learns
+/// within this that there is no recording, on any connection.
+const LOOKUP_TIME: Duration = Duration::from_secs(20);
+const MAX_REDIRECTS: usize = 4;
 const JPOD101: &str = "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php";
 /// JapanesePod101 answers a word it has no recording of with this clip ("the audio for this
 /// clip is currently not available").
@@ -227,13 +232,13 @@ fn commons_recordings(pages: Vec<(String, String)>, term: &str) -> Vec<String> {
     recordings.into_iter().map(|(_, url)| url).collect()
 }
 
-async fn from_commons(client: &Client, api: &str, term: &str, language: Language) -> Option<Audio> {
+async fn from_commons(fetch: &Fetch, api: &str, term: &str, language: Language) -> Option<Audio> {
     let names = commons_names(term, language);
     if !names.is_empty() {
         let titles = names.join("|");
         let parameters = [("titles", titles.as_str())];
-        for url in commons_named(commons_query(client, api, &parameters).await, &names) {
-            if let Some(audio) = audio_at(client, &url).await {
+        for url in commons_named(commons_query(fetch, api, &parameters).await, &names) {
+            if let Some(audio) = audio_from(fetch, &url, api).await {
                 return Some(audio);
             }
         }
@@ -245,8 +250,8 @@ async fn from_commons(client: &Client, api: &str, term: &str, language: Language
         ("gsrlimit", "20"),
         ("gsrsearch", search.as_str()),
     ];
-    for url in commons_recordings(commons_query(client, api, &parameters).await, term) {
-        if let Some(audio) = audio_at(client, &url).await {
+    for url in commons_recordings(commons_query(fetch, api, &parameters).await, term) {
+        if let Some(audio) = audio_from(fetch, &url, api).await {
             return Some(audio);
         }
     }
@@ -254,7 +259,7 @@ async fn from_commons(client: &Client, api: &str, term: &str, language: Language
 }
 
 async fn commons_query(
-    client: &Client,
+    fetch: &Fetch,
     api: &str,
     parameters: &[(&str, &str)],
 ) -> Vec<(String, String)> {
@@ -267,7 +272,7 @@ async fn commons_query(
     let Ok(url) = Url::parse_with_params(api, common.iter().chain(parameters)) else {
         return Vec::new();
     };
-    match body(client, url.as_str(), MAX_LIST).await {
+    match body(fetch, url.as_str(), MAX_LIST).await {
         Some(list) => commons_pages(&list),
         None => Vec::new(),
     }
@@ -319,21 +324,98 @@ fn audio_type(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     None
 }
 
+/// A host on this computer or its network: loopback, private, link-local and the like, by IP
+/// literal or as `localhost`.
+fn local_host(url: &Url) -> bool {
+    fn local_v4(ip: Ipv4Addr) -> bool {
+        let [a, b, ..] = ip.octets();
+        ip.is_loopback()
+            || ip.is_private()
+            || ip.is_link_local()
+            || ip.is_unspecified()
+            || ip.is_broadcast()
+            // Carrier-grade NAT, 100.64.0.0/10.
+            || (a == 100 && (64..128).contains(&b))
+    }
+    fn local_v6(ip: Ipv6Addr) -> bool {
+        let first = ip.segments()[0];
+        ip.is_loopback()
+            || ip.is_unspecified()
+            || (first & 0xfe00) == 0xfc00
+            || (first & 0xffc0) == 0xfe80
+            || ip.to_ipv4_mapped().is_some_and(local_v4)
+    }
+    let Some(host) = url.host_str() else {
+        return true;
+    };
+    match host.trim_start_matches('[').trim_end_matches(']').parse() {
+        Ok(IpAddr::V4(ip)) => local_v4(ip),
+        Ok(IpAddr::V6(ip)) => local_v6(ip),
+        Err(_) => {
+            let name = host.trim_end_matches('.').to_ascii_lowercase();
+            name == "localhost" || name.ends_with(".localhost")
+        }
+    }
+}
+
+/// Whether a URL that came from the network (an audio list's entry, Commons' file URL, a
+/// redirect) may be requested after `origin`, the URL the reader's source named: never from
+/// https down to http, and to a local host only when `origin` is on that same host (a reader's
+/// own audio server lists its own files).
+fn follows(target: &Url, origin: &Url) -> bool {
+    if !matches!(target.scheme(), "http" | "https")
+        || (origin.scheme() == "https" && target.scheme() == "http")
+    {
+        return false;
+    }
+    !local_host(target) || target.host_str() == origin.host_str()
+}
+
 fn client() -> Option<Client> {
     crate::http::builder()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(10))
-        .redirect(Policy::limited(4))
+        .redirect(Policy::custom(|attempt| {
+            let allowed = attempt.previous().len() <= MAX_REDIRECTS
+                && attempt
+                    .previous()
+                    .iter()
+                    .all(|earlier| follows(attempt.url(), earlier));
+            if allowed {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
         .build()
         .ok()
 }
 
-/// The body of a successful response, refused past `limit` bytes.
-async fn body(client: &Client, url: &str, limit: usize) -> Option<Vec<u8>> {
+/// One lookup's requests: one client, and one deadline for all of them.
+struct Fetch {
+    client: Client,
+    deadline: Instant,
+}
+
+impl Fetch {
+    fn new(time: Duration) -> Option<Self> {
+        Some(Self {
+            client: client()?,
+            deadline: Instant::now() + time,
+        })
+    }
+}
+
+/// The body of a successful response, refused past `limit` bytes or the lookup's deadline.
+async fn body(fetch: &Fetch, url: &str, limit: usize) -> Option<Vec<u8>> {
     let url = Url::parse(url)
         .ok()
         .filter(|url| matches!(url.scheme(), "http" | "https"))?;
-    let mut response = client.get(url).send().await.ok()?;
+    let left = fetch.deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return None;
+    }
+    let mut response = fetch.client.get(url).timeout(left).send().await.ok()?;
     if !response.status().is_success()
         || response
             .content_length()
@@ -351,14 +433,24 @@ async fn body(client: &Client, url: &str, limit: usize) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-async fn audio_at(client: &Client, url: &str) -> Option<Audio> {
-    let bytes = body(client, url, MAX_AUDIO).await?;
+async fn audio_at(fetch: &Fetch, url: &str) -> Option<Audio> {
+    let bytes = body(fetch, url, MAX_AUDIO).await?;
     let (mime, extension) = audio_type(&bytes)?;
     Some(Audio {
         mime,
         extension,
         bytes,
     })
+}
+
+/// The audio at a URL the network named, when it may follow `origin`.
+async fn audio_from(fetch: &Fetch, url: &str, origin: &str) -> Option<Audio> {
+    let target = Url::parse(url).ok()?;
+    let origin = Url::parse(origin).ok()?;
+    if !follows(&target, &origin) {
+        return None;
+    }
+    audio_at(fetch, url).await
 }
 
 /// The http(s) URLs of an audio list response, in order.
@@ -379,7 +471,7 @@ fn list_urls(bytes: &[u8]) -> Vec<String> {
 }
 
 async fn from_source(
-    client: &Client,
+    fetch: &Fetch,
     source: &AudioSource,
     term: &str,
     reading: &str,
@@ -389,15 +481,16 @@ async fn from_source(
         // JapanesePod101 has only Japanese words.
         AudioSource::JapanesePod101 if !language.is_japanese() => None,
         AudioSource::JapanesePod101 => {
-            let audio = audio_at(client, jpod101_url(term, reading).as_str()).await?;
+            let audio = audio_at(fetch, jpod101_url(term, reading).as_str()).await?;
             (format!("{:x}", Sha256::digest(&audio.bytes)) != JPOD101_MISSING).then_some(audio)
         }
-        AudioSource::Commons => from_commons(client, COMMONS, term, language).await,
-        AudioSource::Url { url } => audio_at(client, &expand(url, term, reading, language)).await,
+        AudioSource::Commons => from_commons(fetch, COMMONS, term, language).await,
+        AudioSource::Url { url } => audio_at(fetch, &expand(url, term, reading, language)).await,
         AudioSource::List { url } => {
-            let list = body(client, &expand(url, term, reading, language), MAX_LIST).await?;
+            let list_url = expand(url, term, reading, language);
+            let list = body(fetch, &list_url, MAX_LIST).await?;
             for url in list_urls(&list) {
-                if let Some(audio) = audio_at(client, &url).await {
+                if let Some(audio) = audio_from(fetch, &url, &list_url).await {
                     return Some(audio);
                 }
             }
@@ -408,6 +501,17 @@ async fn from_source(
 
 type Key = (Vec<AudioSource>, String, String, Language);
 static CACHE: Mutex<VecDeque<(Key, Arc<Audio>)>> = Mutex::new(VecDeque::new());
+/// The lookups running now, one per word and sources: pressing Play again while one runs waits
+/// for it (and its cached recording) instead of starting the same requests again.
+type Running = Arc<tauri::async_runtime::Mutex<()>>;
+static RUNNING: LazyLock<Mutex<HashMap<String, Running>>> = LazyLock::new(Default::default);
+
+fn cached(key: &Key) -> Option<Arc<Audio>> {
+    CACHE
+        .lock()
+        .ok()
+        .and_then(|cache| cache.iter().find(|(k, _)| k == key).map(|(_, a)| a.clone()))
+}
 
 fn valid_term(text: &str) -> bool {
     text.chars().count() <= MAX_TERM && !text.chars().any(char::is_control)
@@ -421,6 +525,16 @@ pub(crate) async fn find(
     reading: &str,
     language: Language,
 ) -> Option<Arc<Audio>> {
+    find_within(sources, term, reading, language, LOOKUP_TIME).await
+}
+
+async fn find_within(
+    sources: &[AudioSource],
+    term: &str,
+    reading: &str,
+    language: Language,
+    time: Duration,
+) -> Option<Arc<Audio>> {
     let term = term.trim();
     let reading = reading.trim();
     if term.is_empty() || !valid_term(term) || !valid_term(reading) || !valid_sources(sources) {
@@ -432,17 +546,38 @@ pub(crate) async fn find(
         reading.to_owned(),
         language,
     );
-    if let Some(audio) = CACHE.lock().ok().and_then(|cache| {
-        cache
-            .iter()
-            .find(|(k, _)| *k == key)
-            .map(|(_, a)| a.clone())
-    }) {
+    if let Some(audio) = cached(&key) {
         return Some(audio);
     }
-    let client = client()?;
+    let running = {
+        let mut running = RUNNING.lock().ok()?;
+        Arc::clone(running.entry(format!("{key:?}")).or_default())
+    };
+    let found = {
+        let _running = running.lock().await;
+        match cached(&key) {
+            Some(audio) => Some(audio),
+            None => search(sources, term, reading, language, time, key).await,
+        }
+    };
+    drop(running);
+    if let Ok(mut running) = RUNNING.lock() {
+        running.retain(|_, lookup| Arc::strong_count(lookup) > 1);
+    }
+    found
+}
+
+async fn search(
+    sources: &[AudioSource],
+    term: &str,
+    reading: &str,
+    language: Language,
+    time: Duration,
+    key: Key,
+) -> Option<Arc<Audio>> {
+    let fetch = Fetch::new(time)?;
     for source in sources {
-        if let Some(audio) = from_source(&client, source, term, reading, language).await {
+        if let Some(audio) = from_source(&fetch, source, term, reading, language).await {
             let audio = Arc::new(audio);
             if let Ok(mut cache) = CACHE.lock() {
                 if cache.len() >= CACHED {
@@ -598,7 +733,7 @@ mod tests {
         );
         let api = serve(vec![("/", named.into_bytes(), "200 OK")]);
         let audio = run(from_commons(
-            &client().unwrap(),
+            &Fetch::new(LOOKUP_TIME).unwrap(),
             &api,
             "maison",
             Language::French,
@@ -636,7 +771,7 @@ mod tests {
         );
         let api = serve(vec![("/", listed.into_bytes(), "200 OK")]);
         let audio = run(from_commons(
-            &client().unwrap(),
+            &Fetch::new(LOOKUP_TIME).unwrap(),
             &api,
             "maison",
             Language::French,
@@ -647,12 +782,151 @@ mod tests {
         let empty = serve(vec![("/", br#"{"batchcomplete":""}"#.to_vec(), "200 OK")]);
         assert_eq!(
             run(from_commons(
-                &client().unwrap(),
+                &Fetch::new(LOOKUP_TIME).unwrap(),
                 &empty,
                 "maison",
                 Language::French
             )),
             None
+        );
+    }
+
+    #[test]
+    fn urls_from_the_network_never_reach_this_computer_or_drop_to_http() {
+        let follows = |target: &str, origin: &str| {
+            follows(&Url::parse(target).unwrap(), &Url::parse(origin).unwrap())
+        };
+        for local in [
+            "http://127.0.0.1/a",
+            "http://localhost:5050/a",
+            "http://audio.localhost/a",
+            "http://192.168.1.1/a",
+            "http://10.0.0.8/a",
+            "http://172.16.0.1/a",
+            "http://169.254.169.254/latest",
+            "http://100.64.0.1/a",
+            "http://0.0.0.0/a",
+            "http://[::1]/a",
+            "http://[fe80::1]/a",
+            "http://[fd00::1]/a",
+            "http://[::ffff:192.168.0.1]/a",
+        ] {
+            assert!(!follows(local, "http://audio.example/list"), "{local}");
+        }
+        assert!(follows(
+            "https://cdn.example/a.mp3",
+            "https://list.example/"
+        ));
+        assert!(follows("http://cdn.example/a.mp3", "http://list.example/"));
+        assert!(!follows(
+            "http://cdn.example/a.mp3",
+            "https://list.example/"
+        ));
+        assert!(!follows("file:///C:/a.mp3", "https://list.example/"));
+        // A reader's own audio server lists files on itself.
+        assert!(follows(
+            "http://127.0.0.1:5050/a.mp3",
+            "http://127.0.0.1:5050/list"
+        ));
+        assert!(!follows(
+            "http://192.168.1.1/a.mp3",
+            "http://127.0.0.1:5050/list"
+        ));
+    }
+
+    #[test]
+    fn list_answers_and_redirects_are_followed_only_where_they_may_go() {
+        let server = serve(vec![("/word", mp3(5), "200 OK")]);
+        let port = server.rsplit(':').next().unwrap().to_owned();
+        let elsewhere = format!("http://localhost:{port}/word");
+        let redirect: &'static str = Box::leak(
+            format!(
+                "302 Found
+location: {elsewhere}"
+            )
+            .into_boxed_str(),
+        );
+        let same: &'static str = Box::leak(
+            format!(
+                "302 Found
+location: {server}/word"
+            )
+            .into_boxed_str(),
+        );
+        let lists = serve(vec![
+            (
+                "/other-host",
+                format!(r#"{{"audioSources":[{{"url":"{elsewhere}"}}]}}"#).into_bytes(),
+                "200 OK",
+            ),
+            (
+                "/same-host",
+                format!(r#"{{"audioSources":[{{"url":"{server}/word"}}]}}"#).into_bytes(),
+                "200 OK",
+            ),
+            ("/redirect-away", Vec::new(), redirect),
+            ("/redirect-same", Vec::new(), same),
+        ]);
+        let fetch = Fetch::new(LOOKUP_TIME).unwrap();
+        let list = |path: &str| AudioSource::List {
+            url: format!("{lists}{path}"),
+        };
+        let url = |path: &str| AudioSource::Url {
+            url: format!("{lists}{path}"),
+        };
+        let found = |source| run(from_source(&fetch, &source, "w", "", Language::English));
+        assert_eq!(found(list("/other-host")), None);
+        assert_eq!(found(list("/same-host")).unwrap().bytes, mp3(5));
+        assert_eq!(found(url("/redirect-away")), None);
+        assert_eq!(found(url("/redirect-same")).unwrap().bytes, mp3(5));
+    }
+
+    /// A server that accepts every connection and never answers.
+    fn stall() -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            let mut held = Vec::new();
+            for stream in listener.incoming() {
+                held.push(stream);
+            }
+        });
+        format!("http://{address}")
+    }
+
+    #[test]
+    fn one_lookup_ends_by_its_deadline_whatever_its_sources_do() {
+        let stalled = stall();
+        let entries = (0..MAX_LIST_ENTRIES)
+            .map(|index| format!(r#"{{"url":"{stalled}/{index}.mp3"}}"#))
+            .collect::<Vec<_>>()
+            .join(",");
+        let list = serve(vec![(
+            "/list",
+            format!(r#"{{"audioSources":[{entries}]}}"#).into_bytes(),
+            "200 OK",
+        )]);
+        let sources = [
+            AudioSource::List {
+                url: format!("{list}/list?term={{term}}"),
+            },
+            AudioSource::Url {
+                url: format!("{stalled}/direct?term={{term}}"),
+            },
+        ];
+        let started = Instant::now();
+        let found = run(find_within(
+            &sources,
+            "stalled",
+            "",
+            Language::English,
+            Duration::from_secs(1),
+        ));
+        assert_eq!(found, None);
+        assert!(
+            started.elapsed() < Duration::from_secs(4),
+            "{:?}",
+            started.elapsed()
         );
     }
 
