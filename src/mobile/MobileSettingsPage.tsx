@@ -15,6 +15,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { version } from "../../package.json";
 import { BrandMark } from "../brand/BrandMark";
+import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ToggleSetting } from "../components/ui/ToggleSetting";
 import { ankiChanged, cachedAnki } from "../features/anki/ankiApi";
@@ -165,31 +166,6 @@ const PROJECT_PAGE = "https://github.com/Yuu-4chan/komori";
  */
 function About() {
   const { t, date } = useI18n();
-  const [automatic, setAutomatic] = useState<boolean | null>(null);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void getStartupPreferences().then(
-      (saved) => {
-        if (active) setAutomatic(saved.checkForUpdates);
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-  async function changeAutomatic(checkForUpdates: boolean) {
-    setSaving(true);
-    setAutomatic(checkForUpdates);
-    try {
-      setAutomatic((await saveStartupPreferences({ checkForUpdates })).checkForUpdates);
-    } catch {
-      setAutomatic(!checkForUpdates);
-    } finally {
-      setSaving(false);
-    }
-  }
   // The date of the commit this build was made from, which for a release is its version's.
   const releaseDate = import.meta.env.VITE_RELEASE_DATE as string | undefined;
   const released = releaseDate ? new Date(`${releaseDate}T00:00:00`) : null;
@@ -205,12 +181,7 @@ function About() {
       <Card className="settings-card">
         <div className="settings-list">
           <UpdateSetting />
-          <ToggleSetting
-            checked={automatic ?? false}
-            disabled={automatic === null || saving}
-            label={t("startup.checkForUpdates")}
-            onChange={(value) => void changeAutomatic(value)}
-          />
+          <StartupChoice choice="checkForUpdates" />
         </div>
       </Card>
       <div className="mobile-group">
@@ -274,43 +245,76 @@ function SeriesFromTitles() {
  * read (the native startup choice).
  */
 function GeneralChoices() {
+  return (
+    <Card className="settings-card">
+      <div className="settings-list">
+        <StartupChoice choice="restoreLastBook" />
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * One of the native startup choices as a row of its settings list. A choice that cannot be read
+ * says so beside Try again, and one that cannot be saved goes back and says so, as the PC's
+ * General does.
+ */
+function StartupChoice({ choice }: { choice: "restoreLastBook" | "checkForUpdates" }) {
   const { t } = useI18n();
   // Null until the saved choice is read; it is the native one the app opens by.
-  const [restore, setRestore] = useState<boolean | null>(null);
+  const [value, setValue] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<"read" | "save" | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     void getStartupPreferences().then(
       (saved) => {
-        if (active) setRestore(saved.restoreLastBook);
+        if (!active) return;
+        setValue(saved[choice]);
+        setFailure(null);
       },
-      () => {},
+      () => {
+        if (active) setFailure("read");
+      },
     );
     return () => {
       active = false;
     };
-  }, []);
-  async function changeRestore(restoreLastBook: boolean) {
+  }, [attempt, choice]);
+  async function change(next: boolean) {
     setSaving(true);
-    setRestore(restoreLastBook);
+    setFailure(null);
+    setValue(next);
     try {
-      setRestore((await saveStartupPreferences({ restoreLastBook })).restoreLastBook);
+      setValue((await saveStartupPreferences({ [choice]: next }))[choice]);
     } catch {
-      setRestore(!restoreLastBook);
+      setValue(!next);
+      setFailure("save");
     } finally {
       setSaving(false);
     }
   }
-  return (
-    <Card className="settings-card">
-      <div className="settings-list">
-        <ToggleSetting
-          checked={restore ?? false}
-          disabled={restore === null || saving}
-          label={t("startup.restoreLastBook")}
-          onChange={(value) => void changeRestore(value)}
-        />
+  const label = t(`startup.${choice}`);
+  if (value === null && failure === "read")
+    return (
+      <div className="settings-row">
+        <div>
+          <strong>{label}</strong>
+          <span role="status">{t("startup.phoneReadError")}</span>
+        </div>
+        <Button onClick={() => setAttempt((count) => count + 1)} tone="secondary">
+          {t("common.tryAgain")}
+        </Button>
       </div>
-    </Card>
+    );
+  return (
+    <ToggleSetting
+      checked={value ?? false}
+      description={failure === "save" ? t("startup.phoneSaveError") : undefined}
+      disabled={value === null || saving}
+      label={label}
+      onChange={(next) => void change(next)}
+    />
   );
 }

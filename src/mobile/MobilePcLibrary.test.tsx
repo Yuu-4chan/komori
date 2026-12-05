@@ -654,11 +654,34 @@ describe("the Library on a phone paired with a PC", () => {
     await userEvent.click(
       within(remove).getByRole("button", { name: "Also remove from the Library" }),
     );
-    expect(screen.getByRole("alertdialog", { name: "Remove 1 book from Komori?" })).toBe(remove);
+    // Leaving the PC's Library, it names the PC and what goes with the book there.
+    expect(
+      screen.getByRole("alertdialog", { name: "Remove 1 book from the Library on KOMORI-PC?" }),
+    ).toBe(remove);
+    expect(
+      within(remove).getByText(
+        "The book from KOMORI-PC is removed there with its progress, bookmarks and notes. The original EPUB file will not be deleted.",
+      ),
+    ).toBeTruthy();
     await userEvent.click(within(remove).getByRole("button", { name: "Remove book" }));
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
     expect(api.changePcBooks).toHaveBeenLastCalledWith("remove", ["pc-2"], undefined);
     expect(api.removePcBook).toHaveBeenCalledTimes(1);
+
+    // A PC book with no copy here, beside one of the phone's own, leaves the PC's Library too.
+    vi.spyOn(Date, "now").mockReturnValue(now + 4_000);
+    fireEvent.contextMenu(tile(books, "それから"));
+    fireEvent.click(tile(books, "それから"));
+    vi.spyOn(Date, "now").mockReturnValue(now + 5_000);
+    await userEvent.click(tile(books, "羅生門"));
+    await userEvent.click(bar().getByRole("button", { name: "Remove" }));
+    remove = screen.getByRole("alertdialog", { name: "Remove 2 books from Komori?" });
+    expect(
+      within(remove).getByText(
+        "The book from KOMORI-PC is removed there with its progress, bookmarks and notes. The original EPUB files will not be deleted.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(within(remove).getByRole("button", { name: "Cancel" }));
     vi.restoreAllMocks();
   });
 
@@ -732,7 +755,9 @@ describe("the Library on a phone paired with a PC", () => {
     vi.mocked(api.changePcBooks).mockRejectedValueOnce(Error("unreachable"));
     select("それから");
     await userEvent.click(bar().getByRole("button", { name: "Remove" }));
-    const remove = screen.getByRole("alertdialog", { name: "Remove 1 book from Komori?" });
+    const remove = screen.getByRole("alertdialog", {
+      name: "Remove 1 book from the Library on KOMORI-PC?",
+    });
     await userEvent.click(within(remove).getByRole("button", { name: "Remove book" }));
     expect(await within(remove).findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("toolbar")).toBeTruthy();

@@ -104,6 +104,32 @@ describe("Settings on the phone", () => {
     expect(again.getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("says when a startup choice cannot be read or saved, with Try again", async () => {
+    const read = vi.mocked(getStartupPreferences);
+    const working = read.getMockImplementation()!;
+    read.mockImplementation(async () => {
+      throw new Error("unreadable");
+    });
+    settings("general");
+    expect(await screen.findByText("Could not read this choice.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Restore last book" })).toBeNull();
+    read.mockImplementation(working);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const restore = await screen.findByRole("button", { name: "Restore last book" });
+    await waitFor(() => expect((restore as HTMLButtonElement).disabled).toBe(false));
+    const before = restore.getAttribute("aria-pressed");
+    expect(screen.queryByText("Could not read this choice.")).toBeNull();
+
+    vi.mocked(saveStartupPreferences).mockRejectedValueOnce(new Error("unwritable"));
+    await userEvent.click(restore);
+    await waitFor(() => expect(restore.getAttribute("aria-pressed")).toBe(before));
+    expect(restore.getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByText("Could not save this choice. Try again.")).toBeTruthy();
+    await userEvent.click(restore);
+    await waitFor(() => expect(restore.getAttribute("aria-pressed")).not.toBe(before));
+    expect(screen.queryByText("Could not save this choice. Try again.")).toBeNull();
+  });
+
   it("adds book folders as the PC does, whose new books Komori imports", async () => {
     settings("library");
     expect(screen.getByRole("heading", { level: 1, name: "Library" })).toBeTruthy();

@@ -13,7 +13,7 @@ use std::{
     cell::Cell,
     io::{self, Read, Write},
     net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -698,10 +698,17 @@ fn route(
             let Ok(id) = id.parse::<i64>() else {
                 return error(stream, 404, "notFound");
             };
-            let pack = std::env::temp_dir().join(format!("komori-pack-{}.sqlite3", Uuid::new_v4()));
-            let written = crate::dictionary::store::write_pack(&shared.dictionaries, id, &pack);
-            let result = match written {
-                Ok(true) => match std::fs::File::open(&pack)
+            let pack = match PackFile::create(&std::env::temp_dir()) {
+                Ok(pack) => pack,
+                Err(problem) => {
+                    eprintln!("Komori devices could not make a pack file: {problem}");
+                    return error(stream, 500, "failed");
+                }
+            };
+            let written =
+                crate::dictionary::store::write_pack(&shared.dictionaries, id, &pack.path);
+            match written {
+                Ok(true) => match std::fs::File::open(&pack.path)
                     .and_then(|file| Ok((file.metadata()?.len(), file)))
                 {
                     Ok((length, mut file)) => {
@@ -714,9 +721,7 @@ fn route(
                     eprintln!("Komori devices could not pack a dictionary: {message}");
                     error(stream, 500, "failed")
                 }
-            };
-            let _ = std::fs::remove_file(&pack);
-            result
+            }
         }
         ("POST", ["v1", "library", "change"]) => change_books(shared, request, stream),
         ("POST", ["v1", "library", "rename"]) => rename_books(shared, request, stream),
@@ -1044,6 +1049,7 @@ pub fn start(catalog: PathBuf, dictionaries: PathBuf, app: AppHandle) -> Devices
     ));
     let starting = shared.clone();
     std::thread::spawn(move || {
+        remove_orphan_packs(&std::env::temp_dir());
         match open_catalog(&starting.catalog).and_then(|connection| load_settings(&connection)) {
             Ok(settings) if settings.allowed => {
                 apply(&starting, &settings);
@@ -1054,6 +1060,70 @@ pub fn start(catalog: PathBuf, dictionaries: PathBuf, app: AppHandle) -> Devices
         }
     });
     DevicesState(shared)
+}
+
+/// What every pack file's name starts with, in the system's temporary folder.
+const PACK_PREFIX: &str = "komori-pack-";
+
+/// A dictionary pack being written or sent to a phone. Its guard keeps it from being deleted by
+/// anyone else while it is open: on Windows it is open without delete sharing, elsewhere it holds
+/// an advisory lock. It is removed when dropped, as the response ends.
+struct PackFile {
+    path: PathBuf,
+    guard: Option<std::fs::File>,
+}
+
+impl PackFile {
+    fn create(folder: &Path) -> std::io::Result<Self> {
+        let path = folder.join(format!("{PACK_PREFIX}{}.sqlite3", Uuid::new_v4()));
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).write(true).create_new(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_SHARE_READ | FILE_SHARE_WRITE: SQLite and the response open it too.
+            options.share_mode(0x1 | 0x2);
+        }
+        let guard = options.open(&path)?;
+        #[cfg(not(windows))]
+        guard.lock()?;
+        Ok(Self {
+            path,
+            guard: Some(guard),
+        })
+    }
+}
+
+impl Drop for PackFile {
+    fn drop(&mut self) {
+        // Closed first: on Windows the guard itself refuses the deletion.
+        drop(self.guard.take());
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Removes the packs (and their SQLite journals) that no running Komori holds: those a Komori
+/// closed, crashed or was turned off while writing or sending left behind. A pack another
+/// running Komori is sending, such as a second copy's, stays.
+fn remove_orphan_packs(folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !entry.file_name().to_string_lossy().starts_with(PACK_PREFIX)
+            || !entry.file_type().is_ok_and(|kind| kind.is_file())
+        {
+            continue;
+        }
+        let path = entry.path();
+        // Windows refuses to delete a file its owner holds open without delete sharing.
+        #[cfg(windows)]
+        let _ = std::fs::remove_file(&path);
+        #[cfg(not(windows))]
+        if std::fs::File::open(&path).is_ok_and(|file| file.try_lock().is_ok()) {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }
 
 async fn blocking<T: Send + 'static>(

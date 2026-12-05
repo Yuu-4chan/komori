@@ -12,7 +12,7 @@ import {
   type ReaderFontPair,
 } from "./fontChoices";
 import { isFaceWeight } from "./fontWeights";
-import { keepFontFiles, keptFontFiles } from "./fontFiles";
+import { keepFontFiles, keptFontFiles, releaseFontFiles } from "./fontFiles";
 import ePub, { type Book, type Rendition } from "epubjs";
 import {
   installEpubTolerance,
@@ -2289,6 +2289,8 @@ class EpubRenderer implements ReaderRenderer {
       this.registerContentDocuments();
       await Promise.all(displayed.map((contents) => waitForReaderFonts(contents.document, next)));
       if (this.disposed) return;
+      // Every section shown now names this pair's files: those of a pair left are let go.
+      releaseFontFiles(next.fontPair ? fontPairFaces(next.fontPair) : "");
       const host = this.host;
       // A maximum text width makes the host as wide as its pages and their margins, so
       // margins, pages shown and the writing mode can move it too.

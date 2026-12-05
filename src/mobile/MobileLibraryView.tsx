@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,6 +23,7 @@ import { Link } from "react-router-dom";
 import type { LibraryDisplay } from "../features/appearance/AppearanceProvider";
 import { BookCover } from "../features/library/BookCover";
 import type { LibraryBook } from "../features/library/libraryApi";
+import { libraryCache } from "../features/library/libraryCache";
 import { useVirtualRows } from "../features/library/useVirtualRows";
 import {
   groupPageLink,
@@ -36,6 +38,7 @@ import {
   type LibrarySort,
   type LibraryView,
 } from "../features/library/libraryView";
+import { inlineSign } from "../i18n/direction";
 import { useI18n, type MessageKey } from "../i18n/i18n";
 import { useLongPress } from "./longPress";
 import { Progress, type PcEntry } from "./MobilePcLibrary";
@@ -510,7 +513,9 @@ export function LibraryBooks({
 
 /**
  * A group's books under its heading, in one row that scrolls sideways (as the PC's carousels): the
- * first 20, then See all, which opens the group's page.
+ * first 20, then See all, which opens the group's page. As on the PC, the row stays where it was
+ * scrolled for the session, through scrolling it out of the rendered rows and back, and through
+ * a book or another page and back.
  */
 export function BookCarousel({
   section,
@@ -532,6 +537,17 @@ export function BookCarousel({
 }) {
   const { t } = useI18n();
   const more = section.items.length > CAROUSEL_BOOKS;
+  const track = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = track.current;
+    if (!element) return;
+    // Offsets count from the row's start, which is its right end while the interface is mirrored.
+    const offset = libraryCache.rowOffset(section.key);
+    if (offset) element.scrollLeft = offset * inlineSign();
+    const save = () => libraryCache.setRowOffset(section.key, Math.abs(element.scrollLeft));
+    element.addEventListener("scroll", save, { passive: true });
+    return () => element.removeEventListener("scroll", save);
+  }, [section.key]);
   return (
     <section
       aria-label={section.title ?? undefined}
@@ -541,7 +557,7 @@ export function BookCarousel({
       style={style}
     >
       {heading}
-      <div className="mobile-carousel__track" role="list">
+      <div className="mobile-carousel__track" ref={track} role="list">
         {section.items.slice(0, CAROUSEL_BOOKS).map((item) => (
           <div className="mobile-carousel__item" key={itemKey(item)} role="listitem">
             {renderItem(item, "grid")}

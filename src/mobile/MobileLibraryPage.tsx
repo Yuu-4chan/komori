@@ -163,12 +163,13 @@ function LibraryContent({ group }: { group: string | null }) {
     cached ? { status: "ready", books: cached } : { status: "loading", books: [] },
   );
   const [query, setQuery] = useState("");
-  const [missing, setMissing] = useState<LibraryBook | null>(null);
-  const [removing, setRemoving] = useState<LibraryBook | null>(null);
+  // The sheets and dialogs about books hold their IDs and show them as listed now (see `follow`).
+  const [missingId, setMissingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [relinkNotice, setRelinkNotice] = useState<RelinkNoticeState | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<LibraryBook[] | null>(null);
+  const [editingIds, setEditingIds] = useState<string[] | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [seriesOpen, setSeriesOpen] = useState(false);
@@ -182,7 +183,8 @@ function LibraryContent({ group }: { group: string | null }) {
   const [unreadOpen, setUnreadOpen] = useState(false);
   const [unreadError, setUnreadError] = useState<string | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
-  const [info, setInfo] = useState<LibraryBook | null>(null);
+  // An item's key (`itemKey`), as Information may be about a book of the PC.
+  const [infoKey, setInfoKey] = useState<string | null>(null);
   const requests = useRef(0);
   // The listing running now, if any.
   const listingNow = useRef<number | null>(null);
@@ -339,6 +341,23 @@ function LibraryContent({ group }: { group: string | null }) {
     if (!pcActive) return allBooks.map(phoneItem);
     return mergePcLibrary(allBooks, pcEntries);
   }, [allBooks, complete, link, pcActive, pcEntries]);
+  // A sync, a pull or a folder scan may change or remove a book while a sheet or dialog shows it:
+  // each shows the book as listed now, and closes once it is gone, or no longer missing.
+  const itemsByKey = useMemo(() => new Map(items.map((item) => [itemKey(item), item])), [items]);
+  const ownById = useMemo(() => new Map(allBooks.map((book) => [book.id, book])), [allBooks]);
+  const info = (infoKey === null ? undefined : itemsByKey.get(infoKey)?.book) ?? null;
+  const missingBook = missingId === null ? undefined : ownById.get(missingId);
+  const missing = missingBook && missingBook.availability !== "available" ? missingBook : null;
+  const removing = (removingId === null ? undefined : ownById.get(removingId)) ?? null;
+  const editingBooks = editingIds?.map((id) => ownById.get(id));
+  const editing =
+    editingBooks && editingBooks.every((book) => book !== undefined) ? editingBooks : null;
+  if (complete) {
+    if (infoKey !== null && !info) setInfoKey(null);
+    if (missingId !== null && !missing) setMissingId(null);
+    if (removingId !== null && !removing) setRemovingId(null);
+    if (editingIds !== null && !editing) setEditingIds(null);
+  }
   const placed = useMemo(
     () =>
       place === "phone"
@@ -469,9 +488,8 @@ function LibraryContent({ group }: { group: string | null }) {
   const chosen = useMemo(() => {
     const ordered = orderSelected(shownKeys, keys, selection.selectedIds);
     if (ordered.length === 0) return [];
-    const byKey = new Map(items.map((item) => [itemKey(item), item]));
-    return ordered.flatMap((key) => byKey.get(key) ?? []);
-  }, [items, keys, selection.selectedIds, shownKeys]);
+    return ordered.flatMap((key) => itemsByKey.get(key) ?? []);
+  }, [itemsByKey, keys, selection.selectedIds, shownKeys]);
   const chosenOwn = useMemo(
     () => chosen.flatMap((item) => (item.kind === "phone" ? [item.book] : [])),
     [chosen],
@@ -486,6 +504,8 @@ function LibraryContent({ group }: { group: string | null }) {
   const removeCount = copiesOnly
     ? chosenOwn.length + chosenPc.filter((entry) => entry.pc.onPhone).length
     : chosen.length;
+  // The PC's books that leave its Library, which the confirmation names with what goes with them.
+  const leavingPc = copiesOnly ? 0 : chosenPc.length;
   // Books read some, or opened, can be marked unread.
   const unreadOwn = chosenOwn.filter((book) => book.progress || book.lastReadAt);
   const unreadPc = chosenPc.filter((entry) => entry.book.progress || entry.book.lastReadAt);
@@ -515,7 +535,7 @@ function LibraryContent({ group }: { group: string | null }) {
     try {
       await editBooks(edits);
       await refresh();
-      setEditing(null);
+      setEditingIds(null);
       cancel();
     } catch (error) {
       setEditError(errorMessage(error));
@@ -700,7 +720,7 @@ function LibraryContent({ group }: { group: string | null }) {
   }
 
   async function relink(book: LibraryBook) {
-    setMissing(null);
+    setMissingId(null);
     setBusy(true);
     setRelinkNotice(null);
     try {
@@ -737,7 +757,7 @@ function LibraryContent({ group }: { group: string | null }) {
     try {
       if (!(await removeBook(book.id))) throw new Error(t("library.notInLibrary"));
       dropBooks(new Set([book.id]));
-      setRemoving(null);
+      setRemovingId(null);
     } catch (error) {
       setRemoveError(errorMessage(error));
     } finally {
@@ -753,7 +773,7 @@ function LibraryContent({ group }: { group: string | null }) {
       onSelect: select,
       onOpenPc: (entry) => void openPc(entry),
       onKeepPc: (entry) => void keepPc(entry),
-      onMissing: setMissing,
+      onMissing: (book) => setMissingId(book.id),
       saving,
     }),
     [keepPc, openPc, saving, select, selecting, selection.isSelected],
@@ -790,7 +810,7 @@ function LibraryContent({ group }: { group: string | null }) {
             key: "info",
             label: t("library.information"),
             icon: <InfoIcon aria-hidden="true" />,
-            onClick: () => setInfo(chosen[0]!.book),
+            onClick: () => setInfoKey(itemKey(chosen[0]!)),
           },
         ]
       : []),
@@ -813,7 +833,7 @@ function LibraryContent({ group }: { group: string | null }) {
             disabled: busy,
             onClick: () => {
               setEditError(null);
-              setEditing(chosenOwn);
+              setEditingIds(chosenOwn.map((book) => book.id));
             },
           },
         ]
@@ -1069,9 +1089,9 @@ function LibraryContent({ group }: { group: string | null }) {
 
       <BookInfoSheet
         book={info}
-        onClose={() => setInfo(null)}
+        onClose={() => setInfoKey(null)}
         onOpenSeries={(series) => {
-          setInfo(null);
+          setInfoKey(null);
           cancel();
           navigate(groupPageLink(`series:${series}`));
         }}
@@ -1079,7 +1099,7 @@ function LibraryContent({ group }: { group: string | null }) {
 
       <MobileSheet
         label={t("libraryCard.missing")}
-        onClose={() => setMissing(null)}
+        onClose={() => setMissingId(null)}
         open={missing !== null}
       >
         {missing ? (
@@ -1113,8 +1133,8 @@ function LibraryContent({ group }: { group: string | null }) {
               disabled={busy}
               onClick={() => {
                 setRemoveError(null);
-                setRemoving(missing);
-                setMissing(null);
+                setRemovingId(missing.id);
+                setMissingId(null);
               }}
               type="button"
             >
@@ -1129,7 +1149,7 @@ function LibraryContent({ group }: { group: string | null }) {
         books={editing}
         busy={busy}
         error={editError}
-        onCancel={() => setEditing(null)}
+        onCancel={() => setEditingIds(null)}
         onConfirm={(edits) => void saveEdits(edits)}
       />
       <SeriesDialog
@@ -1149,7 +1169,7 @@ function LibraryContent({ group }: { group: string | null }) {
         confirmLabel={t("library.removeConfirm")}
         description={t("library.removeDescription")}
         error={removeError}
-        onCancel={() => setRemoving(null)}
+        onCancel={() => setRemovingId(null)}
         onConfirm={() => {
           if (removing) void remove(removing);
         }}
@@ -1163,7 +1183,9 @@ function LibraryContent({ group }: { group: string | null }) {
         description={
           copiesOnly
             ? tp("sync.removeCopiesDescription", removeCount, { name: pcName })
-            : tp("library.bulkDescription", removeCount)
+            : leavingPc
+              ? `${tp("sync.removeFromPcDescription", leavingPc, { name: pcName })} ${tp("library.bulkDescription", removeCount)}`
+              : tp("library.bulkDescription", removeCount)
         }
         error={bulkError}
         onCancel={() => setBulkRemoveOpen(false)}
@@ -1172,7 +1194,9 @@ function LibraryContent({ group }: { group: string | null }) {
         title={
           copiesOnly
             ? tp("sync.removeCopiesTitle", removeCount)
-            : tp("library.bulkTitle", removeCount)
+            : leavingPc && !chosenOwn.length
+              ? tp("sync.removeFromPcTitle", removeCount, { name: pcName })
+              : tp("library.bulkTitle", removeCount)
         }
       >
         {copiesChosen ? (

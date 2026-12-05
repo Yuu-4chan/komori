@@ -109,7 +109,10 @@ export function onVolumeKey(take: (key: VolumeKey) => boolean): () => void {
   };
 }
 
-const closers: (() => void)[] = [];
+/** Each closer, with the dialog that was on top as it opened: one it was opened from. */
+const closers: { close: () => void; over: HTMLDialogElement | undefined }[] = [];
+
+const topDialog = () => [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
 
 /**
  * While `open`, Android's Back runs `close` before anything else, the latest opened first, as
@@ -120,7 +123,7 @@ export function useBackCloser(open: boolean, close: () => void) {
   latest.current = close;
   useEffect(() => {
     if (!open) return;
-    const closer = () => latest.current();
+    const closer = { close: () => latest.current(), over: topDialog() };
     closers.push(closer);
     return () => {
       const index = closers.lastIndexOf(closer);
@@ -130,8 +133,10 @@ export function useBackCloser(open: boolean, close: () => void) {
 }
 
 /**
- * Android's Back: it closes the open sheet or dialog first, then returns to the page before,
- * and from the Library sends Komori to the background as Android's own apps do.
+ * Android's Back: it closes what opened last, a sheet, menu or dialog, then returns to the page
+ * before, and from the Library sends Komori to the background as Android's own apps do. A dialog
+ * opened over a sheet (a note's editor over the Notes sheet) closes before the sheet, and a
+ * sheet or menu opened from a dialog (a calendar in a book's dialog) before the dialog.
  */
 export function useBackButton() {
   const navigate = useNavigate();
@@ -142,9 +147,9 @@ export function useBackButton() {
   useEffect(() => {
     let active = true;
     const listening = onBackButtonPress(() => {
+      const dialog = topDialog();
       const closer = closers.at(-1);
-      if (closer) return closer();
-      const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
+      if (closer && (!dialog || closer.over === dialog)) return closer.close();
       if (dialog) {
         // A dialog that handles its own cancel closes itself; any other closes as Escape does.
         if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();

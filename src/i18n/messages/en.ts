@@ -118,6 +118,8 @@ export const en = {
   "startup.title": "Startup and behavior",
   "startup.description":
     "What Komori does when Windows starts, when it opens and closes, and as you scroll.",
+  "startup.phoneReadError": "Could not read this choice.",
+  "startup.phoneSaveError": "Could not save this choice. Try again.",
   "startup.readError": "Komori could not read your startup choices. Try again in the desktop app.",
   "startup.saveError":
     "Komori could not save this choice. Check Windows Startup apps if the startup entry is unavailable, then try again.",
@@ -2033,6 +2035,12 @@ export const en = {
   "sync.removeCopiesDescription_other": "The books stay on {name}.",
   "sync.removeCopiesTitle_one": "Remove {count} book from this phone?",
   "sync.removeCopiesTitle_other": "Remove {count} books from this phone?",
+  "sync.removeFromPcDescription_one":
+    "The book from {name} is removed there with its progress, bookmarks and notes.",
+  "sync.removeFromPcDescription_other":
+    "The books from {name} are removed there with their progress, bookmarks and notes.",
+  "sync.removeFromPcTitle_one": "Remove {count} book from the Library on {name}?",
+  "sync.removeFromPcTitle_other": "Remove {count} books from the Library on {name}?",
   "sync.saving": "Saving, {percent}%",
   "sync.error.unreachable":
     "The PC isn't answering. Open Komori there and allow phones to connect.",

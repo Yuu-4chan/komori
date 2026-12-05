@@ -107,6 +107,8 @@ export const vi: MessageCatalog = {
   "startup.title": "Khởi động và hoạt động",
   "startup.description":
     "Komori làm gì khi Windows khởi động, khi mở và đóng ứng dụng, và khi bạn cuộn.",
+  "startup.phoneReadError": "Không thể đọc lựa chọn này.",
+  "startup.phoneSaveError": "Không thể lưu lựa chọn này. Hãy thử lại.",
   "startup.readError":
     "Komori không thể đọc các lựa chọn khởi động của bạn. Hãy thử lại trong ứng dụng máy tính.",
   "startup.saveError":
@@ -1885,6 +1887,9 @@ export const vi: MessageCatalog = {
   "sync.alsoRemoveFromLibrary": "Đồng thời gỡ khỏi Thư viện",
   "sync.removeCopiesDescription_other": "Sách vẫn được giữ trên {name}.",
   "sync.removeCopiesTitle_other": "Gỡ {count} sách khỏi điện thoại này?",
+  "sync.removeFromPcDescription_other":
+    "Sách từ {name} sẽ bị gỡ ở đó cùng tiến độ, dấu trang và ghi chú.",
+  "sync.removeFromPcTitle_other": "Gỡ {count} sách khỏi Thư viện trên {name}?",
   "sync.saving": "Đang lưu, {percent}%",
   "sync.error.unreachable":
     "PC không phản hồi. Hãy mở Komori trên PC và cho phép điện thoại kết nối.",

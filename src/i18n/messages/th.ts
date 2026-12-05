@@ -107,6 +107,8 @@ export const th: MessageCatalog = {
   "startup.title": "การเริ่มต้นและการทำงาน",
   "startup.description":
     "สิ่งที่ Komori ทำเมื่อ Windows เริ่มทำงาน เมื่อเปิดและปิดแอป และขณะเลื่อนหน้า",
+  "startup.phoneReadError": "อ่านตัวเลือกนี้ไม่ได้",
+  "startup.phoneSaveError": "บันทึกตัวเลือกนี้ไม่ได้ ลองอีกครั้ง",
   "startup.readError": "Komori อ่านตัวเลือกการเริ่มต้นของคุณไม่ได้ ลองอีกครั้งในแอปเดสก์ท็อป",
   "startup.saveError":
     "Komori บันทึกตัวเลือกนี้ไม่ได้ หากรายการเริ่มต้นใช้งานไม่ได้ ให้ตรวจสอบแอปเริ่มต้นใน Windows แล้วลองอีกครั้ง",
@@ -1865,6 +1867,9 @@ export const th: MessageCatalog = {
   "sync.alsoRemoveFromLibrary": "นำออกจากคลังหนังสือด้วย",
   "sync.removeCopiesDescription_other": "หนังสือยังคงอยู่บน {name}",
   "sync.removeCopiesTitle_other": "นำหนังสือ {count} เล่มออกจากโทรศัพท์เครื่องนี้หรือไม่",
+  "sync.removeFromPcDescription_other":
+    "หนังสือจาก {name} จะถูกนำออกที่นั่นพร้อมความคืบหน้า บุ๊กมาร์ก และโน้ต",
+  "sync.removeFromPcTitle_other": "นำหนังสือ {count} เล่มออกจากคลังหนังสือบน {name} หรือไม่",
   "sync.saving": "กำลังบันทึก {percent}%",
   "sync.error.unreachable": "พีซีไม่ตอบสนอง เปิด Komori บนพีซีและอนุญาตให้โทรศัพท์เชื่อมต่อ",
   "sync.error.notThePc": "นี่ไม่ใช่พีซีที่โทรศัพท์เครื่องนี้จับคู่ไว้",

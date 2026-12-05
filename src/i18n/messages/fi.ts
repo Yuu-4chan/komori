@@ -107,6 +107,8 @@ export const fi: MessageCatalog = {
   "startup.title": "Käynnistys ja toiminta",
   "startup.description":
     "Mitä Komori tekee Windowsin käynnistyessä, avautuessaan ja sulkeutuessaan sekä vierittäessäsi.",
+  "startup.phoneReadError": "Tätä valintaa ei voitu lukea.",
+  "startup.phoneSaveError": "Tätä valintaa ei voitu tallentaa. Yritä uudelleen.",
   "startup.readError":
     "Komori ei voinut lukea käynnistysvalintojasi. Yritä uudelleen työpöytäsovelluksessa.",
   "startup.saveError":
@@ -1982,6 +1984,12 @@ export const fi: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Kirjat säilyvät laitteessa {name}.",
   "sync.removeCopiesTitle_one": "Poistetaanko {count} kirja tästä puhelimesta?",
   "sync.removeCopiesTitle_other": "Poistetaanko {count} kirjaa tästä puhelimesta?",
+  "sync.removeFromPcDescription_one":
+    "Laitteen {name} kirja poistetaan siellä edistymisineen, kirjanmerkkeineen ja muistiinpanoineen.",
+  "sync.removeFromPcDescription_other":
+    "Laitteen {name} kirjat poistetaan siellä edistymisineen, kirjanmerkkeineen ja muistiinpanoineen.",
+  "sync.removeFromPcTitle_one": "Poistetaanko {count} kirja laitteen {name} kirjastosta?",
+  "sync.removeFromPcTitle_other": "Poistetaanko {count} kirjaa laitteen {name} kirjastosta?",
   "sync.saving": "Tallennetaan, {percent} %",
   "sync.error.unreachable": "PC ei vastaa. Avaa Komori siellä ja salli puhelinten yhdistää.",
   "sync.error.notThePc": "Tämä ei ole PC, jonka kanssa tämä puhelin on pariliitetty.",

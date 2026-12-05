@@ -107,6 +107,8 @@ export const ru: MessageCatalog = {
   "startup.title": "Запуск и поведение",
   "startup.description":
     "Что делает Komori при запуске Windows, при открытии и закрытии и во время прокрутки.",
+  "startup.phoneReadError": "Не удалось прочитать этот параметр.",
+  "startup.phoneSaveError": "Не удалось сохранить этот параметр. Попробуйте ещё раз.",
   "startup.readError":
     "Komori не удалось прочитать настройки запуска. Повторите попытку в настольном приложении.",
   "startup.saveError":
@@ -2079,6 +2081,18 @@ export const ru: MessageCatalog = {
   "sync.removeCopiesTitle_few": "Удалить {count} книги с этого телефона?",
   "sync.removeCopiesTitle_many": "Удалить {count} книг с этого телефона?",
   "sync.removeCopiesTitle_other": "Удалить {count} книги с этого телефона?",
+  "sync.removeFromPcDescription_one":
+    "Книга с {name} будет удалена там вместе с прогрессом, закладками и заметками.",
+  "sync.removeFromPcDescription_few":
+    "Книги с {name} будут удалены там вместе с прогрессом, закладками и заметками.",
+  "sync.removeFromPcDescription_many":
+    "Книги с {name} будут удалены там вместе с прогрессом, закладками и заметками.",
+  "sync.removeFromPcDescription_other":
+    "Книги с {name} будут удалены там вместе с прогрессом, закладками и заметками.",
+  "sync.removeFromPcTitle_one": "Удалить {count} книгу из библиотеки на {name}?",
+  "sync.removeFromPcTitle_few": "Удалить {count} книги из библиотеки на {name}?",
+  "sync.removeFromPcTitle_many": "Удалить {count} книг из библиотеки на {name}?",
+  "sync.removeFromPcTitle_other": "Удалить {count} книги из библиотеки на {name}?",
   "sync.saving": "Сохранение, {percent}%",
   "sync.error.unreachable":
     "ПК не отвечает. Откройте на нём Komori и разрешите подключение телефонов.",

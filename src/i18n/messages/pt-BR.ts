@@ -107,6 +107,8 @@ export const ptBR: MessageCatalog = {
   "startup.title": "Inicialização e comportamento",
   "startup.description":
     "O que o Komori faz quando o Windows inicia, quando abre e fecha e enquanto você rola.",
+  "startup.phoneReadError": "Não foi possível ler esta opção.",
+  "startup.phoneSaveError": "Não foi possível salvar esta opção. Tente novamente.",
   "startup.readError":
     "O Komori não conseguiu ler suas opções de inicialização. Tente novamente no aplicativo para desktop.",
   "startup.saveError":
@@ -1985,6 +1987,12 @@ export const ptBR: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Os livros continuam em {name}.",
   "sync.removeCopiesTitle_one": "Remover {count} livro deste celular?",
   "sync.removeCopiesTitle_other": "Remover {count} livros deste celular?",
+  "sync.removeFromPcDescription_one":
+    "O livro de {name} é removido lá com o progresso, os marcadores e as notas.",
+  "sync.removeFromPcDescription_other":
+    "Os livros de {name} são removidos lá com o progresso, os marcadores e as notas.",
+  "sync.removeFromPcTitle_one": "Remover {count} livro da Biblioteca em {name}?",
+  "sync.removeFromPcTitle_other": "Remover {count} livros da Biblioteca em {name}?",
   "sync.saving": "Salvando, {percent}%",
   "sync.error.unreachable":
     "O PC não está respondendo. Abra o Komori nele e permita que celulares se conectem.",

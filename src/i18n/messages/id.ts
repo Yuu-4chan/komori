@@ -107,6 +107,8 @@ export const id: MessageCatalog = {
   "startup.title": "Saat mulai dan perilaku",
   "startup.description":
     "Apa yang dilakukan Komori saat Windows dimulai, saat dibuka dan ditutup, dan saat Anda menggulir.",
+  "startup.phoneReadError": "Tidak dapat membaca pilihan ini.",
+  "startup.phoneSaveError": "Tidak dapat menyimpan pilihan ini. Coba lagi.",
   "startup.readError":
     "Komori tidak dapat membaca pilihan saat mulai Anda. Coba lagi di aplikasi desktop.",
   "startup.saveError":
@@ -1907,6 +1909,9 @@ export const id: MessageCatalog = {
   "sync.alsoRemoveFromLibrary": "Keluarkan juga dari Pustaka",
   "sync.removeCopiesDescription_other": "Buku tetap ada di {name}.",
   "sync.removeCopiesTitle_other": "Keluarkan {count} buku dari ponsel ini?",
+  "sync.removeFromPcDescription_other":
+    "Buku dari {name} dikeluarkan di sana beserta progres, penanda, dan catatannya.",
+  "sync.removeFromPcTitle_other": "Keluarkan {count} buku dari Pustaka di {name}?",
   "sync.saving": "Menyimpan, {percent}%",
   "sync.error.unreachable": "PC tidak menjawab. Buka Komori di sana dan izinkan ponsel terhubung.",
   "sync.error.notThePc": "Ini bukan PC yang dipasangkan dengan ponsel ini.",

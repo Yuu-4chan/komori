@@ -144,6 +144,46 @@ describe("browser surfaces", () => {
     expect(button).toHaveAttribute("title", "Add books");
   });
 
+  it("shows a title to a touch held as long, also a disabled control's, and keeps it a moment", () => {
+    document.body.innerHTML =
+      '<button disabled title="Add to Anki. The note type has no fields."><span>+</span></button>';
+    const button = document.querySelector("button")!;
+    const touch = (type: string) =>
+      button.firstElementChild!.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType: "touch" }),
+      );
+    // A tap shows nothing.
+    touch("pointerover");
+    touch("pointerdown");
+    vi.advanceTimersByTime(200);
+    touch("pointerup");
+    touch("pointerout");
+    vi.advanceTimersByTime(1_000);
+    expect(host.tooltip).not.toHaveBeenCalledWith(
+      expect.objectContaining({ text: expect.any(String) }),
+    );
+    expect(button).toHaveAttribute("title");
+
+    // A press held, through Android's long press, shows it until a moment after lifting.
+    touch("pointerover");
+    touch("pointerdown");
+    const longPress = new PointerEvent("contextmenu", { bubbles: true, pointerType: "touch" });
+    button.dispatchEvent(longPress);
+    vi.advanceTimersByTime(700);
+    expect(host.tooltip).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: "Add to Anki. The note type has no fields." }),
+    );
+    touch("pointerup");
+    touch("pointerout");
+    vi.advanceTimersByTime(1_000);
+    expect(host.tooltip).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: "Add to Anki. The note type has no fields." }),
+    );
+    vi.advanceTimersByTime(600);
+    expect(host.tooltip).toHaveBeenLastCalledWith(null);
+    expect(button).toHaveAttribute("title", "Add to Anki. The note type has no fields.");
+  });
+
   it("answers a right-click with Komori's text menu, or with nothing", () => {
     document.body.innerHTML =
       '<input aria-label="Search" value="cats" /><input type="checkbox" /><div class="empty"></div>';

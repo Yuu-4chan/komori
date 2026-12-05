@@ -107,6 +107,8 @@ export const tr: MessageCatalog = {
   "startup.title": "Başlangıç ve davranış",
   "startup.description":
     "Komori’nin Windows başlarken, açılıp kapanırken ve siz kaydırırken ne yapacağı.",
+  "startup.phoneReadError": "Bu seçim okunamadı.",
+  "startup.phoneSaveError": "Bu seçim kaydedilemedi. Yeniden deneyin.",
   "startup.readError":
     "Komori başlangıç tercihlerinizi okuyamadı. Masaüstü uygulamasında yeniden deneyin.",
   "startup.saveError":
@@ -1956,6 +1958,12 @@ export const tr: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Kitaplar {name} cihazında kalır.",
   "sync.removeCopiesTitle_one": "{count} kitap bu telefondan kaldırılsın mı?",
   "sync.removeCopiesTitle_other": "{count} kitap bu telefondan kaldırılsın mı?",
+  "sync.removeFromPcDescription_one":
+    "{name} cihazındaki kitap ilerlemesi, yer işaretleri ve notlarıyla birlikte orada kaldırılır.",
+  "sync.removeFromPcDescription_other":
+    "{name} cihazındaki kitaplar ilerlemeleri, yer işaretleri ve notlarıyla birlikte orada kaldırılır.",
+  "sync.removeFromPcTitle_one": "{count} kitap {name} üzerindeki Kitaplık’tan kaldırılsın mı?",
+  "sync.removeFromPcTitle_other": "{count} kitap {name} üzerindeki Kitaplık’tan kaldırılsın mı?",
   "sync.saving": "Kaydediliyor, %{percent}",
   "sync.error.unreachable":
     "Bilgisayar yanıt vermiyor. Orada Komori’yi açıp telefonların bağlanmasına izin verin.",

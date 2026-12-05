@@ -111,6 +111,8 @@ export const nl: MessageCatalog = {
   "startup.title": "Opstarten en gedrag",
   "startup.description":
     "Wat Komori doet als Windows start, als het opent en sluit, en terwijl je scrolt.",
+  "startup.phoneReadError": "Kan deze keuze niet lezen.",
+  "startup.phoneSaveError": "Kan deze keuze niet opslaan. Probeer het opnieuw.",
   "startup.readError":
     "Komori kan je opstartkeuzes niet lezen. Probeer het opnieuw in de desktop-app.",
   "startup.saveError":
@@ -2028,6 +2030,12 @@ export const nl: MessageCatalog = {
   "sync.removeCopiesDescription_other": "De boeken blijven op {name}.",
   "sync.removeCopiesTitle_one": "{count} boek van deze telefoon verwijderen?",
   "sync.removeCopiesTitle_other": "{count} boeken van deze telefoon verwijderen?",
+  "sync.removeFromPcDescription_one":
+    "Het boek van {name} wordt daar verwijderd met de voortgang, bladwijzers en notities.",
+  "sync.removeFromPcDescription_other":
+    "De boeken van {name} worden daar verwijderd met de voortgang, bladwijzers en notities.",
+  "sync.removeFromPcTitle_one": "{count} boek uit de bibliotheek op {name} verwijderen?",
+  "sync.removeFromPcTitle_other": "{count} boeken uit de bibliotheek op {name} verwijderen?",
   "sync.saving": "Opslaan, {percent}%",
   "sync.error.unreachable":
     "De pc antwoordt niet. Open Komori daar en laat telefoons verbinding maken.",

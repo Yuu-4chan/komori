@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../app/platform", () => ({ isAndroid: true }));
 
-const { keepFontFiles, keptFontFiles } = await import("./fontFiles");
+const { keepFontFiles, keptFontFiles, releaseFontFiles } = await import("./fontFiles");
 
 const face = (id: string) =>
   `@font-face { font-family: "Komori"; src: url("http://komori-font.localhost/${id}/a.ttf"); }`;
@@ -40,5 +40,26 @@ describe("font files on the phone", () => {
     await keepFontFiles(css);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(keepFontFiles("p { color: red; }")).toBeUndefined();
+  });
+
+  it("lets go of the files a font pair left no longer names", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob(["font"]))),
+    );
+    let made = 0;
+    URL.createObjectURL = vi.fn(() => `blob:pair-${++made}`);
+    URL.revokeObjectURL = vi.fn();
+    await keepFontFiles(face("first"));
+    await keepFontFiles(face("second"));
+    releaseFontFiles(face("second"));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:pair-1");
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith("blob:pair-2");
+    expect(keptFontFiles(face("first"))).toBe(face("first"));
+    expect(keptFontFiles(face("second"))).toContain("blob:pair-2");
+    // No pair lets go of them all.
+    releaseFontFiles("");
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:pair-2");
+    expect(keptFontFiles(face("second"))).toBe(face("second"));
   });
 });

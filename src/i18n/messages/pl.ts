@@ -107,6 +107,8 @@ export const pl: MessageCatalog = {
   "startup.title": "Uruchamianie i działanie",
   "startup.description":
     "Co Komori robi przy starcie Windows, przy otwieraniu i zamykaniu oraz podczas przewijania.",
+  "startup.phoneReadError": "Nie udało się odczytać tego wyboru.",
+  "startup.phoneSaveError": "Nie udało się zapisać tego wyboru. Spróbuj ponownie.",
   "startup.readError":
     "Komori nie może odczytać ustawień uruchamiania. Spróbuj ponownie w aplikacji na komputer.",
   "startup.saveError":
@@ -2073,6 +2075,18 @@ export const pl: MessageCatalog = {
   "sync.removeCopiesTitle_few": "Usunąć {count} książki z tego telefonu?",
   "sync.removeCopiesTitle_many": "Usunąć {count} książek z tego telefonu?",
   "sync.removeCopiesTitle_other": "Usunąć {count} książki z tego telefonu?",
+  "sync.removeFromPcDescription_one":
+    "Książka z {name} zostanie tam usunięta wraz z postępem, zakładkami i notatkami.",
+  "sync.removeFromPcDescription_few":
+    "Książki z {name} zostaną tam usunięte wraz z postępem, zakładkami i notatkami.",
+  "sync.removeFromPcDescription_many":
+    "Książki z {name} zostaną tam usunięte wraz z postępem, zakładkami i notatkami.",
+  "sync.removeFromPcDescription_other":
+    "Książki z {name} zostaną tam usunięte wraz z postępem, zakładkami i notatkami.",
+  "sync.removeFromPcTitle_one": "Usunąć {count} książkę z biblioteki na {name}?",
+  "sync.removeFromPcTitle_few": "Usunąć {count} książki z biblioteki na {name}?",
+  "sync.removeFromPcTitle_many": "Usunąć {count} książek z biblioteki na {name}?",
+  "sync.removeFromPcTitle_other": "Usunąć {count} książki z biblioteki na {name}?",
   "sync.saving": "Zapisywanie, {percent}%",
   "sync.error.unreachable":
     "Komputer nie odpowiada. Otwórz na nim Komori i zezwól na łączenie telefonów.",
