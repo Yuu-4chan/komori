@@ -147,3 +147,21 @@ describe("Android activity", () => {
       ).toBe(true);
   });
 });
+
+// Gradle 9.6.1's official checksums (https://gradle.org/release-checksums/): the wrapper JAR in
+// the repository, and the distribution the wrapper downloads, which it refuses on a mismatch.
+describe("Gradle wrapper", () => {
+  it("is Gradle's own JAR and checks the distribution it downloads", async () => {
+    const { createHash } = await import("node:crypto");
+    const wrapper = "src-tauri/gen/android/gradle/wrapper";
+    const jar = createHash("sha256").update(readFileSync(`${wrapper}/gradle-wrapper.jar`));
+    expect(jar.digest("hex")).toBe(
+      "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7",
+    );
+    const properties = readFileSync(`${wrapper}/gradle-wrapper.properties`, "utf8");
+    expect(properties).toMatch(/distributions\/gradle-9\.6\.1-bin\.zip\r?\n/u);
+    expect(properties).toContain(
+      "distributionSha256Sum=9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14",
+    );
+  });
+});
