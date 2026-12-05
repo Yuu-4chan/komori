@@ -84,6 +84,20 @@ describe("Discord settings", () => {
       expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("shows what native saved, not the value clicked", async () => {
+    const user = userEvent.setup();
+    // Native answers with the choice it kept: the status stays off.
+    vi.mocked(saveDiscordPreferences).mockResolvedValue(defaultDiscordPreferences);
+    render(<DiscordSettings />);
+    const enabled = screen.getByRole("button", { name: "Show reading status in Discord" });
+    await waitFor(() => expect(enabled).toBeEnabled());
+    await user.click(enabled);
+    expect(saveDiscordPreferences).toHaveBeenCalledWith({ enabled: true });
+    await waitFor(() => expect(enabled).toBeEnabled());
+    expect(enabled).toHaveAttribute("aria-pressed", "false");
+    for (const label of parts) expect(screen.getByRole("button", { name: label })).toBeDisabled();
+  });
+
   it("reports read and save failures and retries a failed read", async () => {
     const user = userEvent.setup();
     vi.mocked(getDiscordPreferences).mockRejectedValueOnce(Error("unavailable"));
