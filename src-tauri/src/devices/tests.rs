@@ -147,21 +147,20 @@ fn a_phone_pairs_with_the_code_and_then_reads_the_library_without_paths() {
 }
 
 #[test]
-fn five_wrong_codes_stop_pairing_until_a_new_code() {
+fn five_wrong_codes_stop_pairing_from_that_address_until_a_new_code() {
     let pc = pc();
     let code = pc.shared.code();
     let wrong = if code == "000000" { "000001" } else { "000000" };
-    for attempt in 1..=protocol::PAIRING_ATTEMPTS {
+    for _ in 1..=protocol::PAIRING_ATTEMPTS {
         let start = std::time::Instant::now();
         assert_eq!(pair(&pc, wrong).unwrap_err(), LinkError::WrongCode);
         // Each wrong code waits for its answer.
         assert!(start.elapsed() >= super::WRONG_CODE_WAIT);
+        // One address alone does not stop the others' pairing.
         let view = super::view(&pc.shared).unwrap();
-        let locked = attempt == protocol::PAIRING_ATTEMPTS;
-        assert_eq!(view.pairing_locked, locked);
-        assert_eq!(view.code.is_none(), locked);
+        assert!(!view.pairing_locked && view.code.is_some());
     }
-    // Stopped: even the right code no longer pairs, so the code cannot be guessed.
+    // Stopped for it: even the right code no longer pairs, so the code cannot be guessed.
     assert_eq!(pair(&pc, &code).unwrap_err(), LinkError::PairingLocked);
     assert_eq!(pc.shared.code(), code);
     assert!(pc.shared.device_names().is_empty());
@@ -315,13 +314,16 @@ fn a_paired_phone_syncs_its_reading_and_the_pc_notes_when() {
         assert!(crate::reading_sessions::save_to(&phone, &book.id, &session).unwrap());
     }
 
-    let pulled = run(client.sync_pull(&crate::sync::pull_request(&phone))).unwrap();
+    let hello = run(client.hello()).unwrap();
+    assert!(hello.sync_state);
+    let request = crate::sync::pull_request(&phone, hello.sync_state).unwrap();
+    let pulled = run(client.sync_pull(&request)).unwrap();
     assert_eq!(pulled.books.len(), 1);
     assert!(pulled
         .devices
         .iter()
         .any(|device| device.name == "Test phone"));
-    let plan = crate::sync::plan(&phone, &pairing.device, &pulled).unwrap();
+    let plan = crate::sync::plan(&phone, &pairing.device, &request, &pulled).unwrap();
     assert!(serde_json::to_vec(&plan.push).unwrap().len() > super::http::BODY_LIMIT);
     let answer = run(client.sync_push(&plan.push)).unwrap();
     assert!(answer.refused.is_empty());
@@ -603,4 +605,140 @@ fn one_address_takes_at_most_its_share_of_the_connections() {
     assert!(Slot::take(&pc.shared, address(1)).is_none());
     drop(first);
     assert!(Slot::take(&pc.shared, address(1)).is_some());
+}
+
+/// One request to the pairing endpoints as if from `peer`, and the JSON it answers.
+fn pairing_request(
+    shared: &Shared,
+    peer: &str,
+    path: &str,
+    body: serde_json::Value,
+) -> (u16, serde_json::Value) {
+    let request = super::http::Request {
+        method: "POST".into(),
+        path: path.into(),
+        authorization: None,
+        reads: Vec::new(),
+        body: serde_json::to_vec(&body).unwrap(),
+    };
+    let mut answer = Vec::new();
+    let peer = peer.parse().unwrap();
+    if path.ends_with("start") {
+        super::pair_start(shared, peer, &request, &mut answer).unwrap();
+    } else {
+        super::pair_finish(shared, peer, &CERTIFICATE, &request, &mut answer).unwrap();
+    }
+    let text = String::from_utf8(answer).unwrap();
+    let status = text[9..12].parse().unwrap();
+    let (_, json) = text.split_once("\r\n\r\n").unwrap();
+    (status, serde_json::from_str(json).unwrap())
+}
+
+const CERTIFICATE: [u8; 32] = [7; 32];
+
+/// A phone at `peer` starting to pair with `code`: its session and key.
+fn start_pairing(shared: &Shared, peer: &str, code: &str) -> (String, Vec<u8>) {
+    let (state, message) = protocol::start_phone(code);
+    let (status, answer) = pairing_request(
+        shared,
+        peer,
+        "/v1/pair/start",
+        serde_json::json!({ "message": protocol::encode(&message), "device": peer }),
+    );
+    assert_eq!(status, 200, "{answer}");
+    let key = state
+        .finish(&protocol::decode(answer["message"].as_str().unwrap()).unwrap())
+        .unwrap();
+    (answer["session"].as_str().unwrap().to_owned(), key)
+}
+
+fn finish_pairing(shared: &Shared, peer: &str, session: &str, key: &[u8]) -> (u16, String) {
+    let (status, answer) = pairing_request(
+        shared,
+        peer,
+        "/v1/pair/finish",
+        serde_json::json!({
+            "session": session,
+            "proof": protocol::encode(&protocol::phone_proof(key, &CERTIFICATE)),
+        }),
+    );
+    (status, answer["error"].as_str().unwrap_or("").to_owned())
+}
+
+#[test]
+fn another_host_on_the_network_cannot_keep_a_phone_from_pairing() {
+    let pc = pc();
+    let code = pc.shared.code();
+    let wrong = if code == "000000" { "000001" } else { "000000" };
+    // The phone starts pairing; another host starting its own does not replace it.
+    let (session, key) = start_pairing(&pc.shared, "192.168.1.20", &code);
+    let _ = start_pairing(&pc.shared, "192.168.1.66", wrong);
+    // The other host uses up its wrong codes: only its own pairing stops.
+    for _ in 0..protocol::PAIRING_ATTEMPTS {
+        let (other, other_key) = start_pairing(&pc.shared, "192.168.1.66", wrong);
+        assert_eq!(
+            finish_pairing(&pc.shared, "192.168.1.66", &other, &other_key),
+            (403, "wrongCode".into())
+        );
+    }
+    let (status, answer) = pairing_request(
+        &pc.shared,
+        "192.168.1.66",
+        "/v1/pair/start",
+        serde_json::json!({ "message": "AAAA", "device": "x" }),
+    );
+    assert_eq!(
+        (status, answer["error"].as_str()),
+        (403, Some("pairingLocked"))
+    );
+    let view = super::view(&pc.shared).unwrap();
+    assert!(!view.pairing_locked);
+    assert_eq!(pc.shared.code(), code);
+    // The phone's pairing is still there, and pairs.
+    assert_eq!(
+        finish_pairing(&pc.shared, "192.168.1.20", &session, &key).0,
+        200
+    );
+    assert_eq!(pc.shared.device_names().len(), 1);
+}
+
+#[test]
+fn wrong_codes_from_many_addresses_still_stop_all_pairing() {
+    let pc = pc();
+    let code = pc.shared.code();
+    let wrong = if code == "000000" { "000001" } else { "000000" };
+    let hosts = protocol::PAIRING_TOTAL_ATTEMPTS / protocol::PAIRING_ATTEMPTS;
+    for host in 0..hosts {
+        let peer = format!("10.0.0.{}", host + 2);
+        for _ in 0..protocol::PAIRING_ATTEMPTS {
+            let (session, key) = start_pairing(&pc.shared, &peer, wrong);
+            assert_eq!(
+                finish_pairing(&pc.shared, &peer, &session, &key).1,
+                "wrongCode"
+            );
+        }
+    }
+    assert!(super::view(&pc.shared).unwrap().pairing_locked);
+    let (status, _) = pairing_request(
+        &pc.shared,
+        "10.0.0.99",
+        "/v1/pair/start",
+        serde_json::json!({ "message": "AAAA", "device": "x" }),
+    );
+    assert_eq!(status, 403);
+}
+
+/// For a manual check: wrong codes from this computer to a running Komori at `KOMORI_PAIR_AT`
+/// (`host:port`). Run with `cargo test --lib wrong_codes_to -- --ignored`.
+#[test]
+#[ignore]
+fn wrong_codes_to_a_running_pc() {
+    let at = std::env::var("KOMORI_PAIR_AT").unwrap();
+    let (host, port) = at.rsplit_once(':').unwrap();
+    for _ in 0..=protocol::PAIRING_ATTEMPTS {
+        let answer = run(Client::new(host, port.parse().unwrap(), None, None)
+            .unwrap()
+            .pair("999999", "Other host"));
+        eprintln!("{answer:?}");
+    }
 }

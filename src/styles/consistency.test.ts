@@ -65,6 +65,18 @@ describe("shared control finish", () => {
     expect(globals).toMatch(/::-webkit-scrollbar-thumb\s*\{/);
   });
 
+  it("ends the phone Library's grid at its last row: the gap is the grid's row-gap, not a row's padding", () => {
+    const library = rules(mobile).filter(({ selector }) => selector.includes("mobile-library__"));
+    const rows = library.filter(({ selector }) => selector.includes("mobile-library__row"));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const { selector, body } of rows)
+      expect(body, selector).not.toMatch(/padding(-bottom)?\s*:/);
+    for (const { selector, body } of library)
+      expect(body, selector).not.toMatch(/margin[^:]*:[^;]*-/);
+    const grid = library.find(({ selector }) => selector === ".mobile-library__grid");
+    expect(grid?.body).toMatch(/row-gap:\s*1\.125rem/);
+  });
+
   it("draws no scroll bars on the phone, whose WebView ignores scrollbar-width", () => {
     const bar = rules(mobile).find(({ selector }) => selector === "::-webkit-scrollbar");
     expect(bar?.body).toMatch(/display:\s*none;/);

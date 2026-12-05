@@ -11,6 +11,7 @@ pub(crate) mod protocol;
 
 use std::{
     cell::Cell,
+    collections::HashMap,
     io::{self, Read, Write},
     net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
     path::{Path, PathBuf},
@@ -169,18 +170,31 @@ struct Runtime {
     server: Option<Server>,
     failure: Option<&'static str>,
     code: String,
-    /// Wrong codes since the code was made.
-    attempts: u32,
-    pending: Option<Pending>,
+    /// Wrong codes since the code was made, from each address.
+    attempts: HashMap<IpAddr, u32>,
+    /// The pairing each address started, so one host cannot replace another's.
+    pending: HashMap<IpAddr, Pending>,
     /// When each device's last connection was written.
     seen: Vec<(String, Instant)>,
 }
 
 impl Runtime {
-    /// Whether pairing stopped after too many wrong codes: it waits for a new code, so the code
-    /// cannot be guessed from the network.
+    /// Whether pairing stopped after too many wrong codes from all addresses together: it waits
+    /// for a new code, so the code cannot be guessed from the network.
     fn locked(&self) -> bool {
-        self.attempts >= protocol::PAIRING_ATTEMPTS
+        self.attempts.values().sum::<u32>() >= protocol::PAIRING_TOTAL_ATTEMPTS
+    }
+
+    /// Whether pairing stopped for this address: its own wrong codes stop it alone, so one host
+    /// cannot keep another from pairing.
+    fn locked_for(&self, peer: IpAddr) -> bool {
+        self.locked()
+            || self.attempts.get(&peer).copied().unwrap_or(0) >= protocol::PAIRING_ATTEMPTS
+    }
+
+    fn reset_pairing(&mut self) {
+        self.attempts.clear();
+        self.pending.clear();
     }
 }
 
@@ -505,7 +519,7 @@ fn apply(shared: &Arc<Shared>, settings: &Settings) {
     if !settings.allowed {
         runtime.server = None;
         runtime.failure = None;
-        runtime.pending = None;
+        runtime.pending.clear();
         return;
     }
     if running == Some(settings.port) {
@@ -517,8 +531,7 @@ fn apply(shared: &Arc<Shared>, settings: &Settings) {
             runtime.server = Some(server);
             runtime.failure = None;
             runtime.code = protocol::pairing_code();
-            runtime.attempts = 0;
-            runtime.pending = None;
+            runtime.reset_pairing();
         }
         Err(failure) => runtime.failure = Some(failure),
     }
@@ -564,6 +577,9 @@ fn serve(
 ) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
+    let Ok(peer) = stream.peer_addr().map(|peer| peer.ip()) else {
+        return;
+    };
     let Ok(connection) = rustls::ServerConnection::new(config) else {
         return;
     };
@@ -588,7 +604,7 @@ fn serve(
     };
     match http::read_request(&mut tls, limit) {
         Ok(request) => {
-            if let Err(error) = route(shared, &certificate, &request, &mut tls) {
+            if let Err(error) = route(shared, peer, &certificate, &request, &mut tls) {
                 eprintln!("Komori devices could not answer {}: {error}", request.path);
             }
         }
@@ -607,6 +623,7 @@ fn error(stream: &mut impl Write, status: u16, code: &str) -> io::Result<()> {
 
 fn route(
     shared: &Shared,
+    peer: IpAddr,
     certificate: &[u8; 32],
     request: &http::Request,
     stream: &mut impl Write,
@@ -616,17 +633,21 @@ fn route(
         ("GET", "/v1/hello") => {
             // Anyone on the network learns only that Komori answers; a paired phone, its name.
             let name = authenticate(shared, request.authorization.as_deref()).map(|_| pc_name());
+            let sync_state = name.is_some() && request.reads(protocol::READS_SYNC_STATE);
             return http::respond_json(
                 stream,
                 200,
                 &Hello {
                     protocol: protocol::PROTOCOL,
                     name,
+                    sync_state,
                 },
             );
         }
-        ("POST", "/v1/pair/start") => return pair_start(shared, request, stream),
-        ("POST", "/v1/pair/finish") => return pair_finish(shared, certificate, request, stream),
+        ("POST", "/v1/pair/start") => return pair_start(shared, peer, request, stream),
+        ("POST", "/v1/pair/finish") => {
+            return pair_finish(shared, peer, certificate, request, stream)
+        }
         _ => {}
     }
     let Some(device) = authenticate(shared, request.authorization.as_deref()) else {
@@ -725,7 +746,7 @@ fn route(
         }
         ("POST", ["v1", "library", "change"]) => change_books(shared, request, stream),
         ("POST", ["v1", "library", "rename"]) => rename_books(shared, request, stream),
-        ("POST", ["v1", "sync", "pull"]) => sync_pull(shared, request, stream),
+        ("POST", ["v1", "sync", "pull"]) => sync_pull(shared, &device, request, stream),
         ("POST", ["v1", "sync", "push"]) => sync_push(shared, &device, request, stream),
         ("DELETE", ["v1", "device"]) => {
             let removed = shared.update(|settings| {
@@ -828,7 +849,12 @@ fn rename_books(
     }
 }
 
-fn sync_pull(shared: &Shared, request: &http::Request, stream: &mut impl Write) -> io::Result<()> {
+fn sync_pull(
+    shared: &Shared,
+    device: &str,
+    request: &http::Request,
+    stream: &mut impl Write,
+) -> io::Result<()> {
     let Ok(pull) = serde_json::from_slice::<crate::sync::PullRequest>(&request.body) else {
         return error(stream, 400, "malformed");
     };
@@ -837,7 +863,9 @@ fn sync_pull(shared: &Shared, request: &http::Request, stream: &mut impl Write) 
             id: own_device(&connection)?,
             name: pc_name(),
         };
-        crate::sync::pull(&connection, &own, &phones(&connection)?, &pull)
+        // A phone on 2.6.0 or earlier refuses the answer's sync state.
+        let reader = request.reads(protocol::READS_SYNC_STATE).then_some(device);
+        crate::sync::pull(&connection, &own, &phones(&connection)?, &pull, reader)
     });
     match answer {
         Ok(answer) => http::respond_json(stream, 200, &answer),
@@ -928,7 +956,15 @@ fn authenticate(shared: &Shared, token: Option<&str>) -> Option<String> {
     Some(device.id)
 }
 
-fn pair_start(shared: &Shared, request: &http::Request, stream: &mut impl Write) -> io::Result<()> {
+/// The most pairings started and not finished at once, from as many addresses.
+const PENDING_PAIRINGS: usize = 32;
+
+fn pair_start(
+    shared: &Shared,
+    peer: IpAddr,
+    request: &http::Request,
+    stream: &mut impl Write,
+) -> io::Result<()> {
     let Some((start, message)) = serde_json::from_slice::<PairStart>(&request.body)
         .ok()
         .and_then(|start| decode(&start.message).map(|message| (start, message)))
@@ -936,8 +972,14 @@ fn pair_start(shared: &Shared, request: &http::Request, stream: &mut impl Write)
         return error(stream, 400, "malformed");
     };
     let mut runtime = shared.runtime();
-    if runtime.locked() {
+    if runtime.locked_for(peer) {
         return error(stream, 403, "pairingLocked");
+    }
+    runtime
+        .pending
+        .retain(|_, pending| pending.started.elapsed() < PAIRING_WAIT);
+    if !runtime.pending.contains_key(&peer) && runtime.pending.len() >= PENDING_PAIRINGS {
+        return error(stream, 503, "busy");
     }
     let (state, answer) = protocol::start_pc(&runtime.code);
     let Ok(key) = state.finish(&message) else {
@@ -950,16 +992,19 @@ fn pair_start(shared: &Shared, request: &http::Request, stream: &mut impl Write)
         .take(DEVICE_NAME_LIMIT)
         .collect();
     let session = Uuid::new_v4().to_string();
-    runtime.pending = Some(Pending {
-        session: session.clone(),
-        key,
-        device: if name.is_empty() {
-            "Phone".into()
-        } else {
-            name
+    runtime.pending.insert(
+        peer,
+        Pending {
+            session: session.clone(),
+            key,
+            device: if name.is_empty() {
+                "Phone".into()
+            } else {
+                name
+            },
+            started: Instant::now(),
         },
-        started: Instant::now(),
-    });
+    );
     drop(runtime);
     http::respond_json(
         stream,
@@ -973,6 +1018,7 @@ fn pair_start(shared: &Shared, request: &http::Request, stream: &mut impl Write)
 
 fn pair_finish(
     shared: &Shared,
+    peer: IpAddr,
     certificate: &[u8; 32],
     request: &http::Request,
     stream: &mut impl Write,
@@ -984,18 +1030,19 @@ fn pair_finish(
         return error(stream, 400, "malformed");
     };
     let mut runtime = shared.runtime();
-    if runtime.locked() {
+    if runtime.locked_for(peer) {
         return error(stream, 403, "pairingLocked");
     }
-    let pending = runtime.pending.take_if(|pending| {
+    let started = runtime.pending.get(&peer).is_some_and(|pending| {
         pending.session == finish.session && pending.started.elapsed() < PAIRING_WAIT
     });
-    let Some(pending) = pending else {
+    let Some(pending) = runtime.pending.remove(&peer).filter(|_| started) else {
         return error(stream, 409, "noPairing");
     };
     if !protocol::phone_proof_matches(&pending.key, certificate, &proof) {
-        // The last wrong code stops pairing until the user asks for a new code.
-        runtime.attempts += 1;
+        // The address's last wrong code stops its pairing, and too many from all addresses stop
+        // every one, until the user asks for a new code.
+        *runtime.attempts.entry(peer).or_default() += 1;
         drop(runtime);
         shared.changed();
         std::thread::sleep(WRONG_CODE_WAIT);
@@ -1003,7 +1050,7 @@ fn pair_finish(
     }
     // A code pairs one phone; the next gets a new one.
     runtime.code = protocol::pairing_code();
-    runtime.attempts = 0;
+    runtime.reset_pairing();
     drop(runtime);
     let token = protocol::random_bytes::<32>();
     let id = Uuid::new_v4().to_string();
@@ -1177,8 +1224,7 @@ fn new_code(shared: &Shared) {
     let mut runtime = shared.runtime();
     if runtime.server.is_some() {
         runtime.code = protocol::pairing_code();
-        runtime.attempts = 0;
-        runtime.pending = None;
+        runtime.reset_pairing();
     }
 }
 

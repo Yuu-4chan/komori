@@ -453,10 +453,16 @@ export function LibraryBooks({
     }
     return result;
   }, [columns, grouped, sections]);
+  // The rows' gap is the grid's `row-gap`, so the virtual rows end where the last row does.
+  const [gap, setGap] = useState(0);
+  useLayoutEffect(() => {
+    const element = listRef.current;
+    if (element) setGap(Number.parseFloat(getComputedStyle(element).rowGap) || 0);
+  }, [grouped, view]);
   const list = useVirtualRows(listRef, {
     count: rows.length,
     estimate: grouped ? 300 : view === "grid" ? 290 : 104,
-    gap: 0,
+    gap,
     kindOf: () => (grouped ? "carousel" : view),
     layoutKey: `mobile-${grouped ? "carousel" : view}-${columns}`,
   });

@@ -217,6 +217,12 @@ pub(crate) struct BookState {
 pub(crate) struct PullRequest {
     /// The PC books the phone has copies of.
     pub(crate) books: Vec<String>,
+    /// The digest of the phone's sessions of each book (`session_digest`, books as the PC names
+    /// them), with every book the last sync recorded sessions of: the PC answers only the
+    /// sessions of books whose digest differs. Sent only to a PC that reads the sync state
+    /// (`Hello::sync_state`); without it the PC answers every session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) session_digests: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -229,6 +235,23 @@ pub(crate) struct PullResponse {
     /// The asked-for books the PC still has.
     pub(crate) books: Vec<BookState>,
     pub(crate) sessions: Vec<SyncSession>,
+    /// What the sync state adds, for a phone that reads it (`protocol::READS_SYNC_STATE`); a
+    /// phone on 2.6.0 or earlier refuses an answer with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) state: Option<PulledState>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PulledState {
+    /// The mark this phone's last sync left on the PC; none before one, and a new one after a
+    /// restore. A mark the phone did not leave means the catalog is not the one it last synced
+    /// with (a restore, or a file put back by hand).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mark: Option<String>,
+    /// With `session_digests`: the books whose sessions differ, whose sessions the answer holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) session_books: Option<Vec<String>>,
 }
 
 /// A book's new place, written only while the PC still holds the place the phone merged with.
@@ -249,6 +272,16 @@ pub(crate) struct Deleted {
     pub(crate) sessions: Vec<String>,
 }
 
+/// The hash of each pushed or deleted item as the PC held it at the pull (none: it had none),
+/// so the PC refuses one that changed there since, as it refuses a place.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Bases {
+    pub(crate) bookmarks: BTreeMap<String, Option<String>>,
+    pub(crate) notes: BTreeMap<String, Option<String>>,
+    pub(crate) sessions: BTreeMap<String, Option<String>>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct PushRequest {
@@ -257,11 +290,22 @@ pub(crate) struct PushRequest {
     pub(crate) notes: Vec<SyncNote>,
     pub(crate) sessions: Vec<SyncSession>,
     pub(crate) deleted: Deleted,
+    /// The mark the PC keeps for this phone from now on (see `PulledState::mark`). Sent, as
+    /// `bases`, only to a PC that reads the sync state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mark: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bases: Option<Bases>,
 }
 
 impl PushRequest {
+    /// Whether it changes nothing on the PC; the mark alone does not count.
     fn is_empty(&self) -> bool {
-        self == &Self::default()
+        self.positions.is_empty()
+            && self.bookmarks.is_empty()
+            && self.notes.is_empty()
+            && self.sessions.is_empty()
+            && self.deleted == Deleted::default()
     }
 }
 
@@ -295,6 +339,18 @@ fn digest(parts: &[&str]) -> String {
         hash.update(part.as_bytes());
     }
     crate::devices::protocol::encode(&hash.finalize())
+}
+
+/// The digest of one book's sessions, from each session's ID and hash: both sides compute it
+/// alike, so equal digests mean both hold the same sessions of the book.
+fn session_digest<'a>(sessions: impl IntoIterator<Item = (&'a String, String)>) -> String {
+    let sorted: BTreeMap<&String, String> = sessions.into_iter().collect();
+    let mut parts = vec!["sessions"];
+    for (id, hash) in &sorted {
+        parts.push(id);
+        parts.push(hash);
+    }
+    digest(&parts)
 }
 
 fn book_exists(connection: &Connection, id: &str) -> Result<bool, String> {
@@ -652,12 +708,14 @@ fn delete_items(connection: &Connection, deleted: &Deleted) -> Result<(), String
 // ---------------------------------------------------------------------------------------------
 // The PC's side.
 
-/// What the PC answers a pull with. `own` is the PC itself; `phones` its paired devices.
+/// What the PC answers a pull with. `own` is the PC itself; `phones` its paired devices;
+/// `reader` the phone asking, when it reads the sync state.
 pub(crate) fn pull(
     connection: &Connection,
     own: &ReadingDevice,
     phones: &[ReadingDevice],
     request: &PullRequest,
+    reader: Option<&str>,
 ) -> Result<PullResponse, String> {
     let mut books = Vec::new();
     let mut seen = HashSet::new();
@@ -674,13 +732,49 @@ pub(crate) fn pull(
             notes: notes_of(connection, id, id)?,
         });
     }
-    let sessions = sessions_of(connection)?
+    let mut sessions: Vec<SyncSession> = sessions_of(connection)?
         .into_iter()
         .map(|mut session| {
             session.device.get_or_insert_with(|| own.id.clone());
             session
         })
         .collect();
+    let mut state = None;
+    if let Some(reader) = reader {
+        create_tables(connection)?;
+        let mut session_books = None;
+        if let Some(theirs) = &request.session_digests {
+            // Only the books whose sessions differ: those the digests disagree on, and those
+            // the PC has sessions of that the phone has none of.
+            let mut by_book: BTreeMap<&str, Vec<(&String, String)>> = BTreeMap::new();
+            for session in &sessions {
+                by_book
+                    .entry(&session.book_id)
+                    .or_default()
+                    .push((&session.session.id, session.hash()));
+            }
+            let empty = session_digest([]);
+            let differing: BTreeSet<String> = theirs
+                .keys()
+                .map(String::as_str)
+                .chain(by_book.keys().copied())
+                .filter(|book| Uuid::parse_str(book).is_ok())
+                .filter(|book| {
+                    let mine = by_book
+                        .get(book)
+                        .map_or_else(|| empty.clone(), |each| session_digest(each.clone()));
+                    theirs.get(*book).unwrap_or(&empty) != &mine
+                })
+                .map(str::to_owned)
+                .collect();
+            sessions.retain(|session| differing.contains(&session.book_id));
+            session_books = Some(differing.into_iter().collect());
+        }
+        state = Some(PulledState {
+            mark: mark_of(connection, reader)?,
+            session_books,
+        });
+    }
     let mut devices: BTreeMap<String, String> = reading_sessions::devices_from(connection)?
         .into_iter()
         .map(|device| (device.id, device.name))
@@ -700,7 +794,59 @@ pub(crate) fn pull(
             .collect(),
         books,
         sessions,
+        state,
     })
+}
+
+/// The mark the phone's last sync left, else the one a restore left for every phone.
+fn mark_of(connection: &Connection, phone: &str) -> Result<Option<String>, String> {
+    connection
+        .query_row(
+            "SELECT mark FROM sync_marks WHERE device_id IN (?1, '')
+              ORDER BY device_id = ?1 DESC LIMIT 1",
+            [phone],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage_error)
+}
+
+/// A restore replaced the catalog's reading state: on the PC every phone's next sync merges as
+/// a first one (its mark is gone), and on the phone what the last sync saw is forgotten.
+pub(crate) fn restored(connection: &Connection) -> Result<(), String> {
+    forget(connection)?;
+    connection
+        .execute_batch("DELETE FROM sync_marks;")
+        .map_err(storage_error)?;
+    connection
+        .execute(
+            "INSERT INTO sync_marks (device_id, mark) VALUES ('', ?1)",
+            [Uuid::new_v4().to_string()],
+        )
+        .map(|_| ())
+        .map_err(storage_error)
+}
+
+/// The hash of a bookmark or note as this side holds it now, if it does.
+fn item_hash(connection: &Connection, kind: &str, id: &str) -> Result<Option<String>, String> {
+    let query = if kind == "note" {
+        "SELECT locator, passage, body FROM reader_notes WHERE id = ?1"
+    } else {
+        "SELECT locator, label, excerpt FROM bookmarks WHERE id = ?1"
+    };
+    let row: Option<(String, String, String)> = connection
+        .query_row(query, [id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
+        .optional()
+        .map_err(storage_error)?;
+    Ok(row.map(|(locator, first, second)| {
+        let locator = serde_json::from_str::<BookmarkLocator>(&locator)
+            .ok()
+            .and_then(|locator| locator.canonical())
+            .unwrap_or_default();
+        digest(&[kind, &locator, &first, &second])
+    }))
 }
 
 /// Writes what a phone pushed, all or nothing. `own` is the PC's device ID, `phone` the phone.
@@ -710,10 +856,40 @@ pub(crate) fn push(
     phone: &ReadingDevice,
     request: &PushRequest,
 ) -> Result<PushResponse, String> {
+    create_tables(connection)?;
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(storage_error)?;
+    // An item the phone merged with a version that changed here since is refused, as a place is;
+    // the next sync merges it again.
+    let bases = request.bases.as_ref();
+    let session_hashes: HashMap<String, String> = match bases {
+        Some(bases) if !bases.sessions.is_empty() => sessions_of(&transaction)?
+            .into_iter()
+            .map(|session| (session.session.id.clone(), session.hash()))
+            .collect(),
+        _ => HashMap::new(),
+    };
+    let moved = |kind: &str, id: &String| -> Result<bool, String> {
+        let Some(bases) = bases else {
+            return Ok(false);
+        };
+        let expected = match kind {
+            "bookmark" => bases.bookmarks.get(id),
+            "note" => bases.notes.get(id),
+            _ => bases.sessions.get(id),
+        };
+        let Some(expected) = expected else {
+            return Ok(false);
+        };
+        let current = match kind {
+            "session" => session_hashes.get(id).cloned(),
+            _ => item_hash(&transaction, kind, id)?,
+        };
+        Ok(&current != expected)
+    };
     let mut refused = Vec::new();
+    let mut refused_items = Vec::new();
     for change in &request.positions {
         if Uuid::parse_str(&change.book).is_err()
             || !change.next.is_valid()
@@ -734,19 +910,44 @@ pub(crate) fn push(
             change.updated_at.as_deref(),
         )?;
     }
-    delete_items(&transaction, &request.deleted)?;
-    let mut refused_items = Vec::new();
+    let mut deleted = request.deleted.clone();
+    for (kind, ids) in [
+        ("bookmark", &mut deleted.bookmarks),
+        ("note", &mut deleted.notes),
+        ("session", &mut deleted.sessions),
+    ] {
+        let mut kept = Vec::new();
+        for id in ids.drain(..) {
+            if moved(kind, &id)? {
+                refused_items.push(id);
+            } else {
+                kept.push(id);
+            }
+        }
+        *ids = kept;
+    }
+    delete_items(&transaction, &deleted)?;
     for bookmark in &request.bookmarks {
-        if !bookmark.is_valid() || !upsert_bookmark(&transaction, &bookmark.book_id, bookmark)? {
+        if !bookmark.is_valid()
+            || moved("bookmark", &bookmark.id)?
+            || !upsert_bookmark(&transaction, &bookmark.book_id, bookmark)?
+        {
             refused_items.push(bookmark.id.clone());
         }
     }
     for note in &request.notes {
-        if !note.is_valid() || !upsert_note(&transaction, &note.book_id, note)? {
+        if !note.is_valid()
+            || moved("note", &note.id)?
+            || !upsert_note(&transaction, &note.book_id, note)?
+        {
             refused_items.push(note.id.clone());
         }
     }
     for session in request.sessions.iter().filter(|each| each.is_valid()) {
+        if moved("session", &session.session.id)? {
+            refused_items.push(session.session.id.clone());
+            continue;
+        }
         let mut session = session.clone();
         // The PC's own sessions carry no device here.
         if session.device.as_deref() == Some(own) {
@@ -755,6 +956,19 @@ pub(crate) fn push(
         upsert_session(&transaction, &session)?;
     }
     reading_sessions::save_device(&transaction, phone)?;
+    if let Some(mark) = request
+        .mark
+        .as_deref()
+        .filter(|mark| Uuid::parse_str(mark).is_ok())
+    {
+        transaction
+            .execute(
+                "INSERT INTO sync_marks (device_id, mark) VALUES (?1, ?2)
+                 ON CONFLICT(device_id) DO UPDATE SET mark = excluded.mark",
+                params![phone.id, mark],
+            )
+            .map_err(storage_error)?;
+    }
     transaction.commit().map_err(storage_error)?;
     Ok(PushResponse {
         refused,
@@ -783,6 +997,14 @@ pub(crate) fn create_tables(connection: &Connection) -> Result<(), String> {
                book_id TEXT PRIMARY KEY,
                reading TEXT NOT NULL,
                updated_at TEXT
+             );
+             CREATE TABLE IF NOT EXISTS sync_state (
+               name TEXT PRIMARY KEY,
+               value TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS sync_marks (
+               device_id TEXT PRIMARY KEY,
+               mark TEXT NOT NULL
              );",
         )
         .map_err(storage_error)
@@ -793,7 +1015,8 @@ pub(crate) fn forget(connection: &Connection) -> Result<(), String> {
     create_tables(connection)?;
     connection
         .execute_batch(
-            "DELETE FROM sync_books; DELETE FROM sync_items; DELETE FROM sync_conflicts;",
+            "DELETE FROM sync_books; DELETE FROM sync_items; DELETE FROM sync_conflicts;
+             DELETE FROM sync_state;",
         )
         .map_err(storage_error)
 }
@@ -838,11 +1061,112 @@ impl Copies {
     }
 }
 
-/// What a sync asks the PC for.
-pub(crate) fn pull_request(connection: &Connection) -> PullRequest {
-    PullRequest {
-        books: Copies::read(connection).pc_books(),
+/// What a sync asks the PC for; `state` when the PC reads the sync state.
+pub(crate) fn pull_request(connection: &Connection, state: bool) -> Result<PullRequest, String> {
+    let copies = Copies::read(connection);
+    let mut request = PullRequest {
+        books: copies.pc_books(),
+        session_digests: None,
+    };
+    if state {
+        create_tables(connection)?;
+        // Sessions recorded before records named their book cannot be told apart by book:
+        // that sync compares every session, and records each one's book.
+        let unscoped: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sync_items WHERE kind = 'session' AND book_id IS NULL)",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        if !unscoped {
+            request.session_digests = Some(phone_digests(connection, &copies)?);
+        }
     }
+    Ok(request)
+}
+
+/// The phone's sessions as the PC names books, each with the device that read it.
+fn phone_sessions(
+    connection: &Connection,
+    copies: &Copies,
+    own: Option<&str>,
+) -> Result<BTreeMap<String, SyncSession>, String> {
+    Ok(sessions_of(connection)?
+        .into_iter()
+        .map(|mut session| {
+            session.book_id = copies.pc(&session.book_id).to_owned();
+            if let Some(own) = own {
+                session.device.get_or_insert_with(|| own.to_owned());
+            }
+            (session.session.id.clone(), session)
+        })
+        .collect())
+}
+
+/// Sessions by their book.
+fn by_book(
+    sessions: &BTreeMap<String, SyncSession>,
+) -> BTreeMap<String, BTreeMap<String, SyncSession>> {
+    let mut books: BTreeMap<String, BTreeMap<String, SyncSession>> = BTreeMap::new();
+    for (id, session) in sessions {
+        books
+            .entry(session.book_id.clone())
+            .or_default()
+            .insert(id.clone(), session.clone());
+    }
+    books
+}
+
+/// The digest of the phone's sessions of each book, and of none for each book the last sync
+/// recorded sessions of that has none here now.
+fn phone_digests(
+    connection: &Connection,
+    copies: &Copies,
+) -> Result<BTreeMap<String, String>, String> {
+    let mut digests: BTreeMap<String, String> = by_book(&phone_sessions(connection, copies, None)?)
+        .into_iter()
+        .map(|(book, sessions)| {
+            let digest = session_digest(sessions.iter().map(|(id, each)| (id, each.hash())));
+            (book, digest)
+        })
+        .collect();
+    let recorded: Vec<String> = connection
+        .prepare("SELECT DISTINCT book_id FROM sync_items WHERE kind = 'session' AND book_id IS NOT NULL")
+        .and_then(|mut statement| {
+            statement
+                .query_map([], |row| row.get(0))?
+                .collect()
+        })
+        .map_err(storage_error)?;
+    for book in recorded {
+        digests.entry(book).or_insert_with(|| session_digest([]));
+    }
+    Ok(digests)
+}
+
+fn state_value(connection: &Connection, name: &str) -> Result<Option<String>, String> {
+    connection
+        .query_row(
+            "SELECT value FROM sync_state WHERE name = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage_error)
+}
+
+fn set_state_value(connection: &Connection, name: &str, value: Option<&str>) -> Result<(), String> {
+    match value {
+        Some(value) => connection.execute(
+            "INSERT INTO sync_state (name, value) VALUES (?1, ?2)
+             ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+            params![name, value],
+        ),
+        None => connection.execute("DELETE FROM sync_state WHERE name = ?1", [name]),
+    }
+    .map(|_| ())
+    .map_err(storage_error)
 }
 
 /// A place the phone takes from the PC, while its own is still the one merged.
@@ -873,6 +1197,8 @@ pub(crate) struct Plan {
     items: Vec<(&'static str, String, Option<String>, String)>,
     forget_items: Vec<(&'static str, String)>,
     devices: Vec<ReadingDevice>,
+    /// Each bookmark's, note's and session's hash on the PC at the pull, for `PushRequest::bases`.
+    pc_hashes: HashMap<(&'static str, String), String>,
     /// The books merged, as the phone and the PC name each, and the hash of each of their
     /// bookmarks and notes on the phone then: one edited, added or deleted here since is left
     /// as it is, and the next sync merges it.
@@ -932,6 +1258,8 @@ fn merge(base: Option<&str>, mine: Option<&str>, theirs: Option<&str>) -> Merge 
 /// How one item ends up after a sync.
 #[derive(Debug, Clone)]
 enum Outcome<T> {
+    /// Both sides hold it already, as the last sync recorded it: nothing to write.
+    Held,
     /// Both sides hold it already.
     Keep(T),
     /// The phone takes the PC's version.
@@ -995,8 +1323,28 @@ fn baselines(connection: &Connection) -> Result<Baselines, String> {
     })
 }
 
-/// Merges one kind of item of `book` (none for sessions); `both` settles one changed on both
-/// sides. An item recorded that neither side has any more is forgotten.
+impl Baselines {
+    /// The items of a kind recorded for `book`; for sessions with no book, every one.
+    fn recorded(&self, kind: &str, book: Option<&str>) -> Vec<&String> {
+        match (kind, book) {
+            ("session", None) => self
+                .scopes
+                .iter()
+                .filter(|((each, _), _)| each == "session")
+                .flat_map(|(_, ids)| ids)
+                .collect(),
+            _ => self
+                .scopes
+                .get(&(kind.to_owned(), book.map(str::to_owned)))
+                .into_iter()
+                .flatten()
+                .collect(),
+        }
+    }
+}
+
+/// Merges one kind of item of `book` (none for every session); `both` settles one changed on
+/// both sides. An item recorded that neither side has any more is forgotten.
 fn merge_items<T: Clone>(
     kind: &str,
     book: Option<&str>,
@@ -1006,22 +1354,27 @@ fn merge_items<T: Clone>(
     hash: impl Fn(&T) -> String,
     mut both: impl FnMut(&T, &T) -> Vec<(String, Outcome<T>)>,
 ) -> Vec<(String, Outcome<T>)> {
-    let recorded = base.scopes.get(&(kind.to_owned(), book.map(str::to_owned)));
-    let ids: BTreeSet<&String> = mine
-        .keys()
-        .chain(theirs.keys())
-        .chain(recorded.into_iter().flatten())
-        .collect();
+    let recorded = base.recorded(kind, book);
+    let ids: BTreeSet<&String> = mine.keys().chain(theirs.keys()).chain(recorded).collect();
     let mut outcomes = Vec::new();
     for id in ids {
         let (my, their) = (mine.get(id), theirs.get(id));
         let recorded = base.items.get(&(kind.to_owned(), id.clone()));
+        let my_hash = my.map(&hash);
+        // The same item on both sides (the phone's sessions where they matched) is hashed once.
+        let their_hash = match (my, their) {
+            (Some(my), Some(their)) if std::ptr::eq(my, their) => my_hash.clone(),
+            _ => their.map(&hash),
+        };
         let decision = merge(
             recorded.map(String::as_str),
-            my.map(&hash).as_deref(),
-            their.map(&hash).as_deref(),
+            my_hash.as_deref(),
+            their_hash.as_deref(),
         );
         match decision {
+            Merge::Same if recorded.is_some() && recorded == my_hash.as_ref() => {
+                outcomes.push((id.clone(), Outcome::Held))
+            }
             Merge::Same => outcomes.push((id.clone(), Outcome::Keep(my.unwrap().clone()))),
             Merge::TakeTheirs => outcomes.push((id.clone(), Outcome::Take(their.unwrap().clone()))),
             Merge::PushMine => outcomes.push((id.clone(), Outcome::Push(my.unwrap().clone()))),
@@ -1052,13 +1405,35 @@ fn merge_items<T: Clone>(
     outcomes
 }
 
-/// Merges the PC's state into a plan for both sides. `own` is the phone's device ID.
+/// Merges the PC's state into a plan for both sides. `own` is the phone's device ID; `request`
+/// what the phone asked the PC.
 pub(crate) fn plan(
     connection: &Connection,
     own: &str,
+    request: &PullRequest,
     pulled: &PullResponse,
 ) -> Result<Plan, String> {
     create_tables(connection)?;
+    let mut mark = None;
+    if let Some(state) = &pulled.state {
+        let recorded = state_value(connection, "mark")?;
+        let pending = state_value(connection, "pendingMark")?;
+        if state.mark == recorded || (state.mark.is_some() && state.mark == pending) {
+            // A pending mark there means the last push landed though this side was not written:
+            // what this side recorded still holds, as it always did.
+            set_state_value(connection, "mark", state.mark.as_deref())?;
+        } else {
+            // Not the catalog the last sync saw (restored, or put back from an older copy): what
+            // that sync recorded no longer says what either side deleted. Forgotten now, so a
+            // sync cut off before its end still merges as a first one next time.
+            connection
+                .execute_batch("DELETE FROM sync_books; DELETE FROM sync_items;")
+                .map_err(storage_error)?;
+        }
+        let next = Uuid::new_v4().to_string();
+        set_state_value(connection, "pendingMark", Some(&next))?;
+        mark = Some(next);
+    }
     let copies = Copies::read(connection);
     let base = baselines(connection)?;
     let mut plan = Plan::default();
@@ -1104,13 +1479,44 @@ pub(crate) fn plan(
         plan_bookmarks(connection, &base, &mut plan, &local, state)?;
         plan_notes(connection, &base, &mut plan, &local, state)?;
     }
-    plan_sessions(connection, &base, &mut plan, &copies, own, pulled)?;
+    plan_sessions(connection, &base, &mut plan, &copies, own, request, pulled)?;
     plan.devices = pulled
         .devices
         .iter()
         .filter(|device| device.id != own && device.is_valid())
         .cloned()
         .collect();
+    if mark.is_some() {
+        let base_of = |kind: &'static str, id: &String| {
+            (id.clone(), plan.pc_hashes.get(&(kind, id.clone())).cloned())
+        };
+        let push = &plan.push;
+        let bases = Bases {
+            bookmarks: push
+                .bookmarks
+                .iter()
+                .map(|each| &each.id)
+                .chain(&push.deleted.bookmarks)
+                .map(|id| base_of("bookmark", id))
+                .collect(),
+            notes: push
+                .notes
+                .iter()
+                .map(|each| &each.id)
+                .chain(&push.deleted.notes)
+                .map(|id| base_of("note", id))
+                .collect(),
+            sessions: push
+                .sessions
+                .iter()
+                .map(|each| &each.session.id)
+                .chain(&push.deleted.sessions)
+                .map(|id| base_of("session", id))
+                .collect(),
+        };
+        plan.push.bases = Some(bases);
+        plan.push.mark = mark;
+    }
     Ok(plan)
 }
 
@@ -1173,6 +1579,11 @@ fn plan_bookmarks(
         .filter(|bookmark| bookmark.is_valid() && bookmark.book_id == state.id)
         .map(|bookmark| (bookmark.id.clone(), bookmark.clone()))
         .collect();
+    plan.pc_hashes.extend(
+        theirs
+            .iter()
+            .map(|(id, each)| (("bookmark", id.clone()), each.hash())),
+    );
     // Renamed on both sides: the PC's name.
     plan.seen
         .extend(mine.iter().map(|(id, each)| (id.clone(), each.hash())));
@@ -1187,14 +1598,17 @@ fn plan_bookmarks(
     );
     // One place bookmarked on both sides is one bookmark, the PC's.
     let mut places: HashMap<String, usize> = HashMap::new();
-    let survivor = |outcome: &Outcome<SyncBookmark>| match outcome {
+    let survivor = |(id, outcome): &(String, Outcome<SyncBookmark>)| match outcome {
         Outcome::Keep(each) | Outcome::Take(each) | Outcome::Push(each) | Outcome::New(each) => {
             Some(each.locator.canonical().unwrap_or_default())
         }
+        Outcome::Held => mine
+            .get(id)
+            .map(|each| each.locator.canonical().unwrap_or_default()),
         Outcome::Drop { .. } => None,
     };
     for index in 0..outcomes.len() {
-        let Some(place) = survivor(&outcomes[index].1) else {
+        let Some(place) = survivor(&outcomes[index]) else {
             continue;
         };
         match places.get(&place).copied() {
@@ -1271,6 +1685,11 @@ fn plan_notes(
         .filter(|note| note.is_valid() && note.book_id == state.id)
         .map(|note| (note.id.clone(), note.clone()))
         .collect();
+    plan.pc_hashes.extend(
+        theirs
+            .iter()
+            .map(|(id, each)| (("note", id.clone()), each.hash())),
+    );
     // Edited on both sides: the PC's keeps its ID, and the phone's is kept as a new note. The
     // new note's ID comes from the phone's text, so a sync cut off after the PC stored it makes
     // the same note again rather than one more.
@@ -1297,7 +1716,32 @@ fn plan_notes(
             outcomes
         },
     );
-    for (id, outcome) in outcomes {
+    // A note on each side under its own ID, neither recorded, with one place and one text is one
+    // note, the PC's: a restore from a backup that named no IDs gives the same notes new ones.
+    let recorded = |id: &String| base.items.contains_key(&("note".to_owned(), id.clone()));
+    let mut unpaired: HashMap<String, usize> = HashMap::new();
+    for (id, note) in &theirs {
+        if !mine.contains_key(id) && !recorded(id) {
+            *unpaired.entry(note.hash()).or_default() += 1;
+        }
+    }
+    let mut copies: HashSet<String> = HashSet::new();
+    for (id, note) in &mine {
+        if theirs.contains_key(id) || recorded(id) {
+            continue;
+        }
+        if let Some(left) = unpaired.get_mut(&note.hash()).filter(|left| **left > 0) {
+            *left -= 1;
+            copies.insert(id.clone());
+        }
+    }
+    for (id, mut outcome) in outcomes {
+        if copies.contains(&id) {
+            outcome = Outcome::Drop {
+                mine: true,
+                theirs: false,
+            };
+        }
         record(
             plan,
             "note",
@@ -1319,36 +1763,83 @@ fn plan_notes(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn plan_sessions(
     connection: &Connection,
     base: &Baselines,
     plan: &mut Plan,
     copies: &Copies,
     own: &str,
+    request: &PullRequest,
     pulled: &PullResponse,
 ) -> Result<(), String> {
     // Both sides' sessions as the PC names books and devices.
-    let mine: BTreeMap<String, SyncSession> = sessions_of(connection)?
-        .into_iter()
-        .map(|mut session| {
-            session.book_id = copies.pc(&session.book_id).to_owned();
-            session.device.get_or_insert_with(|| own.to_owned());
-            (session.session.id.clone(), session)
-        })
-        .collect();
+    let mine = phone_sessions(connection, copies, Some(own))?;
     let theirs: BTreeMap<String, SyncSession> = pulled
         .sessions
         .iter()
         .filter(|session| session.is_valid() && session.device.is_some())
         .map(|session| (session.session.id.clone(), session.clone()))
         .collect();
+    plan.pc_hashes.extend(
+        theirs
+            .iter()
+            .map(|(id, each)| (("session", id.clone()), each.hash())),
+    );
+    let compared = pulled
+        .state
+        .as_ref()
+        .and_then(|state| state.session_books.as_ref())
+        .zip(request.session_digests.as_ref());
+    let Some((differing, sent)) = compared else {
+        // Every session from both sides.
+        merge_sessions(plan, base, None, &mine, &theirs, copies, own);
+        return Ok(());
+    };
+    // Only the books whose sessions differ came; the others the PC holds as the phone did when
+    // it asked.
+    let differing: BTreeSet<&String> = differing.iter().collect();
+    let mine = by_book(&mine);
+    let theirs = by_book(&theirs);
+    let none = BTreeMap::new();
+    for book in &differing {
+        merge_sessions(
+            plan,
+            base,
+            Some(book),
+            mine.get(*book).unwrap_or(&none),
+            theirs.get(*book).unwrap_or(&none),
+            copies,
+            own,
+        );
+    }
+    for (book, digest) in sent.iter().filter(|(book, _)| !differing.contains(book)) {
+        let here = mine.get(book).unwrap_or(&none);
+        // A session recorded or changed here since the request goes with the next sync.
+        if &session_digest(here.iter().map(|(id, each)| (id, each.hash()))) == digest {
+            merge_sessions(plan, base, Some(book), here, here, copies, own);
+        }
+    }
+    Ok(())
+}
+
+/// Merges sessions of `book` (none: every session); `copies` and `own` name them here.
+fn merge_sessions(
+    plan: &mut Plan,
+    base: &Baselines,
+    book: Option<&str>,
+    mine: &BTreeMap<String, SyncSession>,
+    theirs: &BTreeMap<String, SyncSession>,
+    copies: &Copies,
+    own: &str,
+) {
     // Changed on both sides: the device that read it keeps its version.
     let outcomes = merge_items(
         "session",
-        None,
+        book,
         base,
-        &mine,
-        &theirs,
+        mine,
+        theirs,
         SyncSession::hash,
         |phone, pc| {
             if phone.device.as_deref() == Some(own) {
@@ -1358,11 +1849,23 @@ fn plan_sessions(
             }
         },
     );
-    for (id, outcome) in outcomes {
+    for (id, mut outcome) in outcomes {
+        // Each session is recorded with its book, so a later sync can compare books alone: a
+        // whole comparison records again those recorded before records named their book.
+        if book.is_none() && matches!(outcome, Outcome::Held) {
+            outcome = Outcome::Keep(mine[&id].clone());
+        }
+        let book = match &outcome {
+            Outcome::Keep(each)
+            | Outcome::Take(each)
+            | Outcome::Push(each)
+            | Outcome::New(each) => each.book_id.clone(),
+            Outcome::Held | Outcome::Drop { .. } => String::new(),
+        };
         record(
             plan,
             "session",
-            "",
+            &book,
             id,
             outcome,
             SyncSession::hash,
@@ -1382,7 +1885,6 @@ fn plan_sessions(
             |deleted| &mut deleted.sessions,
         );
     }
-    Ok(())
 }
 
 /// Adds one item's outcome to the plan: `write` sends it to the phone, the PC, or both.
@@ -1399,6 +1901,7 @@ fn record<T>(
 ) {
     let book = (!book.is_empty()).then(|| book.to_owned());
     match outcome {
+        Outcome::Held => {}
         Outcome::Drop { mine, theirs } => {
             if mine {
                 list(&mut plan.deleted).push(id.clone());
@@ -1528,7 +2031,7 @@ pub(crate) fn finish(
             .map_err(storage_error)?;
     }
     for (kind, id, book, hash) in &plan.items {
-        if *kind != "session" && unwritten.contains(id.as_str()) {
+        if unwritten.contains(id.as_str()) {
             continue;
         }
         transaction
@@ -1542,6 +2045,10 @@ pub(crate) fn finish(
     }
     for device in &plan.devices {
         reading_sessions::save_device(&transaction, device)?;
+    }
+    if let Some(mark) = &plan.push.mark {
+        set_state_value(&transaction, "mark", Some(mark))?;
+        set_state_value(&transaction, "pendingMark", None)?;
     }
     transaction.commit().map_err(storage_error)?;
     Ok(moved)

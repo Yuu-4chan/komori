@@ -284,6 +284,10 @@ impl Client {
         let hello: Hello = self
             .json(
                 self.request(reqwest::Method::GET, "/v1/hello")
+                    .header(
+                        super::protocol::READS_HEADER,
+                        super::protocol::READS_SYNC_STATE,
+                    )
                     .timeout(QUICK),
             )
             .await?;
@@ -384,6 +388,10 @@ impl Client {
     ) -> Result<crate::sync::PullResponse, LinkError> {
         self.json(
             self.request(reqwest::Method::POST, "/v1/sync/pull")
+                .header(
+                    super::protocol::READS_HEADER,
+                    super::protocol::READS_SYNC_STATE,
+                )
                 .json(request)
                 .timeout(SYNCING),
         )

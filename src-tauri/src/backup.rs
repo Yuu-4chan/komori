@@ -34,7 +34,11 @@ use crate::{
 };
 
 const FORMAT: &str = "komori-backup";
-const VERSION: i64 = 1;
+/// The format version a backup is written with. 2: bookmarks and notes name their IDs (Komori
+/// 2.6.0 and earlier call such a file newer). Version 1 files, which name none, are still read.
+const VERSION: i64 = 2;
+/// The oldest format version still read.
+const OLDEST_VERSION: i64 = 1;
 const EXTENSION: &str = "komoribackup";
 const SNAPSHOT_FOLDER: &str = "backups";
 const SETTINGS_RECORD: &str = "backup";
@@ -216,6 +220,9 @@ struct BackupProgress {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct BackupBookmark {
+    /// Its ID, kept by a restore so a paired phone knows it; absent in older backups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     locator: BookmarkLocator,
     label: String,
     excerpt: String,
@@ -225,6 +232,9 @@ struct BackupBookmark {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct BackupNote {
+    /// Its ID, kept by a restore so a paired phone knows it; absent in older backups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     locator: BookmarkLocator,
     passage: String,
     body: String,
@@ -234,7 +244,8 @@ struct BackupNote {
 
 impl BackupNote {
     fn is_valid(&self) -> bool {
-        self.locator.canonical().is_some()
+        valid_item_id(self.id.as_deref())
+            && self.locator.canonical().is_some()
             && crate::reader_notes::text_valid(&self.passage)
             && crate::reader_notes::body_valid(&self.body)
             && valid_timestamp(&self.created_at)
@@ -337,12 +348,36 @@ impl BackupBook {
                     && notes.iter().all(BackupNote::is_valid)
             })
             && self.bookmarks.iter().all(|bookmark| {
-                bookmark.locator.canonical().is_some()
+                valid_item_id(bookmark.id.as_deref())
+                    && bookmark.locator.canonical().is_some()
                     && text_valid(&bookmark.label, 80)
                     && text_valid(&bookmark.excerpt, 160)
                     && valid_timestamp(&bookmark.created_at)
             })
     }
+}
+
+/// The ID a restored bookmark or note takes: the backup's, so a paired phone's sync knows it as
+/// the same item, unless another row here has it (or the backup has none).
+fn restored_id(connection: &Connection, table: &str, id: Option<&str>) -> Result<String, String> {
+    if let Some(id) = id {
+        let taken: bool = connection
+            .query_row(
+                &format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id = ?1)"),
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        if !taken {
+            return Ok(id.to_owned());
+        }
+    }
+    Ok(Uuid::new_v4().to_string())
+}
+
+/// A bookmark's or note's ID, when the backup names one: a UUID.
+fn valid_item_id(id: Option<&str>) -> bool {
+    id.is_none_or(|id| Uuid::parse_str(id).is_ok())
 }
 
 impl Backup {
@@ -352,7 +387,7 @@ impl Backup {
         let mut session_ids = HashSet::new();
         let mut dictionary_ids = HashSet::new();
         self.format == FORMAT
-            && self.version == VERSION
+            && (OLDEST_VERSION..=VERSION).contains(&self.version)
             && self.created_at > 0
             && self.komori_version.len() <= 64
             && self
@@ -1061,7 +1096,7 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
             .collect();
         let mut statement = transaction
             .prepare(
-                "SELECT book_id, locator, label, excerpt, created_at FROM bookmarks
+                "SELECT book_id, locator, label, excerpt, created_at, id FROM bookmarks
                   ORDER BY created_at, id",
             )
             .map_err(storage_error)?;
@@ -1073,11 +1108,12 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
                 ))
             })
             .map_err(storage_error)?;
         for row in rows {
-            let (book_id, locator, label, excerpt, created_at) = row.map_err(storage_error)?;
+            let (book_id, locator, label, excerpt, created_at, id) = row.map_err(storage_error)?;
             let Some(&position) = index.get(&book_id) else {
                 continue;
             };
@@ -1085,6 +1121,7 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
                 continue;
             };
             let bookmark = BackupBookmark {
+                id: Some(id).filter(|id| valid_item_id(Some(id))),
                 locator,
                 label,
                 excerpt,
@@ -1106,7 +1143,7 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
             .enumerate()
             .map(|(position, book)| (book.id.clone(), position))
             .collect();
-        let mut statement = transaction.prepare("SELECT book_id, locator, passage, body, created_at, updated_at FROM reader_notes ORDER BY created_at, id").map_err(storage_error)?;
+        let mut statement = transaction.prepare("SELECT book_id, locator, passage, body, created_at, updated_at, id FROM reader_notes ORDER BY created_at, id").map_err(storage_error)?;
         let rows = statement
             .query_map([], |row| {
                 Ok((
@@ -1116,11 +1153,12 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
                 ))
             })
             .map_err(storage_error)?;
         for row in rows {
-            let (book_id, locator, passage, body, created_at, updated_at) =
+            let (book_id, locator, passage, body, created_at, updated_at, id) =
                 row.map_err(storage_error)?;
             let Some(&position) = index.get(&book_id) else {
                 continue;
@@ -1129,6 +1167,7 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
                 continue;
             };
             let note = BackupNote {
+                id: Some(id).filter(|id| valid_item_id(Some(id))),
                 locator,
                 passage,
                 body,
@@ -1355,7 +1394,7 @@ fn read_backup(path: &Path) -> Result<Backup, &'static str> {
     }
     match value.get("version").and_then(Value::as_i64) {
         Some(version) if version > VERSION => return Err("newer"),
-        Some(VERSION) => {}
+        Some(version) if version >= OLDEST_VERSION => {}
         _ => return Err("damaged"),
     }
     let backup: Backup = serde_json::from_value(value).map_err(|_| "damaged")?;
@@ -1645,7 +1684,8 @@ fn restore(database: &Path, backup: &Backup, now: i64) -> Result<RestoreResult, 
                 .map_err(storage_error)?;
             for note in notes {
                 let locator = note.locator.canonical().ok_or("Invalid note location")?;
-                transaction.execute("INSERT INTO reader_notes (id, book_id, locator, passage, body, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", params![Uuid::new_v4().to_string(), id, locator, note.passage, note.body, note.created_at, note.updated_at]).map_err(storage_error)?;
+                let note_id = restored_id(&transaction, "reader_notes", note.id.as_deref())?;
+                transaction.execute("INSERT INTO reader_notes (id, book_id, locator, passage, body, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", params![note_id, id, locator, note.passage, note.body, note.created_at, note.updated_at]).map_err(storage_error)?;
             }
         }
         for table in [
@@ -1721,13 +1761,14 @@ fn restore(database: &Path, backup: &Backup, now: i64) -> Result<RestoreResult, 
             let Some(locator) = bookmark.locator.canonical() else {
                 continue;
             };
+            let bookmark_id = restored_id(&transaction, "bookmarks", bookmark.id.as_deref())?;
             transaction
                 .execute(
                     "INSERT OR IGNORE INTO bookmarks
                        (id, book_id, locator, label, excerpt, created_at)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
-                        Uuid::new_v4().to_string(),
+                        bookmark_id,
                         id,
                         locator,
                         bookmark.label,
@@ -1786,6 +1827,9 @@ fn restore(database: &Path, backup: &Backup, now: i64) -> Result<RestoreResult, 
             )
             .map_err(storage_error)?;
     }
+    // The catalog is no longer the one a paired phone last synced with: the next sync combines
+    // both sides as a first one, so neither side deletes what the other holds.
+    crate::sync::restored(&transaction)?;
     transaction.commit().map_err(storage_error)?;
     let (matched, unmatched) = split_matches(&backup.books, &matches);
     Ok(RestoreResult {
