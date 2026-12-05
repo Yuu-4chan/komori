@@ -617,6 +617,21 @@ describe("One-click Anki actions", () => {
     expect(api.checkNote).toHaveBeenCalledWith(vi.mocked(api.createNote).mock.calls[0][0]);
     expect(api.createNote).toHaveBeenCalledTimes(1);
   });
+  it("checks with the configuration loaded after a change, never an earlier load answering late", async () => {
+    let first!: (p: api.AnkiPreferences) => void;
+    const stale = { ...prefs, deck: "Other", deckId: 3, duplicatePolicy: "allow" as const };
+    vi.mocked(api.loadAnki)
+      .mockReturnValueOnce(new Promise((r) => (first = r)))
+      .mockResolvedValueOnce(structuredClone(prefs));
+    view(<AnkiAction sources={sources} />);
+    act(() => window.dispatchEvent(new Event(api.ankiChanged)));
+    await screen.findByRole("button", { name: "Add 読む to Anki" });
+    await act(() => first(stale));
+    await act(async () => {});
+    expect(api.noteStatus).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.noteStatus).mock.calls[0][0]).toEqual(prefs);
+    expect(screen.getByRole("button", { name: "Add 読む to Anki" })).toBeEnabled();
+  });
   it("discards disposed/configuration-changed setup and handles missing mappings", async () => {
     let resolve!: (p: api.AnkiPreferences) => void;
     vi.mocked(api.loadAnki).mockReturnValue(new Promise((r) => (resolve = r)));
@@ -1227,7 +1242,7 @@ describe("Anki setup", () => {
       }),
     );
   });
-  it("requires explicit acceptance for missing Lapis, preserves decline and refreshes after failure", async () => {
+  it("requires explicit acceptance for missing Lapis and preserves a decline", async () => {
     view(<AnkiSettings />);
     await screen.findByRole("button", { name: "Test connection" });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
@@ -1238,7 +1253,7 @@ describe("Anki setup", () => {
     expect(api.createLapis).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Create Lapis…" })).not.toBeInTheDocument();
   });
-  it("reports unavailable service and rejects late setup responses after disposal", async () => {
+  it("reports unavailable service and saves nothing a setup step answers after disposal", async () => {
     vi.mocked(api.discoverAnki).mockRejectedValue("unavailable");
     const result = view(<AnkiSettings />);
     await screen.findByRole("button", { name: "Test connection" });
@@ -1246,6 +1261,31 @@ describe("Anki setup", () => {
     await screen.findByText(/Anki is not reachable/);
     expect(api.saveAnki).not.toHaveBeenCalled();
     result.unmount();
+    // A new deck whose discovery answers after the settings closed is never saved.
+    vi.mocked(api.discoverAnki).mockResolvedValue(structuredClone(discovery));
+    vi.mocked(api.createDeck).mockResolvedValue(undefined);
+    const late = view(<AnkiSettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
+    fireEvent.click(await screen.findByRole("button", { name: "New deck…" }));
+    fireEvent.change(screen.getByLabelText("Deck name"), { target: { value: "Korean" } });
+    let answer!: (found: api.AnkiDiscovery) => void;
+    vi.mocked(api.discoverAnki).mockReturnValue(new Promise((r) => (answer = r)));
+    const asked = vi.mocked(api.discoverAnki).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Create deck" }));
+    await waitFor(() => expect(vi.mocked(api.discoverAnki).mock.calls.length).toBe(asked + 1));
+    late.unmount();
+    await act(async () =>
+      answer({
+        ...discovery,
+        decks: ["Default", "Korean"],
+        deckIds: { ...discovery.deckIds, Korean: 77 },
+        models: ["Basic", "Lapis"],
+        modelIds: { ...discovery.modelIds, Lapis: 88 },
+        fields: ["Expression", "MainDefinition"],
+        lapis: "compatible",
+      }),
+    );
+    expect(api.saveAnki).not.toHaveBeenCalled();
   });
 });
 

@@ -61,6 +61,8 @@ try {
   for (const { id } of appIcons) {
     const { svg, out } = render(id, appIconSvg(logo, id));
     cpSync(join(out, "128x128.png"), join(icons, "app", `${id}.png`));
+    // The website's Settings > App icon picture shows the same set.
+    cpSync(join(out, "128x128.png"), join(root, "site", "assets", "icons", `${id}.png`));
     if (id === defaultAppIcon) {
       cpSync(svg, join(icons, "icon.svg"));
       cpSync(out, icons, { recursive: true });

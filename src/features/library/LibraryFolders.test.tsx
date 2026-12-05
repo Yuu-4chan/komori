@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -85,7 +85,11 @@ describe("Book folders", () => {
       results: [],
     });
     await user.click(screen.getByRole("button", { name: "Add folder" }));
+    // The outcome is set before the list loads again, so once it has, a status would be shown.
+    await waitFor(() => expect(listLibraryFolders).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add folder" })).toBeEnabled());
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     vi.mocked(addLibraryFolder).mockResolvedValueOnce({
       status: "duplicate",
       message: "That folder is already one of your book folders.",

@@ -283,10 +283,11 @@ export async function changeDownloadedFont(id: string, action: "download" | "rem
           return;
         publish({ completed: payload.completed, total: payload.total });
       });
-    const fonts = await invoke<DownloadedFont[]>(
-      action === "download" ? "download_reader_font" : "remove_reader_font",
-      action === "download" ? { id, operationId } : { id },
-    );
+    // One literal call per command, so scripts/command-contract.mjs checks both.
+    const fonts =
+      action === "download"
+        ? await invoke<DownloadedFont[]>("download_reader_font", { id, operationId })
+        : await invoke<DownloadedFont[]>("remove_reader_font", { id });
     publish({ fonts: validList(fonts), loaded: true });
   } catch {
     publish({

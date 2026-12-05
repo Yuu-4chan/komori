@@ -334,7 +334,7 @@ fn response(status: StatusCode, cover: Option<CoverImage>, current: bool) -> Res
         || ("text/plain".to_string(), Vec::new()),
         |cover| (cover.mime, cover.bytes),
     );
-    Response::builder()
+    crate::protocol_security::resource_headers(Response::builder())
         .status(status)
         .header(header::CONTENT_TYPE, mime)
         // A URL names one cover revision, so its image never changes; anything else is fetched
@@ -347,7 +347,6 @@ fn response(status: StatusCode, cover: Option<CoverImage>, current: bool) -> Res
                 "no-cache"
             },
         )
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .body(bytes)
         .expect("static response headers are valid")
 }
@@ -488,6 +487,10 @@ mod tests {
             .unwrap()
             .contains("immutable"));
         assert_eq!(current.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert_eq!(
+            current.headers()[header::CONTENT_SECURITY_POLICY],
+            crate::protocol_security::PROTOCOL_CSP
+        );
         let stale = response(StatusCode::NOT_FOUND, None, false);
         assert_eq!(stale.headers()[header::CACHE_CONTROL], "no-cache");
     }

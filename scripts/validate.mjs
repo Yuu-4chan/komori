@@ -127,6 +127,30 @@ checks.push(
 );
 
 if (profile === "release") {
+  // Licences, sources and RustSec advisories of the Rust graph (`src-tauri/deny.toml`), where
+  // cargo-deny is installed; elsewhere, such as the release runner, the evidence says skipped.
+  const cargoDeny = join(
+    homedir(),
+    ".cargo",
+    "bin",
+    process.platform === "win32" ? "cargo-deny.exe" : "cargo-deny",
+  );
+  checks.push(
+    existsSync(cargoDeny)
+      ? {
+          name: "cargo-deny",
+          command: cargoCommand,
+          args: [
+            "deny",
+            "--manifest-path",
+            "src-tauri/Cargo.toml",
+            "--workspace",
+            "--locked",
+            "check",
+          ],
+        }
+      : { name: "cargo-deny", skipped: "skipped: cargo-deny is not installed" },
+  );
   checks.push(pnpmCheck("frontend-build", ["build"]));
   checks.push(pnpmCheck("reader-real", ["test:reader-real"]));
 }

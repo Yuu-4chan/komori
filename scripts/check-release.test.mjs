@@ -112,4 +112,17 @@ describe("release checks", () => {
       "the uninstaller does not run the post-uninstall hook after its running-app check",
     ]);
   });
+
+  it("build the thumbnail DLL where the installer takes it, whatever CARGO_TARGET_DIR says", () => {
+    const config = JSON.parse(readFileSync("src-tauri/tauri.release.conf.json", "utf8"));
+    const targetDir = config.build.beforeBuildCommand.match(
+      /cargo build [^&]*--target-dir (\S+) [^&]*-p komori-thumbnails/u,
+    )?.[1];
+    expect(targetDir).toBe("src-tauri/target");
+    const source = Object.keys(config.bundle.resources).find(
+      (path) => config.bundle.resources[path] === "komori-thumbnails.dll",
+    );
+    // Resource paths are relative to src-tauri; the command runs in the repository root.
+    expect(`src-tauri/${source}`).toBe(`${targetDir}/release/komori_thumbnails.dll`);
+  });
 });

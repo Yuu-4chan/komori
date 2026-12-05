@@ -1,0 +1,7 @@
+{
+  "_comment": "A synthetic APK signed by the Tauri signer with a throwaway key whose private half was discarded, as the release workflow signs the phone APK: the trusted comment names the file, not a version.",
+  "payload": "apk bytes",
+  "name": "Komori_1.2.3_android-arm64.apk",
+  "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQwMzYxNzVCMjBGQjdCNUUKUldSZWUvc2dXeGMyUUxSazEzdnJBY0tnREZkNHlLaUcrVnhNc0ZtNDh4RmZuREZpVVBJRXJXYWgK",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZWUvc2dXeGMyUUNmZWJVSlptajVqLzVRdlRJTUgrY1FXT2w5cmJ1SEpVM0NETEJDZG1GNXpxbXBsMGZuVEhqVmVDQ21UOUhudHNLQmFpS1ZqTGEyU09IeE84eGN2b0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTAwOTc4CWZpbGU6S29tb3JpXzEuMi4zX2FuZHJvaWQtYXJtNjQuYXBrCmRZWmxLS1hYbVpEdkZVL0czckdmVEc5dGM5L3pvU3RoMktYeHI5ZW9EeUN6MmQzSFBlU3VReTF5T2VRbEIwQjJTaTZWYUlveWFCdyt2ZCtldzNsZENBPT0K"
+}

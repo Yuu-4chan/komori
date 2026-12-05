@@ -1023,10 +1023,9 @@ fn response(status: StatusCode, bytes: Vec<u8>) -> Response<Vec<u8>> {
     } else {
         "no-store"
     };
-    Response::builder()
+    crate::protocol_security::resource_headers(Response::builder())
         .status(status)
         .header("Content-Type", "font/ttf")
-        .header("X-Content-Type-Options", "nosniff")
         .header("Cache-Control", cache)
         .header("Access-Control-Allow-Origin", "*")
         .body(bytes)
@@ -1379,6 +1378,10 @@ mod tests {
             )
             .status(),
             StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            response(StatusCode::OK, Vec::new()).headers()["Content-Security-Policy"],
+            crate::protocol_security::PROTOCOL_CSP
         );
     }
     #[cfg(windows)]

@@ -32,7 +32,7 @@ FunctionEnd
 
 !macro NSIS_HOOK_POSTINSTALL
   DeleteRegKey HKCU "Software\Yuu-4chan\Komori"
-  DeleteRegKey /ifempty HKCU "Software\Yuu-4chan"
+  DeleteRegKey /ifempty /ifnovalues HKCU "Software\Yuu-4chan"
   WriteRegStr HKCU "Software\Classes\${KOMORI_EPUB_CLASS}" "" "EPUB book"
   WriteRegStr HKCU "Software\Classes\${KOMORI_EPUB_CLASS}\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
   WriteRegStr HKCU "Software\Classes\${KOMORI_EPUB_CLASS}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
@@ -52,6 +52,9 @@ FunctionEnd
     DeleteRegValue HKCU "Software\Classes\.epub\OpenWithProgids" "${KOMORI_EPUB_CLASS}"
     DeleteRegKey HKCU "Software\Classes\${KOMORI_EPUB_CLASS}"
     Call un.KomoriUnregisterThumbnails
+    ; Keys left empty go; /ifnovalues keeps one where another app still has a value.
+    DeleteRegKey /ifempty /ifnovalues HKCU "Software\Classes\.epub\OpenWithProgids"
+    DeleteRegKey /ifempty /ifnovalues HKCU "Software\Classes\.epub"
     RMDir /REBOOTOK "$INSTDIR"
   ${EndIf}
 !macroend
@@ -74,13 +77,26 @@ Function KomoriRegisterThumbnails
   Push $1
   Push $2
   ; $KomoriThumbnailDll holds the version; the install time makes the name this install's own.
+  ; A stale file that already has the name gets a counter after it: registering the fixed name
+  ; would have the next install copy over a DLL Explorer may hold. It is only the last resort.
   System::Call 'kernel32::GetTickCount() i .r0'
-  StrCpy $KomoriThumbnailDll "komori-thumbnails-$KomoriThumbnailDll-$0.dll"
-  ClearErrors
-  Rename "$INSTDIR\komori-thumbnails.dll" "$INSTDIR\$KomoriThumbnailDll"
-  ${If} ${Errors}
-    StrCpy $KomoriThumbnailDll "komori-thumbnails.dll"
-  ${EndIf}
+  StrCpy $1 "komori-thumbnails-$KomoriThumbnailDll-$0"
+  StrCpy $KomoriThumbnailDll "komori-thumbnails.dll"
+  StrCpy $2 0
+  ${DoWhile} $2 < 10
+    ${If} $2 = 0
+      StrCpy $0 "$1.dll"
+    ${Else}
+      StrCpy $0 "$1-$2.dll"
+    ${EndIf}
+    ClearErrors
+    Rename "$INSTDIR\komori-thumbnails.dll" "$INSTDIR\$0"
+    ${IfNot} ${Errors}
+      StrCpy $KomoriThumbnailDll $0
+      StrCpy $2 10
+    ${EndIf}
+    IntOp $2 $2 + 1
+  ${Loop}
   FindFirst $0 $1 "$INSTDIR\komori-thumbnails-*.dll"
   ${DoWhile} $1 != ""
     ${If} $1 != "$KomoriThumbnailDll"
@@ -120,7 +136,7 @@ Function un.KomoriUnregisterThumbnails
       WriteRegStr HKCU "${KOMORI_THUMBNAIL_HANDLER_KEY}" "" $1
     ${Else}
       DeleteRegKey HKCU "${KOMORI_THUMBNAIL_HANDLER_KEY}"
-      DeleteRegKey /ifempty HKCU "Software\Classes\.epub\ShellEx"
+      DeleteRegKey /ifempty /ifnovalues HKCU "Software\Classes\.epub\ShellEx"
     ${EndIf}
   ${EndIf}
   DeleteRegKey HKCU "${KOMORI_THUMBNAIL_CLASS_KEY}"

@@ -905,11 +905,12 @@ scenario("fixed-layout", async () => {
       "is detected as fixed layout and turns pages",
       opened.state.fixedLayout === true && opened.state.continuous === false,
     );
+    const shown = await layout();
     check(
       label,
       "keeps the page's own root font size",
-      (await layout())?.rootFontSize !== "24px",
-      (await layout())?.rootFontSize,
+      shown !== null && shown !== undefined && shown.rootFontSize !== "24px",
+      shown ? shown.rootFontSize : "no section shown",
     );
     await press("ArrowRight");
     const { published } = await state();
@@ -1448,8 +1449,17 @@ scenario("library-drop", async () => {
     library.length === books.length + 1,
     `${library.length} books`,
   );
-  await dropOnLibrary([dropFiles.book]);
-  await delay(3000);
+  const againError = await dropOnLibrary([dropFiles.book]);
+  check(label, "the browser accepts the second drop", !againError, JSON.stringify(againError));
+  // The second drop's import has ended once its notice names the book already there.
+  const told = await until(
+    () =>
+      evaluate(
+        `!!document.querySelector(".library-notice")?.textContent.includes("1 already in your library")`,
+      ).catch(() => false),
+    15000,
+  );
+  check(label, "the second drop finds the book already in the Library", told);
   const again = await libraryCount(dropFiles.title, 1, 1000);
   check(label, "dropping it again adds no second record", again === 1, `${again} records`);
   check(
@@ -1643,13 +1653,17 @@ scenario("built-csp", async () => {
 const UPDATE_PORT = 47653;
 
 async function offerUpdate({ version, signature, payload }) {
+  let served = 0;
   const server = createHttpServer((request, response) => {
     if (request.url === "/latest.json") {
       const platform = { url: `http://127.0.0.1:${UPDATE_PORT}/installer` };
       if (signature !== undefined) platform.signature = signature;
       response.setHeader("Content-Type", "application/json");
       response.end(JSON.stringify({ version, platforms: { "windows-x86_64": platform } }));
-    } else response.end(payload);
+    } else {
+      served += Buffer.byteLength(payload);
+      response.end(payload);
+    }
   });
   await new Promise((done) => server.listen(UPDATE_PORT, "127.0.0.1", done));
   try {
@@ -1658,7 +1672,7 @@ async function offerUpdate({ version, signature, payload }) {
       () => "installed",
       (error) => String(error.message),
     );
-    return { offered, installed };
+    return { offered, installed, served };
   } finally {
     await new Promise((done) => server.close(done));
   }
@@ -1670,8 +1684,10 @@ scenario("update-signatures", async () => {
     .endpoints;
   if (configured[0] !== `http://127.0.0.1:${UPDATE_PORT}/latest.json`)
     throw new Error(`The smoke build's updater endpoint is not port ${UPDATE_PORT}.`);
-  // Let the automatic check after launch pass first, so it does not find these updates.
-  await delay(Math.max(0, launchedAt + 7000 - Date.now()));
+  // Let the page's automatic check (5 s after it loads) pass first, so it does not find these
+  // updates: earlier scenarios reload the page, so wait from its last load, not from launch.
+  const loadedAt = await evaluate("performance.timeOrigin");
+  await delay(Math.max(0, Math.max(launchedAt, loadedAt) + 7000 - Date.now()));
   const fixture = JSON.parse(
     readFileSync(join(root, "scripts", "fixtures", "update-signature.json"), "utf8"),
   );
@@ -1681,9 +1697,16 @@ scenario("update-signatures", async () => {
     ["an unsigned installer", { ...fixture, signature: "" }],
     ["an installer with no signature", { ...fixture, signature: undefined }],
   ]) {
-    const { offered, installed } = await offerUpdate(offer);
+    const { offered, installed, served } = await offerUpdate(offer);
     if (offered?.version) {
       check(label, `${name} is offered as ${fixture.version}`, offered.version === fixture.version);
+      // A download that failed would also end in a refusal; the signature is checked after it.
+      check(
+        label,
+        `${name} is downloaded before it is refused`,
+        served === Buffer.byteLength(fixture.payload),
+        `${served} bytes`,
+      );
       check(
         label,
         `${name} is refused`,

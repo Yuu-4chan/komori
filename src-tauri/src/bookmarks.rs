@@ -257,6 +257,43 @@ mod tests {
         }
     }
 
+    /// The shape the frontend's parsers read (`src/test/contract/results.test.ts`): the same
+    /// fixture, serialized from the native values.
+    #[test]
+    fn bookmarks_notes_and_positions_have_the_shape_the_frontend_reads() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../src/test/contract/results.json")).unwrap();
+        let locator = BookmarkLocator {
+            spine_index: 2,
+            section_key: "0123abcd".into(),
+            progress: 0.25,
+            content_key: "0123456789abcdef".repeat(4),
+        };
+        let bookmark = Bookmark {
+            id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd".into(),
+            locator: locator.clone(),
+            label: "Label".into(),
+            excerpt: "Excerpt".into(),
+        };
+        assert_eq!(serde_json::to_value(bookmark).unwrap(), fixture["bookmark"]);
+        let note = crate::reader_notes::ReaderNote {
+            id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc".into(),
+            locator,
+            passage: "Passage".into(),
+            body: "Body".into(),
+        };
+        assert_eq!(serde_json::to_value(note).unwrap(), fixture["readerNote"]);
+        let position = crate::reading_position::ReadingPosition {
+            spine_index: 2,
+            section_key: Some("0123abcd".into()),
+            progress: 0.25,
+        };
+        assert_eq!(
+            serde_json::to_value(position).unwrap(),
+            fixture["readingPosition"]
+        );
+    }
+
     #[test]
     fn persists_deduplicates_manages_and_cascades_without_source_access() {
         let directory = tempdir().unwrap();
