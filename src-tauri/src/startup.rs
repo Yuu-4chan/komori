@@ -121,6 +121,27 @@ pub(crate) fn with_launch_update<T>(
     launch::with_update(enabled, operation)
 }
 
+/// Puts the tray and the window in step with the saved choices after a save, keeping the save's
+/// own result: a save that committed stays reported as saved when the tray cannot follow, and
+/// the follow-up failure is only logged. With the saved choices unreadable or the tray failing,
+/// the tray stays and the window is shown, so Komori is never left without either.
+pub(crate) fn settle_tray<T>(
+    result: Result<T, String>,
+    uses_tray: Result<bool, String>,
+    ensure_tray: impl FnOnce(bool) -> Result<(), String>,
+    show: impl FnOnce(),
+) -> Result<T, String> {
+    let uses_tray = uses_tray
+        .map_err(|error| eprintln!("Komori could not read its startup settings: {error}"))
+        .ok();
+    let tray = ensure_tray(uses_tray.unwrap_or(true))
+        .map_err(|error| eprintln!("Komori could not update its tray icon: {error}"));
+    if tray.is_err() || uses_tray != Some(true) {
+        show();
+    }
+    result
+}
+
 #[tauri::command]
 pub async fn get_startup_preferences(
     catalog: State<'_, CatalogState>,
@@ -177,13 +198,14 @@ pub async fn save_startup_preferences(
             save_to(&open_catalog(&database)?, preferences)?;
             Ok(preferences)
         });
-        let actual = load(&database)?.uses_tray();
+        let actual = load(&database).map(|preferences| preferences.uses_tray());
         drop(_guard);
-        crate::window_lifecycle::ensure_tray(&app, actual)?;
-        if !actual {
-            crate::window_lifecycle::show(&app);
-        }
-        result
+        settle_tray(
+            result,
+            actual,
+            |visible| crate::window_lifecycle::ensure_tray(&app, visible),
+            || crate::window_lifecycle::show(&app),
+        )
     })
     .await
     .map_err(|e| e.to_string())?
@@ -252,6 +274,41 @@ pub async fn remember_last_book(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_committed_save_stays_saved_when_the_tray_cannot_follow() {
+        use std::cell::{Cell, RefCell};
+        let run = |uses_tray: Result<bool, String>, tray_fails: bool| {
+            let asked = RefCell::new(None);
+            let shown = Cell::new(false);
+            let result = settle_tray(
+                Ok::<_, String>("saved"),
+                uses_tray,
+                |visible| {
+                    *asked.borrow_mut() = Some(visible);
+                    if tray_fails {
+                        Err("no tray".into())
+                    } else {
+                        Ok(())
+                    }
+                },
+                || shown.set(true),
+            );
+            (result, asked.into_inner(), shown.get())
+        };
+        assert_eq!(run(Ok(true), false), (Ok("saved"), Some(true), false));
+        assert_eq!(run(Ok(false), false), (Ok("saved"), Some(false), true));
+        // The tray failing, or the saved choices unreadable, still reports the save, and shows
+        // the window with the tray kept.
+        assert_eq!(run(Ok(true), true), (Ok("saved"), Some(true), true));
+        assert_eq!(
+            run(Err("locked".into()), false),
+            (Ok("saved"), Some(true), true)
+        );
+        // A save that failed still reports its own failure.
+        let failed = settle_tray(Err::<(), _>("refused".into()), Ok(false), |_| Ok(()), || {});
+        assert_eq!(failed, Err("refused".into()));
+    }
 
     #[test]
     fn defaults_invalid_fields_and_reopens_saved_choices() {

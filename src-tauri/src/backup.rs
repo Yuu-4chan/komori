@@ -730,16 +730,19 @@ pub async fn restore_backup(
                 Ok(result)
             });
         let result = refused.map_or(result, Ok);
-        let actual = crate::startup::load(&database)?.uses_tray();
+        let actual = crate::startup::load(&database).map(|preferences| preferences.uses_tray());
         drop(_guard);
-        crate::window_lifecycle::ensure_tray(&app, actual)?;
+        // A restore that committed is reported as restored even when the tray cannot follow.
+        let result = crate::startup::settle_tray(
+            result,
+            actual,
+            |visible| crate::window_lifecycle::ensure_tray(&app, visible),
+            || crate::window_lifecycle::show(&app),
+        );
         // A restored interface language names the tray menu at once.
         crate::window_lifecycle::relabel_tray(&app, crate::interface_text::language(&database));
         crate::app_icon::apply(&app, crate::app_icon::saved(&database).as_deref());
         crate::discord_presence::reload(&app, &database);
-        if !actual {
-            crate::window_lifecycle::show(&app);
-        }
         result
     })
     .await
