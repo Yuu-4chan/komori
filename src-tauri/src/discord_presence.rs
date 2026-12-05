@@ -335,6 +335,8 @@ const PING: u32 = 3;
 const PONG: u32 = 4;
 /// Discord's answers are small; a longer frame is not Discord's.
 const MAX_FRAME: usize = 64 * 1024;
+/// Pings and unknown frames Komori reads past while waiting for one answer.
+const MAX_SKIPPED_FRAMES: usize = 32;
 
 fn write_frame(stream: &mut impl Write, opcode: u32, payload: &Value) -> io::Result<()> {
     let body = serde_json::to_vec(payload)?;
@@ -384,9 +386,10 @@ impl<S: Read + Write> Ipc<S> {
         }
     }
 
-    /// Discord's next answer, answering its pings on the way.
+    /// Discord's next answer, answering its pings on the way. A pipe that only pings or sends
+    /// frames Komori does not know is given up on, so it cannot hold the worker forever.
     fn reply(&mut self) -> io::Result<Value> {
-        loop {
+        for _ in 0..MAX_SKIPPED_FRAMES {
             let (opcode, payload) = read_frame(&mut self.stream)?;
             match opcode {
                 FRAME => return Ok(payload),
@@ -395,6 +398,7 @@ impl<S: Read + Write> Ipc<S> {
                 _ => {}
             }
         }
+        Err(io::ErrorKind::InvalidData.into())
     }
 
     /// Shows `activity`, or clears the status. Discord refusing a status keeps the connection.
@@ -893,6 +897,44 @@ mod tests {
         assert!(Ipc::handshake(refused).is_err());
         let mut huge = Cursor::new([1u32.to_le_bytes(), 70_000u32.to_le_bytes()].concat());
         assert!(read_frame(&mut huge).is_err());
+    }
+
+    /// A truncated frame, a body that is not JSON and a pipe that only pings or sends unknown
+    /// frames each end the connection instead of being read as an answer or read forever.
+    #[test]
+    fn broken_or_endless_answers_end_the_connection() {
+        let pipe = |input: Vec<u8>| Pipe {
+            input: Cursor::new(input),
+            output: Arc::new(Mutex::new(Vec::new())),
+        };
+        let mut truncated = frames(&[(FRAME, json!({"cmd": "DISPATCH", "evt": "READY"}))]);
+        truncated.truncate(truncated.len() - 3);
+        assert!(Ipc::handshake(pipe(truncated)).is_err());
+
+        let mut not_json = FRAME.to_le_bytes().to_vec();
+        not_json.extend(5u32.to_le_bytes());
+        not_json.extend(b"READY");
+        assert!(Ipc::handshake(pipe(not_json)).is_err());
+
+        for opcode in [PING, 99] {
+            let mut endless = Vec::new();
+            for _ in 0..MAX_SKIPPED_FRAMES {
+                endless.extend(frames(&[(opcode, json!({}))]));
+            }
+            // An answer after that many is never reached.
+            endless.extend(frames(&[(
+                FRAME,
+                json!({"cmd": "DISPATCH", "evt": "READY"}),
+            )]));
+            let error = Ipc::handshake(pipe(endless)).err().unwrap();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        }
+        let mut pinged = frames(&vec![(PING, json!({})); 3]);
+        pinged.extend(frames(&[(
+            FRAME,
+            json!({"cmd": "DISPATCH", "evt": "READY"}),
+        )]));
+        assert!(Ipc::handshake(pipe(pinged)).is_ok());
     }
 
     fn frames_of_error() -> Vec<u8> {

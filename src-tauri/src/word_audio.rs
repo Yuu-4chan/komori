@@ -881,6 +881,81 @@ location: {server}/word"
         assert_eq!(found(url("/redirect-same")).unwrap().bytes, mp3(5));
     }
 
+    /// Audio streamed with no length announced is still refused past the cap; a chain of more
+    /// redirects than allowed is not followed, and the cache keeps the latest recordings.
+    #[test]
+    fn unannounced_sizes_long_redirect_chains_and_the_cache_are_bounded() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let unannounced = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut request = [0; 4096];
+                let _ = stream.read(&mut request);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK
+connection: close
+
+ID3 ",
+                );
+                let _ = stream.write_all(&vec![1; MAX_AUDIO]);
+            }
+        });
+        let fetch = Fetch::new(LOOKUP_TIME).unwrap();
+        assert_eq!(run(audio_at(&fetch, &format!("{unannounced}/big"))), None);
+
+        let server = serve(vec![("/word", mp3(6), "200 OK")]);
+        let hops = |count: usize| {
+            let mut responses = Vec::new();
+            for hop in 0..count {
+                let next = if hop + 1 == count {
+                    format!("{server}/word")
+                } else {
+                    format!("/{count}-{}", hop + 1)
+                };
+                let path: &'static str = Box::leak(format!("/{count}-{hop}").into_boxed_str());
+                let status: &'static str = Box::leak(
+                    format!(
+                        "302 Found
+location: {next}"
+                    )
+                    .into_boxed_str(),
+                );
+                responses.push((path, Vec::new(), status));
+            }
+            responses
+        };
+        let chains = serve([hops(MAX_REDIRECTS), hops(MAX_REDIRECTS + 1)].concat());
+        let first = |count: usize| format!("{chains}/{count}-0");
+        assert_eq!(
+            run(audio_at(&fetch, &first(MAX_REDIRECTS))).unwrap().bytes,
+            mp3(6)
+        );
+        assert_eq!(run(audio_at(&fetch, &first(MAX_REDIRECTS + 1))), None);
+
+        let sources = [AudioSource::Url {
+            url: format!("{server}/word?{{term}}"),
+        }];
+        let words = (0..=CACHED)
+            .map(|index| format!("cache-bound-{index}"))
+            .collect::<Vec<_>>();
+        for word in &words {
+            run(find(&sources, word, "", Language::English)).unwrap();
+        }
+        let in_cache = |word: &str| {
+            cached(&(
+                sources.to_vec(),
+                word.to_owned(),
+                String::new(),
+                Language::English,
+            ))
+            .is_some()
+        };
+        assert!(!in_cache(&words[0]));
+        assert!(in_cache(&words[CACHED]));
+        assert!(CACHE.lock().unwrap().len() <= CACHED);
+    }
+
     /// A server that accepts every connection and never answers.
     fn stall() -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();

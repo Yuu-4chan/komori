@@ -1016,6 +1016,80 @@ mod tests {
         );
     }
 
+    /// A stored entry with more data than declared, a request with no origin or another one,
+    /// the WebView's other origin, and an archive of more entries than the limit.
+    #[test]
+    fn hostile_entries_requests_and_archives_are_refused() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("hostile.epub");
+        let database = directory.path().join("library.sqlite3");
+        let archives = ReaderArchives::default();
+        let id = Uuid::new_v4().to_string();
+        let long = "Long ".repeat(4096);
+        fixture_compressed(
+            &source,
+            "Hostile",
+            &[(
+                "long-stored.txt",
+                long.as_bytes(),
+                CompressionMethod::Stored,
+            )],
+        );
+        patch_central(&source, "long-stored.txt", 24, &100u32.to_le_bytes());
+        catalog(&database, &id, &source);
+        let path = book_path(&database, &archives, &id);
+        let entries = index(&get(&database, &archives, &path));
+        let long = number(&entries, "long-stored.txt");
+        assert_eq!(
+            get(&database, &archives, &format!("{path}/{long}")).status(),
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+
+        let unsent = Request::builder()
+            .method(Method::GET)
+            .uri(format!("http://komori-book.localhost{path}"))
+            .body(Vec::new())
+            .unwrap();
+        assert_eq!(
+            handle_request(&database, &archives, &unsent).status(),
+            StatusCode::FORBIDDEN
+        );
+        for (origin, status) in [
+            ("https://example.com", StatusCode::FORBIDDEN),
+            ("http://komori-cover.localhost", StatusCode::FORBIDDEN),
+            ("tauri://localhost", StatusCode::OK),
+        ] {
+            let served = handle_request(
+                &database,
+                &archives,
+                &request(Method::GET, &path, origin, Vec::new()),
+            );
+            assert_eq!(served.status(), status, "{origin}");
+        }
+
+        let crowded = directory.path().join("crowded.epub");
+        let names = (0..MAX_ENTRIES)
+            .map(|entry| format!("{entry:x}"))
+            .collect::<Vec<_>>();
+        let extra = names
+            .iter()
+            .map(|name| (name.as_str(), &b""[..], CompressionMethod::Stored))
+            .collect::<Vec<_>>();
+        fixture_compressed(&crowded, "Crowded", &extra);
+        let crowded_id = Uuid::new_v4().to_string();
+        Connection::open(&database)
+            .unwrap()
+            .execute(
+                "INSERT INTO books (id, source_path) VALUES (?1, ?2)",
+                rusqlite::params![crowded_id, crowded.to_string_lossy()],
+            )
+            .unwrap();
+        assert_eq!(
+            prepare(&database, &archives, &crowded_id).status,
+            ContentStatus::TooLarge
+        );
+    }
+
     #[test]
     fn entries_are_read_within_declared_sizes_and_damage_is_refused() {
         let directory = tempdir().unwrap();
