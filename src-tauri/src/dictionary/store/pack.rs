@@ -136,6 +136,36 @@ fn copy_pack(connection: &mut Connection) -> Result<PackImport, String> {
     if version != SCHEMA_VERSION {
         return Err("This dictionary is from another version of Komori; update both.".into());
     }
+    // A pack is plain data: the tables Komori writes and nothing else. A view, trigger or
+    // virtual table would run as SQL here, and a view can expand to any size.
+    let schema = connection
+        .prepare("SELECT type, name, coalesce(sql, '') FROM pack.sqlite_schema")
+        .and_then(|mut statement| {
+            statement
+                .query_map([], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                })?
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .map_err(storage_error)?;
+    let plain = schema.iter().all(|(kind, name, sql)| {
+        kind == "table"
+            && (name == "dictionaries" || TABLES.contains(&name.as_str()))
+            && !sql
+                .trim_start()
+                .to_ascii_uppercase()
+                .starts_with("CREATE VIRTUAL")
+    }) && TABLES
+        .iter()
+        .chain(&["dictionaries"])
+        .all(|table| schema.iter().any(|(_, name, _)| name == table));
+    if !plain {
+        return Err("The PC sent something other than a dictionary.".into());
+    }
     let mut statement = connection
         .prepare("SELECT title, revision FROM pack.dictionaries")
         .map_err(storage_error)?;
@@ -197,6 +227,23 @@ fn copy_pack(connection: &mut Connection) -> Result<PackImport, String> {
             )
             .map_err(storage_error)?;
     }
+    // What the Dictionary page shows comes from the rows copied, not from the pack's word.
+    let has_definitions = super::stored_has_definitions(&transaction, id)?;
+    transaction
+        .execute(
+            "UPDATE dictionaries SET
+               term_count = (SELECT count(*) FROM terms WHERE dictionary = ?1),
+               term_meta_count = (SELECT count(*) FROM term_meta WHERE dictionary = ?1),
+               kanji_count = (SELECT count(*) FROM kanji WHERE dictionary = ?1),
+               kanji_meta_count = (SELECT count(*) FROM kanji_meta WHERE dictionary = ?1),
+               has_definitions = ?2,
+               has_frequency = EXISTS(SELECT 1 FROM term_meta WHERE dictionary = ?1 AND mode = 'freq')
+                 OR EXISTS(SELECT 1 FROM kanji_meta WHERE dictionary = ?1),
+               has_pitch = EXISTS(SELECT 1 FROM term_meta WHERE dictionary = ?1 AND mode = 'pitch')
+             WHERE id = ?1",
+            params![id, has_definitions],
+        )
+        .map_err(storage_error)?;
     transaction.commit().map_err(storage_error)?;
     Ok(PackImport::Imported(id))
 }
@@ -365,5 +412,66 @@ mod tests {
             panic!("the pack was not imported");
         };
         assert_eq!(details(&target, copied), details(&source, id));
+    }
+
+    #[test]
+    fn a_pack_that_is_not_plain_data_is_refused_and_counts_come_from_its_rows() {
+        let directory = tempdir().unwrap();
+        let archive = directory.path().join("fixture.zip");
+        write_archive(&archive, &fixture_entries());
+        let pc = directory.path().join("pc.sqlite3");
+        let mut source = open_store(&pc).unwrap();
+        assert!(import_archive_for_tests(&mut source, &archive));
+        let id: i64 = source
+            .query_row("SELECT id FROM dictionaries", [], |row| row.get(0))
+            .unwrap();
+        let written = directory.path().join("pack.sqlite3");
+        assert!(write_pack(&pc, id, &written).unwrap());
+        let phone = directory.path().join("phone.sqlite3");
+        let mut target = open_store(&phone).unwrap();
+        let hostile = |name: &str, change: &str| {
+            let pack = directory.path().join(name);
+            std::fs::copy(&written, &pack).unwrap();
+            Connection::open(&pack)
+                .unwrap()
+                .execute_batch(change)
+                .unwrap();
+            pack
+        };
+        for (name, change) in [
+            // A small pack whose terms expand to any number of rows on the phone.
+            (
+                "view.sqlite3",
+                "CREATE TABLE copied AS SELECT * FROM terms;
+                 DROP TABLE terms;
+                 CREATE VIEW terms AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n)
+                   SELECT copied.* FROM copied, n;",
+            ),
+            (
+                "trigger.sqlite3",
+                "CREATE TRIGGER t AFTER INSERT ON tags BEGIN SELECT 1; END;",
+            ),
+            ("extra.sqlite3", "CREATE TABLE other (x);"),
+        ] {
+            let pack = hostile(name, change);
+            assert!(import_pack(&mut target, &pack).is_err(), "{name}");
+            assert_eq!(counts(&target), [0, 0, 0, 0, 0, 0], "{name}");
+        }
+        // The counts shown are those of the rows copied, whatever the pack says.
+        let pack = hostile(
+            "counts.sqlite3",
+            "UPDATE dictionaries SET term_count = 999999999, kanji_count = 999999999;",
+        );
+        let PackImport::Imported(copied) = import_pack(&mut target, &pack).unwrap() else {
+            panic!("the pack was not imported");
+        };
+        let shown: (i64, i64) = target
+            .query_row(
+                "SELECT term_count, kanji_count FROM dictionaries WHERE id = ?1",
+                [copied],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(shown, (counts(&target)[0], counts(&target)[2]));
     }
 }
