@@ -26,8 +26,11 @@ pub(crate) const READS_REFUSED_ITEMS: &str = "refusedItems";
 pub(crate) const READS_SYNC_STATE: &str = "syncState";
 /// The port the PC listens on unless the reader changes it.
 pub(crate) const DEFAULT_PORT: u16 = 7461;
-/// Wrong codes before the PC stops pairing until it makes a new code.
+/// Wrong codes from one address before the PC stops its pairing until it makes a new code.
 pub(crate) const PAIRING_ATTEMPTS: u32 = 5;
+/// Wrong codes from all addresses together before the PC stops all pairing until a new code,
+/// so many addresses cannot guess the code either.
+pub(crate) const PAIRING_TOTAL_ATTEMPTS: u32 = 20;
 
 const PHONE: &[u8] = b"komori-phone";
 const PC: &[u8] = b"komori-pc";
