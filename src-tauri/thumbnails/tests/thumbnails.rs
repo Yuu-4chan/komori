@@ -1,7 +1,7 @@
 //! The cover a thumbnail shows, and the DLL itself loaded as Explorer loads it, without
 //! registering it.
 
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Seek, Write};
 
 use image::{ImageFormat, Rgba, RgbaImage};
 use zip::{write::SimpleFileOptions, ZipWriter};
@@ -73,6 +73,75 @@ fn fits_the_cover_within_the_size_asked_and_draws_transparency_on_white() {
 
     let large = komori_thumbnails::cover_thumbnail(Cursor::new(&book), 900).unwrap();
     assert_eq!((large.width, large.height), (600, 900));
+}
+
+/// Explorer asks for any size: none, or far more than a thumbnail, gives a capped bitmap.
+#[test]
+fn keeps_the_size_asked_within_bounds() {
+    let book = epub(Some(("cover.png", &cover_png())));
+    let tiny = komori_thumbnails::cover_thumbnail(Cursor::new(&book), 0).unwrap();
+    assert_eq!((tiny.width, tiny.height), (1, 1));
+    let huge = komori_thumbnails::cover_thumbnail(Cursor::new(&book), 100_000).unwrap();
+    assert_eq!((huge.width, huge.height), (1_707, 2_560));
+}
+
+/// Explorer's stream may fail part-way or return short reads.
+struct Unreliable<'a> {
+    bytes: Cursor<&'a [u8]>,
+    fail_after: u64,
+}
+
+impl Read for Unreliable<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if self.bytes.position() >= self.fail_after {
+            return Err(std::io::Error::other("stream failed"));
+        }
+        // Short reads: at most 7 bytes at a time.
+        let end = buffer.len().min(7);
+        self.bytes.read(&mut buffer[..end])
+    }
+}
+
+impl Seek for Unreliable<'_> {
+    fn seek(&mut self, position: std::io::SeekFrom) -> std::io::Result<u64> {
+        self.bytes.seek(position)
+    }
+}
+
+#[test]
+fn reads_a_stream_of_short_reads_and_refuses_one_that_fails() {
+    let book = epub(Some(("cover.png", &cover_png())));
+    let whole = Unreliable {
+        bytes: Cursor::new(&book),
+        fail_after: u64::MAX,
+    };
+    assert!(komori_thumbnails::cover_thumbnail(whole, 96).is_some());
+    for fail_after in [0, 10, book.len() as u64 / 2, book.len() as u64 - 10] {
+        let broken = Unreliable {
+            bytes: Cursor::new(&book),
+            fail_after,
+        };
+        assert!(
+            komori_thumbnails::cover_thumbnail(broken, 96).is_none(),
+            "{fail_after}"
+        );
+    }
+}
+
+/// A panic in the cover work is caught inside the DLL (`catch_unwind` in `GetThumbnail`), which
+/// only works while no profile aborts on panic: that would end Explorer's thumbnail process.
+#[test]
+fn no_build_profile_aborts_on_panic() {
+    for manifest in [
+        include_str!("../../Cargo.toml"),
+        include_str!("../Cargo.toml"),
+    ] {
+        let lines = manifest
+            .lines()
+            .map(|line| line.split('#').next().unwrap().replace(' ', ""))
+            .collect::<Vec<_>>();
+        assert!(!lines.iter().any(|line| line == "panic=\"abort\""));
+    }
 }
 
 #[test]
