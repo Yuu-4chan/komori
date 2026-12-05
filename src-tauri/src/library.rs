@@ -4080,22 +4080,29 @@ pub(crate) mod tests {
         let schema_version: i64 = connection
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        let (books, coverless): (i64, i64) = connection
+        // A book whose EPUB has no cover image keeps none; only one the current cover resolver
+        // has not looked at yet is waiting for a cover.
+        let (books, coverless, waiting): (i64, i64, i64) = connection
             .query_row(
                 "SELECT count(*),
-                        coalesce(sum(CASE WHEN cover_bytes IS NULL THEN 1 ELSE 0 END), 0)
+                        coalesce(sum(CASE WHEN cover_bytes IS NULL THEN 1 ELSE 0 END), 0),
+                        coalesce(sum(CASE WHEN cover_bytes IS NULL
+                                           AND cover_resolver_version < ?1 THEN 1 ELSE 0 END), 0)
                    FROM books",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                [COVER_RESOLVER_VERSION],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
         assert_eq!(schema_version, SCHEMA_VERSION);
         if let Ok(expected) = std::env::var("KOMORI_EXPECTED_BOOKS") {
             assert_eq!(books, expected.parse::<i64>().unwrap());
         }
-        assert_eq!(coverless, 0, "every live record should now have a cover");
+        assert_eq!(
+            waiting, 0,
+            "every live record has been through the cover resolver"
+        );
         println!(
-            "live catalog schema {schema_version}; {books} books; {coverless} coverless records"
+            "live catalog schema {schema_version}; {books} books; {coverless} without a cover image"
         );
     }
 
@@ -4109,12 +4116,10 @@ pub(crate) mod tests {
         let database = directory.path().join("library.sqlite3");
         std::fs::copy(source_database, &database).unwrap();
         let mut connection = open_catalog(&database).unwrap();
+        let waiting = "SELECT count(*) FROM books
+                        WHERE cover_bytes IS NULL AND cover_resolver_version < ?1";
         let pending: i64 = connection
-            .query_row(
-                "SELECT count(*) FROM books WHERE cover_bytes IS NULL",
-                [],
-                |row| row.get(0),
-            )
+            .query_row(waiting, [COVER_RESOLVER_VERSION], |row| row.get(0))
             .unwrap();
         let source_paths = {
             let mut statement = connection
@@ -4133,19 +4138,16 @@ pub(crate) mod tests {
 
         let refreshed = backfill_missing_covers(&mut connection).unwrap();
         let remaining: i64 = connection
-            .query_row(
-                "SELECT count(*) FROM books WHERE cover_bytes IS NULL",
-                [],
-                |row| row.get(0),
-            )
+            .query_row(waiting, [COVER_RESOLVER_VERSION], |row| row.get(0))
             .unwrap();
 
-        assert_eq!(refreshed as i64, pending);
+        // Each book waiting was looked at; one whose EPUB has no cover image keeps none.
+        assert!(refreshed as i64 <= pending);
         assert_eq!(remaining, 0);
         let removal_target: String = connection
             .query_row(
-                "SELECT id FROM books WHERE source_path = ?1 AND cover_bytes IS NOT NULL",
-                [&source_paths[0]],
+                "SELECT id FROM books ORDER BY cover_bytes IS NULL LIMIT 1",
+                [],
                 |row| row.get(0),
             )
             .unwrap();
@@ -4164,7 +4166,7 @@ pub(crate) mod tests {
             assert_eq!(std::fs::read(path).unwrap(), bytes);
         }
         println!(
-            "backfilled all {refreshed} coverless records and removed one derived-data row from a catalog copy"
+            "backfilled {refreshed} of {pending} waiting records and removed one derived-data row from a catalog copy"
         );
     }
 
@@ -4211,9 +4213,11 @@ pub(crate) mod tests {
             .map(|path| std::fs::read(path).unwrap())
             .collect();
         let directory = tempdir().unwrap();
-        let database = std::env::var_os("KOMORI_SMOKE_DATABASE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| directory.path().join("library.sqlite3"));
+        // A catalog named for the smoke run is copied first: the import never writes to it.
+        let database = directory.path().join("library.sqlite3");
+        if let Some(source) = std::env::var_os("KOMORI_SMOKE_DATABASE") {
+            std::fs::copy(source, &database).unwrap();
+        }
         let mut connection = open_catalog(&database).unwrap();
         let results = import_paths(&mut connection, &paths);
         for result in &results {
