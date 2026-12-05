@@ -23,6 +23,26 @@ describe("Startup choices", () => {
     vi.mocked(getStartupPreferences).mockResolvedValue(defaultStartupPreferences);
   });
 
+  it("shows the start-up state native reports back, not the value clicked", async () => {
+    const user = userEvent.setup();
+    // Windows refused the startup entry: native answers that Komori does not launch at startup.
+    vi.mocked(saveStartupPreferences).mockResolvedValue({
+      ...defaultStartupPreferences,
+      launchAtStartup: false,
+    });
+    render(
+      <AppearanceProvider store={null}>
+        <GeneralSettings />
+      </AppearanceProvider>,
+    );
+    const launch = screen.getByRole("button", { name: "Launch at startup" });
+    await waitFor(() => expect(launch).toBeEnabled());
+    await user.click(launch);
+    expect(saveStartupPreferences).toHaveBeenCalledWith({ launchAtStartup: true });
+    await waitFor(() => expect(launch).toBeEnabled());
+    expect(launch).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("opens General by URL and saves every choice by keyboard, reading the native result on reopen", async () => {
     const user = userEvent.setup();
     let saved = { ...defaultStartupPreferences };
