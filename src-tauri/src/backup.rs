@@ -34,7 +34,11 @@ use crate::{
 };
 
 const FORMAT: &str = "komori-backup";
-const VERSION: i64 = 1;
+/// The format version a backup is written with. 2: bookmarks and notes name their IDs (Komori
+/// 2.6.0 and earlier call such a file newer). Version 1 files, which name none, are still read.
+const VERSION: i64 = 2;
+/// The oldest format version still read.
+const OLDEST_VERSION: i64 = 1;
 const EXTENSION: &str = "komoribackup";
 const SNAPSHOT_FOLDER: &str = "backups";
 const SETTINGS_RECORD: &str = "backup";
@@ -383,7 +387,7 @@ impl Backup {
         let mut session_ids = HashSet::new();
         let mut dictionary_ids = HashSet::new();
         self.format == FORMAT
-            && self.version == VERSION
+            && (OLDEST_VERSION..=VERSION).contains(&self.version)
             && self.created_at > 0
             && self.komori_version.len() <= 64
             && self
@@ -1390,7 +1394,7 @@ fn read_backup(path: &Path) -> Result<Backup, &'static str> {
     }
     match value.get("version").and_then(Value::as_i64) {
         Some(version) if version > VERSION => return Err("newer"),
-        Some(VERSION) => {}
+        Some(version) if version >= OLDEST_VERSION => {}
         _ => return Err("damaged"),
     }
     let backup: Backup = serde_json::from_value(value).map_err(|_| "damaged")?;

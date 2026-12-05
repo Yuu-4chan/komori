@@ -1716,7 +1716,32 @@ fn plan_notes(
             outcomes
         },
     );
-    for (id, outcome) in outcomes {
+    // A note on each side under its own ID, neither recorded, with one place and one text is one
+    // note, the PC's: a restore from a backup that named no IDs gives the same notes new ones.
+    let recorded = |id: &String| base.items.contains_key(&("note".to_owned(), id.clone()));
+    let mut unpaired: HashMap<String, usize> = HashMap::new();
+    for (id, note) in &theirs {
+        if !mine.contains_key(id) && !recorded(id) {
+            *unpaired.entry(note.hash()).or_default() += 1;
+        }
+    }
+    let mut copies: HashSet<String> = HashSet::new();
+    for (id, note) in &mine {
+        if theirs.contains_key(id) || recorded(id) {
+            continue;
+        }
+        if let Some(left) = unpaired.get_mut(&note.hash()).filter(|left| **left > 0) {
+            *left -= 1;
+            copies.insert(id.clone());
+        }
+    }
+    for (id, mut outcome) in outcomes {
+        if copies.contains(&id) {
+            outcome = Outcome::Drop {
+                mine: true,
+                theirs: false,
+            };
+        }
         record(
             plan,
             "note",

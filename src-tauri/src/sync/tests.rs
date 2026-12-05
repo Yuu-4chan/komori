@@ -1013,6 +1013,61 @@ fn a_restore_on_the_pc_makes_the_next_sync_combine_both_sides() {
 }
 
 #[test]
+fn a_restore_from_a_backup_without_ids_keeps_each_note_once() {
+    let mut sides = sides();
+    add_note(&sides.pc, BOOK, ID_A, "Kept");
+    add_note(&sides.pc, BOOK, ID_B, "Also kept");
+    sync(&mut sides);
+    // The PC restores a backup made before backups named IDs: the same notes, new IDs.
+    sides.pc.execute("DELETE FROM reader_notes", []).unwrap();
+    add_note(&sides.pc, BOOK, ID_C, "Kept");
+    add_note(&sides.pc, BOOK, ID_D, "Also kept");
+    restored(&sides.pc).unwrap();
+    sync(&mut sides);
+    let expected = vec![
+        (ID_C.to_owned(), "Kept".to_owned()),
+        (ID_D.to_owned(), "Also kept".to_owned()),
+    ];
+    assert_eq!(note_bodies(&sides.pc, BOOK), expected);
+    assert_eq!(note_bodies(&sides.phone, BOOK), expected);
+
+    // The phone does the same: its notes take the PC's IDs.
+    sides.phone.execute("DELETE FROM reader_notes", []).unwrap();
+    add_note(&sides.phone, BOOK, ID_A, "Kept");
+    add_note(&sides.phone, BOOK, ID_B, "Also kept");
+    restored(&sides.phone).unwrap();
+    sync(&mut sides);
+    assert_eq!(note_bodies(&sides.pc, BOOK), expected);
+    assert_eq!(note_bodies(&sides.phone, BOOK), expected);
+
+    // Two such notes on the phone and one on the PC: one pair, and the other note is kept.
+    add_note(
+        &sides.pc,
+        BOOK,
+        "a0000000-0000-4000-8000-000000000005",
+        "Twice",
+    );
+    add_note(&sides.phone, BOOK, ID_A, "Twice");
+    add_note(&sides.phone, BOOK, ID_B, "Twice");
+    restored(&sides.phone).unwrap();
+    sync(&mut sides);
+    let twice = |connection: &Connection| {
+        note_bodies(connection, BOOK)
+            .into_iter()
+            .filter(|(_, body)| body == "Twice")
+            .count()
+    };
+    assert_eq!((twice(&sides.pc), twice(&sides.phone)), (2, 2));
+    assert_eq!(
+        note_bodies(&sides.pc, BOOK),
+        note_bodies(&sides.phone, BOOK)
+    );
+    // Notes the last sync recorded are never paired: a second sync changes nothing.
+    let (_, plan) = planned(&sides);
+    assert!(!plan.pushes() && !plan.changes_phone(), "{plan:?}");
+}
+
+#[test]
 fn a_sync_cut_off_after_the_pc_took_its_mark_keeps_the_record() {
     let mut sides = sides();
     add_note(&sides.pc, BOOK, ID_A, "First");

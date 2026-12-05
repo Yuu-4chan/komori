@@ -720,11 +720,15 @@ fn malformed_foreign_and_newer_files_are_refused_without_changes() {
         ),
         (
             "newer",
+            br#"{"format":"komori-backup","version":3}"#.to_vec(),
+        ),
+        (
+            "damaged",
             br#"{"format":"komori-backup","version":2}"#.to_vec(),
         ),
         (
             "damaged",
-            br#"{"format":"komori-backup","version":1}"#.to_vec(),
+            br#"{"format":"komori-backup","version":0}"#.to_vec(),
         ),
         ("damaged", {
             value["books"][0]["position"]["progress"] = serde_json::json!(4.0);
@@ -1381,8 +1385,10 @@ fn a_restore_keeps_note_and_bookmark_ids_and_starts_a_new_sync_generation() {
         .unwrap();
     assert!(Uuid::parse_str(&mark).is_ok());
 
-    // An older backup names no IDs: its items take new ones.
+    // An older backup (version 1) names no IDs: it is still read, and its items take new ones.
+    assert_eq!(backup.version, 2);
     let mut older = serde_json::to_value(&backup).unwrap();
+    older["version"] = 1.into();
     older["books"][0]["bookmarks"][0]
         .as_object_mut()
         .unwrap()
@@ -1391,12 +1397,10 @@ fn a_restore_keeps_note_and_bookmark_ids_and_starts_a_new_sync_generation() {
         .as_object_mut()
         .unwrap()
         .remove("id");
-    restore(
-        &fixture.database,
-        &serde_json::from_value(older).unwrap(),
-        START + 2,
-    )
-    .unwrap();
+    let path = fixture.sources.join("older.komoribackup");
+    std::fs::write(&path, serde_json::to_vec(&older).unwrap()).unwrap();
+    let older = read_backup(&path).unwrap();
+    restore(&fixture.database, &older, START + 2).unwrap();
     let after = ids(&connection);
     assert_eq!(after.len(), 2);
     assert!(after.iter().all(|id| !before.contains(id)));
