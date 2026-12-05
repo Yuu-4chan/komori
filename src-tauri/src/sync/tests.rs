@@ -1235,3 +1235,34 @@ fn released_peers_keep_syncing_without_the_sync_state() {
     assert!(request.session_digests.is_some());
     assert!(!plan.pushes() && !plan.changes_phone(), "{plan:?}");
 }
+
+/// F10's measurement: the phone's one-book lookup lists the whole catalog, and each command opens
+/// the catalog. Run it with `cargo test --release --lib sync::tests::measure_one -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_one_book_lookup_with_5000_books() {
+    let sides = sides();
+    let path = sides._directory.path().join("phone.sqlite3");
+    sides.phone.execute_batch("BEGIN").unwrap();
+    let mut last = String::new();
+    for index in 0..5_000 {
+        last = format!("e0000000-0000-4000-8000-{index:012}");
+        add_book(&sides.phone, &last);
+    }
+    sides.phone.execute_batch("COMMIT").unwrap();
+    let rounds = 20;
+    let started = std::time::Instant::now();
+    for _ in 0..rounds {
+        let listed = crate::library::list_from_catalog(&sides.phone).unwrap();
+        assert_eq!(listed.len(), 5_003, "{last}");
+    }
+    eprintln!(
+        "whole listing for one book: {:?} each",
+        started.elapsed() / rounds
+    );
+    let started = std::time::Instant::now();
+    for _ in 0..rounds * 10 {
+        open_catalog(&path).unwrap();
+    }
+    eprintln!("open_catalog: {:?} each", started.elapsed() / (rounds * 10));
+}
