@@ -142,6 +142,14 @@ pub(crate) fn settle_tray<T>(
     result
 }
 
+/// Names Start with Windows' entry after this copy's identifier, moving its old entry once.
+pub(crate) fn use_identifier(identifier: &str) {
+    let _guard = CHANGING.lock().unwrap_or_else(|p| p.into_inner());
+    if let Err(error) = launch::use_identifier(identifier) {
+        eprintln!("Komori could not read its Start with Windows entry: {error}");
+    }
+}
+
 #[tauri::command]
 pub async fn get_startup_preferences(
     catalog: State<'_, CatalogState>,

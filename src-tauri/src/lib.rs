@@ -275,6 +275,8 @@ pub fn run() {
 /// (no console) shows nowhere.
 fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let catalog = library::initialize_catalog(app.handle())?;
+    #[cfg(desktop)]
+    startup::use_identifier(&app.config().identifier);
     // A book opened from a folder starts Komori in the Reader, shown even when it would
     // start in the tray.
     #[cfg(desktop)]
