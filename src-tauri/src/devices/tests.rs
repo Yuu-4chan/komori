@@ -288,11 +288,10 @@ fn a_paired_phone_syncs_its_reading_and_the_pc_notes_when() {
             [&book.id],
         )
         .unwrap();
+    crate::pc_link::ensure_table(&phone).unwrap();
     phone
         .execute_batch(&format!(
-            "CREATE TABLE pc_books (book_id TEXT PRIMARY KEY, pc_book TEXT NOT NULL UNIQUE,
-               kept INTEGER NOT NULL DEFAULT 0);
-             INSERT INTO pc_books (book_id, pc_book) VALUES ('{0}', '{0}');",
+            "INSERT INTO pc_books (book_id, pc_book) VALUES ('{0}', '{0}');",
             book.id
         ))
         .unwrap();

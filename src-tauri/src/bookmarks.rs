@@ -384,6 +384,27 @@ mod tests {
                 "invalid"
             );
         }
+        // Renaming refuses the same labels and keeps the one it had.
+        let kept = create(&database, ID, &target(), "Kept", "")
+            .unwrap()
+            .bookmark
+            .unwrap();
+        let connection = open_catalog(&database).unwrap();
+        for label in ["a".repeat(81), "line\nbreak".into(), " spaced ".into()] {
+            assert!(
+                !rename(&connection, ID, &kept.id, &label).unwrap(),
+                "{label:?}"
+            );
+        }
+        let label: String = connection
+            .query_row(
+                "SELECT label FROM bookmarks WHERE id = ?1",
+                [&kept.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(label, "Kept");
+        assert!(remove(&connection, ID, &kept.id).unwrap());
         assert_eq!(
             create(&database, ID, &target(), "", &"a".repeat(161))
                 .unwrap()

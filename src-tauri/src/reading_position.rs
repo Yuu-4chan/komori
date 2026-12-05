@@ -586,17 +586,36 @@ mod tests {
         connection
             .execute(
                 "INSERT INTO reading_positions (book_id, spine_index, section_key, progress)
-                 VALUES (?1, 3, 'not-a-key', 7.0)",
+                 VALUES (?1, 3, '0123abcd', 0.5)",
                 [ID],
             )
             .unwrap();
-        assert_eq!(load_from(&connection, ID).unwrap(), None);
-        connection
-            .execute(
-                "UPDATE reading_positions SET progress = 'text' WHERE book_id = ?1",
-                [ID],
-            )
-            .unwrap();
-        assert_eq!(load_from(&connection, ID).unwrap(), None);
+        assert!(
+            load_from(&connection, ID).unwrap().is_some(),
+            "the good row loads"
+        );
+        // Each defect on its own makes the row load as missing.
+        for defect in [
+            "section_key = 'not-a-key'",
+            "progress = 7.0",
+            "progress = 'text'",
+            "spine_index = -1",
+        ] {
+            connection
+                .execute(
+                    &format!("UPDATE reading_positions SET {defect} WHERE book_id = ?1"),
+                    [ID],
+                )
+                .unwrap();
+            assert_eq!(load_from(&connection, ID).unwrap(), None, "{defect}");
+            connection
+                .execute(
+                    "UPDATE reading_positions
+                        SET spine_index = 3, section_key = '0123abcd', progress = 0.5
+                      WHERE book_id = ?1",
+                    [ID],
+                )
+                .unwrap();
+        }
     }
 }
