@@ -56,7 +56,7 @@ idle limits), Sync (pairing with a PC, its books, Keep on this phone, copying it
 ## Library
 
 A Calibre-like Library of real covers and progress: Continue reading (books read past their start) as the first group under the toolbar, a row with See all and a page of its own like any group, its heading giving how much of its books is read, narrowed by search and filters;
-grid/list, search, status filters, Cards details, sort (Recently opened, Date added, Title, Author by name then title, Progress, Characters or Words) and direction, which order groups too; grouping by series,
+grid/list, search (title, author, series and file name; a Latin or Greek letter typed without its accent also finds it accented, so Zoe finds Zoë, while Zoë finds only Zoë), status filters, Cards details, sort (Recently opened, Date added, Title, Author by name then title, Progress, Characters or Words) and direction, which order groups too; grouping by series,
 language or first author (`A & B`, `A／B` and `A、B` group under A) as carousels whose headings give the group's books and its characters or words (`120K / 1.6M characters` once any of them is read, `1.6M characters` before; the Library spells the unit out, the phone's group pages keep `Ch.`), with See all pages, which keep a saved sort of their own (their carousels' books follow it too) and which a card's series or language chip opens too;
 double-clicking a series or author group's name (on its heading or its page) renames it in place, Enter or leaving the field saving and Escape keeping the name, each book keeping its volume, a name another group has joining the two; Automatic series in Settings > General, on
 by default, makes series in this order: what you set by hand, then numbered file names

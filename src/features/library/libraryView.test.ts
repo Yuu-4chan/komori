@@ -90,6 +90,22 @@ describe("Library view", () => {
     }
   });
 
+  it("finds accented Latin and Greek letters typed without their accents, but not the reverse", () => {
+    const zoe = book("z", { title: "Zoë et le Père Noël" });
+    expect(matchesQuery(zoe, "Zoe")).toBe(true);
+    expect(matchesQuery(zoe, "pere noel")).toBe(true);
+    expect(matchesQuery(zoe, "Zoë")).toBe(true);
+    expect(matchesQuery(book("p", { title: "Zoe" }), "Zoë")).toBe(false);
+    expect(matchesQuery(book("v", { title: "Cuốn sách đọc" }), "cuon sach")).toBe(true);
+    expect(matchesQuery(book("g", { title: "Το βιβλίο της ζούγκλας" }), "ΒΙΒΛΙΟ")).toBe(true);
+    // A query with regular-expression characters is matched as written.
+    expect(matchesQuery(book("r", { title: "C++ (2nd ed.)" }), "c++ (2nd")).toBe(true);
+    expect(matchesQuery(book("r", { title: "C++ (2nd ed.)" }), "c.+")).toBe(false);
+    // A kana's voicing mark is part of the kana: か does not find が.
+    expect(matchesQuery(book("k", { title: "がっこう" }), "か")).toBe(false);
+    expect(matchesQuery(book("k", { title: "がっこう" }), "が")).toBe(true);
+  });
+
   it("sorts recently opened first, then never-opened books by import", () => {
     const books = [
       book("old-import", { importedAt: "2026-01-01T00:00:00Z" }),

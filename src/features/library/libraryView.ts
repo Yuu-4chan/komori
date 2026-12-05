@@ -109,19 +109,49 @@ export function leadAuthor(book: LibraryBook): string | null {
 
 const AUTHORS = /\s*(?:[&＆;；、／/]|,\s)\s*/u;
 
+/** Scripts whose accents a query may leave out; a kana's voicing mark is part of the kana. */
+const FOLDED = /[\p{Script=Latin}\p{Script=Greek}]/u;
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
- * Title, author, series, and file name contain every word of the query, ignoring case and
- * whether accented letters were typed composed or with combining marks.
+ * A query word as a pattern over decomposed text: a Latin or Greek letter typed without an
+ * accent also finds it accented ("Zoe" finds "Zoë"), while one typed with an accent finds only
+ * that accent.
+ */
+function wordPattern(word: string): RegExp {
+  const letters = word.normalize("NFD").match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
+  const source = letters
+    .map((letter) => {
+      const plain = !/\p{M}/u.test(letter) && FOLDED.test(letter);
+      return `${escaped(letter)}${plain ? "\\p{M}*" : "(?!\\p{M})"}`;
+    })
+    .join("");
+  return new RegExp(source, "u");
+}
+
+let lastQuery: { query: string; patterns: RegExp[] } | null = null;
+function queryPatterns(query: string): RegExp[] {
+  if (lastQuery?.query !== query) {
+    const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    lastQuery = { query, patterns: words.map(wordPattern) };
+  }
+  return lastQuery.patterns;
+}
+
+/**
+ * Title, author, series, and file name contain every word of the query, ignoring case, whether
+ * accented letters were typed composed or with combining marks, and Latin and Greek accents the
+ * query leaves out.
  */
 export function matchesQuery(book: LibraryBook, query: string): boolean {
-  const words = query.normalize("NFC").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return true;
+  const patterns = queryPatterns(query);
+  if (patterns.length === 0) return true;
   const haystack = [book.title, book.author, book.series, book.fileName]
     .filter(Boolean)
     .join("\n")
-    .normalize("NFC")
+    .normalize("NFD")
     .toLocaleLowerCase();
-  return words.every((word) => haystack.includes(word));
+  return patterns.every((pattern) => pattern.test(haystack));
 }
 
 const time = (value: string | null | undefined) => (value ? Date.parse(value) || 0 : 0);
