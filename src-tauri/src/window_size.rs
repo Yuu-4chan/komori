@@ -18,7 +18,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{
-    AppHandle, LogicalSize, PhysicalPosition, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 use crate::library::{open_catalog, storage_error};
@@ -344,6 +345,10 @@ pub fn create_main_window(
     fit_minimum(&window, minimum, &fitted_minimum);
 
     let current = Arc::new(Mutex::new(size));
+    app.manage(SavedPlace {
+        current: current.clone(),
+        database: database.to_path_buf(),
+    });
     let saver = spawn_saver(database.to_path_buf());
     let events_window = window.clone();
     let database = database.to_path_buf();
@@ -399,6 +404,24 @@ pub fn create_main_window(
         _ => {}
     });
     Ok(window)
+}
+
+/// The window's size and place as last seen, which a close or a session end saves.
+struct SavedPlace {
+    current: Arc<Mutex<WindowSize>>,
+    database: PathBuf,
+}
+
+/// Saves the window's size and place now, as a close does; used when the session ends.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn save_now(app: &AppHandle) {
+    if let Some(place) = app.try_state::<SavedPlace>() {
+        let current = *place
+            .current
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _ = save(&place.database, current);
+    }
 }
 
 /// Lowers the window's minimum size to the work area of the monitor it is on, and raises
