@@ -4245,3 +4245,47 @@ pub(crate) mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod contract_tests {
+    use super::{BookProgress, LibraryBook};
+
+    /// Every field the Library's book can send, in the shape the frontend reads
+    /// (`src/test/contract/results.test.ts`).
+    #[test]
+    fn a_library_book_has_the_shape_the_frontend_reads() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../src/test/contract/results.json")).unwrap();
+        let id = "11111111-1111-4111-8111-111111111111";
+        let book = LibraryBook {
+            id: id.into(),
+            title: Some("Title".into()),
+            own_title: Some("Own title".into()),
+            title_manual: true,
+            author: Some("Author".into()),
+            own_author: Some("Own author".into()),
+            author_manual: true,
+            file_name: "book.epub".into(),
+            imported_at: "2026-12-05T10:00:00Z".into(),
+            availability: "available",
+            has_cover: true,
+            cover_url: Some(format!("http://komori-cover.localhost/{id}/3")),
+            progress: Some(BookProgress {
+                unit: "characters".into(),
+                current: 10,
+                total: 100,
+                completed_at: Some("2026-12-05".into()),
+            }),
+            last_read_at: Some("2026-12-05T11:00:00Z".into()),
+            language: Some("ja".into()),
+            series: Some("Series".into()),
+            series_index: Some(2.5),
+            series_manual: true,
+            characters: Some(100),
+            unique_kanji: Some(20),
+            words: Some(30),
+            from_pc: true,
+        };
+        assert_eq!(serde_json::to_value(book).unwrap(), fixture["libraryBook"]);
+    }
+}
