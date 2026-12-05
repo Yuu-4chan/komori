@@ -38,6 +38,10 @@ export function OperationNotice({
     (operation?.error && t("operation.failed")) ??
     (maintenanceFailed ? t("operation.reclaimFailed") : null);
   const results = batch?.results;
+  // A single removal that did not remove reports why in its own dialog, so only a failed reclaim
+  // is left to tell here; one that removed shows the usual notice.
+  const single = operation?.command === "remove_book" || operation?.command === "remove_dictionary";
+  const singleUnremoved = single && results !== true && results !== "removed";
   const unsuccessful = Array.isArray(results)
     ? results.filter((item) => item.status !== "removed")
     : [];
@@ -56,7 +60,8 @@ export function OperationNotice({
       operation.command.startsWith("remove_") &&
       !error &&
       !failed &&
-      unsuccessful.length === 0,
+      unsuccessful.length === 0 &&
+      !singleUnremoved,
     ),
     close,
   );
@@ -97,6 +102,7 @@ export function OperationNotice({
         <NoticeClose onClose={close} />
       </div>
     );
+  if (singleUnremoved && !error) return null;
   // A removal completed while another route was open still has its item outcomes here.
   if (operation.command.startsWith("remove_")) {
     return (
@@ -109,14 +115,18 @@ export function OperationNotice({
             completed: operation.completed,
             total: operation.total ?? 0,
           })}
-          {failed > 0 ? ` ${t("operation.removeFailures", { failed })}` : ""}
+          {/* With nothing removed, the list below names every item. */}
+          {failed > 0 && unsuccessful.length < operation.completed
+            ? ` ${t("operation.removeFailures", { failed })}`
+            : ""}
           {error ? <p>{error}</p> : null}
           {unsuccessful.length > 0 ? (
             <ul>
               {unsuccessful.map((item, index) => (
                 <li key={index}>
                   <strong>
-                    {items.find((entry) => entry.id === item.id)?.title ??
+                    {operation.titles?.[String(item.id)] ??
+                      items.find((entry) => entry.id === item.id)?.title ??
                       t("operation.entry", { id: String(item.id) })}
                     :
                   </strong>{" "}

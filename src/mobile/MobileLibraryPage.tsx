@@ -635,7 +635,10 @@ function LibraryContent({ group }: { group: string | null }) {
     const left: string[] = [];
     try {
       if (ids.length) {
-        const results = await removeBooks(ids);
+        const results = await removeBooks(
+          ids,
+          Object.fromEntries(chosenOwn.map((book) => [book.id, book.title ?? book.fileName])),
+        );
         const removed = new Set(
           results.flatMap((result) => (result.status === "removed" ? [result.id] : [])),
         );

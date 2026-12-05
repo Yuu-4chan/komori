@@ -189,3 +189,48 @@ it("hides what comes before any progress, and stops adding books from the notice
     await running;
   });
 });
+
+it("leaves a single removal's outcome to its dialog, and says nothing of kept removals when none was", async () => {
+  const view = render(<Observer />);
+  for (const [command, results] of [
+    ["remove_book", false],
+    ["remove_dictionary", "failed"],
+    ["remove_dictionary", "notFound"],
+  ] as const) {
+    vi.mocked(invoke).mockResolvedValueOnce({ results, maintenance: null });
+    await act(async () => {
+      await runBulkOperation("library", command, { id: "one" });
+    });
+    // No second report of the dialog's own outcome, and no success closing itself.
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  }
+  // A failed reclaim after a single removal is still told.
+  vi.mocked(invoke).mockResolvedValueOnce({ results: true, maintenance: { status: "failed" } });
+  await act(async () => {
+    await runBulkOperation("library", "remove_book", { id: "one" });
+  });
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  view.unmount();
+
+  vi.mocked(invoke).mockResolvedValueOnce({
+    results: [
+      { id: "one", status: "failed" },
+      { id: "two", status: "notFound" },
+    ],
+    maintenance: null,
+  });
+  await runBulkOperation(
+    "library",
+    "remove_books",
+    { ids: ["one", "two"] },
+    { one: "Book One", two: "Book Two" },
+  );
+  render(<Observer />);
+  const notice = screen.getByRole("status");
+  expect(notice).not.toHaveTextContent("Successful removals were kept");
+  // Books the Library no longer lists are named by the titles they had, not by ID.
+  expect(notice).toHaveTextContent("Book One:");
+  expect(notice).toHaveTextContent("Book Two:");
+  expect(notice).not.toHaveTextContent("Entry");
+});

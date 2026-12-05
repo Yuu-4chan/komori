@@ -683,7 +683,14 @@ function LibraryContent({ group }: { group: string | null }) {
     setBulkDialogError(null);
     setBulkFailures([]);
     try {
-      const results = await removeBooks(requestedIds);
+      const results = await removeBooks(
+        requestedIds,
+        Object.fromEntries(
+          library.books
+            .filter((book) => selection.selectedIds.has(book.id))
+            .map((book) => [book.id, book.title ?? book.fileName]),
+        ),
+      );
       const byId = new Map(results.map((result) => [result.id, result]));
       const removedIds = new Set(requestedIds.filter((id) => byId.get(id)?.status === "removed"));
       const failed = requestedIds

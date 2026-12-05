@@ -289,7 +289,10 @@ export function DictionarySources({
     setBulkRemoving(true);
     setBulkRemoveError(null);
     try {
-      const results = await removeDictionaries(targets.map((dictionary) => dictionary.id));
+      const results = await removeDictionaries(
+        targets.map((dictionary) => dictionary.id),
+        Object.fromEntries(targets.map((dictionary) => [dictionary.id, dictionary.title])),
+      );
       const statuses = new Map(results.map((result) => [result.id, result.status]));
       const gone = targets.filter((dictionary) => statuses.get(dictionary.id) === "notFound");
       // A missing result is treated as a failure, so its dictionary stays selected.

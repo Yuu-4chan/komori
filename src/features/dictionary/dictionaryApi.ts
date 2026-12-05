@@ -194,12 +194,16 @@ export async function removeDictionary(id: number): Promise<DictionaryRemovalSta
  * Removes several imported dictionaries, each on its own, so a failure keeps the other removals.
  * Returns one result per requested ID in request order; their archives are never touched.
  */
-export async function removeDictionaries(ids: number[]): Promise<DictionaryRemovalResult[]> {
+export async function removeDictionaries(
+  ids: number[],
+  titles?: Record<string, string>,
+): Promise<DictionaryRemovalResult[]> {
   requireDesktop();
   const result = await runBulkOperation<RemovalBatch<DictionaryRemovalResult[]>>(
     "dictionaries",
     "remove_dictionaries",
     { ids },
+    titles,
   );
   window.dispatchEvent(new Event(dictionariesChanged));
   return result.results;
