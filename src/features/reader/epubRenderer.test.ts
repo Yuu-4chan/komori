@@ -3,10 +3,16 @@ import ePub from "epubjs";
 import Queue from "epubjs/src/utils/queue";
 import { Blob as NativeBlob } from "node:buffer";
 import { webcrypto } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { prepareReaderContent } from "./contentApi";
-import { cssImports, displayedTextOffset, epubRendererFactory } from "./epubRenderer";
+import {
+  cssImports,
+  displayedTextOffset,
+  epubRendererFactory,
+  firstDisplayedAfter,
+  viewportEdges,
+} from "./epubRenderer";
 import { EpubResourceLimit, InvalidEpubDocument } from "./epubTolerance";
 import { NativeZip } from "./nativeArchive";
 import { svgPageDocument } from "./svgPage";
@@ -4480,6 +4486,97 @@ describe("EPUB.js renderer adapter", () => {
       expect(view.scrollTop).toBe(0);
       expect(book.book.renderTo).toHaveBeenCalledTimes(1);
       renderer.dispose();
+    });
+
+    it.each(["vn", "semi-continuous"] as const)(
+      "shows a %s book before its other sections are read, then takes the whole book's chapters",
+      async (viewMode) => {
+        const bodies = Array.from({ length: 50 }, (_, index) => `<p>a${index}</p><p>b${index}</p>`);
+        const book = chapterBook([], "vertical", bodies);
+        const entries: Array<{ url: string; document?: Document }> = [];
+        book.book.spine.each((entry: (typeof entries)[number]) => entries.push(entry));
+        // A section's document is read from the archive until it shows; most reads wait.
+        const documents = entries.map((entry) => entry.document);
+        for (const entry of entries.slice(2)) entry.document = undefined;
+        const archive = book.book.archive.request as unknown as Mock<
+          (url?: string) => Promise<Document | null>
+        >;
+        archive.mockImplementation(
+          async (url) => documents[entries.findIndex((entry) => entry.url === url)] ?? null,
+        );
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => (release = resolve));
+        const load = book.book.load as unknown as Mock<(url: string) => Promise<unknown>>;
+        load.mockImplementation(async (url: string) => {
+          const index = entries.findIndex((entry) => entry.url === url);
+          if (index > 1) await released;
+          return documents[index];
+        });
+        const { renderer, turns } = await mountChapters(book, {
+          fontSize: 16,
+          viewMode,
+          vnParagraphs: 1,
+          vnTextSpeed: 0,
+        });
+        // The book is ready while the reads of its other sections still wait.
+        // Nothing comes before the book's first chapter.
+        expect(turns).toHaveBeenLastCalledWith(
+          expect.objectContaining({ canRetreat: false, canAdvance: true }),
+        );
+        release();
+        // Past the chapters found around the opening section, the whole book's lead on.
+        for (let turn = 0; turn < 6 && !extents(book)[2]; turn++) await renderer.advancePage();
+        expect(extents(book)[2]).toBeGreaterThan(0);
+        renderer.dispose();
+      },
+    );
+
+    it("keeps the text in view when the whole book's chapters begin it at a picture before", async () => {
+      const book = chapterBook(
+        [
+          { label: "Zero", href: "Text/s0.xhtml" },
+          { label: "Picture", href: "Text/s1.xhtml" },
+          { label: "Two", href: "Text/s2.xhtml" },
+          { label: "Three", href: "Text/s3.xhtml" },
+        ],
+        "vertical",
+        ["<p>abcdefgh</p>", '<p><img src="p.png"/></p>', "<p>ijklmnopqrst</p>", "<p>uvwxyz</p>"],
+      );
+      const entries: Array<{ url: string; document?: Document }> = [];
+      book.book.spine.each((entry: (typeof entries)[number]) => entries.push(entry));
+      // The whole book's chapters wait for its first section's read; the sections around
+      // the opening one are read at once.
+      const documents = entries.map((entry) => entry.document);
+      entries[0].document = undefined;
+      const archive = book.book.archive.request as unknown as Mock<
+        (url?: string) => Promise<Document | null>
+      >;
+      archive.mockImplementation(
+        async (url) => documents[entries.findIndex((entry) => entry.url === url)] ?? null,
+      );
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const load = book.book.load as unknown as Mock<(url: string) => Promise<unknown>>;
+      load.mockImplementation(async (url: string) => {
+        const index = entries.findIndex((entry) => entry.url === url);
+        if (index === 0) await released;
+        return documents[index];
+      });
+      const { renderer } = await mountChapters(
+        book,
+        { fontSize: 16, viewMode: "semi-continuous" },
+        { spineIndex: 2, progress: 0.5 },
+      );
+      // Found around the opening section, its chapter is that section alone.
+      expect(extents(book)).toEqual([0, 0, 240, 0]);
+      const shown = book.layout()[2].start;
+      release();
+      // In the whole book's chapters, the picture, with no text after it in its section,
+      // begins the chapter: it shows before the text in view, which stays in its place.
+      await vi.waitFor(() => expect(extents(book)).toEqual([0, 100, 240, 0]));
+      expect(book.layout()[2].start).toBe(shown);
+      renderer.dispose();
+      book.container.remove();
     });
 
     it("keeps a selection in VN view within the group shown", async () => {
@@ -12564,6 +12661,180 @@ describe("the displayed text offset of a page edge", () => {
       displayedTextOffset(frame.host(300), frame.frameDocument, frame.node, 20_000, "end"),
     ).toBe(12_040);
     expect(frame.probes.count).toBeLessThan(60);
+    frame.remove();
+  });
+});
+
+describe("the continuous reading point of a long section", () => {
+  // Lines 12 px apart along the reading order; each character's box lies on its line.
+  type Box = { top: number; left: number; width: number; height: number };
+  function frameWith(
+    build: (body: HTMLElement) => void,
+    textBox: (node: Text, index: number) => Box | undefined,
+    blockBox: (node: Node) => Box | undefined,
+  ) {
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    const frameDocument = iframe.contentDocument!;
+    build(frameDocument.body);
+    const view = frameDocument.defaultView as unknown as { Range: typeof Range };
+    const probes = { count: 0 };
+    const empty = { top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0 };
+    const rect = (box: Box | undefined) =>
+      box ? { ...box, right: box.left + box.width, bottom: box.top + box.height } : empty;
+    Object.defineProperty(view.Range.prototype, "getClientRects", {
+      configurable: true,
+      value(this: Range) {
+        probes.count++;
+        const node = this.startContainer;
+        if (node.nodeType !== Node.TEXT_NODE) return [];
+        // Several characters' lines stand as one box, from the first's to the last's.
+        const end = Math.min(this.endOffset, (node as Text).data.length);
+        const from = textBox(node as Text, this.startOffset);
+        const to = end - 1 > this.startOffset ? textBox(node as Text, end - 1) : from;
+        if (!from || !to) return [];
+        const top = Math.min(from.top, to.top);
+        const left = Math.min(from.left, to.left);
+        return [
+          rect({
+            top,
+            left,
+            width: Math.max(from.left + from.width, to.left + to.width) - left,
+            height: Math.max(from.top + from.height, to.top + to.height) - top,
+          }),
+        ];
+      },
+    });
+    Object.defineProperty(view.Range.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value(this: Range) {
+        probes.count++;
+        const node = this.startContainer.childNodes[this.startOffset];
+        return rect(node && blockBox(node));
+      },
+    });
+    const origin = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+    const span = (box: { top: number; bottom: number }): [number, number] => [box.top, box.bottom];
+    return { frameDocument, iframe, probes, origin, span, remove: () => iframe.remove() };
+  }
+
+  // The former walk: every character in order, its middle against the area.
+  function walked(
+    characters: Array<{ node: Text; offset: number; box?: Box }>,
+    area: [number, number],
+  ) {
+    let first: { node: Text; offset: number } | undefined;
+    let last: { node: Text; offset: number } | undefined;
+    for (const { node, offset, box } of characters) {
+      if (!box || !node.data[offset].trim()) continue;
+      const middle = box.top + box.height / 2;
+      if (middle > area[1]) return { first: first ?? { node, offset }, last, beyond: true };
+      if (middle >= area[0]) {
+        first ??= { node, offset };
+        last = { node, offset: offset + 1 };
+      }
+    }
+    return { first, last, beyond: false };
+  }
+
+  it("measures a long paragraph's first and last displayed characters in a few probes", () => {
+    // 40 characters a line; every 13th is a space.
+    const text = Array.from({ length: 20_000 }, (_, index) => (index % 13 === 12 ? " " : "a")).join(
+      "",
+    );
+    const box = (_: Text, index: number) =>
+      text[index] === " "
+        ? undefined
+        : { top: Math.floor(index / 40) * 12, left: (index % 40) * 10, width: 10, height: 12 };
+    const frame = frameWith(
+      (body) => (body.textContent = text),
+      box,
+      () => undefined,
+    );
+    const node = frame.frameDocument.body.firstChild as Text;
+    const characters = [...text].map((_, offset) => ({ node, offset, box: box(node, offset) }));
+    for (const area of [
+      [3_000, 3_600],
+      [0, 600],
+      [5_700, 6_300],
+      [-50, 3],
+      [2_999.5, 3_000.5],
+    ] as Array<[number, number]>) {
+      frame.probes.count = 0;
+      expect(viewportEdges(frame.frameDocument, frame.origin, area, frame.span)).toEqual(
+        walked(characters, area),
+      );
+      expect(frame.probes.count).toBeLessThan(200);
+    }
+    frame.remove();
+  });
+
+  it("starts at the first paragraph in view in a section of many paragraphs", () => {
+    const paragraphs = 3_000;
+    const lines = new Map<Node, number>();
+    const frame = frameWith(
+      (body) => {
+        for (let index = 0; index < paragraphs; index++) {
+          const paragraph = body.ownerDocument.createElement("p");
+          paragraph.textContent = "abcdefghij";
+          lines.set(paragraph, index).set(paragraph.firstChild!, index);
+          body.append(paragraph, "\n");
+        }
+      },
+      (node, index) => ({ top: lines.get(node)! * 20, left: index * 10, width: 10, height: 20 }),
+      (node) =>
+        lines.has(node)
+          ? { top: lines.get(node)! * 20, left: 0, width: 100, height: 20 }
+          : undefined,
+    );
+    const nodes = [...frame.frameDocument.querySelectorAll("p")].map((p) => p.firstChild as Text);
+    const area: [number, number] = [30_000, 30_900];
+    // The paragraphs near the area stand for the whole walk.
+    const characters = nodes.slice(1_400, 1_600).flatMap((node) =>
+      [...node.data].map((_, offset) => ({
+        node,
+        offset,
+        box: { top: lines.get(node)! * 20, left: offset * 10, width: 10, height: 20 },
+      })),
+    );
+    frame.probes.count = 0;
+    expect(viewportEdges(frame.frameDocument, frame.origin, area, frame.span)).toEqual(
+      walked(characters, area),
+    );
+    expect(frame.probes.count).toBeLessThan(200);
+    frame.remove();
+  });
+
+  it("finds the first displayed character after a node in a long paragraph by halving", () => {
+    const text = "a".repeat(20_000);
+    const frame = frameWith(
+      (body) => {
+        const image = body.ownerDocument.createElement("img");
+        body.append(image, text);
+      },
+      (_, index) => ({
+        top: Math.floor(index / 40) * 12,
+        left: (index % 40) * 10,
+        width: 10,
+        height: 12,
+      }),
+      () => undefined,
+    );
+    vi.spyOn(frame.iframe, "getBoundingClientRect").mockReturnValue(frame.origin);
+    const host = document.createElement("div");
+    vi.spyOn(host, "getBoundingClientRect").mockReturnValue({
+      top: 3_000,
+      bottom: 3_600,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 600,
+    } as DOMRect);
+    const [image, node] = [...frame.frameDocument.body.childNodes];
+    frame.probes.count = 0;
+    const found = firstDisplayedAfter(host, frame.frameDocument, image);
+    expect(found?.node === node && found.offset).toBe(10_000);
+    expect(frame.probes.count).toBeLessThan(100);
     frame.remove();
   });
 });

@@ -369,6 +369,7 @@ interface EpubView {
   destroy?(): void;
   /** Its section is rendered in it. */
   displayed?: boolean;
+  /** The section's frame, from the start of its rendering until it is removed. */
   iframe?: HTMLIFrameElement;
   /** Lock the view's fixed axis to a page size and expand it to its content. */
   size?(width?: number, height?: number): void;
@@ -451,6 +452,11 @@ const SEARCH_MATCH_MS = 3500;
 const LOADED_SECTIONS_LIMIT = 400;
 /** How many sections on each side of those in view a long continuous book keeps loaded. */
 const LOADED_SECTIONS_REACH = 24;
+/**
+ * How long a chapter view waits for the whole book's chapters before it shows those found
+ * around its section instead, which can differ where sections between them hold no text.
+ */
+const LOCAL_CHAPTERS_AFTER_MS = 500;
 /**
  * How many sections' views a continuous book groups together. Laying out the book after a
  * section changes size lays out that section's group and the groups, so the cost of a
@@ -639,6 +645,7 @@ class EpubRenderer implements ReaderRenderer {
   private chapterView = false;
   private requestedVn = false;
   private vnStarts?: Promise<ChapterStart[]>;
+  private foundVnStarts?: ChapterStart[];
   private vnBlockCache = new WeakMap<Document, VnBlock[]>();
   private vnReveal = new VnReveal(() => {
     void this.refreshPageTurns();
@@ -745,7 +752,14 @@ class EpubRenderer implements ReaderRenderer {
   }
   /** Where the book's chapters begin, found once per book, and once found. */
   private chapterStarts?: Promise<ChapterStart[]>;
+  private foundChapterStarts?: ChapterStart[];
   private chapters: ChapterStart[] = [];
+  /**
+   * Whether `chapters` holds only the chapters around the section a chapter view showed
+   * before the whole book's were found, and whether chapters come before those.
+   */
+  private chaptersLocal = false;
+  private chaptersBefore = false;
   /** The chapter a chapter view shows, as an index into its chapter starts. */
   private shownChapter?: number;
   /** Sections collapsed outside the shown chapter, and how much of each is clipped before it. */
@@ -1194,6 +1208,8 @@ class EpubRenderer implements ReaderRenderer {
     // EPUB.js attaches its view manager to the host next, in its queue.
     await (rendition as unknown as EpubManager).q?.enqueue(() => undefined);
     if (this.disposed) return rendition;
+    // EPUB.js finds a location's edge words in every view, continuous ones included.
+    halveTextRanges((this.manager() as { mapping?: TextRangeMapping } | undefined)?.mapping);
     this.followAxis();
     this.followPageLayout();
     this.followSectionDirection();
@@ -1657,8 +1673,7 @@ class EpubRenderer implements ReaderRenderer {
       if (this.turnPending || this.layoutPending) throw Error("Navigation pending");
       const place = await this.displayedLocator();
       check();
-      this.chapterStarts ??= this.findChapterStarts(book);
-      const chapters = await this.chapterStarts;
+      const chapters = await this.sectionChapterList(book);
       check();
       const contents =
         place && this.rendition && sectionContents(this.rendition, place.locator.spineIndex);
@@ -2123,8 +2138,12 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   private async goToDestination(destination: string, entryId?: string): Promise<boolean> {
-    // A jump finds the rest of a continuous book laid out, as a book always shows whole.
-    if (this.sectionsLoading) await this.sectionsLoaded();
+    // A jump finds the rest of a continuous book laid out, as a book always shows whole,
+    // or in a long book, its destination's section added.
+    if (this.sectionsLoading)
+      await this.sectionAdded(
+        (this.book?.spine.get(destination) as { index?: number } | null | undefined)?.index,
+      );
     if (this.layoutPending || this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
     if (!rendition || this.disposed || this.turnPending || this.layoutPending) return false;
@@ -2247,7 +2266,10 @@ class EpubRenderer implements ReaderRenderer {
           ? (anchor?.spineIndex ?? (await this.currentBookLocation(rendition))?.start?.index)
           : undefined;
       if (this.disposed) return;
-      if (next.vnParagraphs !== this.presentation.vnParagraphs) this.vnStarts = undefined;
+      if (next.vnParagraphs !== this.presentation.vnParagraphs) {
+        this.vnStarts = undefined;
+        this.foundVnStarts = undefined;
+      }
       this.vnReveal.clear();
       this.presentation = next;
       this.continuous = next.viewMode !== "paginated";
@@ -3460,6 +3482,7 @@ class EpubRenderer implements ReaderRenderer {
     let found: { layout: unknown[]; location: unknown } | undefined;
     manager.currentLocation = () => {
       if (found && sameValues(found.layout, locationLayout(manager))) return found.location;
+      halveTextRanges((manager as { mapping?: TextRangeMapping }).mapping);
       const location = locate();
       if (!location || typeof (location as PromiseLike<unknown>).then === "function")
         return location;
@@ -3720,8 +3743,13 @@ class EpubRenderer implements ReaderRenderer {
       this.openingSections = { from: spineIndex, to: spineIndex };
       return;
     }
-    this.chapterStarts ??= this.findChapterStarts(book);
-    const chapters = await this.chapterStarts;
+    // A book read quickly opens with all its chapters; a long one, with those around it.
+    await settledWithin(this.sectionChapterList(book), LOCAL_CHAPTERS_AFTER_MS);
+    if (this.disposed) return;
+    const chapters =
+      this.foundChapterStarts ??
+      (await this.localChapters(book, spineIndex))?.starts ??
+      (await this.sectionChapterList(book));
     if (this.disposed) return;
     // A point of the section lies in a chapter beginning at or after the last chapter start
     // in an earlier section or at its own start, and ending at or before the next section a
@@ -3762,6 +3790,27 @@ class EpubRenderer implements ReaderRenderer {
   /** Wait for the rest of a continuous book to load, as a jump or a new layout needs it. */
   private async sectionsLoaded(): Promise<void> {
     await this.sectionsLoading;
+  }
+
+  /**
+   * Wait until a jump can reach a section: in a book that keeps only some sections loaded,
+   * until the section and the one after it are added, which a jump then loads with those
+   * near it; otherwise until the rest of the book has loaded.
+   */
+  private async sectionAdded(spineIndex: number | undefined): Promise<void> {
+    const loading = this.sectionsLoading;
+    if (!loading) return;
+    if (!this.limitsLoadedSections || spineIndex === undefined) return this.sectionsLoaded();
+    const last = Math.min(spineIndex + 1, this.lastSpineIndex);
+    const added = () => {
+      const views = this.manager()?.views?.all() ?? [];
+      return (
+        (views[0]?.section.index ?? Infinity) <= spineIndex &&
+        (views.at(-1)?.section.index ?? -1) >= last
+      );
+    };
+    while (this.sectionsLoading === loading && !this.disposed && !added())
+      await settledWithin(loading, 100);
   }
 
   /**
@@ -3851,6 +3900,21 @@ class EpubRenderer implements ReaderRenderer {
   private followLoadedSections(manager: EpubManager, container: HTMLElement): void {
     // EPUB.js's update loads every section within its unbounded offset.
     manager.update = () => this.loadNearbySections();
+    // EPUB.js queues its update after a scroll behind the rest of the book's load, so while
+    // that load lasts, a scroll would reach sections that are not loaded and show nothing.
+    // The sections near each scrolled frame load at once instead.
+    let frame: number | undefined;
+    container.addEventListener(
+      "scroll",
+      () => {
+        if (frame !== undefined || !this.sectionsLoading) return;
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          void this.loadNearbySections();
+        });
+      },
+      { passive: true },
+    );
     // EPUB.js clears the book to show a section it has not loaded, and lays the whole book
     // out again. A released section is scrolled to where it lies, as a loaded one is.
     const display = manager.display?.bind(manager);
@@ -3886,7 +3950,8 @@ class EpubRenderer implements ReaderRenderer {
       if (near(index)) {
         if (!load) return;
         if (view.displayed) view.show?.();
-        else
+        // A view with a frame but not displayed is being rendered already.
+        else if (!view.iframe)
           loading.push(
             view.display(manager.request).then(
               () => view.show?.(),
@@ -3926,7 +3991,16 @@ class EpubRenderer implements ReaderRenderer {
         views,
         (view) => span(view.element.getBoundingClientRect())[0] >= end,
       );
-      ranges.push([first, Math.max(first, after - 1)]);
+      // Sections collapsed outside a shown chapter take no room where they lie, so they are
+      // near only as the chapter's neighbours.
+      const shownViews = [...views.keys()]
+        .slice(first, after)
+        .filter((index) => !this.collapsedViews.has(views[index].element));
+      ranges.push(
+        shownViews.length
+          ? [shownViews[0], shownViews.at(-1)!]
+          : [first, Math.max(first, after - 1)],
+      );
     }
     const sectionRange = (from: number, to: number) => {
       const first = firstIndex(views, (view) => view.section.index >= from);
@@ -4326,7 +4400,7 @@ class EpubRenderer implements ReaderRenderer {
     if (this.chapterView && this.shownChapter !== undefined) {
       const { atStart, atEnd } = this.scrollEdges();
       return {
-        atStart: atStart && this.shownChapter === 0,
+        atStart: atStart && this.shownChapter === 0 && !this.chaptersBefore,
         atEnd: atEnd && this.shownChapter === this.chapters.length - 1,
       };
     }
@@ -4379,7 +4453,7 @@ class EpubRenderer implements ReaderRenderer {
    */
   private atChapterEdge(direction: "advance" | "retreat"): boolean {
     const shown = this.shownChapter;
-    if (!this.chapterView || shown === undefined) return false;
+    if (!this.chapterView || shown === undefined || this.chaptersLocal) return false;
     const { atStart, atEnd } = this.scrollEdges();
     return direction === "advance"
       ? atEnd && shown + 1 < this.chapters.length
@@ -4395,25 +4469,15 @@ class EpubRenderer implements ReaderRenderer {
    * counted text begins a chapter. The text is read from each section's document.
    */
   private async findChapterStarts(book: Book): Promise<ChapterStart[]> {
-    const sections: Array<{ linear?: boolean; url?: string; document?: Document }> = [];
-    book.spine.each((section: (typeof sections)[number]) => sections.push(section));
-    const fragments = new Map<number, Set<string>>();
-    for (const destination of this.destinations.values()) {
-      const index = sections.indexOf(book.spine.get(destination) as (typeof sections)[number]);
-      if (index < 0 || !sections[index].linear) continue;
-      if (!fragments.has(index)) fragments.set(index, new Set());
-      fragments.get(index)?.add(destination.split("#")[1] ?? "");
-    }
+    const sections = spineSections(book);
+    const fragments = this.chapterFragments(book, sections);
     const candidates: Array<ChapterStart & { offset: number; raw: number }> = [];
     let total = 0;
     for (const [index, section] of sections.entries()) {
       if (!section.linear) continue;
       if (!candidates.length) candidates.push({ spineIndex: index, offset: 0, raw: -1 });
-      let document: Document | undefined = section.document;
-      if (!document?.body && section.url) {
-        document = (await book.load(section.url).catch(() => undefined)) as Document | undefined;
-        if (this.disposed) return [];
-      }
+      const document = await this.sectionDocument(book, section);
+      if (this.disposed) return [];
       if (!document?.body) continue;
       const length = countUnits(readableText(document), "characters");
       if (!fragments.size && length > 0)
@@ -4442,45 +4506,263 @@ class EpubRenderer implements ReaderRenderer {
 
   /** VN groups restart at section boundaries and authored chapter destinations. */
   private async findVnStarts(book: Book): Promise<ChapterStart[]> {
-    const sections: Array<{ linear?: boolean; url?: string; document?: Document }> = [];
-    book.spine.each((section: (typeof sections)[number]) => sections.push(section));
+    const sections = spineSections(book);
     const starts: ChapterStart[] = [];
     for (const [spineIndex, section] of sections.entries()) {
       if (this.disposed) return [];
       if (!section.linear) continue;
-      const document =
-        section.document ??
-        ((section.url ? await book.load(section.url) : undefined) as Document | undefined);
+      const document = await this.sectionDocument(book, section);
       if (this.disposed) return [];
-      const blocks = document ? this.blocks(document) : [];
-      const anchors = document
-        ? [...this.destinations.values()].flatMap((destination) => {
-            if (book.spine.get(destination) !== section) return [];
-            const anchor = document.getElementById(destination.split("#")[1] ?? "");
-            return anchor ? [anchor] : [];
-          })
-        : [];
-      const groups = vnGroupStarts(blocks, this.presentation.vnParagraphs, anchors);
-      if (!groups.length) starts.push({ spineIndex });
-      else starts.push(...groups.map((blockIndex) => ({ spineIndex, blockIndex })));
+      starts.push(...this.vnSectionStarts(book, section, spineIndex, document));
       // Preflight bounds book bytes; cap derived navigation independently.
       if (starts.length > 100_000) throw new EpubResourceLimit();
     }
     return starts;
   }
 
+  /** A linear section's VN groups, or the section as one group when it has none to show. */
+  private vnSectionStarts(
+    book: Book,
+    section: SpineEntry,
+    spineIndex: number,
+    document: Document | undefined,
+  ): ChapterStart[] {
+    const blocks = document ? this.blocks(document) : [];
+    const anchors = document
+      ? [...this.destinations.values()].flatMap((destination) => {
+          if (book.spine.get(destination) !== section) return [];
+          const anchor = document.getElementById(destination.split("#")[1] ?? "");
+          return anchor ? [anchor] : [];
+        })
+      : [];
+    const groups = vnGroupStarts(blocks, this.presentation.vnParagraphs, anchors);
+    return groups.length
+      ? groups.map((blockIndex) => ({ spineIndex, blockIndex }))
+      : [{ spineIndex }];
+  }
+
+  /** A spine section's document: the one shown, or one read for it; none if unreadable. */
+  private async sectionDocument(book: Book, section: SpineEntry): Promise<Document | undefined> {
+    if (section.document?.body) return section.document;
+    if (!section.url) return undefined;
+    return (await book.load(section.url).catch(() => undefined)) as Document | undefined;
+  }
+
+  /** The fragments of the contents destinations in each linear section, by spine index. */
+  private chapterFragments(book: Book, sections: SpineEntry[]): Map<number, Set<string>> {
+    const fragments = new Map<number, Set<string>>();
+    for (const destination of this.destinations.values()) {
+      const index = sections.indexOf(book.spine.get(destination) as SpineEntry);
+      if (index < 0 || !sections[index].linear) continue;
+      if (!fragments.has(index)) fragments.set(index, new Set());
+      fragments.get(index)?.add(destination.split("#")[1] ?? "");
+    }
+    return fragments;
+  }
+
+  /**
+   * Where the chapters of semi-continuous view begin, found once per book in the
+   * background. A search that fails is made again when next asked for.
+   */
+  private sectionChapterList(book: Book): Promise<ChapterStart[]> {
+    if (!this.chapterStarts) {
+      const found = this.findChapterStarts(book);
+      this.chapterStarts = found;
+      found.then(
+        (starts) => {
+          if (this.chapterStarts === found) this.foundChapterStarts = starts;
+        },
+        () => {
+          if (this.chapterStarts === found) this.chapterStarts = undefined;
+        },
+      );
+    }
+    return this.chapterStarts;
+  }
+
+  /** Where the chapters of the chapter view shown begin, found once per book. */
+  private chapterList(book: Book): Promise<ChapterStart[]> {
+    if (!this.vnView) return this.sectionChapterList(book);
+    if (!this.vnStarts) {
+      const found = this.findVnStarts(book);
+      this.vnStarts = found;
+      found.then(
+        (starts) => {
+          if (this.vnStarts === found) this.foundVnStarts = starts;
+        },
+        () => {
+          if (this.vnStarts === found) this.vnStarts = undefined;
+        },
+      );
+    }
+    return this.vnStarts;
+  }
+
+  /** The chapter view's chapter starts, once the whole book's have been found. */
+  private foundChapters(): ChapterStart[] | undefined {
+    return this.vnView ? this.foundVnStarts : this.foundChapterStarts;
+  }
+
+  /**
+   * The chapters around a linear section, found from it and the sections next to it, so a
+   * chapter view shows before the whole book is read: in semi-continuous view, the chapter
+   * starts of the last section at or before it that a chapter starts in, and of the first
+   * one after it; in VN view, the section's groups and the next section's first. Sections
+   * between those are taken to hold text, as nearly all do. Undefined for a section outside
+   * the linear reading order.
+   */
+  private async localChapters(
+    book: Book,
+    spineIndex: number,
+  ): Promise<{ starts: ChapterStart[]; before: boolean } | undefined> {
+    const sections = spineSections(book);
+    if (!sections[spineIndex]?.linear) return undefined;
+    const linear = [...sections.keys()].filter((index) => sections[index].linear);
+    const position = linear.indexOf(spineIndex);
+    const documents = new Map<number, Document | undefined>();
+    const read = async (index: number) => {
+      if (!documents.has(index))
+        documents.set(index, await this.sectionDocument(book, sections[index]));
+      return documents.get(index);
+    };
+    if (this.vnView) {
+      const own = this.vnSectionStarts(
+        book,
+        sections[spineIndex],
+        spineIndex,
+        await read(spineIndex),
+      );
+      const after = linear[position + 1];
+      const next =
+        after === undefined
+          ? []
+          : this.vnSectionStarts(book, sections[after], after, await read(after)).slice(0, 1);
+      return this.disposed ? undefined : { starts: [...own, ...next], before: position > 0 };
+    }
+    const fragments = this.chapterFragments(book, sections);
+    const length = async (index: number) => {
+      const document = await read(index);
+      return document?.body ? countUnits(readableText(document), "characters") : 0;
+    };
+    // Chapters start in sections with destinations or, without any, in those with text.
+    const startsIn = async (index: number) =>
+      fragments.size ? fragments.has(index) : (await length(index)) > 0;
+    let first = position;
+    while (first > 0 && !(await startsIn(linear[first]))) first--;
+    let after = position + 1;
+    while (after < linear.length && !(await startsIn(linear[after]))) after++;
+    if (this.disposed) return undefined;
+    const candidates: Array<ChapterStart & { offset: number; raw: number }> = [];
+    if (first === 0) candidates.push({ spineIndex: linear[0], offset: 0, raw: -1 });
+    let total = 0;
+    for (const index of after < linear.length ? [linear[first], linear[after]] : [linear[first]]) {
+      const document = await read(index);
+      const counted = await length(index);
+      if (document?.body && !fragments.size && counted > 0)
+        candidates.push({ spineIndex: index, offset: total, raw: 0 });
+      for (const fragment of document?.body ? (fragments.get(index) ?? []) : []) {
+        const anchor = anchorPosition(document!, fragment);
+        candidates.push({
+          spineIndex: index,
+          anchorId: anchor.id,
+          offset: total + Math.min(anchor.units.characters, counted),
+          raw: anchor.raw,
+        });
+      }
+      total += counted + 1;
+    }
+    if (this.disposed) return undefined;
+    candidates.sort((a, b) => a.offset - b.offset || a.spineIndex - b.spineIndex || a.raw - b.raw);
+    const starts: ChapterStart[] = [];
+    let previous: number | undefined;
+    for (const { spineIndex: index, anchorId, offset } of candidates) {
+      if (offset === previous) continue;
+      previous = offset;
+      starts.push(anchorId === undefined ? { spineIndex: index } : { spineIndex: index, anchorId });
+    }
+    return { starts, before: first > 0 };
+  }
+
+  /**
+   * Take the whole book's chapters in place of those found around the section a chapter
+   * view opened at, keeping the chapter shown and, in semi-continuous view, the text in
+   * view in its place.
+   */
+  private adoptChapters(starts: ChapterStart[] | undefined): void {
+    if (!starts || !this.chaptersLocal || this.disposed || !this.chapterView) return;
+    if (starts !== this.foundChapters()) return;
+    const same = (a?: ChapterStart, b?: ChapterStart) =>
+      !!a &&
+      !!b &&
+      a.spineIndex === b.spineIndex &&
+      a.anchorId === b.anchorId &&
+      a.blockIndex === b.blockIndex;
+    const shown = this.shownChapter;
+    const start = shown === undefined ? undefined : this.chapters[shown];
+    const end = shown === undefined ? undefined : this.chapters[shown + 1];
+    let index = starts.findIndex((candidate) => same(candidate, start));
+    const kept = index >= 0 && (end ? same(starts[index + 1], end) : index === starts.length - 1);
+    if (index < 0 && start)
+      index = Math.max(
+        0,
+        firstIndex(starts, (candidate) => candidate.spineIndex > start.spineIndex) - 1,
+      );
+    // The whole book's chapter can begin or end elsewhere, as where a picture with its own
+    // contents entry comes just before it. In semi-continuous view, the first character in
+    // view and where its section begins, while the chapter is still laid out as it was.
+    const reading =
+      kept || shown === undefined || this.vnView ? undefined : this.continuousPosition()?.pageStart;
+    const span = this.blockSpan();
+    const element =
+      reading &&
+      this.manager()
+        ?.views?.all()
+        .find((view) => view.section.index === reading.spineIndex)?.element;
+    const before = element && span(element.getBoundingClientRect())[0];
+    if (reading) {
+      const point = reading.document.createRange();
+      point.setStart(reading.node, reading.offset);
+      point.collapse(true);
+      index = chapterAt(starts, reading.spineIndex, reading.document, point) ?? index;
+    }
+    this.chapters = starts;
+    this.chaptersLocal = false;
+    this.chaptersBefore = false;
+    if (shown !== undefined) this.shownChapter = Math.max(0, index);
+    if (!kept && shown !== undefined) {
+      this.applyChapterBounds();
+      this.resyncSectionExtents();
+      // The text in view keeps its place.
+      if (element && before !== undefined)
+        this.scrollReading(span(element.getBoundingClientRect())[0] - before);
+    }
+    void this.refreshPageTurns();
+  }
+
   /** Show the chapter holding a point of a displayed section, in a chapter view. */
   private async showChapterOf(contents: EpubPageContents, point: Range | Element): Promise<void> {
     const book = this.book;
     if (!book || contents.sectionIndex === undefined) return;
-    if (this.vnView) {
-      this.vnStarts ??= this.findVnStarts(book);
-      this.chapters = await this.vnStarts;
-    } else {
-      this.chapterStarts ??= this.findChapterStarts(book);
-      this.chapters = await this.chapterStarts;
+    // The chapters around the section show first; the whole book's follow once found.
+    // A book read quickly opens with all its chapters; a long one, with those around it.
+    if (!this.foundChapters() && !this.ready)
+      await settledWithin(this.chapterList(book), LOCAL_CHAPTERS_AFTER_MS);
+    if (this.disposed) return;
+    let chapters = this.foundChapters();
+    let local: { starts: ChapterStart[]; before: boolean } | undefined;
+    if (!chapters) {
+      local = await this.localChapters(book, contents.sectionIndex);
+      chapters = this.foundChapters() ?? local?.starts ?? (await this.chapterList(book));
     }
     if (this.disposed || !this.chapterView) return;
+    this.chaptersLocal = chapters === local?.starts;
+    this.chaptersBefore = this.chaptersLocal && !!local?.before;
+    if (this.chaptersLocal)
+      void this.chapterList(book).then(
+        (starts) => this.adoptChapters(starts),
+        () => undefined,
+      );
+    this.chapters = chapters;
     this.vnReveal.clear();
     this.shownChapter = chapterAt(this.chapters, contents.sectionIndex, contents.document, point);
     this.applyChapterBounds();
@@ -4936,6 +5218,14 @@ class EpubRenderer implements ReaderRenderer {
     this.reflowAnchor = undefined;
     try {
       if (this.continuous) {
+        if (this.chaptersLocal && this.book) {
+          // A turn past the chapter shown waits for the whole book's chapters.
+          const { atStart, atEnd } = this.scrollEdges();
+          if (direction === "advance" ? atEnd : atStart) {
+            this.adoptChapters(await this.chapterList(this.book).catch(() => undefined));
+            if (this.disposed) return;
+          }
+        }
         if (this.atChapterEdge(direction)) {
           // A chapter view shows the next chapter from its start, or the previous one
           // from its end, once its sections have loaded.
@@ -5936,7 +6226,10 @@ function chapterAt(
   point: Range | Element,
 ): number | undefined {
   let found: number | undefined;
-  const blocks = chapters.some((start) => start.blockIndex !== undefined)
+  // Only VN starts in the point's own section are measured by its blocks.
+  const blocks = chapters.some(
+    (start) => start.blockIndex !== undefined && start.spineIndex === spineIndex,
+  )
     ? vnBlocks(document)
     : undefined;
   for (const [index, start] of chapters.entries()) {
@@ -5999,6 +6292,16 @@ function pageBox(
 /** A rectangle's start and end along a continuous book's reading order. */
 type BlockSpan = (rect: Pick<DOMRect, "top" | "bottom" | "left" | "right">) => [number, number];
 
+/** A spine section as EPUB.js holds it: its place in the reading order and its document. */
+type SpineEntry = { linear?: boolean; url?: string; document?: Document };
+
+/** A book's spine sections, in reading order. */
+function spineSections(book: Book): SpineEntry[] {
+  const sections: SpineEntry[] = [];
+  book.spine.each((section: SpineEntry) => sections.push(section));
+  return sections;
+}
+
 /** The page progression EPUB.js lays out and scrolls sections in. */
 function readingDirection(rendition: Rendition): string | undefined {
   return (rendition as unknown as { settings?: { direction?: string } }).settings?.direction;
@@ -6015,8 +6318,13 @@ function sectionHookList(book: Book): unknown[] {
  * middle lies within an extent along the reading order, and whether the document goes
  * on beyond it. With nothing in view, the first is the first character after it.
  * Whitespace and ruby annotations are passed over.
+ *
+ * Its blocks and the characters of a text node follow each other along the reading
+ * order, so the scan starts at the body's first block that reaches the extent and finds
+ * a text node's first and last characters in it by halving: a long section, or a long
+ * paragraph, would otherwise be measured from its start on every scroll stop.
  */
-function viewportEdges(
+export function viewportEdges(
   document: Document,
   origin: DOMRect,
   area: [number, number],
@@ -6042,7 +6350,7 @@ function viewportEdges(
   };
   const probe = document.createRange();
   const body = document.body;
-  let node: Node | null = body.firstChild;
+  let node: Node | null = firstBlockReaching(body, probe, extent, area[0]);
   const next = (from: Node, descend: boolean) => followingNode(body, from, descend);
   while (node) {
     if (node.nodeType === Node.ELEMENT_NODE) {
@@ -6080,29 +6388,139 @@ function viewportEdges(
           const offset = text.data.search(/\S/);
           return { first: first ?? { node: text, offset }, last, beyond: true };
         }
-        for (let index = 0; index < text.data.length;) {
-          const length = (text.data.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
-          if (text.data.slice(index, index + length).trim()) {
+        if (whole[0] >= area[0] && whole[1] <= area[1]) {
+          // Every character of a text node wholly in view is in view.
+          const measure = (index: number) => {
             probe.setStart(text, index);
-            probe.setEnd(text, index + length);
-            const box = extent(probe.getClientRects());
-            if (box) {
-              const middle = (box[0] + box[1]) / 2;
-              if (middle > area[1])
-                return { first: first ?? { node: text, offset: index }, last, beyond: true };
-              if (middle >= area[0]) {
-                first ??= { node: text, offset: index };
-                last = { node: text, offset: index + length };
-              }
-            }
+            probe.setEnd(text, index + characterLength(text.data, index));
+            return extent(probe.getClientRects())?.[0];
+          };
+          const end = lastCharacterBefore(text.data, measure, text.data.length);
+          if (end !== undefined) {
+            first ??= {
+              node: text,
+              offset: firstCharacterFrom(text.data, measure, () => true)?.index ?? 0,
+            };
+            last = { node: text, offset: end };
           }
-          index += length;
+          node = next(node, false);
+          continue;
+        }
+        const middle = (index: number) => {
+          probe.setStart(text, index);
+          probe.setEnd(text, index + characterLength(text.data, index));
+          const box = extent(probe.getClientRects());
+          return box && (box[0] + box[1]) / 2;
+        };
+        const shown = firstCharacterFrom(text.data, middle, (at) => at >= area[0]);
+        if (shown) {
+          if (shown.middle > area[1])
+            return { first: first ?? { node: text, offset: shown.index }, last, beyond: true };
+          first ??= { node: text, offset: shown.index };
+          const after = firstCharacterFrom(text.data, middle, (at) => at > area[1], shown.index);
+          const end = lastCharacterBefore(text.data, middle, after?.index ?? text.data.length);
+          last = {
+            node: text,
+            offset: end ?? shown.index + characterLength(text.data, shown.index),
+          };
+          if (after) return { first, last, beyond: true };
         }
       }
     }
     node = next(node, false);
   }
   return { first, last, beyond: false };
+}
+
+/** The length of the character at an index of a string: two for a surrogate pair. */
+function characterLength(text: string, index: number): number {
+  return (text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
+}
+
+/** The index of the character holding an index of a string, at a surrogate pair's start. */
+function characterStart(text: string, index: number): number {
+  return index > 0 && (text.codePointAt(index - 1) ?? 0) > 0xffff ? index - 1 : index;
+}
+
+/**
+ * The first measured character of a text, from an index, whose place along the reading
+ * order passes a test that its later characters pass too, found by halving. A character
+ * is measured when it is not whitespace and is rendered: `measure` answers its place.
+ */
+function firstCharacterFrom(
+  text: string,
+  measure: (index: number) => number | undefined,
+  test: (place: number) => boolean,
+  from = 0,
+): { index: number; middle: number } | undefined {
+  const measured = (start: number, limit: number) => {
+    for (let index = start; index < limit; index += characterLength(text, index)) {
+      if (!text.slice(index, index + characterLength(text, index)).trim()) continue;
+      const middle = measure(index);
+      if (middle !== undefined) return { index, middle };
+    }
+    return undefined;
+  };
+  // Every measured character before `low` fails the test; the first that passes from
+  // `low` is at or after `high`, or is the first measured one at `high`.
+  let low = from;
+  let high = text.length;
+  while (low < high) {
+    const middle = Math.max(low, characterStart(text, Math.floor((low + high) / 2)));
+    const found = measured(middle, high);
+    if (!found) high = middle;
+    else if (test(found.middle)) high = found.index;
+    else low = found.index + characterLength(text, found.index);
+  }
+  const found = measured(low, text.length);
+  return found && test(found.middle) ? found : undefined;
+}
+
+/** The index just after the last measured character of a text before a limit. */
+function lastCharacterBefore(
+  text: string,
+  measure: (index: number) => number | undefined,
+  limit: number,
+): number | undefined {
+  for (let index = limit; index > 0;) {
+    index = characterStart(text, index - 1);
+    const length = characterLength(text, index);
+    if (text.slice(index, index + length).trim() && measure(index) !== undefined)
+      return index + length;
+  }
+  return undefined;
+}
+
+/**
+ * Where a scan along a section body's reading order can start without passing over
+ * anything that reaches a point: the body's last child, found by halving, whose content
+ * ends before it, or the body's first node. Children that render nothing are measured by
+ * the next ones that do.
+ */
+function firstBlockReaching(
+  body: HTMLElement,
+  probe: Range,
+  extent: (rects: ArrayLike<DOMRect>) => [number, number] | undefined,
+  point: number,
+): Node | null {
+  const children = body.childNodes;
+  if (children.length < 16 || typeof probe.getBoundingClientRect !== "function")
+    return body.firstChild;
+  const end = (index: number): number | undefined => {
+    probe.selectNode(children[index]);
+    return extent([probe.getBoundingClientRect()])?.[1];
+  };
+  const indexes = Array.from(children.keys());
+  const reaching = firstIndex(indexes, (index) => {
+    // Up to a few children that render nothing, such as whitespace between blocks.
+    for (let at = index; at < Math.min(children.length, index + 8); at++) {
+      const found = end(at);
+      if (found !== undefined) return found > point;
+    }
+    return true;
+  });
+  // One child back, in case blocks overlap along the reading order.
+  return children[Math.max(0, reaching - 1)] ?? null;
 }
 
 /** Elements displayed as one box without text of their own, such as illustrations. */
@@ -6145,7 +6563,7 @@ function withinArea(
  * The first character or image after a node, in reading order, rendered within the
  * reading area, skipping ruby annotations as the page start does.
  */
-function firstDisplayedAfter(
+export function firstDisplayedAfter(
   host: HTMLElement,
   document: Document,
   after: Node,
@@ -6169,14 +6587,19 @@ function firstDisplayedAfter(
     const text = node as Text;
     if (node.nodeType === Node.TEXT_NODE && text.data.trim()) {
       probe.selectNodeContents(text);
-      // Only a text node rendered partly within the area is searched character by character.
+      // Only a text node rendered partly within the area is searched, by halving.
       if (Array.from(probe.getClientRects?.() ?? []).some(shown)) {
-        for (let index = 0; index < text.data.length;) {
-          const length = (text.data.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
+        const from = displayedTextOffset(host, document, text, 0, "start");
+        // Its first displayed character, past any whitespace there.
+        for (let index = from ?? text.data.length; index < text.data.length;) {
+          const length = characterLength(text.data, index);
           probe.setStart(text, index);
           probe.setEnd(text, index + length);
-          if (text.data.slice(index, index + length).trim() && shown(probe.getClientRects()[0]))
-            return { node: text, offset: index };
+          const box = probe.getClientRects()[0];
+          if (text.data.slice(index, index + length).trim() && (box?.width || box?.height)) {
+            if (shown(box)) return { node: text, offset: index };
+            break;
+          }
           index += length;
         }
       }
@@ -6184,6 +6607,101 @@ function firstDisplayedAfter(
     node = followingNode(body, node, false);
   }
   return undefined;
+}
+
+/** EPUB.js's page mapping, as far as finding a page's edges in a text node goes. */
+interface TextRangeMapping {
+  horizontal?: boolean;
+  direction?: string;
+  findTextStartRange?: (node: Node, start: number, end: number) => Range;
+  findTextEndRange?: (node: Node, start: number, end: number) => Range;
+}
+
+/** Words of a text node from which EPUB.js's page mapping is left to measure them in turn. */
+const TEXT_RANGE_HALVING_WORDS = 1_000;
+const halvedMappings = new WeakSet<object>();
+
+/**
+ * EPUB.js finds a paginated page's first and last words in the text node crossing its
+ * edge by measuring the node's words in turn from its start, so a turn deep in a long
+ * paragraph measured every word before it. The words lie on the page's earlier side, then
+ * on it, then on its later side, so the first one past an edge is found by halving, with
+ * the same words and the same tests. Mappings are made by one class, whose methods change
+ * once; a node of fewer words keeps EPUB.js's own walk.
+ */
+function halveTextRanges(mapping: TextRangeMapping | undefined): void {
+  const prototype = mapping && (Object.getPrototypeOf(mapping) as TextRangeMapping | null);
+  if (!prototype || halvedMappings.has(prototype)) return;
+  halvedMappings.add(prototype);
+  const findStart = prototype.findTextStartRange;
+  const findEnd = prototype.findTextEndRange;
+  if (typeof findStart !== "function" || typeof findEnd !== "function") return;
+  prototype.findTextStartRange = function (this: TextRangeMapping, node, start, end) {
+    return (
+      halvedTextRange(this, node, start, end, "start") ?? findStart.call(this, node, start, end)
+    );
+  };
+  prototype.findTextEndRange = function (this: TextRangeMapping, node, start, end) {
+    return halvedTextRange(this, node, start, end, "end") ?? findEnd.call(this, node, start, end);
+  };
+}
+
+/**
+ * The word range EPUB.js's page mapping finds at a page's start or end in a text node
+ * (`findTextStartRange` / `findTextEndRange`), found by halving; undefined for a node of
+ * fewer words than `TEXT_RANGE_HALVING_WORDS`. The words are those EPUB.js splits the node
+ * into, at each space of its trimmed text.
+ */
+export function halvedTextRange(
+  mapping: Pick<TextRangeMapping, "horizontal" | "direction">,
+  node: Node,
+  start: number,
+  end: number,
+  edge: "start" | "end",
+): Range | undefined {
+  if (node.nodeType !== Node.TEXT_NODE) return undefined;
+  const text = (node.textContent ?? "").trim();
+  let at = text.indexOf(" ");
+  if (at === -1) return undefined;
+  const words: Array<[number, number]> = [[0, at]];
+  let from: number | undefined;
+  while (at !== -1) {
+    at = text.indexOf(" ", at + 1);
+    if (at > 0) {
+      if (from !== undefined) words.push([from, at]);
+      from = at + 1;
+    }
+  }
+  if (from !== undefined) words.push([from, text.length]);
+  if (words.length < TEXT_RANGE_HALVING_WORDS) return undefined;
+  const document = node.ownerDocument!;
+  const range = (index: number) => {
+    const word = document.createRange();
+    word.setStart(node, words[index][0]);
+    word.setEnd(node, words[index][1]);
+    return word;
+  };
+  const ltr = mapping.horizontal && mapping.direction === "ltr";
+  const rtl = mapping.horizontal && mapping.direction === "rtl";
+  // Words with no characters, between two spaces, are measured by the next one.
+  const measured = [...words.keys()].filter((index) => words[index][1] > words[index][0]);
+  const box = (index: number) => range(index).getBoundingClientRect();
+  if (edge === "start") {
+    const found = firstIndex(measured, (index) => {
+      const { left, right, top } = box(index);
+      return ltr ? left >= start : rtl ? right <= end : top >= start;
+    });
+    return range(found < measured.length ? measured[found] : 0);
+  }
+  const found = firstIndex(measured, (index) => {
+    const { left, right, bottom } = box(index);
+    return ltr ? right > end : rtl ? left < start : bottom > end;
+  });
+  if (found >= measured.length) return range(words.length - 1);
+  const index = measured[found];
+  const { left, right, top } = box(index);
+  const before = ltr ? left > end : rtl ? right < start : top > end;
+  return range(before && index > 0 ? index - 1 : index);
 }
 
 const pageMeasured = new WeakSet<EpubPageContents>();
