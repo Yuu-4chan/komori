@@ -1669,4 +1669,106 @@ mod tests {
             .unwrap();
         assert!(lock < body.find("release_unlinked").unwrap());
     }
+
+    const CACHED: &str = "22222222-2222-4222-8222-222222222222";
+    const OPEN: &str = "33333333-3333-4333-8333-333333333333";
+    const ELSEWHERE: &str = "44444444-4444-4444-8444-444444444444";
+
+    /// Writes a PC book's copy under `folder` and records it on the phone, not kept.
+    fn add_copy(sides: &Sides, id: &str, folder: &Path) -> PathBuf {
+        let file = folder.join(id).join("book.epub");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"epub").unwrap();
+        let file = file.canonicalize().unwrap();
+        add_book(&sides.phone, id, &file.to_string_lossy());
+        sides
+            .phone
+            .execute(
+                "INSERT INTO pc_books (book_id, pc_book, kept) VALUES (?1, ?1, 0)",
+                [id],
+            )
+            .unwrap();
+        file
+    }
+
+    /// Only files under Komori's own folders for PC books are deleted: a copy whose record
+    /// names a file anywhere else leaves that file alone.
+    #[test]
+    fn only_files_komori_downloaded_are_removed() {
+        let sides = sides();
+        let elsewhere = add_copy(&sides, ELSEWHERE, &sides.directory.path().join("Books"));
+        remove_owned_file(&sides.roots(), &elsewhere);
+        assert!(elsewhere.is_file());
+
+        let kept = sides.file().canonicalize().unwrap();
+        remove_owned_file(&sides.roots(), &kept);
+        assert!(!kept.exists());
+        assert!(!kept.parent().unwrap().exists());
+        assert!(sides.directory.path().join("kept").is_dir());
+    }
+
+    /// Opening a PC book removes the other cached ones' files, never a kept copy, the book being
+    /// opened or a file outside the cache; every record stays.
+    #[test]
+    fn forgetting_cached_books_keeps_kept_ones_the_open_one_and_other_files() {
+        let sides = sides();
+        let cache = sides.directory.path().join("cache");
+        let cached = add_copy(&sides, CACHED, &cache);
+        let open = add_copy(&sides, OPEN, &cache);
+        let elsewhere = add_copy(&sides, ELSEWHERE, &sides.directory.path().join("Books"));
+
+        forget_cached(&sides.phone, &cache, OPEN).unwrap();
+        assert!(!cached.exists());
+        assert!(!cached.parent().unwrap().exists());
+        assert!(open.is_file());
+        assert!(elsewhere.is_file());
+        assert!(sides.file().is_file());
+        assert_eq!(count(&sides.phone, "pc_books"), 4);
+        assert_eq!(count(&sides.phone, "books"), 4);
+    }
+
+    /// The PC's listing shows which books have a copy here, whether its file is here and
+    /// whether it is kept, and a cover URL for each book that has a cover.
+    #[test]
+    fn pc_books_show_their_copies_on_this_phone() {
+        let sides = sides();
+        let cached = add_copy(&sides, CACHED, &sides.directory.path().join("cache"));
+        std::fs::remove_file(&cached).unwrap();
+        let book = |id: &str, cover: Option<i64>| {
+            serde_json::from_value::<RemoteBook>(serde_json::json!({
+                "id": id, "title": "Book", "author": null, "fileName": "book.epub",
+                "size": 4, "cover": cover, "progress": null, "lastReadAt": null,
+                "series": null, "seriesIndex": null, "language": null,
+            }))
+            .unwrap()
+        };
+        let listed = with_copies(
+            &sides.phone,
+            vec![book(BOOK, Some(3)), book(CACHED, None), book(OPEN, None)],
+        )
+        .unwrap();
+        let shown = listed
+            .iter()
+            .map(|book| {
+                (
+                    book.local_id.as_deref(),
+                    book.on_phone,
+                    book.kept,
+                    book.cover_url.is_some(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            shown,
+            [
+                (Some(BOOK), true, true, true),
+                (Some(CACHED), false, false, false),
+                (None, false, false, false),
+            ]
+        );
+        assert_eq!(
+            listed[0].cover_url.as_deref(),
+            Some(crate::covers::pc_cover_url(BOOK, 3).as_str())
+        );
+    }
 }
