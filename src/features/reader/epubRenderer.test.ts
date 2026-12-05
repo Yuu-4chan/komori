@@ -4531,6 +4531,54 @@ describe("EPUB.js renderer adapter", () => {
       },
     );
 
+    it("keeps the text in view when the whole book's chapters begin it at a picture before", async () => {
+      const book = chapterBook(
+        [
+          { label: "Zero", href: "Text/s0.xhtml" },
+          { label: "Picture", href: "Text/s1.xhtml" },
+          { label: "Two", href: "Text/s2.xhtml" },
+          { label: "Three", href: "Text/s3.xhtml" },
+        ],
+        "vertical",
+        ["<p>abcdefgh</p>", '<p><img src="p.png"/></p>', "<p>ijklmnopqrst</p>", "<p>uvwxyz</p>"],
+      );
+      const entries: Array<{ url: string; document?: Document }> = [];
+      book.book.spine.each((entry: (typeof entries)[number]) => entries.push(entry));
+      // The whole book's chapters wait for its first section's read; the sections around
+      // the opening one are read at once.
+      const documents = entries.map((entry) => entry.document);
+      entries[0].document = undefined;
+      const archive = book.book.archive.request as unknown as Mock<
+        (url?: string) => Promise<Document | null>
+      >;
+      archive.mockImplementation(
+        async (url) => documents[entries.findIndex((entry) => entry.url === url)] ?? null,
+      );
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const load = book.book.load as unknown as Mock<(url: string) => Promise<unknown>>;
+      load.mockImplementation(async (url: string) => {
+        const index = entries.findIndex((entry) => entry.url === url);
+        if (index === 0) await released;
+        return documents[index];
+      });
+      const { renderer } = await mountChapters(
+        book,
+        { fontSize: 16, viewMode: "semi-continuous" },
+        { spineIndex: 2, progress: 0.5 },
+      );
+      // Found around the opening section, its chapter is that section alone.
+      expect(extents(book)).toEqual([0, 0, 240, 0]);
+      const shown = book.layout()[2].start;
+      release();
+      // In the whole book's chapters, the picture, with no text after it in its section,
+      // begins the chapter: it shows before the text in view, which stays in its place.
+      await vi.waitFor(() => expect(extents(book)).toEqual([0, 100, 240, 0]));
+      expect(book.layout()[2].start).toBe(shown);
+      renderer.dispose();
+      book.container.remove();
+    });
+
     it("keeps a selection in VN view within the group shown", async () => {
       const book = chapterBook([], "vertical", ["<p>ab</p><p>cd</p><p>ef</p>"]);
       const { renderer } = await mountChapters(book, {

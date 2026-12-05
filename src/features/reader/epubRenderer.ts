@@ -4685,7 +4685,8 @@ class EpubRenderer implements ReaderRenderer {
 
   /**
    * Take the whole book's chapters in place of those found around the section a chapter
-   * view opened at, keeping the chapter shown.
+   * view opened at, keeping the chapter shown and, in semi-continuous view, the text in
+   * view in its place.
    */
   private adoptChapters(starts: ChapterStart[] | undefined): void {
     if (!starts || !this.chaptersLocal || this.disposed || !this.chapterView) return;
@@ -4706,6 +4707,24 @@ class EpubRenderer implements ReaderRenderer {
         0,
         firstIndex(starts, (candidate) => candidate.spineIndex > start.spineIndex) - 1,
       );
+    // The whole book's chapter can begin or end elsewhere, as where a picture with its own
+    // contents entry comes just before it. In semi-continuous view, the first character in
+    // view and where its section begins, while the chapter is still laid out as it was.
+    const reading =
+      kept || shown === undefined || this.vnView ? undefined : this.continuousPosition()?.pageStart;
+    const span = this.blockSpan();
+    const element =
+      reading &&
+      this.manager()
+        ?.views?.all()
+        .find((view) => view.section.index === reading.spineIndex)?.element;
+    const before = element && span(element.getBoundingClientRect())[0];
+    if (reading) {
+      const point = reading.document.createRange();
+      point.setStart(reading.node, reading.offset);
+      point.collapse(true);
+      index = chapterAt(starts, reading.spineIndex, reading.document, point) ?? index;
+    }
     this.chapters = starts;
     this.chaptersLocal = false;
     this.chaptersBefore = false;
@@ -4713,6 +4732,9 @@ class EpubRenderer implements ReaderRenderer {
     if (!kept && shown !== undefined) {
       this.applyChapterBounds();
       this.resyncSectionExtents();
+      // The text in view keeps its place.
+      if (element && before !== undefined)
+        this.scrollReading(span(element.getBoundingClientRect())[0] - before);
     }
     void this.refreshPageTurns();
   }
