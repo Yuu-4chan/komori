@@ -727,3 +727,18 @@ fn wrong_codes_from_many_addresses_still_stop_all_pairing() {
     );
     assert_eq!(status, 403);
 }
+
+/// For a manual check: wrong codes from this computer to a running Komori at `KOMORI_PAIR_AT`
+/// (`host:port`). Run with `cargo test --lib wrong_codes_to -- --ignored`.
+#[test]
+#[ignore]
+fn wrong_codes_to_a_running_pc() {
+    let at = std::env::var("KOMORI_PAIR_AT").unwrap();
+    let (host, port) = at.rsplit_once(':').unwrap();
+    for _ in 0..=protocol::PAIRING_ATTEMPTS {
+        let answer = run(Client::new(host, port.parse().unwrap(), None, None)
+            .unwrap()
+            .pair("999999", "Other host"));
+        eprintln!("{answer:?}");
+    }
+}

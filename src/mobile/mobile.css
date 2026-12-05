@@ -364,8 +364,14 @@
 }
 
 .mobile-library__grid {
-  /* Each row ends with the gap to the next; the last row's gap is taken back. */
-  margin: 0 0 -1.125rem;
+  /* The gap between rows, which the virtual rows read, so the grid ends at its last row. */
+  display: flex;
+  flex-direction: column;
+  row-gap: 1.125rem;
+}
+
+.mobile-library__grid--list {
+  row-gap: 0.625rem;
 }
 
 .mobile-library__grid--virtual {
@@ -376,7 +382,6 @@
   display: grid;
   grid-template-columns: repeat(var(--mobile-grid-columns, 3), minmax(0, 1fr));
   column-gap: 0.75rem;
-  padding-bottom: 1.125rem;
 }
 
 .mobile-library__grid--virtual .mobile-library__row {
@@ -1588,7 +1593,6 @@
 /* The list: one book a row, its cover beside what the grid shows under it. */
 .mobile-library__grid--list .mobile-library__row {
   grid-template-columns: minmax(0, 1fr);
-  padding-bottom: 0.625rem;
 }
 
 .mobile-book-row {
