@@ -59,7 +59,15 @@ pub(crate) fn write_pack(database: &Path, id: i64, pack: &Path) -> Result<bool, 
     if !exists {
         return Ok(false);
     }
-    let _ = std::fs::remove_file(pack);
+    // Emptied rather than removed: the caller may hold the file open (see `PackFile`), and
+    // SQLite takes an empty file for a new database.
+    if pack.exists() {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(pack)
+            .map_err(|error| error.to_string())?;
+    }
     connection
         .execute(
             "ATTACH DATABASE ?1 AS pack",
@@ -289,5 +297,73 @@ mod tests {
             .execute("DELETE FROM dictionaries WHERE id = ?1", [copied])
             .unwrap();
         assert!(import_pack(&mut target, &pack).is_err());
+    }
+    /// The dictionary's own details, as the Dictionary page and lookup read them.
+    fn details(connection: &Connection, id: i64) -> Vec<String> {
+        connection
+            .query_row(
+                "SELECT title, revision, format, sequenced, author, url, description, attribution,
+                        source_language, target_language, frequency_mode, term_count,
+                        term_meta_count, kanji_count, kanji_meta_count, has_definitions,
+                        has_frequency, has_pitch, language
+                 FROM dictionaries WHERE id = ?1",
+                [id],
+                |row| {
+                    (0..19)
+                        .map(|column| {
+                            row.get::<_, rusqlite::types::Value>(column)
+                                .map(|value| format!("{value:?}"))
+                        })
+                        .collect()
+                },
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_pack_brings_the_dictionarys_details_and_is_refused_whole() {
+        let directory = tempdir().unwrap();
+        let archive = directory.path().join("fixture.zip");
+        write_archive(&archive, &fixture_entries());
+        let pc = directory.path().join("pc.sqlite3");
+        let mut source = open_store(&pc).unwrap();
+        assert!(import_archive_for_tests(&mut source, &archive));
+        source
+            .execute("UPDATE dictionaries SET language = 'ja'", [])
+            .unwrap();
+        let id: i64 = source
+            .query_row("SELECT id FROM dictionaries", [], |row| row.get(0))
+            .unwrap();
+        let pack = directory.path().join("pack.sqlite3");
+        assert!(write_pack(&pc, id, &pack).unwrap());
+
+        // Refused, the phone's store is as it was: a pack of two dictionaries…
+        let mut target = open_store(&directory.path().join("phone.sqlite3")).unwrap();
+        let empty = counts(&target);
+        let two = directory.path().join("two.sqlite3");
+        std::fs::copy(&pack, &two).unwrap();
+        Connection::open(&two)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO dictionaries SELECT * FROM dictionaries;
+                 UPDATE dictionaries SET title = 'Other' WHERE rowid = (SELECT MAX(rowid) FROM dictionaries);",
+            )
+            .unwrap();
+        assert!(import_pack(&mut target, &two).is_err());
+        assert_eq!(counts(&target), empty);
+        // …and one whose last table fails half-way, after its terms were copied.
+        let broken = directory.path().join("broken.sqlite3");
+        std::fs::copy(&pack, &broken).unwrap();
+        Connection::open(&broken)
+            .unwrap()
+            .execute_batch("ALTER TABLE tags DROP COLUMN name;")
+            .unwrap();
+        assert!(import_pack(&mut target, &broken).is_err());
+        assert_eq!(counts(&target), empty);
+
+        let PackImport::Imported(copied) = import_pack(&mut target, &pack).unwrap() else {
+            panic!("the pack was not imported");
+        };
+        assert_eq!(details(&target, copied), details(&source, id));
     }
 }

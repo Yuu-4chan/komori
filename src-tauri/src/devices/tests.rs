@@ -212,6 +212,29 @@ fn a_paired_phone_refuses_another_certificate_and_a_removed_phone_is_refused() {
 }
 
 #[test]
+fn starting_removes_the_packs_no_running_komori_holds() {
+    let folder = tempdir().unwrap();
+    let served = super::PackFile::create(folder.path()).unwrap();
+    std::fs::write(&served.path, b"rows").unwrap();
+    // What a Komori closed while writing or sending left: a pack and its journal.
+    let left = folder.path().join("komori-pack-left.sqlite3");
+    let journal = folder.path().join("komori-pack-left.sqlite3-journal");
+    let other = folder.path().join("notes.sqlite3");
+    for path in [&left, &journal, &other] {
+        std::fs::write(path, b"x").unwrap();
+    }
+    super::remove_orphan_packs(folder.path());
+    assert!(!left.exists());
+    assert!(!journal.exists());
+    assert!(other.exists());
+    // The pack a running Komori holds stays whole until it is done with it.
+    assert_eq!(std::fs::read(&served.path).unwrap(), b"rows");
+    let path = served.path.clone();
+    drop(served);
+    assert!(!path.exists());
+}
+
+#[test]
 fn a_dictionary_arrives_as_a_pack_the_phone_imports() {
     let pc = pc();
     let pairing = pair(&pc, &pc.shared.code()).unwrap();

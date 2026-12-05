@@ -18,6 +18,7 @@ import {
 } from "../features/library/libraryApi";
 import { libraryCache } from "../features/library/libraryCache";
 import { MobileLibraryPage } from "./MobileLibraryPage";
+import { BookCarousel } from "./MobileLibraryView";
 import { pcSynced } from "./pcLinkApi";
 
 vi.mock("../features/library/libraryApi", () => ({
@@ -307,6 +308,84 @@ describe("selecting books on the phone", () => {
     await longPress(await tile("人間失格"), () => tile("人間失格"));
     expect(screen.queryByRole("button", { name: "Relink EPUB…" })).toBeNull();
     expect(actions()).toEqual(["Information", "Series…", "Edit…", "Remove"]);
+  });
+});
+
+describe("the phone Library's carousels", () => {
+  it("stay where they were scrolled sideways once shown again", () => {
+    const section = {
+      key: "series:漱石全集",
+      title: "漱石全集",
+      items: [reading, finished].map((book) => ({ kind: "phone" as const, book })),
+    };
+    const carousel = () =>
+      render(
+        <MemoryRouter>
+          <BookCarousel
+            heading={null}
+            renderItem={(item) => <span>{item.book.title}</span>}
+            section={section}
+          />
+        </MemoryRouter>,
+      );
+    const track = () => document.querySelector<HTMLElement>(".mobile-carousel__track")!;
+    carousel();
+    expect(track().scrollLeft).toBe(0);
+    track().scrollLeft = 140;
+    fireEvent.scroll(track());
+    cleanup();
+
+    carousel();
+    expect(track().scrollLeft).toBe(140);
+  });
+});
+
+describe("the phone Library's sheets over a sync", () => {
+  const synced = () =>
+    act(
+      () =>
+        void window.dispatchEvent(
+          new CustomEvent(pcSynced, { detail: { changed: true, moved: [] } }),
+        ),
+    );
+
+  it("show the book as listed now, and close once it is gone", async () => {
+    library();
+    await longPress(await tile("こころ"), () => tile("こころ"));
+    await userEvent.click(bar().getByRole("button", { name: "Information" }));
+    const info = () => screen.getByRole("dialog", { name: "Information" });
+    expect(info().querySelector("strong")!.textContent).toBe("こころ");
+
+    vi.mocked(listLibrary).mockResolvedValue([reading, { ...finished, title: "心" }, gone]);
+    synced();
+    await waitFor(() => expect(info().querySelector("strong")!.textContent).toBe("心"));
+
+    vi.mocked(listLibrary).mockResolvedValue([reading, gone]);
+    synced();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Information" })).toBeNull());
+  });
+
+  it("close the missing book's sheet once its file is found, and the editor once a book goes", async () => {
+    library();
+    await userEvent.click(await tile("人間失格"));
+    expect(screen.getByRole("button", { name: "Relink EPUB…" })).toBeTruthy();
+    vi.mocked(listLibrary).mockResolvedValue([
+      reading,
+      finished,
+      { ...gone, availability: "available" },
+    ]);
+    synced();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Relink EPUB…" })).toBeNull());
+
+    await longPress(await tile("羅生門"), () => tile("羅生門"));
+    await userEvent.click(bar().getByRole("button", { name: "Edit…" }));
+    expect(screen.getByRole("dialog", { name: "Title and author" })).toBeTruthy();
+    vi.mocked(listLibrary).mockResolvedValue([finished, gone]);
+    synced();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Title and author" })).toBeNull(),
+    );
+    expect(editBooks).not.toHaveBeenCalled();
   });
 });
 

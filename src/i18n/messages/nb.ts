@@ -107,6 +107,8 @@ export const nb: MessageCatalog = {
   "startup.title": "Oppstart og virkemåte",
   "startup.description":
     "Hva Komori gjør når Windows starter, når det åpnes og lukkes, og når du ruller.",
+  "startup.phoneReadError": "Kunne ikke lese dette valget.",
+  "startup.phoneSaveError": "Kunne ikke lagre dette valget. Prøv igjen.",
   "startup.readError":
     "Komori kunne ikke lese oppstartsvalgene dine. Prøv igjen i skrivebordsappen.",
   "startup.saveError":
@@ -1968,6 +1970,12 @@ export const nb: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Bøkene blir værende på {name}.",
   "sync.removeCopiesTitle_one": "Fjerne {count} bok fra denne telefonen?",
   "sync.removeCopiesTitle_other": "Fjerne {count} bøker fra denne telefonen?",
+  "sync.removeFromPcDescription_one":
+    "Boken fra {name} fjernes der sammen med fremdriften, bokmerkene og notatene.",
+  "sync.removeFromPcDescription_other":
+    "Bøkene fra {name} fjernes der sammen med fremdriften, bokmerkene og notatene.",
+  "sync.removeFromPcTitle_one": "Fjerne {count} bok fra biblioteket på {name}?",
+  "sync.removeFromPcTitle_other": "Fjerne {count} bøker fra biblioteket på {name}?",
   "sync.saving": "Lagrer, {percent} %",
   "sync.error.unreachable": "PC-en svarer ikke. Åpne Komori der og la telefoner koble til.",
   "sync.error.notThePc": "Dette er ikke PC-en denne telefonen ble koblet sammen med.",

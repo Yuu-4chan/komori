@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useBackCloser } from "./system";
@@ -16,11 +16,40 @@ interface MobileSheetProps {
 // How many sheets are open; while any is, the page under them keeps still.
 let openSheets = 0;
 
+// The layers of the sheets in sight, oldest first. Everything under the latest is inert.
+const shownLayers: HTMLElement[] = [];
+// What `inertUnder` made inert, which it alone gives back.
+let madeInert: Element[] = [];
+
+/**
+ * Makes the page and the sheets under the latest sheet in sight inert, as a modal dialog does,
+ * so neither a tap that gets through nor TalkBack reaches them. What opened after that sheet,
+ * such as a confirmation from it, stays as it is.
+ */
+function inertUnder() {
+  for (const element of madeInert) element.removeAttribute("inert");
+  madeInert = [];
+  const top = shownLayers.at(-1);
+  if (!top) return;
+  for (const element of Array.from(document.body.children)) {
+    if (element === top) break;
+    if (element.hasAttribute("inert") || element.tagName === "SCRIPT") continue;
+    element.setAttribute("inert", "");
+    madeInert.push(element);
+  }
+  for (const layer of shownLayers)
+    if (layer !== top && !layer.hasAttribute("inert")) {
+      layer.setAttribute("inert", "");
+      madeInert.push(layer);
+    }
+}
+
 /**
  * A sheet rising from the bottom of the phone over a dimmed page. Tapping the page or Back
  * closes it, as does swiping the sheet down from its top (from anywhere in it while what is under
  * the finger is scrolled to its top). While it is open the page under it keeps still, however
- * the sheet is swiped.
+ * the sheet is swiped, and is inert. It takes the focus as it opens and gives it back to what
+ * had it as it closes.
  */
 export function MobileSheet({
   open,
@@ -30,10 +59,38 @@ export function MobileSheet({
   className,
   children,
 }: MobileSheetProps) {
-  useBackCloser(open && !hidden, onClose);
+  const shown = open && !hidden;
+  useBackCloser(shown, onClose);
   const sheet = useRef<HTMLElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // What had the focus as the sheet opened, to which it goes back as the sheet closes.
+  const opener = useRef<HTMLElement | null>(null);
+  // Declared first, so the page is no longer inert when the focus goes back to it.
+  useLayoutEffect(() => {
+    const element = layer.current;
+    if (!shown || !element) return;
+    const focused = document.activeElement;
+    if (!opener.current && focused instanceof HTMLElement && !element.contains(focused))
+      opener.current = focused;
+    shownLayers.push(element);
+    inertUnder();
+    if (!element.contains(document.activeElement)) sheet.current?.focus({ preventScroll: true });
+    return () => {
+      const index = shownLayers.lastIndexOf(element);
+      if (index >= 0) shownLayers.splice(index, 1);
+      inertUnder();
+    };
+  }, [shown]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    return () => {
+      const back = opener.current;
+      opener.current = null;
+      if (back?.isConnected && !back.closest("[inert]")) back.focus({ preventScroll: true });
+    };
+  }, [open]);
   useEffect(() => {
     const element = sheet.current;
     if (!open || !element) return;
@@ -53,6 +110,7 @@ export function MobileSheet({
     <div
       className="mobile-sheet-layer"
       hidden={hidden}
+      ref={layer}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -63,6 +121,7 @@ export function MobileSheet({
         className={["mobile-sheet", className].filter(Boolean).join(" ")}
         ref={sheet}
         role="dialog"
+        tabIndex={-1}
       >
         <span aria-hidden="true" className="mobile-sheet__handle" />
         {children}

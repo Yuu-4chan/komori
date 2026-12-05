@@ -107,6 +107,8 @@ export const es: MessageCatalog = {
   "startup.title": "Inicio y comportamiento",
   "startup.description":
     "Lo que hace Komori al iniciarse Windows, al abrirse y cerrarse, y mientras te desplazas.",
+  "startup.phoneReadError": "No se pudo leer esta opción.",
+  "startup.phoneSaveError": "No se pudo guardar esta opción. Inténtalo de nuevo.",
   "startup.readError":
     "Komori no pudo leer tus opciones de inicio. Inténtalo de nuevo en la aplicación de escritorio.",
   "startup.saveError":
@@ -2050,6 +2052,15 @@ export const es: MessageCatalog = {
   "sync.removeCopiesTitle_one": "¿Quitar {count} libro de este móvil?",
   "sync.removeCopiesTitle_many": "¿Quitar {count} libros de este móvil?",
   "sync.removeCopiesTitle_other": "¿Quitar {count} libros de este móvil?",
+  "sync.removeFromPcDescription_one":
+    "El libro de {name} se quita allí con su progreso, sus marcadores y sus notas.",
+  "sync.removeFromPcDescription_many":
+    "Los libros de {name} se quitan allí con su progreso, sus marcadores y sus notas.",
+  "sync.removeFromPcDescription_other":
+    "Los libros de {name} se quitan allí con su progreso, sus marcadores y sus notas.",
+  "sync.removeFromPcTitle_one": "¿Quitar {count} libro de la biblioteca de {name}?",
+  "sync.removeFromPcTitle_many": "¿Quitar {count} libros de la biblioteca de {name}?",
+  "sync.removeFromPcTitle_other": "¿Quitar {count} libros de la biblioteca de {name}?",
   "sync.saving": "Guardando, {percent} %",
   "sync.error.unreachable":
     "El PC no responde. Abre Komori en él y permite que se conecten móviles.",

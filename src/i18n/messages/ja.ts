@@ -107,6 +107,8 @@ export const ja: MessageCatalog = {
   "startup.title": "起動と動作",
   "startup.description":
     "Windowsの起動時、Komoriを開いたり閉じたりするとき、スクロールするときの動作。",
+  "startup.phoneReadError": "この設定を読み込めませんでした。",
+  "startup.phoneSaveError": "この設定を保存できませんでした。もう一度お試しください。",
   "startup.readError":
     "起動の設定を読み込めませんでした。デスクトップアプリでもう一度お試しください。",
   "startup.saveError":
@@ -1890,6 +1892,9 @@ export const ja: MessageCatalog = {
   "sync.alsoRemoveFromLibrary": "本棚からも削除",
   "sync.removeCopiesDescription_other": "本は{name}に残ります。",
   "sync.removeCopiesTitle_other": "{count}冊をこのスマートフォンから削除しますか？",
+  "sync.removeFromPcDescription_other":
+    "{name}の本は、そこで進捗、ブックマーク、メモとともに削除されます。",
+  "sync.removeFromPcTitle_other": "{name}の本棚から{count}冊を削除しますか？",
   "sync.saving": "保存中、{percent}%",
   "sync.error.unreachable":
     "PCが応答しません。PCでKomoriを開き、スマートフォンからの接続を許可してください。",

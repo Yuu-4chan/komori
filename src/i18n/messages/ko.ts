@@ -106,6 +106,8 @@ export const ko: MessageCatalog = {
   "appTheme.forest": "숲",
   "startup.title": "시작 및 동작",
   "startup.description": "Windows가 시작될 때, Komori를 열고 닫을 때, 스크롤할 때의 동작입니다.",
+  "startup.phoneReadError": "이 설정을 읽지 못했습니다.",
+  "startup.phoneSaveError": "이 설정을 저장하지 못했습니다. 다시 시도하세요.",
   "startup.readError": "Komori가 시작 설정을 읽지 못했습니다. 데스크톱 앱에서 다시 시도하세요.",
   "startup.saveError":
     "Komori가 이 설정을 저장하지 못했습니다. 시작 항목을 쓸 수 없다면 Windows 시작 앱을 확인한 뒤 다시 시도하세요.",
@@ -1874,6 +1876,9 @@ export const ko: MessageCatalog = {
   "sync.alsoRemoveFromLibrary": "서재에서도 제거",
   "sync.removeCopiesDescription_other": "책은 {name}에 남습니다.",
   "sync.removeCopiesTitle_other": "이 휴대폰에서 책 {count}권을 제거할까요?",
+  "sync.removeFromPcDescription_other":
+    "{name}의 책은 진행 상황, 책갈피, 메모와 함께 그곳에서 제거됩니다.",
+  "sync.removeFromPcTitle_other": "{name}의 서재에서 책 {count}권을 제거할까요?",
   "sync.saving": "저장 중, {percent}%",
   "sync.error.unreachable":
     "PC가 응답하지 않습니다. PC에서 Komori를 열고 휴대폰 연결을 허용하세요.",

@@ -111,6 +111,8 @@ export const hi: MessageCatalog = {
   "startup.title": "स्टार्टअप और व्यवहार",
   "startup.description":
     "Windows शुरू होने पर, खुलते और बंद होते समय, और स्क्रॉल करते समय Komori क्या करता है।",
+  "startup.phoneReadError": "यह विकल्प पढ़ा नहीं जा सका।",
+  "startup.phoneSaveError": "यह विकल्प सहेजा नहीं जा सका। फिर से कोशिश करें।",
   "startup.readError":
     "Komori आपके स्टार्टअप विकल्प नहीं पढ़ सका। डेस्कटॉप ऐप में फिर से कोशिश करें।",
   "startup.saveError":
@@ -1985,6 +1987,12 @@ export const hi: MessageCatalog = {
   "sync.removeCopiesDescription_other": "किताबें {name} पर बनी रहती हैं।",
   "sync.removeCopiesTitle_one": "इस फ़ोन से {count} किताब निकालें?",
   "sync.removeCopiesTitle_other": "इस फ़ोन से {count} किताबें निकालें?",
+  "sync.removeFromPcDescription_one":
+    "{name} की किताब वहाँ से उसकी प्रगति, बुकमार्क और नोट्स के साथ निकाल दी जाती है।",
+  "sync.removeFromPcDescription_other":
+    "{name} की किताबें वहाँ से उनकी प्रगति, बुकमार्क और नोट्स के साथ निकाल दी जाती हैं।",
+  "sync.removeFromPcTitle_one": "{name} की लाइब्रेरी से {count} किताब निकालें?",
+  "sync.removeFromPcTitle_other": "{name} की लाइब्रेरी से {count} किताबें निकालें?",
   "sync.saving": "सहेजा जा रहा है, {percent}%",
   "sync.error.unreachable": "PC जवाब नहीं दे रहा। वहाँ Komori खोलें और फ़ोन को कनेक्ट होने दें।",
   "sync.error.notThePc": "यह वह PC नहीं है जिससे यह फ़ोन पेयर किया गया था।",

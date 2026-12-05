@@ -107,6 +107,8 @@ export const da: MessageCatalog = {
   "startup.title": "Opstart og funktionsmåde",
   "startup.description":
     "Hvad Komori gør, når Windows starter, når programmet åbnes og lukkes, og mens du ruller.",
+  "startup.phoneReadError": "Dette valg kunne ikke læses.",
+  "startup.phoneSaveError": "Dette valg kunne ikke gemmes. Prøv igen.",
   "startup.readError": "Komori kunne ikke læse dine opstartsvalg. Prøv igen i skrivebordsappen.",
   "startup.saveError":
     "Komori kunne ikke gemme dette valg. Tjek Windows' startapps, hvis startposten ikke er tilgængelig, og prøv igen.",
@@ -1959,6 +1961,12 @@ export const da: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Bøgerne bliver på {name}.",
   "sync.removeCopiesTitle_one": "Fjern {count} bog fra denne telefon?",
   "sync.removeCopiesTitle_other": "Fjern {count} bøger fra denne telefon?",
+  "sync.removeFromPcDescription_one":
+    "Bogen fra {name} fjernes der med dens fremskridt, bogmærker og noter.",
+  "sync.removeFromPcDescription_other":
+    "Bøgerne fra {name} fjernes der med deres fremskridt, bogmærker og noter.",
+  "sync.removeFromPcTitle_one": "Fjern {count} bog fra biblioteket på {name}?",
+  "sync.removeFromPcTitle_other": "Fjern {count} bøger fra biblioteket på {name}?",
   "sync.saving": "Gemmer, {percent}%",
   "sync.error.unreachable":
     "Pc'en svarer ikke. Åbn Komori der, og tillad telefoner at oprette forbindelse.",

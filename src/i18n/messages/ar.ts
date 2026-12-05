@@ -107,6 +107,8 @@ export const ar: MessageCatalog = {
   "startup.title": "بدء التشغيل والسلوك",
   "startup.description":
     "ما يفعله Komori عند بدء تشغيل Windows، وعند فتحه وإغلاقه، وأثناء التمرير.",
+  "startup.phoneReadError": "تعذّرت قراءة هذا الخيار.",
+  "startup.phoneSaveError": "تعذّر حفظ هذا الخيار. أعد المحاولة.",
   "startup.readError":
     "تعذّر على Komori قراءة خيارات بدء التشغيل. أعد المحاولة في تطبيق سطح المكتب.",
   "startup.saveError":
@@ -2112,6 +2114,24 @@ export const ar: MessageCatalog = {
   "sync.removeCopiesTitle_few": "إزالة {count} كتب من هذا الهاتف؟",
   "sync.removeCopiesTitle_many": "إزالة {count} كتابًا من هذا الهاتف؟",
   "sync.removeCopiesTitle_other": "إزالة {count} كتاب من هذا الهاتف؟",
+  "sync.removeFromPcDescription_zero":
+    "تُزال الكتب من {name} هناك مع تقدّمها وإشاراتها المرجعية وملاحظاتها.",
+  "sync.removeFromPcDescription_one":
+    "يُزال الكتاب من {name} هناك مع تقدّمه وإشاراته المرجعية وملاحظاته.",
+  "sync.removeFromPcDescription_two":
+    "يُزال الكتابان من {name} هناك مع تقدّمهما وإشاراتهما المرجعية وملاحظاتهما.",
+  "sync.removeFromPcDescription_few":
+    "تُزال الكتب من {name} هناك مع تقدّمها وإشاراتها المرجعية وملاحظاتها.",
+  "sync.removeFromPcDescription_many":
+    "تُزال الكتب من {name} هناك مع تقدّمها وإشاراتها المرجعية وملاحظاتها.",
+  "sync.removeFromPcDescription_other":
+    "تُزال الكتب من {name} هناك مع تقدّمها وإشاراتها المرجعية وملاحظاتها.",
+  "sync.removeFromPcTitle_zero": "إزالة {count} كتاب من المكتبة على {name}؟",
+  "sync.removeFromPcTitle_one": "إزالة {count} كتاب من المكتبة على {name}؟",
+  "sync.removeFromPcTitle_two": "إزالة {count} كتاب من المكتبة على {name}؟",
+  "sync.removeFromPcTitle_few": "إزالة {count} كتب من المكتبة على {name}؟",
+  "sync.removeFromPcTitle_many": "إزالة {count} كتابًا من المكتبة على {name}؟",
+  "sync.removeFromPcTitle_other": "إزالة {count} كتاب من المكتبة على {name}؟",
   "sync.saving": "جارٍ الحفظ، {percent}‎%‎",
   "sync.error.unreachable": "الكمبيوتر لا يستجيب. افتح Komori عليه واسمح للهواتف بالاتصال.",
   "sync.error.notThePc": "هذا ليس الكمبيوتر الذي اقترن به هذا الهاتف.",

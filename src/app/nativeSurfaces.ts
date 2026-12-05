@@ -44,6 +44,8 @@ export function setSurfaceHost(next: SurfaceHost) {
 }
 
 const TOOLTIP_DELAY_MS = 600;
+/** How long a tooltip a touch showed stays after the finger lifts. */
+const TOUCH_TOOLTIP_LINGER_MS = 1500;
 // Ctrl (or Cmd) with these opens find, find next, history, downloads, a new window, an open-file
 // dialog, print, reload, save page, or view source.
 const BROWSER_CTRL_KEYS = new Set(["f", "g", "h", "j", "n", "o", "p", "r", "s", "u"]);
@@ -114,12 +116,16 @@ export function guardDocument(document: Document): () => void {
   if (!view) return () => {};
 
   // Tooltips: an element's title is held aside while the pointer is over it, so the browser
-  // shows none, and the host shows it after the usual delay.
+  // shows none, and the host shows it after the usual delay. A touch screen has no hovering: a
+  // press held as long shows it (a disabled control's reason, as the lookup's + gives), and it
+  // stays a moment after the finger lifts.
   let titled: Element | null = null;
   let titleText = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let tipShown = false;
   const leaveTitled = () => {
     clearTimeout(timer);
+    tipShown = false;
     host?.tooltip(null);
     if (!titled) return;
     if (titled.isConnected && !titled.hasAttribute("title"))
@@ -127,9 +133,8 @@ export function guardDocument(document: Document): () => void {
     titled.removeAttribute("data-komori-title");
     titled = null;
   };
-  const over = (event: PointerEvent) => {
-    const target = event.target as Element | null;
-    const element = target?.closest?.("[title], [data-komori-title]") ?? null;
+  const holdTitle = (target: EventTarget | null) => {
+    const element = (target as Element | null)?.closest?.("[title], [data-komori-title]") ?? null;
     if (element === titled) return;
     leaveTitled();
     const text = element?.getAttribute("title");
@@ -139,13 +144,24 @@ export function guardDocument(document: Document): () => void {
     element.setAttribute("data-komori-title", "");
     element.removeAttribute("title");
     timer = setTimeout(() => {
-      if (titled === element && element.isConnected)
-        host?.tooltip({ text, rect: inAppWindow(document, element.getBoundingClientRect()) });
+      if (titled !== element || !element.isConnected) return;
+      tipShown = true;
+      host?.tooltip({ text, rect: inAppWindow(document, element.getBoundingClientRect()) });
     }, TOOLTIP_DELAY_MS);
   };
+  const over = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") holdTitle(event.target);
+  };
   const out = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
     const next = event.relatedTarget as Node | null;
     if (titled && !(next && titled.contains(next))) leaveTitled();
+  };
+  const touchUp = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" || !titled) return;
+    if (!tipShown || event.type === "pointercancel") return leaveTitled();
+    clearTimeout(timer);
+    timer = setTimeout(leaveTitled, TOUCH_TOOLTIP_LINGER_MS);
   };
 
   const key = (event: KeyboardEvent) => {
@@ -162,7 +178,8 @@ export function guardDocument(document: Document): () => void {
   };
 
   const contextMenu = (event: MouseEvent) => {
-    leaveTitled();
+    // A long press is also a touch held for its tooltip.
+    if ((event as PointerEvent).pointerType !== "touch") leaveTitled();
     // Komori's own menus (a Library card's) and the Reader's lookup have answered already.
     // A phone's long press is Android's: it selects with its handles and shows its toolbar.
     if (event.defaultPrevented || isAndroid) return;
@@ -176,6 +193,7 @@ export function guardDocument(document: Document): () => void {
 
   const pointerDown = (event: PointerEvent) => {
     leaveTitled();
+    if (event.pointerType === "touch") holdTitle(event.target);
     // Komori's shared controller owns middle-button scrolling, including paginated books.
     if (event.button === 1) event.preventDefault();
   };
@@ -278,6 +296,8 @@ export function guardDocument(document: Document): () => void {
   document.addEventListener("pointerover", over);
   document.addEventListener("pointerout", out);
   document.addEventListener("pointerdown", pointerDown);
+  document.addEventListener("pointerup", touchUp);
+  document.addEventListener("pointercancel", touchUp);
   document.addEventListener("mousedown", mouseDown);
   document.addEventListener("keydown", selectKey);
   document.addEventListener("focusin", suggest);
@@ -299,6 +319,8 @@ export function guardDocument(document: Document): () => void {
     document.removeEventListener("pointerover", over);
     document.removeEventListener("pointerout", out);
     document.removeEventListener("pointerdown", pointerDown);
+    document.removeEventListener("pointerup", touchUp);
+    document.removeEventListener("pointercancel", touchUp);
     document.removeEventListener("mousedown", mouseDown);
     document.removeEventListener("keydown", selectKey);
     document.removeEventListener("focusin", suggest);

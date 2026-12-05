@@ -107,6 +107,8 @@ export const sv: MessageCatalog = {
   "startup.title": "Start och beteende",
   "startup.description":
     "Vad Komori gör när Windows startar, när programmet öppnas och stängs, och när du rullar.",
+  "startup.phoneReadError": "Det gick inte att läsa valet.",
+  "startup.phoneSaveError": "Det gick inte att spara valet. Försök igen.",
   "startup.readError": "Komori kunde inte läsa dina startval. Försök igen i skrivbordsappen.",
   "startup.saveError":
     "Komori kunde inte spara valet. Kontrollera Startappar i Windows om startposten inte är tillgänglig och försök sedan igen.",
@@ -1964,6 +1966,12 @@ export const sv: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Böckerna finns kvar på {name}.",
   "sync.removeCopiesTitle_one": "Ta bort {count} bok från den här telefonen?",
   "sync.removeCopiesTitle_other": "Ta bort {count} böcker från den här telefonen?",
+  "sync.removeFromPcDescription_one":
+    "Boken från {name} tas bort där med sina framsteg, bokmärken och anteckningar.",
+  "sync.removeFromPcDescription_other":
+    "Böckerna från {name} tas bort där med sina framsteg, bokmärken och anteckningar.",
+  "sync.removeFromPcTitle_one": "Ta bort {count} bok från biblioteket på {name}?",
+  "sync.removeFromPcTitle_other": "Ta bort {count} böcker från biblioteket på {name}?",
   "sync.saving": "Sparar, {percent} %",
   "sync.error.unreachable":
     "Datorn svarar inte. Öppna Komori där och tillåt telefoner att ansluta.",

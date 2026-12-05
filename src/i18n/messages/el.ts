@@ -107,6 +107,8 @@ export const el: MessageCatalog = {
   "startup.title": "Εκκίνηση και συμπεριφορά",
   "startup.description":
     "Τι κάνει το Komori όταν ξεκινούν τα Windows, όταν ανοίγει και κλείνει, και καθώς κάνετε κύλιση.",
+  "startup.phoneReadError": "Δεν ήταν δυνατή η ανάγνωση αυτής της επιλογής.",
+  "startup.phoneSaveError": "Δεν ήταν δυνατή η αποθήκευση αυτής της επιλογής. Δοκιμάστε ξανά.",
   "startup.readError":
     "Το Komori δεν μπόρεσε να διαβάσει τις επιλογές εκκίνησης. Δοκιμάστε ξανά στην εφαρμογή υπολογιστή.",
   "startup.saveError":
@@ -2030,6 +2032,12 @@ export const el: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Τα βιβλία παραμένουν στο {name}.",
   "sync.removeCopiesTitle_one": "Κατάργηση {count} βιβλίου από αυτό το τηλέφωνο;",
   "sync.removeCopiesTitle_other": "Κατάργηση {count} βιβλίων από αυτό το τηλέφωνο;",
+  "sync.removeFromPcDescription_one":
+    "Το βιβλίο από το {name} καταργείται εκεί μαζί με την πρόοδο, τους σελιδοδείκτες και τις σημειώσεις του.",
+  "sync.removeFromPcDescription_other":
+    "Τα βιβλία από το {name} καταργούνται εκεί μαζί με την πρόοδο, τους σελιδοδείκτες και τις σημειώσεις τους.",
+  "sync.removeFromPcTitle_one": "Κατάργηση {count} βιβλίου από τη Βιβλιοθήκη στο {name};",
+  "sync.removeFromPcTitle_other": "Κατάργηση {count} βιβλίων από τη Βιβλιοθήκη στο {name};",
   "sync.saving": "Αποθήκευση, {percent}%",
   "sync.error.unreachable":
     "Ο υπολογιστής δεν απαντά. Ανοίξτε εκεί το Komori και επιτρέψτε τη σύνδεση τηλεφώνων.",

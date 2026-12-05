@@ -47,3 +47,17 @@ export function keptFontFiles(css: string): string {
   if (!isAndroid || !kept.size) return css;
   return css.replace(FONT_FILE, (url) => kept.get(url) ?? url);
 }
+
+/**
+ * Lets go of the kept font files `css` does not name: called once the sections show the font
+ * pair `css` is for, so a font tried and left, or removed, does not stay in memory for the run.
+ */
+export function releaseFontFiles(css: string) {
+  if (!isAndroid) return;
+  const named = new Set(css.match(FONT_FILE) ?? []);
+  for (const [url, local] of kept)
+    if (!named.has(url)) {
+      kept.delete(url);
+      URL.revokeObjectURL(local);
+    }
+}

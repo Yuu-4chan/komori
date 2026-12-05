@@ -16,6 +16,7 @@ vi.mock("./pcLinkApi", async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   getPcLink: vi.fn(),
   cachedPcLibrary: vi.fn(),
+  listPcLibrary: vi.fn(),
 }));
 
 const own: LibraryBook = {
@@ -86,6 +87,25 @@ describe("Statistics on the phone", () => {
     await mobileStatisticsSource.kanji();
     expect(listPcLibraryKanji).toHaveBeenCalled();
     expect(listLibraryKanji).not.toHaveBeenCalled();
+  });
+
+  it("lists the PC when it was never listed, and counts the phone's alone while it does not answer", async () => {
+    vi.mocked(api.getPcLink).mockResolvedValue(link(true));
+    vi.mocked(api.cachedPcLibrary).mockResolvedValue(null);
+    vi.mocked(api.listPcLibrary).mockRejectedValueOnce("unreachable");
+    // As the Library's All, a PC book's copy here waits for the PC's listing.
+    expect((await mobileStatisticsSource.books()).map((book) => book.id)).toEqual(["phone-1"]);
+    expect(pcSession.get().books).toBeNull();
+
+    vi.mocked(api.listPcLibrary).mockResolvedValueOnce([pcBook, kept]);
+    expect((await mobileStatisticsSource.books()).map((book) => book.id)).toEqual([
+      "phone-1",
+      "pc-1",
+      "pc-2",
+    ]);
+    // The Library shows the PC's books from this listing too.
+    expect(pcSession.get().books).toEqual([pcBook, kept]);
+    expect(pcSession.get().connection).toBe("connected");
   });
 
   it("counts the phone's books alone with Sync with PC off", async () => {

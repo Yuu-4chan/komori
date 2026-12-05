@@ -107,6 +107,8 @@ export const de: MessageCatalog = {
   "startup.title": "Start und Verhalten",
   "startup.description":
     "Was Komori beim Windows-Start, beim Öffnen und Schließen und beim Scrollen tut.",
+  "startup.phoneReadError": "Diese Auswahl konnte nicht gelesen werden.",
+  "startup.phoneSaveError": "Diese Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
   "startup.readError":
     "Komori konnte deine Starteinstellungen nicht lesen. Versuche es in der Desktop-App erneut.",
   "startup.saveError":
@@ -2008,6 +2010,12 @@ export const de: MessageCatalog = {
   "sync.removeCopiesDescription_other": "Die Bücher bleiben auf {name}.",
   "sync.removeCopiesTitle_one": "{count} Buch von diesem Handy entfernen?",
   "sync.removeCopiesTitle_other": "{count} Bücher von diesem Handy entfernen?",
+  "sync.removeFromPcDescription_one":
+    "Das Buch von {name} wird dort mit seinem Fortschritt, seinen Lesezeichen und Notizen entfernt.",
+  "sync.removeFromPcDescription_other":
+    "Die Bücher von {name} werden dort mit ihrem Fortschritt, ihren Lesezeichen und Notizen entfernt.",
+  "sync.removeFromPcTitle_one": "{count} Buch aus der Bibliothek auf {name} entfernen?",
+  "sync.removeFromPcTitle_other": "{count} Bücher aus der Bibliothek auf {name} entfernen?",
   "sync.saving": "Wird gespeichert, {percent} %",
   "sync.error.unreachable":
     "Der PC antwortet nicht. Öffne dort Komori und erlaube Verbindungen von Handys.",

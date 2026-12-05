@@ -122,6 +122,59 @@ describe("Android's Back", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("closes a dialog opened from a sheet before the sheet", async () => {
+    const closed = vi.fn();
+    const cancel = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/reader/1"]}>
+        <BackButton />
+        <Closer name="notes" onClose={closed} />
+        <ConfirmDialog
+          confirmLabel="Save"
+          dialogRole="dialog"
+          onCancel={cancel}
+          onConfirm={() => {}}
+          open
+          title="Edit note"
+        />
+      </MemoryRouter>,
+    );
+    await pressBack();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("closes a menu opened from a dialog before the dialog, and once it is closed, the menu", async () => {
+    const closed = vi.fn();
+    const cancel = vi.fn();
+    function Page({ menu, dialog }: { menu: boolean; dialog: boolean }) {
+      return (
+        <MemoryRouter initialEntries={["/statistics"]}>
+          <BackButton />
+          <ConfirmDialog
+            confirmLabel="Save"
+            dialogRole="dialog"
+            onCancel={cancel}
+            onConfirm={() => {}}
+            open={dialog}
+            title="Finished"
+          />
+          {menu && <Closer name="calendar" onClose={closed} />}
+        </MemoryRouter>
+      );
+    }
+    const { rerender } = render(<Page dialog menu={false} />);
+    rerender(<Page dialog menu />);
+    await pressBack();
+    expect(closed.mock.calls).toEqual([["calendar"]]);
+    expect(cancel).not.toHaveBeenCalled();
+    // The dialog closed some other way: the menu it opened still closes on Back.
+    rerender(<Page dialog={false} menu />);
+    act(() => back.handler?.());
+    expect(closed).toHaveBeenCalledTimes(2);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it("closes any other open dialog as Escape does", async () => {
     render(
       <MemoryRouter initialEntries={["/library"]}>

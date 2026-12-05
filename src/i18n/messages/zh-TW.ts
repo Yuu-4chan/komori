@@ -106,6 +106,8 @@ export const zhTW: MessageCatalog = {
   "appTheme.forest": "森林",
   "startup.title": "啟動與行為",
   "startup.description": "Windows啟動時、開啟和關閉Komori時以及滾動時的行為。",
+  "startup.phoneReadError": "無法讀取此選項。",
+  "startup.phoneSaveError": "無法儲存此選項。請重試。",
   "startup.readError": "Komori無法讀取啟動選項。請在桌面應用中重試。",
   "startup.saveError":
     "Komori無法儲存此選項。如果啟動項不可用，請檢查Windows的啟動應用，然後重試。",
@@ -1799,6 +1801,8 @@ export const zhTW: MessageCatalog = {
   "sync.alsoRemoveFromLibrary": "同時從書架中移除",
   "sync.removeCopiesDescription_other": "這些書仍保留在{name}上。",
   "sync.removeCopiesTitle_other": "要從此手機移除{count}本書嗎？",
+  "sync.removeFromPcDescription_other": "來自{name}的書會連同閱讀進度、書籤和筆記一起在那裡移除。",
+  "sync.removeFromPcTitle_other": "要從{name}的書架中移除{count}本書嗎？",
   "sync.saving": "正在儲存，{percent}%",
   "sync.error.unreachable": "電腦沒有回應。請在電腦上開啟Komori並允許手機連線。",
   "sync.error.notThePc": "這不是此手機配對的電腦。",
