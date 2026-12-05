@@ -1,8 +1,9 @@
 # cargo deny check advisories
 #
-# Every remaining RustSec notice is informational (unmaintained or unsound); none
-# is a vulnerability. Each ignore states why it does not reach Komori on Windows.
-# Re-check this list whenever the Tauri graph or ttf-parser changes.
+# Each ignore states why the notice does not reach Komori. The vulnerabilities
+# ignored here sit in code Komori never calls or never builds; re-check them when
+# zip, rusqlite or spake2 is upgraded, and the rest whenever the Tauri graph or
+# ttf-parser changes. `validate:release` runs this check.
 #
 # Not listed because cargo deny reports unsound notices only for direct
 # dependencies: RUSTSEC-2024-0429 (glib, unsound VariantStrIter) sits in the Linux
@@ -11,11 +12,64 @@
 [advisories]
 yanked = "deny"
 ignore = [
-  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error (unmaintained): build-time macro crate under glib-macros in the Linux GTK graph; not built for Windows." },
-  { id = "RUSTSEC-2025-0081", reason = "unic-char-property (unmaintained): static Unicode tables for Tauri's urlpattern 0.3 (tauri-utils); no advisory. Leaves with Tauri 2.12, which needs the webview2-com 0.39 migration." },
-  { id = "RUSTSEC-2025-0075", reason = "unic-char-range (unmaintained): static Unicode tables for Tauri's urlpattern 0.3 (tauri-utils); no advisory. Leaves with Tauri 2.12." },
-  { id = "RUSTSEC-2025-0080", reason = "unic-common (unmaintained): static Unicode tables for Tauri's urlpattern 0.3 (tauri-utils); no advisory. Leaves with Tauri 2.12." },
-  { id = "RUSTSEC-2025-0100", reason = "unic-ucd-ident (unmaintained): static Unicode tables for Tauri's urlpattern 0.3 (tauri-utils); no advisory. Leaves with Tauri 2.12." },
-  { id = "RUSTSEC-2025-0098", reason = "unic-ucd-version (unmaintained): static Unicode tables for Tauri's urlpattern 0.3 (tauri-utils); no advisory. Leaves with Tauri 2.12." },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser (unmaintained, no advisory): reads face, name and weight of imported Reader fonts; replacing it changes how those are read and is deferred." },
+  # zip 8.6: Komori and the thumbnail DLL read entries by name or index into memory.
+  # They never call ZipArchive::extract or ZipStreamReader, and build only the
+  # `deflate` feature (no AES, no legacy decoders). zip 9 fixes all of these but
+  # refuses an entry larger than it declares and reads names differently, which
+  # changes how some books and dictionaries open: a separate decision.
+  { id = "RUSTSEC-2026-0367", reason = "zip: Unix permission bits on extraction; Komori never extracts to disk." },
+  { id = "RUSTSEC-2026-0368", reason = "zip: symlinks created by ZipArchive::extract; Komori never extracts to disk." },
+  { id = "RUSTSEC-2026-0369", reason = "zip: permissions applied through symlinks by extract; Komori never extracts to disk." },
+  { id = "RUSTSEC-2026-0429", reason = "zip: extract aborts on a large symlink entry; Komori never calls extract." },
+  { id = "RUSTSEC-2026-0545", reason = "zip: AES entries; the aes-crypto feature is not built." },
+  { id = "RUSTSEC-2026-0546", reason = "zip: extract writes outside the destination through symlinks; Komori never extracts to disk." },
+  { id = "RUSTSEC-2026-0547", reason = "zip: legacy Shrink/Reduce/Implode decoders; the legacy-zip feature is not built." },
+  { id = "RUSTSEC-2026-0548", reason = "zip: ZipStreamReader names; Komori reads archives through the central directory only." },
+  { id = "RUSTSEC-2026-0459", reason = "SQLite before 3.54 (rusqlite 0.37 bundled): needs a crafted database opened with a crafted -wal file beside it. Komori opens only its own stores in its data folder and dictionary packs it writes itself (SQLite makes their -wal); fixed by rusqlite 0.41, an upgrade of its own." },
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 (spake2 pairing): the AVX-512 backend exists only in nightly builds; Komori builds with stable Rust, which uses the serial or AVX2 backend." },
 ]
+
+# cargo deny check licenses
+#
+# Komori is GPL-3.0-or-later; every crate it ships must be under a licence that
+# GPL-3.0 can include. The list is what the graph uses today; a new licence fails
+# validation until it is checked and added here.
+[licenses]
+confidence-threshold = 0.9
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-1-Clause",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0", # webpki-root-certs: the Mozilla root certificates as data
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "MPL-2.0",             # cssparser, selectors, dtoa-short, option-ext: file-level copyleft, GPL-3.0 compatible
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+exceptions = [
+  { allow = ["GPL-3.0-or-later"], crate = "komori" },
+  { allow = ["GPL-3.0-or-later"], crate = "komori-thumbnails" },
+]
+
+[licenses.private]
+ignore = false
+
+# cargo deny check bans
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+# cargo deny check sources: crates.io only.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
