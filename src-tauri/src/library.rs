@@ -3291,6 +3291,13 @@ pub(crate) mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(book.series, None);
+        // A series set by hand stays, in the Library and the Reader's lookup alike.
+        assert_eq!(shown(&connection)["Cat Tales 04"], cat_tales(9.0));
+        let book = get_book_from_catalog(&connection, &fourth)
+            .unwrap()
+            .unwrap();
+        assert_eq!((book.series, book.series_index), cat_tales(9.0));
+        assert!(book.series_manual);
 
         // Off leaves out a book's own series too, until it is on again.
         let lone = id_of("Lone Book 01");
