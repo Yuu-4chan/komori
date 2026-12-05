@@ -368,7 +368,21 @@ fn follows(target: &Url, origin: &Url) -> bool {
     {
         return false;
     }
-    !local_host(target) || target.host_str() == origin.host_str()
+    !local_host(target) || same_host(target, origin)
+}
+
+/// Whether two URLs name the same host, `localhost`, 127.0.0.1 and ::1 being one: a reader who
+/// names their audio server as `localhost` gets entries naming it as 127.0.0.1.
+fn same_host(a: &Url, b: &Url) -> bool {
+    // `host_str` is normalized: names in lower case, IP addresses in their shortest form.
+    fn host(url: &Url) -> Option<&str> {
+        let host = url.host_str()?;
+        Some(match host.trim_end_matches('.') {
+            "localhost" | "127.0.0.1" | "[::1]" => "localhost",
+            _ => host,
+        })
+    }
+    host(a).is_some_and(|host_a| host(b) == Some(host_a))
 }
 
 fn client() -> Option<Client> {
@@ -638,7 +652,11 @@ mod tests {
 
     /// A local server answering each request with the response for its path.
     fn serve(responses: Vec<(&'static str, Vec<u8>, &'static str)>) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        serve_on("127.0.0.1:0", responses)
+    }
+
+    fn serve_on(address: &str, responses: Vec<(&'static str, Vec<u8>, &'static str)>) -> String {
+        let listener = TcpListener::bind(address).unwrap();
         let address = listener.local_addr().unwrap();
         thread::spawn(move || {
             for stream in listener.incoming() {
@@ -832,13 +850,34 @@ mod tests {
             "http://192.168.1.1/a.mp3",
             "http://127.0.0.1:5050/list"
         ));
+        // `localhost`, 127.0.0.1 and ::1 are one host, however the reader or the server names it.
+        for (target, origin) in [
+            ("http://127.0.0.1:5050/a.mp3", "http://localhost:5050/list"),
+            ("http://localhost:5050/a.mp3", "http://127.0.0.1:5050/list"),
+            ("http://[::1]:5050/a.mp3", "http://LOCALHOST.:5050/list"),
+            ("http://127.1:5050/a.mp3", "http://[0:0:0:0:0:0:0:1]/list"),
+        ] {
+            assert!(follows(target, origin), "{target} after {origin}");
+        }
+        for (target, origin) in [
+            ("http://127.0.0.2:5050/a.mp3", "http://localhost:5050/list"),
+            ("http://audio.localhost/a.mp3", "http://localhost:5050/list"),
+            ("http://localhost:5050/a.mp3", "http://audio.localhost/list"),
+        ] {
+            assert!(!follows(target, origin), "{target} after {origin}");
+        }
     }
 
     #[test]
     fn list_answers_and_redirects_are_followed_only_where_they_may_go() {
         let server = serve(vec![("/word", mp3(5), "200 OK")]);
         let port = server.rsplit(':').next().unwrap().to_owned();
-        let elsewhere = format!("http://localhost:{port}/word");
+        // The same server named as `localhost`, and another host on this computer.
+        let named = format!("http://localhost:{port}/word");
+        let elsewhere = format!(
+            "{}/word",
+            serve_on("127.0.0.2:0", vec![("/word", mp3(6), "200 OK")])
+        );
         let redirect: &'static str = Box::leak(
             format!(
                 "302 Found
@@ -849,7 +888,7 @@ location: {elsewhere}"
         let same: &'static str = Box::leak(
             format!(
                 "302 Found
-location: {server}/word"
+location: {named}"
             )
             .into_boxed_str(),
         );
@@ -864,6 +903,11 @@ location: {server}/word"
                 format!(r#"{{"audioSources":[{{"url":"{server}/word"}}]}}"#).into_bytes(),
                 "200 OK",
             ),
+            (
+                "/named-host",
+                format!(r#"{{"audioSources":[{{"url":"{named}"}}]}}"#).into_bytes(),
+                "200 OK",
+            ),
             ("/redirect-away", Vec::new(), redirect),
             ("/redirect-same", Vec::new(), same),
         ]);
@@ -875,8 +919,14 @@ location: {server}/word"
             url: format!("{lists}{path}"),
         };
         let found = |source| run(from_source(&fetch, &source, "w", "", Language::English));
+        // The other host answers a reader who names it, so its refusals below are refusals.
+        let named_by_reader = AudioSource::Url {
+            url: elsewhere.clone(),
+        };
+        assert_eq!(found(named_by_reader).unwrap().bytes, mp3(6));
         assert_eq!(found(list("/other-host")), None);
         assert_eq!(found(list("/same-host")).unwrap().bytes, mp3(5));
+        assert_eq!(found(list("/named-host")).unwrap().bytes, mp3(5));
         assert_eq!(found(url("/redirect-away")), None);
         assert_eq!(found(url("/redirect-same")).unwrap().bytes, mp3(5));
     }
