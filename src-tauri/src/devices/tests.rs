@@ -315,13 +315,16 @@ fn a_paired_phone_syncs_its_reading_and_the_pc_notes_when() {
         assert!(crate::reading_sessions::save_to(&phone, &book.id, &session).unwrap());
     }
 
-    let pulled = run(client.sync_pull(&crate::sync::pull_request(&phone))).unwrap();
+    let hello = run(client.hello()).unwrap();
+    assert!(hello.sync_state);
+    let request = crate::sync::pull_request(&phone, hello.sync_state).unwrap();
+    let pulled = run(client.sync_pull(&request)).unwrap();
     assert_eq!(pulled.books.len(), 1);
     assert!(pulled
         .devices
         .iter()
         .any(|device| device.name == "Test phone"));
-    let plan = crate::sync::plan(&phone, &pairing.device, &pulled).unwrap();
+    let plan = crate::sync::plan(&phone, &pairing.device, &request, &pulled).unwrap();
     assert!(serde_json::to_vec(&plan.push).unwrap().len() > super::http::BODY_LIMIT);
     let answer = run(client.sync_push(&plan.push)).unwrap();
     assert!(answer.refused.is_empty());

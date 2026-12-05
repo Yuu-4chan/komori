@@ -18,6 +18,8 @@ struct Sides {
     phone: Connection,
     /// The phone's books whose place the last sync moved.
     moved: Vec<String>,
+    /// Whether the PC reads the sync state (a PC on 2.6.0 or earlier does not).
+    state: bool,
 }
 
 fn sides() -> Sides {
@@ -45,7 +47,21 @@ fn sides() -> Sides {
         pc,
         phone,
         moved: Vec::new(),
+        state: true,
     }
+}
+
+/// The pull and plan of a sync, as `pc_link::sync_pc` runs them, the answer crossing as JSON.
+fn planned(sides: &Sides) -> (PullRequest, Plan) {
+    let request = pull_request(&sides.phone, sides.state).unwrap();
+    let request: PullRequest =
+        serde_json::from_str(&serde_json::to_string(&request).unwrap()).unwrap();
+    let reader = sides.state.then_some(PHONE_DEVICE);
+    let pulled = pull(&sides.pc, &own(), &[phone_device()], &request, reader).unwrap();
+    let pulled: PullResponse =
+        serde_json::from_str(&serde_json::to_string(&pulled).unwrap()).unwrap();
+    let plan = plan(&sides.phone, PHONE_DEVICE, &request, &pulled).unwrap();
+    (request, plan)
 }
 
 fn add_book(connection: &Connection, id: &str) {
@@ -74,12 +90,7 @@ fn phone_device() -> ReadingDevice {
 /// One whole sync, as `pc_link` runs it over the network; `between` runs after the PC answers
 /// the pull, before the phone pushes.
 fn sync_with(sides: &mut Sides, between: impl FnOnce(&mut Sides)) -> PushResponse {
-    let request = pull_request(&sides.phone);
-    let pulled = pull(&sides.pc, &own(), &[phone_device()], &request).unwrap();
-    // The answer crosses the network as JSON.
-    let pulled: PullResponse =
-        serde_json::from_str(&serde_json::to_string(&pulled).unwrap()).unwrap();
-    let plan = plan(&sides.phone, PHONE_DEVICE, &pulled).unwrap();
+    let (_, plan) = planned(sides);
     between(sides);
     let push_request: PushRequest =
         serde_json::from_str(&serde_json::to_string(&plan.push).unwrap()).unwrap();
@@ -257,8 +268,7 @@ fn a_first_sync_combines_both_sides_with_who_read_each_session() {
     assert_eq!(counts["orphanSessions"], 0);
 
     // A second sync finds nothing to do.
-    let pulled = pull(&sides.pc, &own(), &[], &pull_request(&sides.phone)).unwrap();
-    let plan = plan(&sides.phone, PHONE_DEVICE, &pulled).unwrap();
+    let (_, plan) = planned(&sides);
     assert!(!plan.pushes() && !plan.changes_phone(), "{plan:?}");
 }
 
@@ -480,8 +490,7 @@ fn a_note_edited_on_both_sides_is_kept_twice() {
         .iter()
         .any(|(id, body)| id != ID_A && body == "Phone edit"));
     // Settled: the next sync changes nothing.
-    let pulled = pull(&sides.pc, &own(), &[], &pull_request(&sides.phone)).unwrap();
-    let plan = plan(&sides.phone, PHONE_DEVICE, &pulled).unwrap();
+    let (_, plan) = planned(&sides);
     assert!(!plan.pushes() && !plan.changes_phone(), "{plan:?}");
 }
 
@@ -741,8 +750,7 @@ fn a_sync_cut_off_after_the_push_does_not_copy_a_note_again() {
     }
     // The PC stores what the phone pushed, and the phone stops before writing its side.
     for _ in 0..2 {
-        let pulled = pull(&sides.pc, &own(), &[], &pull_request(&sides.phone)).unwrap();
-        let plan = plan(&sides.phone, PHONE_DEVICE, &pulled).unwrap();
+        let (_, plan) = planned(&sides);
         push(&mut sides.pc, PC_DEVICE, &phone_device(), &plan.push).unwrap();
     }
     sync(&mut sides);
@@ -847,7 +855,8 @@ fn a_phone_on_2_3_0_reads_every_push_answer_and_a_newer_one_its_refused_items() 
         &sides.pc,
         &own(),
         &[phone_device()],
-        &pull_request(&sides.phone),
+        &pull_request(&sides.phone, false).unwrap(),
+        None,
     )
     .unwrap();
     let mut value = serde_json::to_value(&pulled).unwrap();
@@ -862,4 +871,367 @@ fn a_phone_on_2_3_0_reads_every_push_answer_and_a_newer_one_its_refused_items() 
     let read: PullResponse = serde_json::from_value(value).unwrap();
     assert_eq!(read.books, pulled.books);
     assert_eq!(read.sessions, pulled.sessions);
+}
+
+/// F7's measurement: a sync with a long reading history and nothing changed. Run it with
+/// `cargo test --release --lib sync::tests::measure -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_a_sync_with_a_long_history() {
+    let mut sides = sides();
+    let books: Vec<String> = (0..200)
+        .map(|index| format!("c0000000-0000-4000-8000-{index:012}"))
+        .collect();
+    for book in &books {
+        add_book(&sides.pc, book);
+    }
+    let started = std::time::Instant::now();
+    sides.pc.execute_batch("BEGIN").unwrap();
+    for index in 0..20_000 {
+        let id = format!("d0000000-0000-4000-8000-{index:012}");
+        reading_sessions::save_to(
+            &sides.pc,
+            &books[index % books.len()],
+            &session(&id, T + index as i64 * 100_000),
+        )
+        .unwrap();
+    }
+    sides.pc.execute_batch("COMMIT").unwrap();
+    eprintln!("setup {:?}", started.elapsed());
+    sync(&mut sides);
+    for round in 0..3 {
+        let started = std::time::Instant::now();
+        let mut phases = Vec::new();
+        let request = pull_request(&sides.phone, sides.state).unwrap();
+        phases.push(started.elapsed());
+        let request_bytes = serde_json::to_string(&request).unwrap().len();
+        let reader = sides.state.then_some(PHONE_DEVICE);
+        let pulled = pull(&sides.pc, &own(), &[phone_device()], &request, reader).unwrap();
+        phases.push(started.elapsed());
+        let pulled_bytes = serde_json::to_string(&pulled).unwrap().len();
+        let pulled: PullResponse =
+            serde_json::from_str(&serde_json::to_string(&pulled).unwrap()).unwrap();
+        let plan = plan(&sides.phone, PHONE_DEVICE, &request, &pulled).unwrap();
+        phases.push(started.elapsed());
+        let push_bytes = serde_json::to_string(&plan.push).unwrap().len();
+        let answer = push(&mut sides.pc, PC_DEVICE, &phone_device(), &plan.push).unwrap();
+        phases.push(started.elapsed());
+        finish(&mut sides.phone, &plan, &answer).unwrap();
+        eprintln!("phases (request, pull, plan, push): {phases:?}");
+        eprintln!(
+            "round {round}: {:?}, pull request {request_bytes} B, pull answer {pulled_bytes} B, push {push_bytes} B",
+            started.elapsed()
+        );
+    }
+}
+
+/// Puts the PC's catalog back from a copy taken earlier, as a file copy or a disk restore does.
+fn put_back(sides: &mut Sides, copy: &std::path::Path) {
+    let path = sides
+        ._directory
+        .path()
+        .join(format!("pc-{}.sqlite3", Uuid::new_v4()));
+    std::fs::copy(copy, &path).unwrap();
+    sides.pc = open_catalog(&path).unwrap();
+}
+
+fn copy_pc(sides: &Sides) -> std::path::PathBuf {
+    let copy = sides
+        ._directory
+        .path()
+        .join(format!("copy-{}.sqlite3", Uuid::new_v4()));
+    sides
+        .pc
+        .execute("VACUUM INTO ?1", [copy.to_str().unwrap()])
+        .unwrap();
+    copy
+}
+
+#[test]
+fn a_pc_catalog_put_back_from_an_older_copy_deletes_nothing_on_either_side() {
+    let mut sides = sides();
+    add_note(&sides.pc, BOOK, ID_A, "Old");
+    sync(&mut sides);
+    let older = copy_pc(&sides);
+    // Made after the copy, and synced: the phone's record holds them.
+    add_note(&sides.phone, BOOK, ID_B, "Phone note");
+    add_bookmark(&sides.pc, BOOK, ID_C, 2, "PC mark");
+    assert!(reading_sessions::save_to(&sides.phone, BOOK, &session(ID_D, T)).unwrap());
+    sync(&mut sides);
+    sync(&mut sides);
+    put_back(&mut sides, &older);
+
+    sync(&mut sides);
+    // Nothing the older catalog lacks was taken for deleted: it went back to the PC.
+    assert_eq!(
+        note_bodies(&sides.phone, BOOK),
+        [
+            (ID_A.into(), "Old".into()),
+            (ID_B.into(), "Phone note".into())
+        ]
+    );
+    assert_eq!(
+        note_bodies(&sides.pc, BOOK),
+        note_bodies(&sides.phone, BOOK)
+    );
+    assert_eq!(
+        bookmarks(&sides.phone, BOOK),
+        [(ID_C.into(), "PC mark".into())]
+    );
+    assert_eq!(
+        bookmarks(&sides.pc, BOOK),
+        [(ID_C.into(), "PC mark".into())]
+    );
+    assert_eq!(sessions(&sides.pc).len(), 1);
+    // From then on deletions cross again.
+    sides
+        .phone
+        .execute("DELETE FROM reader_notes WHERE id = ?1", [ID_B])
+        .unwrap();
+    sync(&mut sides);
+    assert_eq!(note_bodies(&sides.pc, BOOK), [(ID_A.into(), "Old".into())]);
+}
+
+#[test]
+fn a_restore_on_the_pc_makes_the_next_sync_combine_both_sides() {
+    let mut sides = sides();
+    add_note(&sides.pc, BOOK, ID_A, "Kept");
+    add_note(&sides.pc, BOOK, ID_B, "Synced");
+    sync(&mut sides);
+    // The restored catalog lacks a note both sides held.
+    sides
+        .pc
+        .execute("DELETE FROM reader_notes WHERE id = ?1", [ID_B])
+        .unwrap();
+    restored(&sides.pc).unwrap();
+    sync(&mut sides);
+    assert_eq!(note_bodies(&sides.phone, BOOK).len(), 2);
+    assert_eq!(
+        note_bodies(&sides.pc, BOOK),
+        note_bodies(&sides.phone, BOOK)
+    );
+}
+
+#[test]
+fn a_sync_cut_off_after_the_pc_took_its_mark_keeps_the_record() {
+    let mut sides = sides();
+    add_note(&sides.pc, BOOK, ID_A, "First");
+    sync(&mut sides);
+    // The PC writes the push and its new mark; the phone stops before writing its side.
+    let (_, plan) = planned(&sides);
+    push(&mut sides.pc, PC_DEVICE, &phone_device(), &plan.push).unwrap();
+    sides
+        .phone
+        .execute("DELETE FROM reader_notes WHERE id = ?1", [ID_A])
+        .unwrap();
+    sync(&mut sides);
+    // The record still says both held the note: the phone's deletion reaches the PC.
+    assert!(note_bodies(&sides.pc, BOOK).is_empty());
+}
+
+#[test]
+fn an_edit_made_on_the_pc_during_a_sync_is_never_overwritten() {
+    let mut sides = sides();
+    add_note(&sides.pc, BOOK, ID_A, "First");
+    add_bookmark(&sides.pc, BOOK, ID_B, 1, "Mark");
+    assert!(reading_sessions::save_to(&sides.phone, BOOK, &session(ID_C, T)).unwrap());
+    sync(&mut sides);
+    let edit = |side: &Connection, body: &str| {
+        side.execute(
+            "UPDATE reader_notes SET body = ?2 WHERE id = ?1",
+            params![ID_A, body],
+        )
+        .unwrap();
+    };
+    edit(&sides.phone, "Phone edit");
+    sides
+        .phone
+        .execute("DELETE FROM bookmarks WHERE id = ?1", [ID_B])
+        .unwrap();
+    sides
+        .phone
+        .execute(
+            "UPDATE reading_sessions SET active_ms = 40000 WHERE id = ?1",
+            [ID_C],
+        )
+        .unwrap();
+    // Between the phone's pull and its push, the PC edits all three.
+    let answer = sync_with(&mut sides, |sides| {
+        edit(&sides.pc, "PC edit");
+        sides
+            .pc
+            .execute(
+                "UPDATE bookmarks SET label = 'Renamed' WHERE id = ?1",
+                [ID_B],
+            )
+            .unwrap();
+        sides
+            .pc
+            .execute(
+                "UPDATE reading_sessions SET active_ms = 45000 WHERE id = ?1",
+                [ID_C],
+            )
+            .unwrap();
+    });
+    let mut refused = answer.refused_items.clone();
+    refused.sort();
+    assert_eq!(refused, [ID_A, ID_B, ID_C]);
+    assert_eq!(
+        note_bodies(&sides.pc, BOOK),
+        [(ID_A.into(), "PC edit".into())]
+    );
+    assert_eq!(
+        bookmarks(&sides.pc, BOOK),
+        [(ID_B.into(), "Renamed".into())]
+    );
+    // The next sync merges them as changed on both sides: the note is kept twice, the renamed
+    // bookmark outlives its deletion, and the session keeps the phone's version, which read it.
+    sync(&mut sides);
+    let pc = note_bodies(&sides.pc, BOOK);
+    assert_eq!(pc, note_bodies(&sides.phone, BOOK));
+    assert!(pc.contains(&(ID_A.into(), "PC edit".into())));
+    assert!(pc.iter().any(|(_, body)| body == "Phone edit"));
+    assert_eq!(
+        bookmarks(&sides.phone, BOOK),
+        [(ID_B.into(), "Renamed".into())]
+    );
+    let active: i64 = sides
+        .pc
+        .query_row(
+            "SELECT active_ms FROM reading_sessions WHERE id = ?1",
+            [ID_C],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(active, 40_000);
+}
+
+#[test]
+fn a_sync_sends_only_the_sessions_of_books_whose_sessions_differ() {
+    let mut sides = sides();
+    let other = OLD_PC;
+    assert!(reading_sessions::save_to(&sides.pc, BOOK, &session(ID_A, T)).unwrap());
+    assert!(reading_sessions::save_to(&sides.pc, other, &session(ID_B, T + 1)).unwrap());
+    sync(&mut sides);
+    // Nothing changed: no session crosses.
+    let (request, plan) = planned(&sides);
+    assert_eq!(request.session_digests.as_ref().map(BTreeMap::len), Some(2));
+    let pulled = pull(&sides.pc, &own(), &[], &request, Some(PHONE_DEVICE)).unwrap();
+    assert!(pulled.sessions.is_empty());
+    assert!(!plan.pushes() && !plan.changes_phone(), "{plan:?}");
+    // A session read on the PC, and one deleted on the phone, cross with their books' alone.
+    assert!(reading_sessions::save_to(&sides.pc, BOOK, &session(ID_C, T + 2)).unwrap());
+    sides
+        .phone
+        .execute("DELETE FROM reading_sessions WHERE id = ?1", [ID_B])
+        .unwrap();
+    let (request, _) = planned(&sides);
+    let pulled = pull(&sides.pc, &own(), &[], &request, Some(PHONE_DEVICE)).unwrap();
+    let mut crossing: Vec<&str> = pulled
+        .sessions
+        .iter()
+        .map(|each| each.session.id.as_str())
+        .collect();
+    crossing.sort();
+    assert_eq!(crossing, [ID_A, ID_B, ID_C]);
+    sync(&mut sides);
+    assert_eq!(
+        sessions(&sides.pc)
+            .into_iter()
+            .map(|each| each.0)
+            .collect::<Vec<_>>(),
+        [ID_A, ID_C]
+    );
+    assert_eq!(sessions(&sides.phone).len(), 2);
+    // A session read here after the phone asked is left for the next sync, not recorded as held.
+    assert!(reading_sessions::save_to(&sides.phone, BOOK, &session(ID_D, T + 3)).unwrap());
+    sync_with(&mut sides, |sides| {
+        sides
+            .phone
+            .execute(
+                "UPDATE reading_sessions SET active_ms = 1 WHERE id = ?1",
+                [ID_A],
+            )
+            .unwrap();
+    });
+    sync(&mut sides);
+    let active: i64 = sides
+        .pc
+        .query_row(
+            "SELECT active_ms FROM reading_sessions WHERE id = ?1",
+            [ID_A],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(active, 1);
+    assert_eq!(sessions(&sides.pc).len(), 3);
+}
+
+#[test]
+fn sessions_recorded_without_their_book_are_compared_whole_once() {
+    let mut sides = sides();
+    assert!(reading_sessions::save_to(&sides.pc, BOOK, &session(ID_A, T)).unwrap());
+    sync(&mut sides);
+    // A record from before records named the session's book.
+    sides
+        .phone
+        .execute(
+            "UPDATE sync_items SET book_id = NULL WHERE kind = 'session'",
+            [],
+        )
+        .unwrap();
+    let (request, _) = planned(&sides);
+    assert!(request.session_digests.is_none());
+    sync(&mut sides);
+    let (request, _) = planned(&sides);
+    assert!(request.session_digests.is_some());
+}
+
+/// The sync requests as a PC on 2.6.0 reads them (`git show v2.6.0:src-tauri/src/sync.rs`),
+/// refusing any field it does not know.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PullRequestV260 {
+    #[allow(dead_code)]
+    books: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PushRequestV260 {
+    #[allow(dead_code)]
+    positions: Vec<serde_json::Value>,
+    #[allow(dead_code)]
+    bookmarks: Vec<serde_json::Value>,
+    #[allow(dead_code)]
+    notes: Vec<serde_json::Value>,
+    #[allow(dead_code)]
+    sessions: Vec<serde_json::Value>,
+    #[allow(dead_code)]
+    deleted: Deleted,
+}
+
+#[test]
+fn released_peers_keep_syncing_without_the_sync_state() {
+    // A PC on 2.6.0 or earlier: the phone sends it nothing it would refuse.
+    let mut sides = sides();
+    sides.state = false;
+    add_note(&sides.phone, BOOK, ID_A, "Phone note");
+    assert!(reading_sessions::save_to(&sides.phone, BOOK, &session(ID_B, T)).unwrap());
+    sync(&mut sides);
+    add_note(&sides.phone, BOOK, ID_C, "Another");
+    let (request, plan) = planned(&sides);
+    serde_json::from_str::<PullRequestV260>(&serde_json::to_string(&request).unwrap()).unwrap();
+    serde_json::from_str::<PushRequestV260>(&serde_json::to_string(&plan.push).unwrap()).unwrap();
+    sync(&mut sides);
+    assert_eq!(note_bodies(&sides.pc, BOOK).len(), 2);
+    // A phone on 2.6.0 or earlier: the PC's pull answer has no sync state.
+    let pulled = pull(&sides.pc, &own(), &[], &PullRequest::default(), None).unwrap();
+    assert!(!serde_json::to_string(&pulled).unwrap().contains("state"));
+    // Updated later, the two sync with the sync state from where they were.
+    sides.state = true;
+    sync(&mut sides);
+    let (request, plan) = planned(&sides);
+    assert!(request.session_digests.is_some());
+    assert!(!plan.pushes() && !plan.changes_phone(), "{plan:?}");
 }

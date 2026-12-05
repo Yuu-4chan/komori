@@ -509,10 +509,14 @@ pub async fn sync_pc(
         .device_id
         .clone()
         .ok_or_else(|| LinkError::NotPaired.code())?;
-    client.hello().await.map_err(|error| error.code())?;
+    let state = client
+        .hello()
+        .await
+        .map_err(|error| error.code())?
+        .sync_state;
     let request = {
         let database = database.clone();
-        blocking(move || Ok(crate::sync::pull_request(&open_catalog(&database)?))).await?
+        blocking(move || crate::sync::pull_request(&open_catalog(&database)?, state)).await?
     };
     let pulled = client
         .sync_pull(&request)
@@ -520,7 +524,8 @@ pub async fn sync_pc(
         .map_err(|error| error.code())?;
     let plan = {
         let database = database.clone();
-        blocking(move || crate::sync::plan(&open_catalog(&database)?, &own, &pulled)).await?
+        blocking(move || crate::sync::plan(&open_catalog(&database)?, &own, &request, &pulled))
+            .await?
     };
     // Even with nothing to send, the PC notes that the phone synced.
     let answer = client
@@ -1471,15 +1476,16 @@ mod tests {
             id: id.into(),
             name: name.into(),
         };
-        let request = pull_request(&sides.phone);
+        let request = pull_request(&sides.phone, true).unwrap();
         let pulled = pull(
             &sides.pc,
             &device(PC_DEVICE, "KOMORI-PC"),
             &[device(PHONE_DEVICE, "Galaxy")],
             &request,
+            Some(PHONE_DEVICE),
         )
         .unwrap();
-        let plan = plan(&sides.phone, PHONE_DEVICE, &pulled).unwrap();
+        let plan = plan(&sides.phone, PHONE_DEVICE, &request, &pulled).unwrap();
         let answer = push(
             &mut sides.pc,
             PC_DEVICE,

@@ -1339,3 +1339,70 @@ fn backup_dictionaries_must_be_named_and_unique() {
     // A catalog without a dictionary store beside it names none.
     assert_eq!(installed_dictionaries(&fixture.sources.join("x")), None);
 }
+
+#[test]
+fn a_restore_keeps_note_and_bookmark_ids_and_starts_a_new_sync_generation() {
+    let fixture = fixture();
+    add_book(&fixture, A, "a.epub", 10, "Book A");
+    add_book(&fixture, B, "b.epub", 20, "Book B");
+    read_state(&fixture);
+    let mut connection = open_catalog(&fixture.database).unwrap();
+    let locator = BookmarkLocator {
+        spine_index: 1,
+        section_key: "abcd1234".into(),
+        progress: 0.5,
+        content_key: "a".repeat(64),
+    };
+    crate::reader_notes::create(&mut connection, A, locator, "Passage".into(), "Body".into())
+        .unwrap();
+    let ids = |connection: &Connection| -> Vec<String> {
+        let mut ids: Vec<String> = connection
+            .prepare("SELECT id FROM bookmarks UNION ALL SELECT id FROM reader_notes")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        ids.sort();
+        ids
+    };
+    let before = ids(&connection);
+    assert_eq!(before.len(), 2);
+    let backup = collect(&mut connection, START).unwrap();
+    restore(&fixture.database, &backup, START + 1).unwrap();
+    assert_eq!(ids(&connection), before);
+    // A paired phone's next sync merges as a first one.
+    let mark: String = connection
+        .query_row(
+            "SELECT mark FROM sync_marks WHERE device_id = ''",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(Uuid::parse_str(&mark).is_ok());
+
+    // An older backup names no IDs: its items take new ones.
+    let mut older = serde_json::to_value(&backup).unwrap();
+    older["books"][0]["bookmarks"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("id");
+    older["books"][0]["notes"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("id");
+    restore(
+        &fixture.database,
+        &serde_json::from_value(older).unwrap(),
+        START + 2,
+    )
+    .unwrap();
+    let after = ids(&connection);
+    assert_eq!(after.len(), 2);
+    assert!(after.iter().all(|id| !before.contains(id)));
+    // An ID that is not one Komori makes is damage.
+    let mut damaged = serde_json::to_value(&backup).unwrap();
+    damaged["books"][0]["notes"][0]["id"] = "not-an-id".into();
+    let damaged: Backup = serde_json::from_value(damaged).unwrap();
+    assert!(!damaged.is_valid());
+}

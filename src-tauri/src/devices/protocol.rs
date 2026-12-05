@@ -20,6 +20,10 @@ pub(crate) const PROTOCOL: u32 = 2;
 pub(crate) const READS_HEADER: &str = "Komori-Reads";
 /// The push answer's `refusedItems` (first in 2.3.1; a 2.3.0 phone refuses an answer with it).
 pub(crate) const READS_REFUSED_ITEMS: &str = "refusedItems";
+/// The sync state (first after 2.6.0): the hello's `syncState` and the pull answer's `state`. A
+/// PC whose hello says it reads the state also takes the pull's `sessionDigests` and the push's
+/// `mark` and `bases`, which a PC on 2.6.0 or earlier refuses.
+pub(crate) const READS_SYNC_STATE: &str = "syncState";
 /// The port the PC listens on unless the reader changes it.
 pub(crate) const DEFAULT_PORT: u16 = 7461;
 /// Wrong codes before the PC stops pairing until it makes a new code.
@@ -35,6 +39,9 @@ pub(crate) struct Hello {
     pub(crate) protocol: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
+    /// Whether the PC reads the sync state; told only to a paired phone that reads it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) sync_state: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

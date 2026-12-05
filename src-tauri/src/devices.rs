@@ -616,12 +616,14 @@ fn route(
         ("GET", "/v1/hello") => {
             // Anyone on the network learns only that Komori answers; a paired phone, its name.
             let name = authenticate(shared, request.authorization.as_deref()).map(|_| pc_name());
+            let sync_state = name.is_some() && request.reads(protocol::READS_SYNC_STATE);
             return http::respond_json(
                 stream,
                 200,
                 &Hello {
                     protocol: protocol::PROTOCOL,
                     name,
+                    sync_state,
                 },
             );
         }
@@ -725,7 +727,7 @@ fn route(
         }
         ("POST", ["v1", "library", "change"]) => change_books(shared, request, stream),
         ("POST", ["v1", "library", "rename"]) => rename_books(shared, request, stream),
-        ("POST", ["v1", "sync", "pull"]) => sync_pull(shared, request, stream),
+        ("POST", ["v1", "sync", "pull"]) => sync_pull(shared, &device, request, stream),
         ("POST", ["v1", "sync", "push"]) => sync_push(shared, &device, request, stream),
         ("DELETE", ["v1", "device"]) => {
             let removed = shared.update(|settings| {
@@ -828,7 +830,12 @@ fn rename_books(
     }
 }
 
-fn sync_pull(shared: &Shared, request: &http::Request, stream: &mut impl Write) -> io::Result<()> {
+fn sync_pull(
+    shared: &Shared,
+    device: &str,
+    request: &http::Request,
+    stream: &mut impl Write,
+) -> io::Result<()> {
     let Ok(pull) = serde_json::from_slice::<crate::sync::PullRequest>(&request.body) else {
         return error(stream, 400, "malformed");
     };
@@ -837,7 +844,9 @@ fn sync_pull(shared: &Shared, request: &http::Request, stream: &mut impl Write) 
             id: own_device(&connection)?,
             name: pc_name(),
         };
-        crate::sync::pull(&connection, &own, &phones(&connection)?, &pull)
+        // A phone on 2.6.0 or earlier refuses the answer's sync state.
+        let reader = request.reads(protocol::READS_SYNC_STATE).then_some(device);
+        crate::sync::pull(&connection, &own, &phones(&connection)?, &pull, reader)
     });
     match answer {
         Ok(answer) => http::respond_json(stream, 200, &answer),
