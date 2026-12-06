@@ -1649,6 +1649,7 @@ export const ar: MessageCatalog = {
   "reader.skip": "الانتقال إلى منطقة القراءة",
   "reader.title": "قارئ Komori",
   "reader.noBookmarkYet": "لا توجد إشارات مرجعية في هذا الكتاب بعد.",
+  "reader.placeUnreadable": "تعذّرت قراءة موضع القراءة المحفوظ.",
   "reader.returnPoint": "الموضع السابق",
   "reader.returnTo": "العودة إلى {percent}‎%‎",
   "reader.dismissReturn": "إغلاق",

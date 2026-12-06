@@ -1521,6 +1521,7 @@ export const fi: MessageCatalog = {
   "reader.skip": "Siirry lukualueelle",
   "reader.title": "Komorin lukunäkymä",
   "reader.noBookmarkYet": "Tässä kirjassa ei ole vielä kirjanmerkkejä.",
+  "reader.placeUnreadable": "Tallennettua lukukohtaa ei voitu lukea.",
   "reader.returnPoint": "Edellinen kohta",
   "reader.returnTo": "Takaisin kohtaan {percent} %",
   "reader.dismissReturn": "Ohita",

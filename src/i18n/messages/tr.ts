@@ -1494,6 +1494,7 @@ export const tr: MessageCatalog = {
   "reader.skip": "Okuma alanına atla",
   "reader.title": "Komori Okuyucu",
   "reader.noBookmarkYet": "Bu kitapta henüz yer işareti yok.",
+  "reader.placeUnreadable": "Kaydedilen yer okunamadı.",
   "reader.returnPoint": "Önceki yer",
   "reader.returnTo": "Geri dön: %{percent}",
   "reader.dismissReturn": "Kapat",

@@ -1557,6 +1557,7 @@ export const el: MessageCatalog = {
   "reader.skip": "Μετάβαση στην περιοχή ανάγνωσης",
   "reader.title": "Ανάγνωση Komori",
   "reader.noBookmarkYet": "Δεν υπάρχουν ακόμη σελιδοδείκτες σε αυτό το βιβλίο.",
+  "reader.placeUnreadable": "Δεν ήταν δυνατή η ανάγνωση της αποθηκευμένης θέσης.",
   "reader.returnPoint": "Προηγούμενη θέση",
   "reader.returnTo": "Πίσω στο {percent}%",
   "reader.dismissReturn": "Απόρριψη",

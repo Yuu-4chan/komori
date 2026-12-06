@@ -1580,6 +1580,7 @@ export const es: MessageCatalog = {
   "reader.skip": "Saltar al área de lectura",
   "reader.title": "Lector Komori",
   "reader.noBookmarkYet": "Todavía no hay marcadores en este libro.",
+  "reader.placeUnreadable": "No se pudo leer la posición guardada.",
   "reader.returnPoint": "Posición anterior",
   "reader.returnTo": "Volver al {percent} %",
   "reader.dismissReturn": "Descartar",

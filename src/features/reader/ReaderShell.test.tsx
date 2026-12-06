@@ -1266,6 +1266,92 @@ describe("Reader shell", () => {
     expect(positionStore.saveProgress).not.toHaveBeenCalled();
   });
 
+  it("says a saved place could not be read and shows it once Try again reads it", async () => {
+    const user = userEvent.setup();
+    let binding: ReaderPositionBinding | undefined;
+    const goToPosition = vi.fn(async (_locator: ReaderLocator) => true);
+    const factory: ReaderRendererFactory = () => ({
+      ...pageActions,
+      goToPosition,
+      mount: async (_host, _signal, _turns, _document, _contents, position) => {
+        binding = position;
+        return "ready";
+      },
+      dispose: vi.fn(),
+    });
+    const saved = { spineIndex: 3, progress: 0.5 };
+    const positionStore = {
+      load: vi
+        .fn<() => Promise<ReaderLocator | null>>()
+        .mockRejectedValueOnce(Error("database busy"))
+        .mockRejectedValueOnce(Error("database busy"))
+        .mockResolvedValue(saved),
+      save: vi.fn(async (_locator: ReaderLocator) => undefined),
+    };
+    const view = render(
+      <MemoryRouter>
+        <AppearanceProvider>
+          <ReaderShell rendererFactory={factory} positionStore={positionStore} />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+    expect(await binding!.initial).toBeNull();
+    expect(await screen.findByText("Could not read the saved place.")).toBeInTheDocument();
+    // A second failed read keeps the notice and the hold.
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(positionStore.load).toHaveBeenCalledTimes(2));
+    binding!.onLocationChanged({ spineIndex: 0, progress: 0.1 });
+    expect(screen.getByText("Could not read the saved place.")).toBeInTheDocument();
+    expect(goToPosition).not.toHaveBeenCalled();
+    // Once it reads, the book shows the saved place and keeps it as saved.
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(goToPosition).toHaveBeenCalledWith(saved));
+    await waitFor(() =>
+      expect(screen.queryByText("Could not read the saved place.")).not.toBeInTheDocument(),
+    );
+    binding!.onLocationChanged({ spineIndex: 3, progress: 0.52 });
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(positionStore.save).not.toHaveBeenCalled();
+  });
+
+  it("saves places again once a saved place that failed to read turns out to be empty", async () => {
+    const user = userEvent.setup();
+    let binding: ReaderPositionBinding | undefined;
+    const factory: ReaderRendererFactory = () => ({
+      ...pageActions,
+      mount: async (_host, _signal, _turns, _document, _contents, position) => {
+        binding = position;
+        return "ready";
+      },
+      dispose: vi.fn(),
+    });
+    const positionStore = {
+      load: vi
+        .fn<() => Promise<ReaderLocator | null>>()
+        .mockRejectedValueOnce(Error("database busy"))
+        .mockResolvedValue(null),
+      save: vi.fn(async (_locator: ReaderLocator) => undefined),
+    };
+    const view = render(
+      <MemoryRouter>
+        <AppearanceProvider>
+          <ReaderShell rendererFactory={factory} positionStore={positionStore} />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Could not read the saved place.")).not.toBeInTheDocument(),
+    );
+    binding!.onLocationChanged({ spineIndex: 1, progress: 0.2 });
+    view.unmount();
+    await waitFor(() =>
+      expect(positionStore.save).toHaveBeenCalledWith({ spineIndex: 1, progress: 0.2 }),
+    );
+  });
+
   it("flushes a pending save when the Reader is disposed and ignores later locations", async () => {
     let binding: ReaderPositionBinding | undefined;
     const factory: ReaderRendererFactory = () => ({

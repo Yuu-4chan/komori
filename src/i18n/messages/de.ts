@@ -1535,6 +1535,7 @@ export const de: MessageCatalog = {
   "reader.skip": "Zum Lesebereich springen",
   "reader.title": "Komori-Leseansicht",
   "reader.noBookmarkYet": "Noch keine Lesezeichen in diesem Buch.",
+  "reader.placeUnreadable": "Die gespeicherte Lesestelle konnte nicht gelesen werden.",
   "reader.returnPoint": "Vorherige Stelle",
   "reader.returnTo": "Zurück zu {percent} %",
   "reader.dismissReturn": "Schließen",

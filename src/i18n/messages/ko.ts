@@ -1425,6 +1425,7 @@ export const ko: MessageCatalog = {
   "reader.skip": "읽기 영역으로 건너뛰기",
   "reader.title": "Komori 뷰어",
   "reader.noBookmarkYet": "이 책에는 아직 책갈피가 없습니다.",
+  "reader.placeUnreadable": "저장된 위치를 읽지 못했습니다.",
   "reader.returnPoint": "이전 위치",
   "reader.returnTo": "{percent}%로 돌아가기",
   "reader.dismissReturn": "닫기",

@@ -1358,6 +1358,7 @@ export const zhCN: MessageCatalog = {
   "reader.skip": "跳到阅读区域",
   "reader.title": "Komori阅读器",
   "reader.noBookmarkYet": "本书还没有书签。",
+  "reader.placeUnreadable": "无法读取保存的位置。",
   "reader.returnPoint": "先前位置",
   "reader.returnTo": "返回{percent}%",
   "reader.dismissReturn": "关闭",

@@ -31,6 +31,7 @@ import { copyText, guardDocument } from "../../app/nativeSurfaces";
 import { isAndroid } from "../../app/platform";
 import { AutoscrollController } from "../../app/autoscroll";
 import { WindowControls } from "../../components/layout/WindowControls";
+import { Button } from "../../components/ui/Button";
 import type { StepperSource } from "../../components/ui/Stepper";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import {
@@ -683,6 +684,8 @@ export function ReaderShell({
     goToBookmark,
     goToOffset,
     goToPosition,
+    placeUnreadable,
+    retryPlace,
     searchBook,
     goToSearchResult,
     searchMatchRect,
@@ -2123,6 +2126,14 @@ export function ReaderShell({
                 : undefined
             }
           />
+        )}
+        {status === "ready" && placeUnreadable && (
+          <div className="reader-place-notice" role="status">
+            <span>{t("reader.placeUnreadable")}</span>
+            <Button tone="secondary" onClick={retryPlace}>
+              {t("common.tryAgain")}
+            </Button>
+          </div>
         )}
         <p className="reader-floating-feedback" role="status" aria-live="polite">
           {escapeWarning ? t("reader.escapeAgain") : feedback}

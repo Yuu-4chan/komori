@@ -1358,6 +1358,7 @@ export const zhTW: MessageCatalog = {
   "reader.skip": "跳到閱讀區域",
   "reader.title": "Komori閱讀器",
   "reader.noBookmarkYet": "本書還沒有書籤。",
+  "reader.placeUnreadable": "無法讀取儲存的位置。",
   "reader.returnPoint": "先前位置",
   "reader.returnTo": "返回{percent}%",
   "reader.dismissReturn": "關閉",

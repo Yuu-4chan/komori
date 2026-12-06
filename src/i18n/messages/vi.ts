@@ -1437,6 +1437,7 @@ export const vi: MessageCatalog = {
   "reader.skip": "Chuyển đến vùng đọc",
   "reader.title": "Trình đọc Komori",
   "reader.noBookmarkYet": "Chưa có dấu trang nào trong sách này.",
+  "reader.placeUnreadable": "Không thể đọc vị trí đã lưu.",
   "reader.returnPoint": "Vị trí trước",
   "reader.returnTo": "Quay lại {percent}%",
   "reader.dismissReturn": "Bỏ qua",

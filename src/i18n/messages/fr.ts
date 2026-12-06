@@ -1588,6 +1588,7 @@ export const fr: MessageCatalog = {
   "reader.skip": "Aller à la zone de lecture",
   "reader.title": "Lecteur Komori",
   "reader.noBookmarkYet": "Aucun signet dans ce livre pour l’instant.",
+  "reader.placeUnreadable": "Impossible de lire la position enregistrée.",
   "reader.returnPoint": "Position précédente",
   "reader.returnTo": "Revenir à {percent} %",
   "reader.dismissReturn": "Ignorer",
