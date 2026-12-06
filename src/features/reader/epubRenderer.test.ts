@@ -7557,11 +7557,24 @@ describe("EPUB.js renderer adapter", () => {
     expect(binding.onLocationChanged).toHaveBeenCalledOnce();
   });
 
-  it("reports a missing fragment without leaking the authored path", async () => {
-    mockBook(undefined, [{ label: "Missing heading", href: "Text/one.xhtml#not-there" }]);
+  it("opens an entry whose fragment its section lacks at the section's start and says so", async () => {
+    const { display } = mockBook(undefined, [
+      { label: "Missing heading", href: "Text/one.xhtml#not-there" },
+    ]);
+    const binding = positionBinding();
     const renderer = epubRendererFactory(id)();
-    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    expect(await renderer.goToContentsEntry?.("toc.0")).toBe(false);
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      undefined,
+      binding,
+    );
+    display.mockClear();
+    // EPUB.js shows the section's start for an ID it cannot find; the jump ends there.
+    expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
+    expect(display).toHaveBeenCalledOnce();
     renderer.dispose();
   });
 

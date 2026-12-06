@@ -2216,20 +2216,24 @@ class EpubRenderer implements ReaderRenderer {
             (item) => item.sectionIndex === section.index && item.document?.getElementById(id),
           ) ?? shown.find((item) => item.document?.getElementById(id));
         const anchor = contents?.document.getElementById(id);
-        if (!contents || !anchor) return false;
-        const range = contents.document.createRange();
-        range.selectNodeContents(anchor);
-        range.collapse(true);
-        if (this.continuous && !anchor.textContent?.trim())
-          await this.scrollToPoint(contents, anchor);
-        else
-          await this.displayPoint(
-            rendition,
-            contents,
-            range,
-            destination.split("#")[0],
-            relocation,
-          );
+        if (contents && anchor) {
+          const range = contents.document.createRange();
+          range.selectNodeContents(anchor);
+          range.collapse(true);
+          if (this.continuous && !anchor.textContent?.trim())
+            await this.scrollToPoint(contents, anchor);
+          else
+            await this.displayPoint(
+              rendition,
+              contents,
+              range,
+              destination.split("#")[0],
+              relocation,
+            );
+        } else if (this.continuous && section.index !== undefined) {
+          // A fragment the section lacks opens the section's start, where the count puts it.
+          if (!(await this.showSectionStart(rendition, section.index))) return false;
+        }
         if (this.disposed) return false;
       } else if (this.continuous && section.index !== undefined) {
         if (!(await this.showSectionStart(rendition, section.index)) || this.disposed) return false;
