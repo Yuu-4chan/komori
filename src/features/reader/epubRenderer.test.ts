@@ -12766,8 +12766,30 @@ describe("EPUB.js renderer adapter", () => {
 
 describe("the displayed text offset of a page edge", () => {
   // Pages of 40 characters, 20 px each; every 13th character (a collapsed space) has no box.
+  // Characters are counted by code point, so a character outside the BMP takes two indexes
+  // of the text and its second half has the same box as its first, as in WebView2.
   type Layout = "pages" | "pages-rtl" | "scroll";
+  const characterAt = (text: string) => {
+    const at: number[] = [];
+    let character = 0;
+    for (const char of text) {
+      for (let unit = 0; unit < char.length; unit++) at.push(character);
+      character++;
+    }
+    return at;
+  };
+  // The index of each character's start, and the text's length after the last.
+  const characterStarts = (text: string) => {
+    const starts: number[] = [];
+    let unit = 0;
+    for (const char of text) {
+      starts.push(unit);
+      unit += char.length;
+    }
+    return [...starts, unit];
+  };
   function frameText(text: string, layout: Layout) {
+    const at = characterAt(text);
     const iframe = document.createElement("iframe");
     document.body.append(iframe);
     const frameDocument = iframe.contentDocument!;
@@ -12786,7 +12808,7 @@ describe("the displayed text offset of a page edge", () => {
       configurable: true,
       value(this: Range) {
         probes.count++;
-        const index = this.startOffset;
+        const index = at[this.startOffset] ?? at.length;
         if (index % 13 === 12) return [{ top: 0, left: 0, width: 0, height: 0 }];
         const page = Math.floor(index / 40);
         const along = (index % 40) * 0.4;
@@ -12819,11 +12841,13 @@ describe("the displayed text offset of a page edge", () => {
 
   // The former character-by-character walk, which the halving search must match.
   function walked(text: string, page: number, offset: number, edge: "start" | "end") {
+    const at = characterAt(text);
     const box = (index: number) =>
-      index % 13 === 12 ? "hidden" : Math.floor(index / 40) === page ? "inside" : "outside";
+      at[index] % 13 === 12 ? "hidden" : Math.floor(at[index] / 40) === page ? "inside" : "outside";
+    const length = (index: number) => ((text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
     let outside = false;
     if (edge === "start") {
-      for (let index = offset; index < text.length; index++) {
+      for (let index = offset; index < text.length; index += length(index)) {
         const found = box(index);
         if (found === "inside") return outside ? index : offset;
         if (found === "outside") outside = true;
@@ -12831,9 +12855,9 @@ describe("the displayed text offset of a page edge", () => {
       return outside ? undefined : offset;
     }
     for (let index = offset; index > 0;) {
-      index--;
+      index -= at[index - 1] === at[index - 2] ? 2 : 1;
       const found = box(index);
-      if (found === "inside") return outside ? index + 1 : offset;
+      if (found === "inside") return outside ? index + length(index) : offset;
       if (found === "outside") outside = true;
     }
     return offset;
@@ -12856,6 +12880,35 @@ describe("the displayed text offset of a page edge", () => {
       frame.remove();
     },
   );
+
+  // Two indexes each, and pairs at odd indexes once mixed with kana.
+  it.each([
+    ["two-unit characters", "𠮷".repeat(400)],
+    ["kana and two-unit characters", "あ𠮷".repeat(200)],
+  ])("finds whole characters at a page edge in %s", (_name, text) => {
+    const frame = frameText(text, "pages");
+    const starts = characterStarts(text);
+    for (const page of [0, 1, 4, 9])
+      for (const character of [0, 1, 39, 40, 41, 77, 120, 200, 399, 400])
+        for (const edge of ["start", "end"] as const) {
+          const offset = starts[character];
+          const found = displayedTextOffset(
+            frame.host(page),
+            frame.frameDocument,
+            frame.node,
+            offset,
+            edge,
+          );
+          expect([page, offset, edge, found]).toEqual([
+            page,
+            offset,
+            edge,
+            walked(text, page, offset, edge),
+          ]);
+          if (found !== undefined) expect(starts).toContain(found);
+        }
+    frame.remove();
+  });
 
   it("measures a long paragraph's page edge in a few probes", () => {
     const text = "あ".repeat(20_000);
