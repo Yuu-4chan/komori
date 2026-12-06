@@ -11962,6 +11962,7 @@ describe("EPUB.js renderer adapter", () => {
         expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
 
         await renderer.setPresentation?.({ fontSize: 16, sideMargin: 40, maxHeight: 500 });
+        expect(host.style.getPropertyValue("--reader-max-height")).toBe("500px");
         renderer.dispose();
         expect(host.style.getPropertyValue("--reader-max-height")).toBe("");
       } finally {
@@ -12053,6 +12054,89 @@ describe("EPUB.js renderer adapter", () => {
         expect(display.mock.calls).toEqual([["epubcfi(offset-30)"], ["epubcfi(offset-30)"]]);
         renderer.dispose();
         expect(disconnect).toHaveBeenCalled();
+      } finally {
+        renderer.dispose();
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("follows a resize made during a page turn to the page the turn reached", async () => {
+      const observers: Array<() => void> = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            observers.push(callback);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const text = "ab ".repeat(50);
+      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const pageStart = { offset: 30 };
+      reflowingSection(rendition, 0, text, pageStart);
+      const host = document.createElement("div");
+      const size = { width: 1066, height: 780 };
+      Object.defineProperty(host, "clientWidth", { get: () => size.width });
+      Object.defineProperty(host, "clientHeight", { get: () => size.height });
+      const renderer = epubRendererFactory(id)();
+      try {
+        await renderer.mount(
+          host,
+          new AbortController().signal,
+          vi.fn(),
+          undefined,
+          undefined,
+          positionBinding(),
+        );
+        display.mockClear();
+        rendition.manager.updateLayout.mockClear();
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+
+        // A resize reflows to the page shown.
+        size.width = 900;
+        observers[0]();
+        await vi.waitFor(() => expect(display).toHaveBeenCalledOnce());
+        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+        await settle();
+
+        // A completed turn: the next resize keeps the page the turn reached.
+        rendition.next.mockImplementationOnce(async () => {
+          pageStart.offset = 60;
+          rendition.emit("relocated");
+        });
+        await renderer.advancePage();
+        size.width = 800;
+        observers[0]();
+        await vi.waitFor(() => expect(display).toHaveBeenCalledTimes(2));
+        expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-60)"]);
+        await settle();
+
+        // A resize while a turn is still showing its page waits for it, then keeps that page.
+        let release!: () => void;
+        rendition.next.mockImplementationOnce(
+          () =>
+            new Promise<undefined>((resolve) => {
+              release = () => {
+                pageStart.offset = 90;
+                rendition.emit("relocated");
+                resolve(undefined);
+              };
+            }),
+        );
+        const turning = renderer.advancePage();
+        const layouts = rendition.manager.updateLayout.mock.calls.length;
+        size.width = 700;
+        observers[0]();
+        await settle();
+        expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(layouts);
+        expect(display).toHaveBeenCalledTimes(2);
+        release();
+        await turning;
+        await vi.waitFor(() => expect(display).toHaveBeenCalledTimes(3));
+        expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-90)"]);
+        expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(layouts + 1);
       } finally {
         renderer.dispose();
         vi.unstubAllGlobals();
