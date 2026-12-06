@@ -131,9 +131,10 @@ export function frontendCalls(frontend, commands) {
       const rest = all.slice(all.indexOf(`"${name}"`) + 1);
       let literals = [];
       if (rest.length === 0) literals = [{ keys: [], spread: false }];
-      else if (rest.length === 1) {
+      else {
         // Only an argument made of object literals (`{ ... }`, or `c ? { ... } : { ... }`) is
-        // checked: its outermost literals are replaced by `{}` to see its shape.
+        // checked: its outermost literals are replaced by `{}` to see its shape. Arguments after
+        // it are the wrapper's own (`runBulkOperation(…, { ids }, titles)`) or `invoke`'s options.
         const argument = rest[0];
         const bodies = [];
         let shape = "";
@@ -148,7 +149,7 @@ export function frontendCalls(frontend, commands) {
         literals = /^(?:\{\}|[^{}?:]+\?\s*\{\}\s*:\s*\{\})$/u.test(shape.trim())
           ? bodies.map(literalKeys)
           : null;
-      } else literals = null;
+      }
       // A wrapper (`request("name", { ... })`) may add arguments of its own: only the keys it is
       // given are checked against the command.
       if (callee !== "invoke") for (const literal of literals ?? []) literal.spread = true;
