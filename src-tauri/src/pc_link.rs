@@ -151,7 +151,7 @@ fn save(connection: &Connection, link: &Link) -> Result<(), String> {
         .map_err(storage_error)
 }
 
-fn ensure_table(connection: &Connection) -> Result<(), String> {
+pub(crate) fn ensure_table(connection: &Connection) -> Result<(), String> {
     connection
         .execute_batch(
             "CREATE TABLE IF NOT EXISTS pc_books (

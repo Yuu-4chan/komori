@@ -257,7 +257,10 @@ describe("selecting books on the phone", () => {
     await userEvent.click(bar().getByRole("button", { name: "Remove" }));
     const confirm = screen.getByRole("alertdialog", { name: "Remove 2 books from Komori?" });
     await userEvent.click(within(confirm).getByRole("button", { name: "Remove 2 books" }));
-    expect(removeBooks).toHaveBeenCalledWith(["book-3", "book-1"]);
+    expect(removeBooks).toHaveBeenCalledWith(
+      ["book-3", "book-1"],
+      expect.objectContaining({ "book-3": expect.any(String), "book-1": expect.any(String) }),
+    );
     await waitFor(() =>
       expect(titles(screen.getByRole("region", { name: "All" }))).toEqual(["こころ"]),
     );

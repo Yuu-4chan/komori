@@ -43,6 +43,8 @@ mod reader_monitor;
 mod reader_notes;
 mod reading_position;
 mod reading_sessions;
+#[cfg(windows)]
+mod session_end;
 mod startup;
 mod sync;
 mod title_cleaning;
@@ -275,6 +277,8 @@ pub fn run() {
 /// (no console) shows nowhere.
 fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let catalog = library::initialize_catalog(app.handle())?;
+    #[cfg(desktop)]
+    startup::use_identifier(&app.config().identifier);
     // A book opened from a folder starts Komori in the Reader, shown even when it would
     // start in the tray.
     #[cfg(desktop)]
@@ -325,6 +329,14 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app_icon::apply(app.handle(), app_icon::saved(&catalog.database).as_deref());
     #[cfg(windows)]
     event_target::forward_close_to(&window);
+    // Logoff and shutdown save like a close.
+    #[cfg(windows)]
+    {
+        let handle = app.handle().clone();
+        session_end::watch(&window, move |ending| {
+            window_lifecycle::session_ending(&handle, ending)
+        });
+    }
     #[cfg(windows)]
     alt_menu::guard(&window);
     // Books from before the current cover resolver get their covers in the background,

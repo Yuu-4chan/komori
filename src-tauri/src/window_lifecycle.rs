@@ -31,6 +31,17 @@ enum Event {
     TrayShow,
     TrayQuit,
     SecondLaunch,
+    /// Windows is about to end the session (logoff or shutdown): flush as a close does, and
+    /// leave the window as it is.
+    SessionEnding(String),
+}
+
+/// How a flush in flight ends, from least to most: a later close may only raise it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum After {
+    Stay,
+    Hide,
+    Exit,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -47,8 +58,8 @@ enum Effect {
 #[derive(Debug, Default)]
 struct Decisions {
     quitting: bool,
-    /// The close in flight: its token, and whether it ends in an exit rather than the tray.
-    pending: Option<(String, bool)>,
+    /// The flush in flight: its token, and how it ends.
+    pending: Option<(String, After)>,
 }
 
 impl Decisions {
@@ -58,13 +69,25 @@ impl Decisions {
                 token,
                 keep_in_tray,
             } => {
-                let quit = self.quitting || !keep_in_tray;
+                let after = if self.quitting || !keep_in_tray {
+                    After::Exit
+                } else {
+                    After::Hide
+                };
                 // A second close upgrades an in-flight hide when Quit was chosen.
                 if let Some((_, action)) = self.pending.as_mut() {
-                    *action |= quit;
+                    *action = (*action).max(after);
                     return None;
                 }
-                self.pending = Some((token.clone(), quit));
+                self.pending = Some((token.clone(), after));
+                Some(Effect::Flush(token))
+            }
+            Event::SessionEnding(token) => {
+                // A flush already in flight is the one to wait for.
+                if self.pending.is_some() {
+                    return None;
+                }
+                self.pending = Some((token.clone(), After::Stay));
                 Some(Effect::Flush(token))
             }
             Event::Acknowledged(token) | Event::DeadlineElapsed(token) => {
@@ -75,8 +98,12 @@ impl Decisions {
                 {
                     return None;
                 }
-                let (_, quit) = self.pending.take()?;
-                Some(if quit { Effect::Exit } else { Effect::Hide })
+                let (_, after) = self.pending.take()?;
+                match after {
+                    After::Stay => None,
+                    After::Hide => Some(Effect::Hide),
+                    After::Exit => Some(Effect::Exit),
+                }
             }
             Event::TrayShow | Event::SecondLaunch => Some(Effect::ShowAndFocus),
             Event::TrayQuit => {
@@ -170,6 +197,42 @@ fn apply(app: &AppHandle, event: Event) -> bool {
         }
     }
     true
+}
+
+/// How long logoff or shutdown waits for the close-time save, within the five seconds Windows
+/// allows before it lists Komori as holding up the session.
+#[cfg(windows)]
+const SESSION_SAVE_LIMIT: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Saves as a close does when Windows is about to end the session, and waits for the save;
+/// `false` when that end was cancelled, which shows the Reader's time running again.
+#[cfg(windows)]
+pub(crate) fn session_ending(app: &AppHandle, ending: bool) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if !ending {
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.emit("komori-window-visible", true);
+        }
+        return;
+    }
+    crate::window_size::save_now(app);
+    apply(app, Event::SessionEnding(uuid::Uuid::new_v4().to_string()));
+    crate::session_end::pump_until(|| !flushing(app), SESSION_SAVE_LIMIT);
+}
+
+/// Whether a close-time flush is still in flight.
+#[cfg(windows)]
+fn flushing(app: &AppHandle) -> bool {
+    app.try_state::<Lifecycle>().is_some_and(|lifecycle| {
+        lifecycle
+            .decisions
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .pending
+            .is_some()
+    })
 }
 
 /// A second Komori launch shows this one's window instead.
@@ -351,6 +414,28 @@ mod tests {
 
     fn flush(token: &str) -> Option<Effect> {
         Some(Effect::Flush(token.into()))
+    }
+
+    #[test]
+    fn a_session_end_flushes_like_a_close_and_leaves_the_window_as_it_is() {
+        let mut decisions = Decisions::default();
+        let ending = |token: &str| Event::SessionEnding(token.into());
+        assert_eq!(decisions.handle(ending("s")), flush("s"));
+        assert!(decisions.pending.is_some());
+        assert_eq!(decisions.handle(acknowledged("s")), None);
+        assert!(decisions.pending.is_none(), "the wait ends with the flush");
+        // Its deadline also ends the wait without closing anything.
+        decisions.handle(ending("t"));
+        assert_eq!(decisions.handle(deadline("t")), None);
+        assert!(decisions.pending.is_none());
+        // A close in flight is the flush the session end waits for, and still closes.
+        decisions.handle(close("c", false));
+        assert_eq!(decisions.handle(ending("u")), None);
+        assert_eq!(decisions.handle(acknowledged("c")), Some(Effect::Exit));
+        // A close during the session end's flush still closes after it.
+        decisions.handle(ending("v"));
+        assert_eq!(decisions.handle(close("w", true)), None);
+        assert_eq!(decisions.handle(acknowledged("v")), Some(Effect::Hide));
     }
 
     #[test]

@@ -74,8 +74,50 @@ describe("Startup destination", () => {
     expect(screen.getByLabelText("Route")).toHaveTextContent(`/reader/file/${FILE}`);
   });
   it("preserves a direct route", async () => {
+    // A last book that a wrong redirect would open.
+    vi.mocked(getStartupBook).mockResolvedValue(ID);
     mount("/settings?section=general");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await screen.findByRole("button", { name: "General" });
     expect(screen.getByLabelText("Route")).toHaveTextContent("/settings");
     expect(getStartupBook).not.toHaveBeenCalled();
+    expect(takeOpenedFile).not.toHaveBeenCalled();
+  });
+  it("shows the Library after 2 s without an answer, then still opens a book opened from a folder", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const FILE = "33333333-3333-4333-8333-333333333333";
+      let answer!: (id: string) => void;
+      vi.mocked(takeOpenedFile).mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      mount();
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(screen.getByLabelText("Route")).toHaveTextContent("/library");
+      await act(async () => answer(FILE));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Route")).toHaveTextContent(`/reader/file/${FILE}`),
+      );
+      expect(getStartupBook).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("shows the Library after 2 s when the last book never answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(getStartupBook).mockReturnValueOnce(new Promise(() => {}));
+      mount();
+      await act(() => vi.advanceTimersByTimeAsync(1900));
+      expect(screen.getByLabelText("Route")).toHaveTextContent(/^\/$/);
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(screen.getByLabelText("Route")).toHaveTextContent("/library");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

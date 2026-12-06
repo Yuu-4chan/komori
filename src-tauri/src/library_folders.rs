@@ -20,7 +20,7 @@ use crate::interface_text::{self, Text};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard},
 };
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -118,14 +118,12 @@ pub async fn add_library_folder(
     let database = catalog.database.clone();
     let write_lock = Arc::clone(&catalog.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let _writing = write_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut connection = open_catalog(&database)?;
         #[cfg(desktop)]
-        let result = add_folder_with_progress(&mut connection, &selected, &mut progress);
+        let result =
+            add_folder_with_progress(&mut connection, &selected, &write_lock, &mut progress);
         #[cfg(mobile)]
-        let result = add_tree_with_progress(&mut connection, selected, &mut progress);
+        let result = add_tree_with_progress(&mut connection, selected, &write_lock, &mut progress);
         result
     })
     .await
@@ -140,26 +138,36 @@ pub async fn remove_library_folder(
 ) -> Result<bool, String> {
     let database = catalog.database.clone();
     let write_lock = Arc::clone(&catalog.write_lock);
-    tauri::async_runtime::spawn_blocking(move || {
-        let _writing = write_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut connection = open_catalog(&database)?;
-        let removed = remove_folder(&mut connection, id)?;
-        #[cfg(mobile)]
-        crate::library::release_unlinked(&connection);
-        Ok(removed)
-    })
-    .await
-    .map_err(|error| format!("Folder task failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || remove_folder_at(&database, &write_lock, id))
+        .await
+        .map_err(|error| format!("Folder task failed: {error}"))?
+}
+
+/// Removes a folder from the catalog at `database` once a running scan has ended. The scan lock
+/// is taken before the catalog's write lock, the order a scan takes them in, so the two never
+/// wait for each other.
+fn remove_folder_at(database: &Path, write_lock: &Mutex<()>, id: i64) -> Result<bool, String> {
+    let scanning = scanning();
+    let _writing = writing(write_lock);
+    let mut connection = open_catalog(database)?;
+    let removed = forget_folder(&scanning, &mut connection, id)?;
+    #[cfg(mobile)]
+    crate::library::release_unlinked(&connection);
+    Ok(removed)
+}
+
+#[cfg(test)]
+pub(crate) fn remove_folder(connection: &mut Connection, id: i64) -> Result<bool, String> {
+    forget_folder(&scanning(), connection, id)
 }
 
 /// Removes a folder and forgets the files it met that are no longer in the Library, unless
 /// another folder still covers them, so adding it again imports the books removed meanwhile.
-pub(crate) fn remove_folder(connection: &mut Connection, id: i64) -> Result<bool, String> {
-    let _scanning = SCANNING
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+fn forget_folder(
+    _scanning: &MutexGuard<'static, ()>,
+    connection: &mut Connection,
+    id: i64,
+) -> Result<bool, String> {
     let transaction = connection.transaction().map_err(storage_error)?;
     let Some(path) = transaction
         .query_row(
@@ -223,11 +231,8 @@ pub async fn scan_library_folders(
     let database = catalog.database.clone();
     let write_lock = Arc::clone(&catalog.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let _writing = write_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut connection = open_catalog(&database)?;
-        scan_all_with_progress(&mut connection, &mut progress)
+        scan_all_with_progress(&mut connection, &write_lock, &mut progress)
     })
     .await
     .map_err(|error| format!("Folder scan failed: {error}"))?
@@ -246,13 +251,19 @@ pub(crate) fn add_folder(
     connection: &mut Connection,
     selected: &Path,
 ) -> Result<AddFolderResult, String> {
-    add_folder_with_progress(connection, selected, &mut BatchProgress::silent())
+    add_folder_with_progress(
+        connection,
+        selected,
+        &Mutex::new(()),
+        &mut BatchProgress::silent(),
+    )
 }
 
 #[cfg(any(desktop, test))]
 fn add_folder_with_progress(
     connection: &mut Connection,
     selected: &Path,
+    write_lock: &Mutex<()>,
     progress: &mut BatchProgress,
 ) -> Result<AddFolderResult, String> {
     let canonical = match selected.canonicalize() {
@@ -260,7 +271,7 @@ fn add_folder_with_progress(
         _ => return Ok(added("failed", Some(crate::failure::FOLDER_UNOPENABLE))),
     };
     let path = canonical.to_string_lossy().into_owned();
-    if let Some(refused) = register(connection, &path)? {
+    if let Some(refused) = register(&writing(write_lock), connection, &path)? {
         return Ok(refused);
     }
     let _scanning = SCANNING
@@ -269,7 +280,7 @@ fn add_folder_with_progress(
     Ok(AddFolderResult {
         status: "added",
         message: None,
-        results: scan_paths(connection, &[path], progress)?,
+        results: scan_paths(connection, &[path], write_lock, progress)?,
     })
 }
 
@@ -279,9 +290,10 @@ fn add_folder_with_progress(
 fn add_tree_with_progress(
     connection: &mut Connection,
     tree: String,
+    write_lock: &Mutex<()>,
     progress: &mut BatchProgress,
 ) -> Result<AddFolderResult, String> {
-    let refused = register(connection, &tree);
+    let refused = register(&writing(write_lock), connection, &tree);
     if !matches!(refused, Ok(None)) {
         crate::library::release_unlinked(connection);
         return refused.map(|refused| refused.unwrap_or_else(|| added("failed", None)));
@@ -292,13 +304,17 @@ fn add_tree_with_progress(
     Ok(AddFolderResult {
         status: "added",
         message: None,
-        results: scan_paths(connection, &[tree], progress)?,
+        results: scan_paths(connection, &[tree], write_lock, progress)?,
     })
 }
 
 /// Records a new folder, or answers why it is not added: it is already a book folder, or there
 /// are too many.
-fn register(connection: &Connection, path: &str) -> Result<Option<AddFolderResult>, String> {
+fn register(
+    _writing: &MutexGuard<'_, ()>,
+    connection: &Connection,
+    path: &str,
+) -> Result<Option<AddFolderResult>, String> {
     let (exists, count): (bool, i64) = connection
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM library_folders WHERE path = ?1),
@@ -369,11 +385,12 @@ pub(crate) fn folders(connection: &Connection) -> Result<Vec<LibraryFolder>, Str
 
 #[cfg(test)]
 pub(crate) fn scan_all(connection: &mut Connection) -> Result<Vec<ImportResult>, String> {
-    scan_all_with_progress(connection, &mut BatchProgress::silent())
+    scan_all_with_progress(connection, &Mutex::new(()), &mut BatchProgress::silent())
 }
 
 fn scan_all_with_progress(
     connection: &mut Connection,
+    write_lock: &Mutex<()>,
     progress: &mut BatchProgress,
 ) -> Result<Vec<ImportResult>, String> {
     let _scanning = SCANNING
@@ -388,7 +405,22 @@ fn scan_all_with_progress(
             .map_err(storage_error)?;
         rows.collect::<Result<_, _>>().map_err(storage_error)?
     };
-    scan_paths(connection, &paths, progress)
+    scan_paths(connection, &paths, write_lock, progress)
+}
+
+/// The scan lock: one scan at a time, and no folder removed during one. Taken before the
+/// catalog's write lock wherever both are held.
+fn scanning() -> MutexGuard<'static, ()> {
+    SCANNING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The catalog's write lock, held only while one book is imported or one folder recorded.
+fn writing(write_lock: &Mutex<()>) -> MutexGuard<'_, ()> {
+    write_lock
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// An EPUB a folder holds: its path (on the phone, its document link), name and source stamp.
@@ -399,11 +431,12 @@ struct Found {
     name: String,
 }
 
-/// The folder's EPUBs, in a stable order; none when the folder cannot be read.
-fn discover(folder: &str) -> Vec<Found> {
+/// The folder's EPUBs, in a stable order, at most `budget` of them, which it lowers by those
+/// found; none when the folder cannot be read. `stopped` ends the walk early.
+fn discover(folder: &str, budget: &mut usize, stopped: &dyn Fn() -> bool) -> Vec<Found> {
     #[cfg(mobile)]
     if crate::android::is_document(folder) {
-        let mut files = crate::android::list_folder(folder, MAX_DEPTH, MAX_FILES)
+        let mut files = crate::android::list_folder(folder, MAX_DEPTH, *budget)
             .unwrap_or_default()
             .into_iter()
             .map(|file| Found {
@@ -412,11 +445,14 @@ fn discover(folder: &str) -> Vec<Found> {
                 name: file.name,
             })
             .collect::<Vec<_>>();
+        files.truncate(*budget);
+        *budget -= files.len();
         files.sort_by(|a, b| a.key.cmp(&b.key));
         return files;
     }
     let mut found = Vec::new();
-    collect_epubs(Path::new(folder), 0, &mut found);
+    collect_epubs(Path::new(folder), 0, *budget, stopped, &mut found);
+    *budget -= found.len();
     found.sort();
     found
         .into_iter()
@@ -452,14 +488,21 @@ fn import_found(connection: &mut Connection, found: &Found) -> ImportResult {
 fn scan_paths(
     connection: &mut Connection,
     folders: &[String],
+    write_lock: &Mutex<()>,
     progress: &mut BatchProgress,
 ) -> Result<Vec<ImportResult>, String> {
     progress.phase("discovering");
+    // The walk holds no catalog lock, Stop ends it, and its cap counts every folder's files.
     let mut files = Vec::new();
     let mut seen = HashSet::new();
+    let mut budget = MAX_FILES;
+    let stopped = || progress.stopped();
     for folder in folders {
+        if stopped() || budget == 0 {
+            break;
+        }
         files.extend(
-            discover(folder)
+            discover(folder, &mut budget, &stopped)
                 .into_iter()
                 .filter(|found| seen.insert(found.key.clone())),
         );
@@ -487,6 +530,7 @@ fn scan_paths(
         if progress.stopped() {
             break;
         }
+        let _writing = writing(write_lock);
         let result = import_found(connection, &file);
         // Count the committed import even if recording the scan stamp subsequently fails.
         progress.completed_one();
@@ -503,27 +547,37 @@ fn scan_paths(
     Ok(results)
 }
 
-/// Every `.epub` file in the folder and its subfolders, not following links.
-fn collect_epubs(folder: &Path, depth: usize, files: &mut Vec<PathBuf>) {
-    if depth > MAX_DEPTH || files.len() >= MAX_FILES {
+/// Every `.epub` file in the folder and its subfolders, not following links, at most `limit`;
+/// `stopped` ends the walk between entries.
+fn collect_epubs(
+    folder: &Path,
+    depth: usize,
+    limit: usize,
+    stopped: &dyn Fn() -> bool,
+    files: &mut Vec<PathBuf>,
+) {
+    if depth > MAX_DEPTH || files.len() >= limit || stopped() {
         return;
     }
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
     for entry in entries.flatten() {
+        if stopped() {
+            return;
+        }
         let Ok(kind) = entry.file_type() else {
             continue;
         };
         let path = entry.path();
         if kind.is_dir() {
-            collect_epubs(&path, depth + 1, files);
+            collect_epubs(&path, depth + 1, limit, stopped, files);
         } else if kind.is_file()
             && path
                 .extension()
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("epub"))
         {
-            if files.len() >= MAX_FILES {
+            if files.len() >= limit {
                 return;
             }
             files.push(path);
@@ -572,7 +626,8 @@ mod tests {
                 .unwrap();
         }
         let (mut progress, events) = crate::bulk_progress::recording();
-        let results = scan_all_with_progress(&mut connection, &mut progress).unwrap();
+        let results =
+            scan_all_with_progress(&mut connection, &Mutex::new(()), &mut progress).unwrap();
         assert_eq!(results.len(), 2);
         let events = events.lock().unwrap();
         assert_eq!(
@@ -588,10 +643,88 @@ mod tests {
             ]
         );
         let (mut progress, events) = crate::bulk_progress::recording();
-        assert!(scan_all_with_progress(&mut connection, &mut progress)
-            .unwrap()
-            .is_empty());
+        assert!(
+            scan_all_with_progress(&mut connection, &Mutex::new(()), &mut progress)
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(events.lock().unwrap().last().unwrap().total, Some(0));
+    }
+
+    #[test]
+    fn discovery_caps_every_folder_together_stops_when_asked_and_holds_no_catalog_lock() {
+        let directory = tempdir().unwrap();
+        let (first, second) = (directory.path().join("a"), directory.path().join("b"));
+        for folder in [&first, &second] {
+            std::fs::create_dir(folder).unwrap();
+            for name in ["1.epub", "2.epub"] {
+                std::fs::write(folder.join(name), "invalid").unwrap();
+            }
+        }
+        let (first, second) = (
+            first.to_string_lossy().into_owned(),
+            second.to_string_lossy().into_owned(),
+        );
+        // The cap counts both folders' files.
+        let mut budget = 3;
+        let found = discover(&first, &mut budget, &|| false).len()
+            + discover(&second, &mut budget, &|| false).len();
+        assert_eq!((found, budget), (3, 0));
+        // Stop ends the walk.
+        assert!(discover(&first, &mut 10, &|| true).is_empty());
+
+        // A scan with nothing new to import never waits for the catalog's write lock.
+        let database = directory.path().join("library.sqlite3");
+        let mut connection = open_catalog(&database).unwrap();
+        connection
+            .execute("INSERT INTO library_folders (path) VALUES (?1)", [&first])
+            .unwrap();
+        assert_eq!(scan_all(&mut connection).unwrap().len(), 2);
+        let lock = Arc::new(Mutex::new(()));
+        let held = lock.lock().unwrap();
+        let (done, finished) = std::sync::mpsc::channel();
+        let scanning = Arc::clone(&lock);
+        std::thread::spawn(move || {
+            let mut connection = open_catalog(&database).unwrap();
+            let results =
+                scan_all_with_progress(&mut connection, &scanning, &mut BatchProgress::silent());
+            done.send(results.map(|results| results.len())).unwrap();
+        });
+        let results = finished.recv_timeout(std::time::Duration::from_secs(20));
+        drop(held);
+        assert_eq!(results.unwrap(), Ok(0));
+    }
+
+    #[test]
+    fn a_folder_removal_waits_for_a_running_scan_without_holding_the_catalog() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join("library.sqlite3");
+        let books = directory.path().join("books");
+        std::fs::create_dir(&books).unwrap();
+        let mut connection = open_catalog(&database).unwrap();
+        add_folder(&mut connection, &books).unwrap();
+        let id = folders(&connection).unwrap()[0].id;
+        drop(connection);
+        let write_lock = Arc::new(Mutex::new(()));
+        // A scan in progress holds the scan lock and takes the write lock for each book.
+        let scan = scanning();
+        let (done, removed) = std::sync::mpsc::channel();
+        let (lock, path) = (Arc::clone(&write_lock), database.clone());
+        let removal =
+            std::thread::spawn(move || done.send(remove_folder_at(&path, &lock, id)).unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(
+            removed.try_recv().is_err(),
+            "the removal waits for the scan"
+        );
+        assert!(
+            write_lock.try_lock().is_ok(),
+            "the scan can still take the write lock for its next book"
+        );
+        drop(scan);
+        let outcome = removed.recv_timeout(std::time::Duration::from_secs(20));
+        assert_eq!(outcome.unwrap(), Ok(true));
+        removal.join().unwrap();
     }
 
     /// Each file's outcome, by file name.

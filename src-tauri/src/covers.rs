@@ -27,7 +27,8 @@ const JPEG_QUALITY: u8 = 85;
 // A cover too large to cache is kept at about a large print's size.
 const LARGE_WIDTH: u32 = 2_400;
 const LARGE_HEIGHT: u32 = 3_600;
-const LARGE_JPEG_QUALITY: u8 = 90;
+// Tried in turn at each size, the first that fits kept.
+const LARGE_JPEG_QUALITIES: [u8; 3] = [90, 75, 60];
 // Cached covers are at most 4 MiB, but compressed pixels can claim far larger images.
 const MAX_DIMENSION: u32 = 12_000;
 const MAX_DECODE_BYTES: u64 = 256 * 1024 * 1024;
@@ -37,6 +38,12 @@ pub(crate) struct CoverImage {
     pub(crate) mime: String,
     pub(crate) bytes: Vec<u8>,
 }
+
+/// The thumbnail row of a cover that could not be decoded: no image, for that revision only.
+const REFUSED: CoverImage = CoverImage {
+    mime: String::new(),
+    bytes: Vec::new(),
+};
 
 /// The URL the webview loads a book's thumbnail from; the revision changes with the cover.
 /// Where the phone's webview loads a cover of the paired PC's book.
@@ -72,19 +79,35 @@ pub(crate) fn thumbnail(mime: &str, bytes: &[u8]) -> Option<CoverImage> {
 }
 
 /// A book's cover image too large to cache, as a JPEG of at most `max_bytes`; `None` when it
-/// does not decode within the limits.
+/// does not decode within the limits. A detailed cover still too large at a large print's size
+/// is saved at lower qualities, then at smaller sizes, down to about a Library card's.
 pub(crate) fn fit_large_cover(bytes: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
     let image = decode(bytes).ok()?;
-    let image = if image.width() > LARGE_WIDTH || image.height() > LARGE_HEIGHT {
-        image.thumbnail(LARGE_WIDTH, LARGE_HEIGHT)
-    } else {
-        image
-    };
-    let mut output = Vec::new();
-    JpegEncoder::new_with_quality(&mut output, LARGE_JPEG_QUALITY)
-        .encode_image(&flatten(image))
-        .ok()?;
-    (output.len() <= max_bytes).then_some(output)
+    let mut bounds = (LARGE_WIDTH, LARGE_HEIGHT);
+    loop {
+        let fitted = if image.width() > bounds.0 || image.height() > bounds.1 {
+            image.thumbnail(bounds.0, bounds.1)
+        } else {
+            image.clone()
+        };
+        let pixels = flatten(fitted);
+        for quality in LARGE_JPEG_QUALITIES {
+            let mut output = Vec::new();
+            JpegEncoder::new_with_quality(&mut output, quality)
+                .encode_image(&pixels)
+                .ok()?;
+            if output.len() <= max_bytes {
+                return Some(output);
+            }
+        }
+        if bounds.0 <= MAX_WIDTH || (pixels.width() <= MAX_WIDTH && pixels.height() <= MAX_HEIGHT) {
+            return None;
+        }
+        bounds = (
+            (bounds.0 / 2).max(MAX_WIDTH),
+            (bounds.1 / 2).max(MAX_HEIGHT),
+        );
+    }
 }
 
 fn decode(bytes: &[u8]) -> ImageResult<DynamicImage> {
@@ -175,11 +198,10 @@ fn refresh_thumbnail(connection: &Connection, id: &str) -> Result<Option<CoverIm
             .map_err(storage_error)?;
         return Ok(None);
     };
-    // A cover refused a thumbnail is tried again on request; its decode stops at the header.
+    // A cover refused a thumbnail is remembered for its revision, so it is not decoded again on
+    // every request; a new cover is tried afresh.
     let Some(thumbnail) = thumbnail(&mime, &bytes) else {
-        connection
-            .execute("DELETE FROM book_thumbnails WHERE book_id = ?1", [id])
-            .map_err(storage_error)?;
+        store_thumbnail(connection, id, revision, &REFUSED)?;
         return Ok(None);
     };
     store_thumbnail(connection, id, revision, &thumbnail)?;
@@ -220,6 +242,9 @@ pub(crate) fn load_thumbnail(
     }
     if let (Some(built_for), Some(mime), Some(bytes)) = (built_for, mime, bytes) {
         if built_for == revision {
+            if bytes.is_empty() {
+                return Ok(None);
+            }
             return Ok(Some((revision, CoverImage { mime, bytes })));
         }
     }
@@ -455,6 +480,94 @@ mod tests {
 
         // Within the limits, a cover whose pixels do not decode gets none either.
         assert_eq!(thumbnail("image/png", &png_header(400, 600, 8, 6)), None);
+    }
+
+    /// Pixels no JPEG quality compresses much: a detailed scan's worst case.
+    fn noise(width: u32, height: u32) -> Vec<u8> {
+        let mut state = 0x2545_f491_u32;
+        let image = image::RgbImage::from_fn(width, height, |_, _| {
+            let mut next = || {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                state as u8
+            };
+            image::Rgb([next(), next(), next()])
+        });
+        let mut bytes = Vec::new();
+        JpegEncoder::new_with_quality(&mut bytes, 100)
+            .encode_image(&image)
+            .unwrap();
+        bytes
+    }
+
+    #[test]
+    fn a_cover_still_too_large_at_full_size_is_shrunk_rather_than_dropped() {
+        let bytes = noise(800, 1200);
+        let full = fit_large_cover(&bytes, usize::MAX).unwrap();
+        assert_eq!(image::load_from_memory(&full).unwrap().width(), 800);
+        // At the lowest quality at full size it is still one byte too large: a smaller size fits.
+        let mut lowest = Vec::new();
+        JpegEncoder::new_with_quality(&mut lowest, LARGE_JPEG_QUALITIES[2])
+            .encode_image(&image::load_from_memory(&bytes).unwrap().to_rgb8())
+            .unwrap();
+        let limit = lowest.len() - 1;
+        let fitted = fit_large_cover(&bytes, limit).expect("shrunk, not dropped");
+        assert!(fitted.len() <= limit);
+        let image = image::load_from_memory(&fitted).unwrap();
+        assert_eq!((image.width(), image.height()), (600, 900));
+        // Below what even a card-sized cover needs, there is nothing to keep.
+        assert_eq!(fit_large_cover(&bytes, 1_000), None);
+    }
+
+    #[test]
+    fn a_cover_that_does_not_decode_is_not_decoded_again_until_it_changes() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE books (id TEXT PRIMARY KEY, cover_revision INTEGER NOT NULL,
+                                     cover_mime TEXT, cover_bytes BLOB);
+                 CREATE TABLE book_thumbnails (
+                   book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+                   cover_revision INTEGER NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL);",
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO books VALUES ('book', 1, 'image/png', ?1)",
+                [png_header(400, 600, 8, 6)],
+            )
+            .unwrap();
+        let marker = |connection: &Connection| -> Option<(i64, usize)> {
+            connection
+                .query_row(
+                    "SELECT cover_revision, length(bytes) FROM book_thumbnails",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
+                .unwrap()
+        };
+        assert_eq!(load_thumbnail(&connection, "book").unwrap(), None);
+        assert_eq!(
+            marker(&connection),
+            Some((1, 0)),
+            "the refusal is remembered"
+        );
+        // Answered from the remembered refusal: removing the cover's pixels changes nothing.
+        connection
+            .execute("UPDATE books SET cover_bytes = x'00'", [])
+            .unwrap();
+        assert_eq!(load_thumbnail(&connection, "book").unwrap(), None);
+        // A new cover is tried afresh.
+        connection
+            .execute(
+                "UPDATE books SET cover_revision = 2, cover_bytes = ?1",
+                [encoded(800, 1200, ImageFormat::Png, 255)],
+            )
+            .unwrap();
+        let (revision, cover) = load_thumbnail(&connection, "book").unwrap().unwrap();
+        assert_eq!((revision, dimensions(&cover)), (2, (400, 600)));
     }
 
     #[test]

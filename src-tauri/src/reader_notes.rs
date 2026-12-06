@@ -230,7 +230,7 @@ mod tests {
         }
     }
     #[test]
-    fn migration_crud_restart_ownership_relink_and_removal() {
+    fn table_recreation_crud_restart_ownership_relink_and_removal() {
         let directory = tempfile::tempdir().unwrap();
         let database = directory.path().join("library.sqlite3");
         let connection = open_catalog(&database).unwrap();

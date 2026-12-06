@@ -1297,7 +1297,12 @@ describe("Library page", () => {
     expect(screen.getByText(/original EPUB files will not be deleted/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove 2 books" }));
 
-    await waitFor(() => expect(removeManyMock).toHaveBeenCalledWith(["book-1", "book-2"]));
+    await waitFor(() =>
+      expect(removeManyMock).toHaveBeenCalledWith(["book-1", "book-2"], {
+        "book-1": "A Quiet Book",
+        "book-2": "Another Quiet Book",
+      }),
+    );
     expect(screen.queryByRole("heading", { name: "A Quiet Book" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Another Quiet Book" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(

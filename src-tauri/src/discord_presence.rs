@@ -338,6 +338,79 @@ const MAX_FRAME: usize = 64 * 1024;
 /// Pings and unknown frames Komori reads past while waiting for one answer.
 const MAX_SKIPPED_FRAMES: usize = 32;
 
+/// How long Komori waits for each of Discord's answers before giving the connection up.
+const ANSWER_WITHIN: Duration = Duration::from_secs(5);
+
+/// A pipe whose waiting bytes can be counted without blocking.
+trait Waiting {
+    fn waiting(&mut self) -> io::Result<usize>;
+}
+
+#[cfg(windows)]
+impl Waiting for std::fs::File {
+    fn waiting(&mut self) -> io::Result<usize> {
+        use std::os::windows::io::AsRawHandle;
+        let mut available = 0;
+        // SAFETY: the handle is this open pipe's; only the count is written.
+        let peeked = unsafe {
+            windows_sys::Win32::System::Pipes::PeekNamedPipe(
+                self.as_raw_handle(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut available,
+                std::ptr::null_mut(),
+            )
+        };
+        if peeked == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(available as usize)
+        }
+    }
+}
+
+/// Elsewhere a read waits as the platform's pipe does.
+#[cfg(not(windows))]
+impl Waiting for std::fs::File {
+    fn waiting(&mut self) -> io::Result<usize> {
+        Ok(usize::MAX)
+    }
+}
+
+/// A pipe read with a deadline: a Discord that stops answering ends the read as timed out, and
+/// the connection with it, instead of holding the worker forever.
+struct Patient<S> {
+    stream: S,
+    limit: Duration,
+}
+
+impl<S: Read + Waiting> Read for Patient<S> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let start = Instant::now();
+        loop {
+            let waiting = self.stream.waiting()?;
+            if waiting > 0 || buffer.is_empty() {
+                let length = buffer.len().min(waiting);
+                return self.stream.read(&mut buffer[..length]);
+            }
+            if start.elapsed() >= self.limit {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+impl<S: Write> Write for Patient<S> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        self.stream.write(buffer)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.stream.flush()
+    }
+}
+
 fn write_frame(stream: &mut impl Write, opcode: u32, payload: &Value) -> io::Result<()> {
     let body = serde_json::to_vec(payload)?;
     let mut frame = Vec::with_capacity(8 + body.len());
@@ -421,14 +494,18 @@ impl<S: Read + Write> Ipc<S> {
 }
 
 /// The Discord app's pipe, when it runs and accepts Komori.
-fn connect() -> Option<Ipc<std::fs::File>> {
+fn connect() -> Option<Ipc<Patient<std::fs::File>>> {
     (0..10).find_map(|index| {
         let pipe = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .open(format!(r"\\.\pipe\discord-ipc-{index}"))
             .ok()?;
-        Ipc::handshake(pipe).ok()
+        Ipc::handshake(Patient {
+            stream: pipe,
+            limit: ANSWER_WITHIN,
+        })
+        .ok()
     })
 }
 
@@ -820,6 +897,91 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
+    }
+
+    impl Waiting for Pipe {
+        fn waiting(&mut self) -> io::Result<usize> {
+            Ok(self.input.get_ref().len() - self.input.position() as usize)
+        }
+    }
+
+    /// A Discord that accepts Komori's frames and never answers.
+    struct Silent;
+    impl Read for Silent {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            panic!("a read of a silent pipe blocks forever");
+        }
+    }
+    impl Write for Silent {
+        fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+            Ok(buffer.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    impl Waiting for Silent {
+        fn waiting(&mut self) -> io::Result<usize> {
+            Ok(0)
+        }
+    }
+
+    #[test]
+    fn a_pipe_that_never_answers_ends_the_connection_and_frees_the_worker() {
+        let limit = Duration::from_millis(50);
+        let error = Ipc::handshake(Patient {
+            stream: Silent,
+            limit,
+        })
+        .err()
+        .unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        // An answering pipe is read through the same wait.
+        let answering = Pipe {
+            input: Cursor::new(frames(&[(FRAME, json!({"evt": "READY"}))])),
+            output: Arc::new(Mutex::new(Vec::new())),
+        };
+        assert!(Ipc::handshake(Patient {
+            stream: answering,
+            limit
+        })
+        .is_ok());
+        // The worker trying a silent Discord still reads its messages and stops with Komori.
+        let (sender, receiver) = mpsc::channel();
+        let (tried, attempts) = mpsc::channel();
+        sender.send(Message::Reading(Some(reading(5)))).unwrap();
+        let worker = std::thread::spawn(move || {
+            run(
+                Preferences {
+                    enabled: true,
+                    ..Preferences::default()
+                },
+                receiver,
+                || {
+                    let _ = tried.send(());
+                    Ipc::handshake(Patient {
+                        stream: Silent,
+                        limit,
+                    })
+                    .ok()
+                },
+                || "en",
+            )
+        });
+        attempts.recv_timeout(Duration::from_secs(5)).unwrap();
+        sender
+            .send(Message::Preferences(Preferences::default()))
+            .unwrap();
+        drop(sender);
+        let start = Instant::now();
+        while !worker.is_finished() {
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "the worker is held"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        worker.join().unwrap();
     }
 
     fn frames(answers: &[(u32, Value)]) -> Vec<u8> {

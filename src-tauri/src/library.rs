@@ -1586,8 +1586,9 @@ fn relink_source(
         ],
     ) {
         Ok(updated) => updated,
+        // Only the unique source path can clash: another book took the file meanwhile.
         Err(rusqlite::Error::SqliteFailure(error, _))
-            if error.code == rusqlite::ErrorCode::ConstraintViolation =>
+            if error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
         {
             return Ok(duplicate_relink_result());
         }
@@ -2126,11 +2127,10 @@ pub(crate) mod tests {
         );
         assert_eq!(list_from_catalog(&connection).unwrap().len(), 2);
         connection.execute_batch("DROP TRIGGER refuse_recovered; CREATE TRIGGER refuse_relink BEFORE UPDATE ON books BEGIN SELECT RAISE(ABORT, 'refusal'); END;").unwrap();
-        assert_ne!(
-            relink_one(&mut connection, &book.id, &retry)
-                .unwrap()
-                .status,
-            "relinked"
+        // A refused write is a storage failure, not a duplicate source.
+        assert_eq!(
+            relink_one(&mut connection, &book.id, &retry).unwrap_err(),
+            "Library storage error: refusal"
         );
         assert_eq!(catalog_row(&connection, &book.id), original_row);
         connection
@@ -2301,14 +2301,29 @@ pub(crate) mod tests {
         let short = String::from_utf8_lossy(&listed.stdout).trim().to_owned();
         // A volume can have short names turned off, and then Windows never hands one over.
         if !short.contains('~') {
+            eprintln!("skipped: the volume has no short names");
             return;
         }
         let mut connection = open_catalog(&directory.path().join("library.sqlite3")).unwrap();
         let results = import_paths(&mut connection, &[PathBuf::from(short)]);
         assert_eq!(results[0].status, "imported");
+        let book = list_from_catalog(&connection).unwrap().remove(0);
         assert_eq!(
-            list_from_catalog(&connection).unwrap()[0].file_name,
+            book.file_name,
             "A very long book file name for its short form.epub"
+        );
+        // The stored source is the long path, which availability and relink read.
+        let stored: String = connection
+            .query_row(
+                "SELECT source_path FROM books WHERE id = ?1",
+                [&book.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            PathBuf::from(stored),
+            source.canonicalize().unwrap(),
+            "the long path is stored, not the short one"
         );
     }
 
@@ -2497,6 +2512,97 @@ pub(crate) mod tests {
         let reopened = open_catalog(&database).unwrap();
         assert!(list_from_catalog(&reopened).unwrap().is_empty());
         assert_eq!(std::fs::read(&source).unwrap(), source_bytes);
+    }
+
+    #[test]
+    fn removal_deletes_every_row_the_book_owns_and_keeps_its_reading_sessions() {
+        let directory = tempdir().unwrap();
+        let removed_source = directory.path().join("removed.epub");
+        let kept_source = directory.path().join("kept.epub");
+        fixture(&removed_source, Some("Removed"), Some("Author"), true);
+        fixture(&kept_source, Some("Kept"), Some("Author"), true);
+        let mut connection = open_catalog(&directory.path().join(CATALOG_FILE_NAME)).unwrap();
+        crate::pc_link::ensure_table(&connection).unwrap();
+        import_paths(&mut connection, &[removed_source, kept_source]);
+        let books = list_from_catalog(&connection).unwrap();
+        let id_of = |title: &str| {
+            books
+                .iter()
+                .find(|book| book.title.as_deref() == Some(title))
+                .unwrap()
+                .id
+                .clone()
+        };
+        let (removed, kept) = (id_of("Removed"), id_of("Kept"));
+        for (index, id) in [&removed, &kept].into_iter().enumerate() {
+            connection
+                .execute_batch(&format!(
+                    "INSERT OR REPLACE INTO book_details (book_id, details_version)
+                       VALUES ('{id}', 1);
+                     INSERT INTO book_series (book_id, series, series_index)
+                       VALUES ('{id}', 'Series', 1);
+                     INSERT INTO book_titles (book_id, title) VALUES ('{id}', 'Title');
+                     INSERT INTO book_authors (book_id, author) VALUES ('{id}', 'Author');
+                     INSERT INTO reading_positions (book_id, spine_index, progress)
+                       VALUES ('{id}', 1, 0.5);
+                     INSERT INTO book_progress (book_id, unit, current_units, total_units)
+                       VALUES ('{id}', 'characters', 10, 100);
+                     INSERT INTO bookmarks (id, book_id, locator, label, excerpt)
+                       VALUES ('bookmark-{index}', '{id}', '{{}}', 'Label', 'Excerpt');
+                     INSERT INTO reader_notes (id, book_id, locator, passage, body)
+                       VALUES ('note-{index}', '{id}', '{{}}', 'Passage', 'Body');
+                     INSERT INTO pc_books (book_id, pc_book) VALUES ('{id}', 'pc-{index}');
+                     INSERT INTO reading_sessions
+                       (id, book_id, started_at, ended_at, active_ms, unit, units_read,
+                        start_units, end_units, total_units, book_title)
+                       VALUES ('session-{index}', '{id}', 1, 2, 1, 'characters', 10, 0, 10,
+                               100, 'Title');"
+                ))
+                .unwrap();
+        }
+        // Every table that keeps rows by book, so a new one must be seeded here to pass.
+        let tables: Vec<String> = connection
+            .prepare(
+                "SELECT m.name FROM sqlite_master AS m, pragma_table_info(m.name) AS p
+                  WHERE m.type = 'table' AND p.name = 'book_id' ORDER BY m.name",
+            )
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let rows = |connection: &Connection, table: &str, id: &str| -> i64 {
+            connection
+                .query_row(
+                    &format!("SELECT count(*) FROM {table} WHERE book_id = ?1"),
+                    [id],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        for table in &tables {
+            assert!(
+                rows(&connection, table, &removed) > 0,
+                "{table} is not seeded"
+            );
+        }
+        let kept_before: Vec<i64> = tables
+            .iter()
+            .map(|table| rows(&connection, table, &kept))
+            .collect();
+
+        assert!(remove_book_from_catalog(&connection, &removed).unwrap());
+
+        for table in &tables {
+            // Reading history stays with its title (see Reading sessions); the rest goes.
+            let expected = i64::from(table == "reading_sessions");
+            assert_eq!(rows(&connection, table, &removed), expected, "{table}");
+        }
+        let kept_after: Vec<i64> = tables
+            .iter()
+            .map(|table| rows(&connection, table, &kept))
+            .collect();
+        assert_eq!(kept_after, kept_before);
     }
 
     #[test]
@@ -3291,6 +3397,13 @@ pub(crate) mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(book.series, None);
+        // A series set by hand stays, in the Library and the Reader's lookup alike.
+        assert_eq!(shown(&connection)["Cat Tales 04"], cat_tales(9.0));
+        let book = get_book_from_catalog(&connection, &fourth)
+            .unwrap()
+            .unwrap();
+        assert_eq!((book.series, book.series_index), cat_tales(9.0));
+        assert!(book.series_manual);
 
         // Off leaves out a book's own series too, until it is on again.
         let lone = id_of("Lone Book 01");
@@ -3756,7 +3869,12 @@ pub(crate) mod tests {
                    cover_bytes BLOB,
                    imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
                  );
-                 PRAGMA user_version = 1;",
+                 PRAGMA user_version = 1;
+                 INSERT INTO books (id, source_path, file_name, cover_mime, cover_bytes)
+                   VALUES ('with-cover', '/with-cover.epub', 'with-cover.epub',
+                           'image/png', x'89504e47');
+                 INSERT INTO books (id, source_path, file_name)
+                   VALUES ('without-cover', '/without-cover.epub', 'without-cover.epub');",
             )
             .unwrap();
         drop(connection);
@@ -3766,15 +3884,73 @@ pub(crate) mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
         assert_eq!(version, SCHEMA_VERSION);
-        migrated
-            .prepare("SELECT cover_discovery, cover_resolver_version FROM books")
-            .unwrap();
+        // A cover the first version found is marked as its import's; none waits for discovery.
+        let discovery = |id: &str| -> (Option<String>, i64) {
+            migrated
+                .query_row(
+                    "SELECT cover_discovery, cover_resolver_version FROM books WHERE id = ?1",
+                    [id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap()
+        };
+        assert_eq!(discovery("with-cover"), (Some("legacy-import".into()), 1));
+        assert_eq!(discovery("without-cover"), (None, 0));
         migrated
             .prepare("SELECT book_id, spine_index, section_key, progress FROM reading_positions")
             .unwrap();
         migrated
             .prepare("SELECT name, value FROM preferences")
             .unwrap();
+    }
+
+    #[test]
+    fn version_seven_catalog_gains_the_second_word_audio_source_once() {
+        fn word_audio(database: &Path) -> String {
+            open_catalog(database)
+                .unwrap()
+                .query_row(
+                    "SELECT json_extract(value, '$.wordAudioSources') FROM preferences
+                      WHERE name = 'appearance'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        }
+        fn at_version_seven(database: &Path, sources: &str) {
+            let connection = open_catalog(database).unwrap();
+            connection
+                .execute(
+                    "INSERT OR REPLACE INTO preferences (name, value)
+                       VALUES ('appearance', json_object('wordAudioSources', json(?1)))",
+                    [sources],
+                )
+                .unwrap();
+            connection.pragma_update(None, "user_version", 7).unwrap();
+        }
+        let directory = tempdir().unwrap();
+        let old_default = directory.path().join("old-default.sqlite3");
+        let chosen = directory.path().join("chosen.sqlite3");
+        at_version_seven(&old_default, r#"[{"kind":"jpod101"}]"#);
+        at_version_seven(&chosen, r#"[{"kind":"commons"}]"#);
+
+        assert_eq!(
+            word_audio(&old_default),
+            r#"[{"kind":"jpod101"},{"kind":"commons"}]"#
+        );
+        assert_eq!(word_audio(&chosen), r#"[{"kind":"commons"}]"#);
+        // Once upgraded, choosing the old source alone again stays as chosen.
+        let connection = open_catalog(&old_default).unwrap();
+        connection
+            .execute(
+                "UPDATE preferences SET value = json_object('wordAudioSources',
+                   json('[{\"kind\":\"jpod101\"}]')) WHERE name = 'appearance'",
+                [],
+            )
+            .unwrap();
+        drop(connection);
+        assert_eq!(word_audio(&old_default), r#"[{"kind":"jpod101"}]"#);
+        assert_eq!(word_audio(&chosen), r#"[{"kind":"commons"}]"#);
     }
 
     #[test]
@@ -4073,22 +4249,29 @@ pub(crate) mod tests {
         let schema_version: i64 = connection
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        let (books, coverless): (i64, i64) = connection
+        // A book whose EPUB has no cover image keeps none; only one the current cover resolver
+        // has not looked at yet is waiting for a cover.
+        let (books, coverless, waiting): (i64, i64, i64) = connection
             .query_row(
                 "SELECT count(*),
-                        coalesce(sum(CASE WHEN cover_bytes IS NULL THEN 1 ELSE 0 END), 0)
+                        coalesce(sum(CASE WHEN cover_bytes IS NULL THEN 1 ELSE 0 END), 0),
+                        coalesce(sum(CASE WHEN cover_bytes IS NULL
+                                           AND cover_resolver_version < ?1 THEN 1 ELSE 0 END), 0)
                    FROM books",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                [COVER_RESOLVER_VERSION],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
         assert_eq!(schema_version, SCHEMA_VERSION);
         if let Ok(expected) = std::env::var("KOMORI_EXPECTED_BOOKS") {
             assert_eq!(books, expected.parse::<i64>().unwrap());
         }
-        assert_eq!(coverless, 0, "every live record should now have a cover");
+        assert_eq!(
+            waiting, 0,
+            "every live record has been through the cover resolver"
+        );
         println!(
-            "live catalog schema {schema_version}; {books} books; {coverless} coverless records"
+            "live catalog schema {schema_version}; {books} books; {coverless} without a cover image"
         );
     }
 
@@ -4102,12 +4285,10 @@ pub(crate) mod tests {
         let database = directory.path().join("library.sqlite3");
         std::fs::copy(source_database, &database).unwrap();
         let mut connection = open_catalog(&database).unwrap();
+        let waiting = "SELECT count(*) FROM books
+                        WHERE cover_bytes IS NULL AND cover_resolver_version < ?1";
         let pending: i64 = connection
-            .query_row(
-                "SELECT count(*) FROM books WHERE cover_bytes IS NULL",
-                [],
-                |row| row.get(0),
-            )
+            .query_row(waiting, [COVER_RESOLVER_VERSION], |row| row.get(0))
             .unwrap();
         let source_paths = {
             let mut statement = connection
@@ -4126,19 +4307,16 @@ pub(crate) mod tests {
 
         let refreshed = backfill_missing_covers(&mut connection).unwrap();
         let remaining: i64 = connection
-            .query_row(
-                "SELECT count(*) FROM books WHERE cover_bytes IS NULL",
-                [],
-                |row| row.get(0),
-            )
+            .query_row(waiting, [COVER_RESOLVER_VERSION], |row| row.get(0))
             .unwrap();
 
-        assert_eq!(refreshed as i64, pending);
+        // Each book waiting was looked at; one whose EPUB has no cover image keeps none.
+        assert!(refreshed as i64 <= pending);
         assert_eq!(remaining, 0);
         let removal_target: String = connection
             .query_row(
-                "SELECT id FROM books WHERE source_path = ?1 AND cover_bytes IS NOT NULL",
-                [&source_paths[0]],
+                "SELECT id FROM books ORDER BY cover_bytes IS NULL LIMIT 1",
+                [],
                 |row| row.get(0),
             )
             .unwrap();
@@ -4157,7 +4335,7 @@ pub(crate) mod tests {
             assert_eq!(std::fs::read(path).unwrap(), bytes);
         }
         println!(
-            "backfilled all {refreshed} coverless records and removed one derived-data row from a catalog copy"
+            "backfilled {refreshed} of {pending} waiting records and removed one derived-data row from a catalog copy"
         );
     }
 
@@ -4204,9 +4382,11 @@ pub(crate) mod tests {
             .map(|path| std::fs::read(path).unwrap())
             .collect();
         let directory = tempdir().unwrap();
-        let database = std::env::var_os("KOMORI_SMOKE_DATABASE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| directory.path().join("library.sqlite3"));
+        // A catalog named for the smoke run is copied first: the import never writes to it.
+        let database = directory.path().join("library.sqlite3");
+        if let Some(source) = std::env::var_os("KOMORI_SMOKE_DATABASE") {
+            std::fs::copy(source, &database).unwrap();
+        }
         let mut connection = open_catalog(&database).unwrap();
         let results = import_paths(&mut connection, &paths);
         for result in &results {

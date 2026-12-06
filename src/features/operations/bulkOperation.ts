@@ -26,6 +26,8 @@ export interface BulkOperation extends BulkProgress {
   stopping?: boolean;
   result?: unknown;
   error?: string;
+  /** The titles of the items it acts on, by ID, as they were when it started. */
+  titles?: Record<string, string>;
 }
 
 // The invocation owns its listener and result, independently of any page's lifetime.
@@ -102,6 +104,7 @@ export async function runBulkOperation<T>(
   store: Store,
   command: string,
   args?: Record<string, unknown>,
+  titles?: Record<string, string>,
 ): Promise<T> {
   if (bulkOperationActive(store)) throw new Error(i18n().t("operation.busy"));
   const previous = states[store];
@@ -113,6 +116,7 @@ export async function runBulkOperation<T>(
     phase: "waiting",
     completed: 0,
     total: null,
+    ...(titles ? { titles } : {}),
   });
   let stop: (() => void) | undefined;
   try {

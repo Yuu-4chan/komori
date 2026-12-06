@@ -26,24 +26,36 @@ describe("Native close handshake", () => {
     const visibility = vi.fn();
     const stopVisibility = watchWindowVisibility(visibility);
     let finish!: () => void;
-    const stopFlush = registerWindowFlush(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
+    let flushedAt = 0;
+    const stopFlush = registerWindowFlush(() =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }).then(() => {
+        flushedAt = performance.now();
+        // Recorded where the flush resolves, so the acknowledgment's order can be checked.
+        flushOrder.push("flushed");
+      }),
     );
     const stopFailed = registerWindowFlush(async () => {
       throw Error("failed write");
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const stopUnsaved = registerWindowFlush(async () => false);
+    const flushOrder: string[] = [];
+    vi.mocked(invoke).mockImplementation(async () => {
+      flushOrder.push("acknowledged");
+      return true;
+    });
     const pending = closing({ payload: "native-token" } as never);
-    await Promise.resolve();
+    // Every microtask and timer queued so far runs: only the pending write holds the close.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(visibility).toHaveBeenLastCalledWith(false);
     expect(invoke).not.toHaveBeenCalled();
     finish();
     await pending;
     expect(invoke).toHaveBeenCalledWith("finish_window_close", { token: "native-token" });
+    expect(flushOrder).toEqual(["flushed", "acknowledged"]);
+    expect(flushedAt).toBeGreaterThan(0);
     // A failed flush is logged without details; the window still closes.
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]).toEqual([

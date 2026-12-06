@@ -1,6 +1,27 @@
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { orderSelected } from "./useSelection";
+import { orderSelected, useSelection } from "./useSelection";
+
+describe("the selection", () => {
+  it("drops IDs that leave the list and keeps the same set when none does", () => {
+    const view = renderHook(({ ids }) => useSelection(ids), { initialProps: { ids: [1, 2, 3] } });
+    act(() => view.result.current.replace([1, 2]));
+    const kept = view.result.current.selectedIds;
+    view.rerender({ ids: [1, 2, 3, 4] });
+    expect(view.result.current.selectedIds).toBe(kept);
+    view.rerender({ ids: [2, 3] });
+    expect([...view.result.current.selectedIds]).toEqual([2]);
+    expect(view.result.current.selectedCount).toBe(1);
+    expect(view.result.current.isSelected(1)).toBe(false);
+    // Select all takes the list as it is now.
+    act(() => view.result.current.selectAll());
+    expect([...view.result.current.selectedIds]).toEqual([2, 3]);
+    act(() => view.result.current.cancel());
+    expect(view.result.current.selectedCount).toBe(0);
+    expect(view.result.current.active).toBe(false);
+  });
+});
 
 describe("the selection's order", () => {
   it("follows what is shown, then the selected books no longer shown in Library order", () => {

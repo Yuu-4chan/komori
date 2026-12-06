@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LibraryBook } from "./libraryApi";
+import seriesNameCases from "./seriesNameCases.json";
 import {
   type LibrarySort,
   groupBooks,
@@ -88,6 +89,42 @@ describe("Library view", () => {
       expect(matchesQuery(target, "sách".normalize("NFD"))).toBe(true);
       expect(matchesQuery(target, "Cuốn".normalize("NFC"))).toBe(true);
     }
+  });
+
+  it("finds accented Latin and Greek letters typed without their accents, but not the reverse", () => {
+    const zoe = book("z", { title: "Zoë et le Père Noël" });
+    expect(matchesQuery(zoe, "Zoe")).toBe(true);
+    expect(matchesQuery(zoe, "pere noel")).toBe(true);
+    expect(matchesQuery(zoe, "Zoë")).toBe(true);
+    expect(matchesQuery(book("p", { title: "Zoe" }), "Zoë")).toBe(false);
+    expect(matchesQuery(book("v", { title: "Cuốn sách đọc" }), "cuon sach")).toBe(true);
+    expect(matchesQuery(book("g", { title: "Το βιβλίο της ζούγκλας" }), "ΒΙΒΛΙΟ")).toBe(true);
+    // A query with regular-expression characters is matched as written.
+    expect(matchesQuery(book("r", { title: "C++ (2nd ed.)" }), "c++ (2nd")).toBe(true);
+    expect(matchesQuery(book("r", { title: "C++ (2nd ed.)" }), "c.+")).toBe(false);
+    // A kana's voicing mark is part of the kana: か does not find が.
+    expect(matchesQuery(book("k", { title: "がっこう" }), "か")).toBe(false);
+    expect(matchesQuery(book("k", { title: "がっこう" }), "が")).toBe(true);
+  });
+
+  it("finds other scripts as typed, from the first letters of a word", () => {
+    // Vowel signs are marks of their own: the letters typed so far still find the word.
+    const hindi = book("h", { title: "पढ़ने की किताब" });
+    expect(matchesQuery(hindi, "कित")).toBe(true);
+    expect(matchesQuery(hindi, "क")).toBe(true);
+    expect(matchesQuery(hindi, "किताब")).toBe(true);
+    const thai = book("t", { title: "หนังสือการอ่าน" });
+    expect(matchesQuery(thai, "หน")).toBe(true);
+    expect(matchesQuery(thai, "หนังสือ")).toBe(true);
+    // A Hangul syllable is one letter: 우 does not find 운.
+    const korean = book("o", { title: "운수 좋은 날" });
+    expect(matchesQuery(korean, "운수")).toBe(true);
+    expect(matchesQuery(korean, "우")).toBe(false);
+    expect(matchesQuery(book("g", { title: "강" }), "가")).toBe(false);
+    // Composed and decomposed Hangul are the same text.
+    expect(matchesQuery(korean, "운수".normalize("NFD"))).toBe(true);
+    // Latin letters in the same title still fold.
+    expect(matchesQuery(book("m", { title: "किताब Café" }), "cafe कित")).toBe(true);
   });
 
   it("sorts recently opened first, then never-opened books by import", () => {
@@ -349,6 +386,12 @@ describe("language names", () => {
 });
 
 describe("series from titles", () => {
+  it("cleans names as native's automatic title series does", () => {
+    for (const [start, name] of seriesNameCases as [string, string | null][]) {
+      expect(seriesFromTitles([`${start}1`, `${start}2`]), start).toBe(name ?? "");
+    }
+  });
+
   it("names the series titles begin with, without volume numbers and words", () => {
     expect(seriesFromTitles(["Cat Tales 1", "Cat Tales 2"])).toBe("Cat Tales");
     expect(seriesFromTitles(["８６ Tales 1", "86 Tales ２"])).toBe("８６ Tales");

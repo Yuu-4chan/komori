@@ -32,14 +32,11 @@ fn sides() -> Sides {
     for id in [BOOK, OLD_COPY, PHONE_ONLY] {
         add_book(&phone, id);
     }
+    // The phone's own table, so a change to it reaches these tests.
+    crate::pc_link::ensure_table(&phone).unwrap();
     phone
         .execute_batch(&format!(
-            "CREATE TABLE pc_books (
-               book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
-               pc_book TEXT NOT NULL UNIQUE,
-               kept INTEGER NOT NULL DEFAULT 0
-             );
-             INSERT INTO pc_books (book_id, pc_book) VALUES ('{BOOK}', '{BOOK}'), ('{OLD_COPY}', '{OLD_PC}');"
+            "INSERT INTO pc_books (book_id, pc_book) VALUES ('{BOOK}', '{BOOK}'), ('{OLD_COPY}', '{OLD_PC}');"
         ))
         .unwrap();
     Sides {

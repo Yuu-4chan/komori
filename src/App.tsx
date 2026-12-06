@@ -14,19 +14,27 @@ import { refreshReaderFonts } from "./features/reader/readerFonts";
 import { onOpenedFile, openedFileRoute, takeOpenedFile } from "./features/reader/openedFiles";
 
 // A book opened from a folder starts Komori in the Reader; otherwise the last book or the Library.
+// After 2 s without an answer the Library shows; a book opened from a folder that arrives later
+// still opens, since native has already handed it over and would not hand it over again.
 function StartupRoute() {
   const [route, setRoute] = useState<string | undefined>(undefined);
+  const navigate = useNavigate();
   useEffect(() => {
     let active = true;
+    let fellBack = false;
     const timeout = setTimeout(() => {
       if (active) {
         active = false;
+        fellBack = true;
         setRoute("/library");
       }
     }, 2000);
     void (async () => {
       const opened = await takeOpenedFile().catch(() => null);
-      if (opened) return openedFileRoute(opened);
+      if (opened) {
+        if (fellBack) navigate(openedFileRoute(opened));
+        return openedFileRoute(opened);
+      }
       const book = await getStartupBook().catch(() => null);
       return book ? `/reader/${book}` : "/library";
     })().then((found) => {
@@ -36,7 +44,7 @@ function StartupRoute() {
       active = false;
       clearTimeout(timeout);
     };
-  }, []);
+  }, [navigate]);
   if (route === undefined) return <div className="page" aria-busy="true" />;
   return <Navigate replace to={route} />;
 }

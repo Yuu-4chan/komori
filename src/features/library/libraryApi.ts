@@ -226,10 +226,15 @@ export async function getLibraryStoreSize(): Promise<number> {
   return invoke<number>("get_library_store_size");
 }
 
-export async function removeBooks(ids: string[]): Promise<RemoveResult[]> {
+/** `titles` names the books in the outcome, even those the Library no longer lists. */
+export async function removeBooks(
+  ids: string[],
+  titles?: Record<string, string>,
+): Promise<RemoveResult[]> {
   requireDesktop();
-  return (await runBulkOperation<RemovalBatch<RemoveResult[]>>("library", "remove_books", { ids }))
-    .results;
+  return (
+    await runBulkOperation<RemovalBatch<RemoveResult[]>>("library", "remove_books", { ids }, titles)
+  ).results;
 }
 
 /**

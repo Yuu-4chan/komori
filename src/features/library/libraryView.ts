@@ -109,19 +109,58 @@ export function leadAuthor(book: LibraryBook): string | null {
 
 const AUTHORS = /\s*(?:[&＆;；、／/]|,\s)\s*/u;
 
+/** Scripts whose accents a query may leave out; a kana's voicing mark is part of the kana. */
+const FOLDED = /[\p{Script=Latin}\p{Script=Greek}]/u;
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
- * Title, author, series, and file name contain every word of the query, ignoring case and
- * whether accented letters were typed composed or with combining marks.
+ * Text composed (NFC) with only its Latin and Greek letters decomposed, so their accents are
+ * marks of their own. Other scripts keep their composed form: `か` is not part of `が`, a Hindi
+ * or Thai vowel sign stays after its letter, and a Hangul syllable is not split into letters.
+ */
+function foldable(text: string): string {
+  return text
+    .normalize("NFC")
+    .replace(/\p{L}\p{M}*/gu, (letter) => (FOLDED.test(letter) ? letter.normalize("NFD") : letter));
+}
+
+/**
+ * A query word as a pattern over `foldable` text: a Latin or Greek letter typed without an
+ * accent also finds it accented ("Zoe" finds "Zoë"), one typed with an accent finds only that
+ * accent, and anything else is found as typed.
+ */
+function wordPattern(word: string): RegExp {
+  const parts = foldable(word).match(/[\p{Script=Latin}\p{Script=Greek}]\p{M}*|[^]/gu) ?? [];
+  const source = parts
+    .map((part) => {
+      if (!FOLDED.test(part)) return escaped(part);
+      return `${escaped(part)}${/\p{M}/u.test(part) ? "(?!\\p{M})" : "\\p{M}*"}`;
+    })
+    .join("");
+  return new RegExp(source, "u");
+}
+
+let lastQuery: { query: string; patterns: RegExp[] } | null = null;
+function queryPatterns(query: string): RegExp[] {
+  if (lastQuery?.query !== query) {
+    const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    lastQuery = { query, patterns: words.map(wordPattern) };
+  }
+  return lastQuery.patterns;
+}
+
+/**
+ * Title, author, series, and file name contain every word of the query, ignoring case, whether
+ * accented letters were typed composed or with combining marks, and Latin and Greek accents the
+ * query leaves out.
  */
 export function matchesQuery(book: LibraryBook, query: string): boolean {
-  const words = query.normalize("NFC").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return true;
-  const haystack = [book.title, book.author, book.series, book.fileName]
-    .filter(Boolean)
-    .join("\n")
-    .normalize("NFC")
-    .toLocaleLowerCase();
-  return words.every((word) => haystack.includes(word));
+  const patterns = queryPatterns(query);
+  if (patterns.length === 0) return true;
+  const haystack = foldable(
+    [book.title, book.author, book.series, book.fileName].filter(Boolean).join("\n"),
+  ).toLocaleLowerCase();
+  return patterns.every((pattern) => pattern.test(haystack));
 }
 
 const time = (value: string | null | undefined) => (value ? Date.parse(value) || 0 : 0);
@@ -442,8 +481,16 @@ const VOLUME_WORD =
 /** Numbers, separators and opening brackets ending a name, but not a title's own `！` or `？`. */
 const TRAILING = /(?:(?![!?！？‼⁉⁈⁇])[\s\p{N}\p{Po}\p{Ps}\p{Pi}\p{Pc}])+$/u;
 
-/** One part of a volume split in two or three, closing a name: `（上）`, `〈下〉`, `前編`. */
-const PART = /(?:[（(〈【［[]\s*[上中下前後][編巻]?\s*[）)〉】］\]]|[上中下前後][編巻])$/u;
+/** One part of a volume split in two or three, closing a name: `（上）`, `〈下〉`, `〔上〕`, `前編`, ` 下`. */
+const PART =
+  /(?:[（(〈【［[〔]\s*[上中下前後][編巻]?\s*[）)〉】］\]〕]|[上中下前後][編巻]|[\s　][上中下])$/u;
+
+/**
+ * An opening bracket heading a name that never closes it, maybe after a bonus note:
+ * `『八男って…！ 26』BOOK☆WALKER…`, `購入特典『Unnamed Memory -after the end-IV』…`.
+ */
+const UNCLOSED_OPENING =
+  /^(?:[^\p{Ps}\p{Pi}\p{Pe}\p{Pf}]*(?:特典|限定|SS|ＳＳ)\s*)?[\p{Ps}\p{Pi}]\s*([^\p{Pe}\p{Pf}]*)$/u;
 
 /** The opening partner of a closing symbol, so `＜インフィニット・ストラトス＞` keeps its `＞`. */
 const OPENING: Record<string, string> = { ">": "<", "＞": "＜", "﹥": "﹤" };
@@ -463,7 +510,8 @@ const sameCharacter = (a: string, b: string) =>
  * within; a closing bracket, `！` or `？` stays, as does a dash or symbol that closes one
  * opening earlier in the name (`＜インフィニット・ストラトス＞`). A dash after a space only
  * separates (`Bing - An - Vol 3`), and an opening bracket heading the name that it never
- * closes is left out.
+ * closes is left out, with a bonus note before it (`購入特典『`). Native's automatic title series
+ * cleans names the same way (`seriesNameCases.json` holds the cases both check).
  * Empty for fewer than two titles, or when they share no name.
  */
 export function seriesFromTitles(titles: readonly string[]): string {
@@ -497,7 +545,7 @@ export function seriesFromTitles(titles: readonly string[]): string {
     if (next === stem) break;
     stem = next;
   }
-  if (!/[\p{Pe}\p{Pf}]/u.test(stem)) stem = stem.replace(/^[\p{Ps}\p{Pi}]\s*/u, "");
+  stem = UNCLOSED_OPENING.exec(stem)?.[1] ?? stem;
   return /\p{L}/u.test(stem) ? stem : "";
 }
 
