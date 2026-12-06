@@ -983,7 +983,10 @@ export function ReaderShell({
         {
           label: t("noteMenu.delete"),
           icon: <TrashIcon aria-hidden="true" />,
-          onSelect: () => setDeletingNote(id),
+          onSelect: () => {
+            notes.clearError();
+            setDeletingNote(id);
+          },
         },
       ];
     }
@@ -1198,8 +1201,10 @@ export function ReaderShell({
         return;
       }
       closeLookup();
-      if (kind === "note") setNoteDraft({ store, place });
-      else if (await notes.create(place, "")) showFeedback(i18n().t("notes.highlighted"));
+      if (kind === "note") {
+        notes.clearError();
+        setNoteDraft({ store, place });
+      } else if (await notes.create(place, "")) showFeedback(i18n().t("notes.highlighted"));
     } finally {
       capturingNote.current = false;
     }
@@ -1999,6 +2004,7 @@ export function ReaderShell({
                 const clear = () => contentDocument.getSelection()?.removeAllRanges();
                 if (action === "delete") {
                   clear();
+                  notes.clearError();
                   if (note) setDeletingNote(note);
                   return;
                 }
@@ -2006,6 +2012,7 @@ export function ReaderShell({
                 if (action === "note" && note) {
                   clear();
                   closeLookup();
+                  notes.clearError();
                   setNoteEditing({ store: noteStore, id: note });
                   return;
                 }

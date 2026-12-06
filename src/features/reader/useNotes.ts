@@ -103,14 +103,13 @@ export function useNotes(store?: NoteStore) {
     id?: string,
   ): Promise<boolean> {
     const current = session.current;
-    if (
-      !store ||
-      current?.store !== store ||
-      !current.active ||
-      current.pending ||
-      visible.status !== "ready"
-    )
+    if (!store || current?.store !== store || !current.active || visible.status !== "ready")
       return Promise.resolve(false);
+    // Another note action is still running: say so rather than do nothing.
+    if (current.pending) {
+      setState((state) => ({ ...state, error: i18n().t("reader.waitAction") }));
+      return Promise.resolve(false);
+    }
     current.actions += 1;
     setState((state) => ({ ...state, busy: true, error: "", notice: "" }));
     const pending = (async () => {
@@ -150,6 +149,8 @@ export function useNotes(store?: NoteStore) {
     retry: () => {
       if (!session.current?.pending) setReload((count) => count + 1);
     },
+    /** Forgets the last action's error, as a note editor or confirmation opens. */
+    clearError: () => setState((state) => (state.error ? { ...state, error: "" } : state)),
     /** Reads the notes again, as a sync changed them, keeping those shown meanwhile. */
     refresh: () => void refresh(),
     /** An empty body saves a highlight: the passage marked without a note. */
