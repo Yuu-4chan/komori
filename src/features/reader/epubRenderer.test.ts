@@ -6996,6 +6996,31 @@ describe("EPUB.js renderer adapter", () => {
     reopened.dispose();
   });
 
+  it.each([
+    ["two-unit characters", "𠮷".repeat(50)],
+    ["kana and two-unit characters", "あ𠮷".repeat(33) + "あ"],
+  ])("restores a saved point in %s to the whole character there", async (_name, text) => {
+    const sections = [section("Text/one.xhtml", "One"), section("Text/two.xhtml", "Two")];
+    const { rendition, display } = mockBook(sections);
+    const contents = mockSectionText(rendition, 1, text, 0);
+    const renderer = epubRendererFactory(id)();
+    expect(
+      await renderer.mount(
+        document.createElement("div"),
+        new AbortController().signal,
+        vi.fn(),
+        undefined,
+        undefined,
+        positionBinding(Promise.resolve({ spineIndex: 1, progress: 0.4 })),
+      ),
+    ).toBe("ready");
+    // Index 40 starts a pair in both texts: the range EPUB.js pages to holds both halves.
+    expect(display.mock.calls).toEqual([["Text/two.xhtml"], ["epubcfi(offset-40)"]]);
+    const range = contents.cfiFromRange.mock.calls.at(-1)![0];
+    expect([range.startOffset, range.endOffset]).toEqual([40, 42]);
+    renderer.dispose();
+  });
+
   it("captures and paints a ruby-free saved passage without changing selection, markup or location", async () => {
     vi.stubGlobal("crypto", webcrypto);
     const html = "<p>Before <ruby>本<rt>ほん</rt></ruby><b>文</b> after</p>";
@@ -13048,6 +13073,65 @@ describe("the continuous reading point of a long section", () => {
     frame.remove();
   });
 
+  // Two indexes each, and pairs at odd indexes once mixed with Latin letters; a pair's
+  // second half is boxed as its first, as in WebView2.
+  it.each([
+    ["two-unit characters", "𠮷".repeat(2_000)],
+    ["letters and two-unit characters", "a𠮷".repeat(1_000)],
+  ])("finds whole first and last displayed characters in %s", (_name, text) => {
+    const at: number[] = [];
+    const starts: number[] = [];
+    let character = 0;
+    for (const char of text) {
+      starts.push(at.length);
+      for (let unit = 0; unit < char.length; unit++) at.push(character);
+      character++;
+    }
+    starts.push(text.length);
+    const box = (_: Text, index: number) => {
+      const point = at[index];
+      return point === undefined
+        ? undefined
+        : { top: Math.floor(point / 40) * 12, left: (point % 40) * 10, width: 10, height: 12 };
+    };
+    const frame = frameWith(
+      (body) => (body.textContent = text),
+      box,
+      () => undefined,
+    );
+    const node = frame.frameDocument.body.firstChild as Text;
+    for (const area of [
+      [300, 360],
+      [0, 60],
+      [301, 349],
+      [-50, 3],
+      [299.5, 300.5],
+    ] as Array<[number, number]>) {
+      // The former walk, a character at a time.
+      let first: { node: Text; offset: number } | undefined;
+      let last: { node: Text; offset: number } | undefined;
+      let beyond = false;
+      for (let index = 0; index < starts.length - 1; index++) {
+        const offset = starts[index];
+        const { top, height } = box(node, offset)!;
+        const middle = top + height / 2;
+        if (middle > area[1]) {
+          first ??= { node, offset };
+          beyond = true;
+          break;
+        }
+        if (middle >= area[0]) {
+          first ??= { node, offset };
+          last = { node, offset: starts[index + 1] };
+        }
+      }
+      const found = viewportEdges(frame.frameDocument, frame.origin, area, frame.span);
+      expect(found).toEqual({ first, last, beyond });
+      for (const edge of [found.first, found.last]) if (edge) expect(starts).toContain(edge.offset);
+    }
+    frame.remove();
+  });
+
   it("starts at the first paragraph in view in a section of many paragraphs", () => {
     const paragraphs = 3_000;
     const lines = new Map<Node, number>();
@@ -13114,6 +13198,36 @@ describe("the continuous reading point of a long section", () => {
     const found = firstDisplayedAfter(host, frame.frameDocument, image);
     expect(found?.node === node && found.offset).toBe(10_000);
     expect(frame.probes.count).toBeLessThan(100);
+    frame.remove();
+  });
+
+  it("finds the first displayed whole character after a node in text outside the BMP", () => {
+    const text = "𠮷".repeat(20_000);
+    const frame = frameWith(
+      (body) => {
+        const image = body.ownerDocument.createElement("img");
+        body.append(image, text);
+      },
+      // Boxed by character: a pair's second half as its first.
+      (_, index) => {
+        const point = Math.floor(index / 2);
+        return { top: Math.floor(point / 40) * 12, left: (point % 40) * 10, width: 10, height: 12 };
+      },
+      () => undefined,
+    );
+    vi.spyOn(frame.iframe, "getBoundingClientRect").mockReturnValue(frame.origin);
+    const host = document.createElement("div");
+    vi.spyOn(host, "getBoundingClientRect").mockReturnValue({
+      top: 3_000,
+      bottom: 3_600,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 600,
+    } as DOMRect);
+    const [image, node] = [...frame.frameDocument.body.childNodes];
+    const found = firstDisplayedAfter(host, frame.frameDocument, image);
+    expect(found?.node === node && found.offset).toBe(20_000);
     frame.remove();
   });
 });
