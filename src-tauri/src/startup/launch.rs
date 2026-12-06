@@ -4,10 +4,13 @@
 //! app's entry.
 
 /// The release app's identifier, whose entry keeps the name it always had.
+#[cfg(windows)]
 const RELEASE: &str = "app.komori.reader";
+#[cfg(windows)]
 const RELEASE_NAME: &str = "Komori";
 
 /// The Run value name of the copy of Komori with `identifier`.
+#[cfg(windows)]
 pub(crate) fn value_name(identifier: &str) -> String {
     if identifier == RELEASE {
         RELEASE_NAME.into()
@@ -432,7 +435,7 @@ mod windows {
 #[cfg(windows)]
 pub(super) use windows::{enabled, use_identifier, with_update};
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), desktop))]
 pub(super) fn use_identifier(_identifier: &str) -> Result<(), String> {
     Ok(())
 }

@@ -143,6 +143,7 @@ pub(crate) fn settle_tray<T>(
 }
 
 /// Names Start with Windows' entry after this copy's identifier, moving its old entry once.
+#[cfg(desktop)]
 pub(crate) fn use_identifier(identifier: &str) {
     let _guard = CHANGING.lock().unwrap_or_else(|p| p.into_inner());
     if let Err(error) = launch::use_identifier(identifier) {
