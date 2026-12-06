@@ -190,7 +190,13 @@ export class WheelNavigationQueue {
   add(steps: number, atEdge: boolean, busy: boolean, now = performance.now()) {
     if (!Number.isFinite(steps) || steps === 0) return;
     const direction = Math.sign(steps);
-    if (direction !== this.direction || now - this.lastInput > 700) this.reset();
+    if (direction !== this.direction) this.reset();
+    else if (now - this.lastInput > 700) {
+      // A pause starts the step and edge counts again; whole steps still waiting behind a
+      // slow turn stay queued.
+      this.counter.reset();
+      this.edgeAmount = 0;
+    }
     this.direction = direction;
     this.lastInput = now;
     if (atEdge) {

@@ -739,9 +739,10 @@ the saved threshold before one crossing is queued. A step is 100 px of browser
 wheel delta, three lines or one page; normal mouse steps count once even under
 display scaling. Input queued before arriving at an edge is discarded there;
 input during the boundary crossing cannot queue another move, and excess movement
-does not carry into the next chapter. Direction reversal, 700 ms without input,
-explicit navigation, book/view/layout/threshold changes and cleanup reset the
-partial count and queue. Arrows and explicit Contents/bookmark/search/image
+does not carry into the next chapter. Direction reversal, explicit navigation,
+book/view/layout/threshold changes and cleanup reset the partial count and queue; 700 ms
+without input resets the partial and edge counts, while whole steps still waiting behind a
+slow turn stay queued. Arrows and explicit Contents/bookmark/search/image
 navigation bypass this guard. Continuous and semi-continuous wheel behavior stays
 unchanged. No EPUB location or CFI crosses the adapter boundary.
 
