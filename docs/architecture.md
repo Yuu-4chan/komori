@@ -1379,7 +1379,10 @@ Continuous and semi-continuous vertical sections use their measured content widt
 with a pixel allowance for EPUB.js's rounded measurement. They do not round up to
 page-width intervals: chapter text, first illustrations and adjacent image sections
 join without unused page space. Horizontal section sizing and fixed pages retain
-EPUB.js's sizing and the existing kept-position and chapter-clipping lifecycle.
+EPUB.js's sizing and the existing kept-position and chapter-clipping lifecycle. One scrolling element has one axis,
+so with no Writing mode chosen the book is vertical once its package declares
+`primary-writing-mode` vertical or the first section shown is vertical: every section's root
+then becomes `vertical-rl`, a horizontal one included, and the book scrolls right to left.
 
 Standalone illustrations and image-only headings use block image lines with one
 1.5-em logical gap between consecutive images and after their outermost image-only
