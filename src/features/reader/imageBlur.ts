@@ -22,8 +22,8 @@ function media(document: Document): Element[] {
   );
 }
 
-function restore(element: Element): void {
-  inlineFilter(element, false, true);
+/** Puts back the attributes the blur replaced, as the book wrote them. */
+function restoreAttributes(element: Element): void {
   const saved = element.getAttribute(ORIGINAL);
   if (saved) {
     try {
@@ -39,7 +39,17 @@ function restore(element: Element): void {
       // A malformed publisher attribute never prevents reading.
     }
   }
+}
+
+function restore(element: Element): void {
+  inlineFilter(element, false, true);
+  restoreAttributes(element);
   for (const name of [ACTION, BLURRED, ORIGINAL]) element.removeAttribute(name);
+}
+
+/** A revealed video takes its own clicks and keys, so it can be played; only a blurred one is a reveal control. */
+function playable(element: Element): boolean {
+  return element.localName === "video" && !element.hasAttribute(BLURRED);
 }
 
 /** Inline important declarations outrank even an important layer. Keep only that override. */
@@ -125,6 +135,7 @@ export class ImageBlurSession {
       );
       element.setAttribute("aria-pressed", String(revealed));
       element.setAttribute("title", t(revealed ? "imageBlur.reblurHint" : "imageBlur.revealHint"));
+      if (playable(element)) restoreAttributes(element);
     });
     let style = document.querySelector(`style[${STYLE}]`);
     if (!controls) {
@@ -152,7 +163,10 @@ export class ImageBlurSession {
     }
     for (const document of documents) {
       if (this.watches.has(document)) continue;
-      const target = (event: Event) => (event.target as Element | null)?.closest?.(`[${ACTION}]`);
+      const target = (event: Event) => {
+        const element = (event.target as Element | null)?.closest?.(`[${ACTION}]`);
+        return element && !playable(element) ? element : null;
+      };
       const stop = (event: Event) => {
         event.preventDefault();
         event.stopImmediatePropagation();

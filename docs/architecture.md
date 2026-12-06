@@ -1219,7 +1219,9 @@ Affected images act as focusable reveal toggles: a primary unmodified click, Ent
 or Space reveals or reblurs one occurrence, with a stable accessible name,
 `aria-pressed` state, action hint and inset keyboard focus indicator. Pointer reveals have no added outline; the keyboard indicator uses the system highlight color inside the image box. These actions consume book
 links/lookup activation on the image while blurring is enabled; modified clicks
-and surrounding text keep their existing behavior. Each occurrence uses its spine
+and surrounding text keep their existing behavior. A video is a reveal toggle only while
+blurred: once revealed it has its own attributes back and takes its clicks and keys, so it
+plays; a click never blurs it again. Each occurrence uses its spine
 index and media ordinal, so repeated resources reveal independently. Adapter-owned
 reveals survive turns, contents/bookmark/search/image jumps, resize, font and view/
 writing-mode changes, and blur off/on or scope changes during the same open-book
