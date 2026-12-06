@@ -114,16 +114,27 @@ const FOLDED = /[\p{Script=Latin}\p{Script=Greek}]/u;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * A query word as a pattern over decomposed text: a Latin or Greek letter typed without an
- * accent also finds it accented ("Zoe" finds "Zoë"), while one typed with an accent finds only
- * that accent.
+ * Text composed (NFC) with only its Latin and Greek letters decomposed, so their accents are
+ * marks of their own. Other scripts keep their composed form: `か` is not part of `が`, a Hindi
+ * or Thai vowel sign stays after its letter, and a Hangul syllable is not split into letters.
+ */
+function foldable(text: string): string {
+  return text
+    .normalize("NFC")
+    .replace(/\p{L}\p{M}*/gu, (letter) => (FOLDED.test(letter) ? letter.normalize("NFD") : letter));
+}
+
+/**
+ * A query word as a pattern over `foldable` text: a Latin or Greek letter typed without an
+ * accent also finds it accented ("Zoe" finds "Zoë"), one typed with an accent finds only that
+ * accent, and anything else is found as typed.
  */
 function wordPattern(word: string): RegExp {
-  const letters = word.normalize("NFD").match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
-  const source = letters
-    .map((letter) => {
-      const plain = !/\p{M}/u.test(letter) && FOLDED.test(letter);
-      return `${escaped(letter)}${plain ? "\\p{M}*" : "(?!\\p{M})"}`;
+  const parts = foldable(word).match(/[\p{Script=Latin}\p{Script=Greek}]\p{M}*|[^]/gu) ?? [];
+  const source = parts
+    .map((part) => {
+      if (!FOLDED.test(part)) return escaped(part);
+      return `${escaped(part)}${/\p{M}/u.test(part) ? "(?!\\p{M})" : "\\p{M}*"}`;
     })
     .join("");
   return new RegExp(source, "u");
@@ -146,11 +157,9 @@ function queryPatterns(query: string): RegExp[] {
 export function matchesQuery(book: LibraryBook, query: string): boolean {
   const patterns = queryPatterns(query);
   if (patterns.length === 0) return true;
-  const haystack = [book.title, book.author, book.series, book.fileName]
-    .filter(Boolean)
-    .join("\n")
-    .normalize("NFD")
-    .toLocaleLowerCase();
+  const haystack = foldable(
+    [book.title, book.author, book.series, book.fileName].filter(Boolean).join("\n"),
+  ).toLocaleLowerCase();
   return patterns.every((pattern) => pattern.test(haystack));
 }
 

@@ -107,6 +107,26 @@ describe("Library view", () => {
     expect(matchesQuery(book("k", { title: "がっこう" }), "が")).toBe(true);
   });
 
+  it("finds other scripts as typed, from the first letters of a word", () => {
+    // Vowel signs are marks of their own: the letters typed so far still find the word.
+    const hindi = book("h", { title: "पढ़ने की किताब" });
+    expect(matchesQuery(hindi, "कित")).toBe(true);
+    expect(matchesQuery(hindi, "क")).toBe(true);
+    expect(matchesQuery(hindi, "किताब")).toBe(true);
+    const thai = book("t", { title: "หนังสือการอ่าน" });
+    expect(matchesQuery(thai, "หน")).toBe(true);
+    expect(matchesQuery(thai, "หนังสือ")).toBe(true);
+    // A Hangul syllable is one letter: 우 does not find 운.
+    const korean = book("o", { title: "운수 좋은 날" });
+    expect(matchesQuery(korean, "운수")).toBe(true);
+    expect(matchesQuery(korean, "우")).toBe(false);
+    expect(matchesQuery(book("g", { title: "강" }), "가")).toBe(false);
+    // Composed and decomposed Hangul are the same text.
+    expect(matchesQuery(korean, "운수".normalize("NFD"))).toBe(true);
+    // Latin letters in the same title still fold.
+    expect(matchesQuery(book("m", { title: "किताब Café" }), "cafe कित")).toBe(true);
+  });
+
   it("sorts recently opened first, then never-opened books by import", () => {
     const books = [
       book("old-import", { importedAt: "2026-01-01T00:00:00Z" }),
