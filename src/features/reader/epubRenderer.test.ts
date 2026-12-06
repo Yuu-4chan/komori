@@ -416,6 +416,22 @@ describe("EPUB.js renderer adapter", () => {
     }
   });
 
+  it("centers a fixed-layout book's first page that declares the center", async () => {
+    const { pages, hooked, views, shown, renderer } = await mountFixedSpreads("rtl", [
+      "center",
+      "right",
+      "left",
+    ]);
+    try {
+      await hooked.display(pages[0]);
+      expect(shown()).toEqual([0]);
+      expect(views[0].element.style.marginRight).toBe("266.5px");
+      await hooked.next();
+      expect(shown()).toEqual([1, 2]);
+    } finally {
+      renderer.dispose();
+    }
+  });
   it("publishes measured contents starts, aliases and honest unresolved fragments without navigating", async () => {
     const sections = [
       section(

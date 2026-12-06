@@ -1107,7 +1107,8 @@ or `page-spread-center`, with or without the `rendition:` prefix, and
 `rendition:spread-none` as the center), read left to right or right to left as the
 book's progression sets. The first page is a recto: it stands alone on the
 spread's second side (the right in a left-to-right book, the left in a
-right-to-left one) unless it declares the first. A page that declares the second
+right-to-left one) unless it declares the first or the center, as the
+cover of a Japanese fixed-layout book often declares the center. A page that declares the second
 side stands alone there, one that declares the center stands alone in the middle,
 and any other page shares its spread with the next unless that one starts a
 spread itself. Showing a page (opening the book, a contents entry, a resize)

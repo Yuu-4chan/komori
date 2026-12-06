@@ -6819,7 +6819,8 @@ function fixedSpreads<Page>(
   for (let page = 0; page < pages.length;) {
     const side = sides[page];
     const following = sides[page + 1];
-    const recto = side === "second" || (page === 0 && side !== "first");
+    // A first page that declares no side is a recto; one that declares the center stays there.
+    const recto = side === "second" || (page === 0 && side === undefined);
     if (
       !recto &&
       side !== "center" &&
