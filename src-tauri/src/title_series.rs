@@ -46,7 +46,8 @@ static NAMED_SERIES: LazyLock<Regex> = LazyLock::new(|| {
 static LEADING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^([0-9０-９]+)[.．]\s*(.+)$").unwrap());
 // The cleaning below is the Library's `seriesFromTitles`, so a series named here reads the same
-// as the one the Series dialog suggests for the same books. A title's own `！` or `？` stays.
+// as the one the Series dialog suggests for the same books (`seriesNameCases.json` holds the
+// cases both check). A title's own `！` or `？` stays.
 static TRAILING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[[\s\p{N}\p{Po}\p{Ps}\p{Pi}\p{Pc}]--[!?！？‼⁉⁈⁇]]+$").unwrap());
 static VOLUME_WORD: LazyLock<Regex> = LazyLock::new(|| {
@@ -1502,42 +1503,14 @@ mod tests {
 
     #[test]
     fn cleans_names_as_the_series_dialog_does() {
-        for (start, name) in [
-            ("Re:Zero - ", Some("Re:Zero")),
-            ("Saga (Light Novel) ", Some("Saga (Light Novel)")),
-            (
-                "TS剣闘士は異世界で何を見るか。",
-                Some("TS剣闘士は異世界で何を見るか"),
-            ),
-            (
-                "ムリムリ！（※ムリじゃなかった!?）",
-                Some("ムリムリ！（※ムリじゃなかった!?）"),
-            ),
-            (
-                "IS＜インフィニット・ストラトス＞",
-                Some("IS＜インフィニット・ストラトス＞"),
-            ),
-            (
-                "運命に愛されて。<運命に愛されて。>",
-                Some("運命に愛されて。<運命に愛されて。>"),
-            ),
-            ("ギブあっぷ！", Some("ギブあっぷ！")),
-            (
-                "『八男って、それはないでしょう！ ",
-                Some("八男って、それはないでしょう！"),
-            ),
-            ("「ロウきゅーぶ！」", Some("「ロウきゅーぶ！」")),
-            (
-                "だれがわたしの百合なのか!? ",
-                Some("だれがわたしの百合なのか!?"),
-            ),
-            ("Re:Zero, ", Some("Re:Zero")),
-            ("魔女と傭兵（下）", Some("魔女と傭兵")),
-            ("Foo Volume ", Some("Foo")),
-            ("Facebook ", Some("Facebook")),
-            ("2.", None),
-        ] {
-            assert_eq!(series_name(start).as_deref(), name, "{start}");
+        // The Library's `seriesFromTitles` checks the same cases.
+        let cases: Vec<(String, Option<String>)> = serde_json::from_str(include_str!(
+            "../../src/features/library/seriesNameCases.json"
+        ))
+        .unwrap();
+        assert!(cases.len() > 10);
+        for (start, name) in cases {
+            assert_eq!(series_name(&start), name, "{start}");
         }
     }
 

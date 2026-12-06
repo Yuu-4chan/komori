@@ -472,8 +472,16 @@ const VOLUME_WORD =
 /** Numbers, separators and opening brackets ending a name, but not a title's own `！` or `？`. */
 const TRAILING = /(?:(?![!?！？‼⁉⁈⁇])[\s\p{N}\p{Po}\p{Ps}\p{Pi}\p{Pc}])+$/u;
 
-/** One part of a volume split in two or three, closing a name: `（上）`, `〈下〉`, `前編`. */
-const PART = /(?:[（(〈【［[]\s*[上中下前後][編巻]?\s*[）)〉】］\]]|[上中下前後][編巻])$/u;
+/** One part of a volume split in two or three, closing a name: `（上）`, `〈下〉`, `〔上〕`, `前編`, ` 下`. */
+const PART =
+  /(?:[（(〈【［[〔]\s*[上中下前後][編巻]?\s*[）)〉】］\]〕]|[上中下前後][編巻]|[\s　][上中下])$/u;
+
+/**
+ * An opening bracket heading a name that never closes it, maybe after a bonus note:
+ * `『八男って…！ 26』BOOK☆WALKER…`, `購入特典『Unnamed Memory -after the end-IV』…`.
+ */
+const UNCLOSED_OPENING =
+  /^(?:[^\p{Ps}\p{Pi}\p{Pe}\p{Pf}]*(?:特典|限定|SS|ＳＳ)\s*)?[\p{Ps}\p{Pi}]\s*([^\p{Pe}\p{Pf}]*)$/u;
 
 /** The opening partner of a closing symbol, so `＜インフィニット・ストラトス＞` keeps its `＞`. */
 const OPENING: Record<string, string> = { ">": "<", "＞": "＜", "﹥": "﹤" };
@@ -493,7 +501,8 @@ const sameCharacter = (a: string, b: string) =>
  * within; a closing bracket, `！` or `？` stays, as does a dash or symbol that closes one
  * opening earlier in the name (`＜インフィニット・ストラトス＞`). A dash after a space only
  * separates (`Bing - An - Vol 3`), and an opening bracket heading the name that it never
- * closes is left out.
+ * closes is left out, with a bonus note before it (`購入特典『`). Native's automatic title series
+ * cleans names the same way (`seriesNameCases.json` holds the cases both check).
  * Empty for fewer than two titles, or when they share no name.
  */
 export function seriesFromTitles(titles: readonly string[]): string {
@@ -527,7 +536,7 @@ export function seriesFromTitles(titles: readonly string[]): string {
     if (next === stem) break;
     stem = next;
   }
-  if (!/[\p{Pe}\p{Pf}]/u.test(stem)) stem = stem.replace(/^[\p{Ps}\p{Pi}]\s*/u, "");
+  stem = UNCLOSED_OPENING.exec(stem)?.[1] ?? stem;
   return /\p{L}/u.test(stem) ? stem : "";
 }
 

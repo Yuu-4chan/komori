@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LibraryBook } from "./libraryApi";
+import seriesNameCases from "./seriesNameCases.json";
 import {
   type LibrarySort,
   groupBooks,
@@ -365,6 +366,12 @@ describe("language names", () => {
 });
 
 describe("series from titles", () => {
+  it("cleans names as native's automatic title series does", () => {
+    for (const [start, name] of seriesNameCases as [string, string | null][]) {
+      expect(seriesFromTitles([`${start}1`, `${start}2`]), start).toBe(name ?? "");
+    }
+  });
+
   it("names the series titles begin with, without volume numbers and words", () => {
     expect(seriesFromTitles(["Cat Tales 1", "Cat Tales 2"])).toBe("Cat Tales");
     expect(seriesFromTitles(["８６ Tales 1", "86 Tales ２"])).toBe("８６ Tales");
