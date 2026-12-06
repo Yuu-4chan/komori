@@ -407,6 +407,12 @@ export function useReaderRenderer(
     applyPresentation,
   ]);
 
+  // The latest callbacks, so a new one (a lookup popup resized, say) never opens the book again.
+  const contentDocumentRef = useRef(onContentDocument);
+  contentDocumentRef.current = onContentDocument;
+  const selectionChangedRef = useRef(onSelectionChanged);
+  selectionChangedRef.current = onSelectionChanged;
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -536,7 +542,7 @@ export function useReaderRenderer(
               current.factory === factory ? { ...current, availability } : current,
             );
           },
-          onContentDocument,
+          (document) => contentDocumentRef.current?.(document),
           (contents) => {
             if (!active) return;
             setState((current) =>
@@ -563,7 +569,7 @@ export function useReaderRenderer(
           },
           presentation,
           (selection) => {
-            if (active) onSelectionChanged?.(selection);
+            if (active) selectionChangedRef.current?.(selection);
           },
         ),
       ).then(
@@ -621,10 +627,8 @@ export function useReaderRenderer(
   }, [
     factory,
     awaitingFonts,
-    onContentDocument,
     positionStore,
     applyPresentation,
-    onSelectionChanged,
   ]);
 
   const visible: RendererState =
