@@ -4448,6 +4448,30 @@ describe("EPUB.js renderer adapter", () => {
     const extents = (book: ReturnType<typeof chapterBook>) =>
       book.layout().map(({ shown }) => shown);
 
+    it("restarts VN groups at a contents anchor whose ID is not ASCII", async () => {
+      const book = chapterBook(
+        [
+          { label: "One", href: "Text/s0.xhtml" },
+          { label: "Two", href: "Text/s0.xhtml#第二" },
+        ],
+        "vertical",
+        ['<p>ab</p><p>cd</p><p id="第二">ef</p><p>gh</p>'],
+      );
+      vi.mocked(vnGroupStarts).mockClear();
+      const { renderer } = await mountChapters(book, {
+        fontSize: 16,
+        viewMode: "vn",
+        vnParagraphs: 3,
+        vnTextSpeed: 0,
+      });
+      expect(
+        vi
+          .mocked(vnGroupStarts)
+          .mock.calls.some(([, , anchors]) => anchors.some((anchor) => anchor.id === "第二")),
+      ).toBe(true);
+      renderer.dispose();
+    });
+
     it("shows sections whole past the VN group limit instead of refusing the book", async () => {
       const book = chapterBook([], "vertical", [
         "<p>ab</p><p>cd</p><p>ef</p>",

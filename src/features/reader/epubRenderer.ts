@@ -4581,7 +4581,14 @@ class EpubRenderer implements ReaderRenderer {
     const anchors = document
       ? [...this.destinations.values()].flatMap((destination) => {
           if (book.spine.get(destination) !== section) return [];
-          const anchor = document.getElementById(destination.split("#")[1] ?? "");
+          const fragment = destination.split("#")[1] ?? "";
+          let id = fragment;
+          try {
+            id = decodeURIComponent(fragment);
+          } catch {
+            // A malformed escape is looked up as written.
+          }
+          const anchor = id ? document.getElementById(id) : null;
           return anchor ? [anchor] : [];
         })
       : [];

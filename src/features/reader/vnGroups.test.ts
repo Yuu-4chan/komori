@@ -52,6 +52,19 @@ describe("VN paragraph grouping", () => {
     ]);
   });
 
+  it("restarts at a chapter wrapped in its anchor and at an empty anchor between paragraphs", () => {
+    expect(
+      groups(
+        '<p>One</p><p>Two</p><section id="two"><p class="title">Chapter 2</p><p>Three</p></section>',
+        20,
+        ["two"],
+      ).starts,
+    ).toEqual([0, 2]);
+    expect(
+      groups('<p>One</p><p>Two</p><a id="three"></a><p>Three</p><p>Four</p>', 20, ["three"]).starts,
+    ).toEqual([0, 2]);
+  });
+
   it("keeps a captioned figure whole and apart from the text around it", () => {
     const { blocks, starts } = groups(
       "<p>One</p><figure><img/><figcaption><p>Caption</p></figcaption></figure><p>Two</p>",

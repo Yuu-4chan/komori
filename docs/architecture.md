@@ -890,7 +890,9 @@ book and application changes through the existing appearance record and backups.
 The EPUB adapter reuses its continuous layout and bounded-section clipping for VN.
 `vnGroups.ts` identifies authored paragraph blocks (`p`, list items, leaf containers,
 and indivisible tables/preformatted blocks), retaining ruby and inline glyph images.
-Headings and authored chapter anchors restart grouping. Images, image-only blocks and
+Headings and authored chapter anchors restart grouping: at the block holding an anchor, or at
+the first block inside or after it, so an anchor that wraps its chapter or stands empty
+between paragraphs counts, and an ID in any script is matched decoded. Images, image-only blocks and
 whole figures (with their captions) always form a group of their own, so a group shows
 either text or an image, never both.
 Groups never cross a linear spine section. Image-only sections appear whole.

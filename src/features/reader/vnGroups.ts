@@ -54,9 +54,16 @@ export function vnBlocks(document: Document): VnBlock[] {
  */
 export function vnGroupStarts(blocks: VnBlock[], count: number, anchors: Element[]): number[] {
   if (!blocks.length) return [];
+  // A chapter starts at the block holding its anchor, or at the first one inside or after it:
+  // an anchor may wrap the chapter (`<section id>`) or stand empty between paragraphs.
   const boundaries = new Set(
     anchors.map((anchor) =>
-      blocks.findIndex(({ element }) => element === anchor || element.contains(anchor)),
+      blocks.findIndex(
+        ({ element }) =>
+          element === anchor ||
+          element.contains(anchor) ||
+          !!(anchor.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ),
     ),
   );
   const starts = [0];
