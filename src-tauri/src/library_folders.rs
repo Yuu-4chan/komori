@@ -138,26 +138,36 @@ pub async fn remove_library_folder(
 ) -> Result<bool, String> {
     let database = catalog.database.clone();
     let write_lock = Arc::clone(&catalog.write_lock);
-    tauri::async_runtime::spawn_blocking(move || {
-        let _writing = write_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut connection = open_catalog(&database)?;
-        let removed = remove_folder(&mut connection, id)?;
-        #[cfg(mobile)]
-        crate::library::release_unlinked(&connection);
-        Ok(removed)
-    })
-    .await
-    .map_err(|error| format!("Folder task failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || remove_folder_at(&database, &write_lock, id))
+        .await
+        .map_err(|error| format!("Folder task failed: {error}"))?
+}
+
+/// Removes a folder from the catalog at `database` once a running scan has ended. The scan lock
+/// is taken before the catalog's write lock, the order a scan takes them in, so the two never
+/// wait for each other.
+fn remove_folder_at(database: &Path, write_lock: &Mutex<()>, id: i64) -> Result<bool, String> {
+    let scanning = scanning();
+    let _writing = writing(write_lock);
+    let mut connection = open_catalog(database)?;
+    let removed = forget_folder(&scanning, &mut connection, id)?;
+    #[cfg(mobile)]
+    crate::library::release_unlinked(&connection);
+    Ok(removed)
+}
+
+#[cfg(test)]
+pub(crate) fn remove_folder(connection: &mut Connection, id: i64) -> Result<bool, String> {
+    forget_folder(&scanning(), connection, id)
 }
 
 /// Removes a folder and forgets the files it met that are no longer in the Library, unless
 /// another folder still covers them, so adding it again imports the books removed meanwhile.
-pub(crate) fn remove_folder(connection: &mut Connection, id: i64) -> Result<bool, String> {
-    let _scanning = SCANNING
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+fn forget_folder(
+    _scanning: &MutexGuard<'static, ()>,
+    connection: &mut Connection,
+    id: i64,
+) -> Result<bool, String> {
     let transaction = connection.transaction().map_err(storage_error)?;
     let Some(path) = transaction
         .query_row(
@@ -396,6 +406,14 @@ fn scan_all_with_progress(
         rows.collect::<Result<_, _>>().map_err(storage_error)?
     };
     scan_paths(connection, &paths, write_lock, progress)
+}
+
+/// The scan lock: one scan at a time, and no folder removed during one. Taken before the
+/// catalog's write lock wherever both are held.
+fn scanning() -> MutexGuard<'static, ()> {
+    SCANNING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The catalog's write lock, held only while one book is imported or one folder recorded.
@@ -675,6 +693,38 @@ mod tests {
         let results = finished.recv_timeout(std::time::Duration::from_secs(20));
         drop(held);
         assert_eq!(results.unwrap(), Ok(0));
+    }
+
+    #[test]
+    fn a_folder_removal_waits_for_a_running_scan_without_holding_the_catalog() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join("library.sqlite3");
+        let books = directory.path().join("books");
+        std::fs::create_dir(&books).unwrap();
+        let mut connection = open_catalog(&database).unwrap();
+        add_folder(&mut connection, &books).unwrap();
+        let id = folders(&connection).unwrap()[0].id;
+        drop(connection);
+        let write_lock = Arc::new(Mutex::new(()));
+        // A scan in progress holds the scan lock and takes the write lock for each book.
+        let scan = scanning();
+        let (done, removed) = std::sync::mpsc::channel();
+        let (lock, path) = (Arc::clone(&write_lock), database.clone());
+        let removal =
+            std::thread::spawn(move || done.send(remove_folder_at(&path, &lock, id)).unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(
+            removed.try_recv().is_err(),
+            "the removal waits for the scan"
+        );
+        assert!(
+            write_lock.try_lock().is_ok(),
+            "the scan can still take the write lock for its next book"
+        );
+        drop(scan);
+        let outcome = removed.recv_timeout(std::time::Duration::from_secs(20));
+        assert_eq!(outcome.unwrap(), Ok(true));
+        removal.join().unwrap();
     }
 
     /// Each file's outcome, by file name.
