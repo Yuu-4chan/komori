@@ -624,12 +624,7 @@ export function useReaderRenderer(
       active = false;
       dispose();
     };
-  }, [
-    factory,
-    awaitingFonts,
-    positionStore,
-    applyPresentation,
-  ]);
+  }, [factory, awaitingFonts, positionStore, applyPresentation]);
 
   const visible: RendererState =
     state.factory === factory
