@@ -6039,65 +6039,69 @@ describe("EPUB.js renderer adapter", () => {
     },
   );
 
-  it("stays on a short vertical section's single page without scrolling", async () => {
-    const { rendition, display } = mockBook([
-      section("Text/one.xhtml", "一".repeat(50)),
-      section("Text/two.xhtml", "二".repeat(50)),
-    ]);
-    const next = mockSectionText(rendition, 1, "次の章".repeat(50), 0);
-    const previous = mockSectionText(rendition, 0, "短い。", 0);
-    rendition.getContents.mockReturnValue([next] as never);
-    Object.defineProperty(previous.document, "defaultView", {
-      value: { getComputedStyle: () => ({ writingMode: "vertical-rl" }) },
-    });
-    const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-    rangePrototype.getBoundingClientRect = () => ({ top: 300, height: 20 }) as DOMRect;
-    let location = { index: 1, page: 1, total: 3 };
-    rendition.currentLocation.mockImplementation(
-      () =>
-        ({
-          atStart: false,
-          atEnd: false,
-          start: { index: location.index, displayed: { page: location.page, total: 1 } },
-          end: { index: location.index, displayed: { page: location.page, total: 1 } },
-        }) as never,
-    );
-    rendition.prev.mockImplementation(async () => {
-      location = { index: 0, page: 1, total: 1 };
-      rendition.getContents.mockReturnValue([previous] as never);
-      rendition.emit("relocated");
-    });
-    const host = document.createElement("div");
-    Object.defineProperty(host, "clientHeight", { value: 780 });
-    const binding = positionBinding();
-    const renderer = epubRendererFactory(id)();
-    try {
-      await renderer.mount(
-        host,
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        binding,
+  // A box reported past the section's single page, as before it is fully laid out, stays on it.
+  it.each([300, 2 * 780 + 20])(
+    "stays on a short vertical section's single page without scrolling (point at %i px)",
+    async (top) => {
+      const { rendition, display } = mockBook([
+        section("Text/one.xhtml", "一".repeat(50)),
+        section("Text/two.xhtml", "二".repeat(50)),
+      ]);
+      const next = mockSectionText(rendition, 1, "次の章".repeat(50), 0);
+      const previous = mockSectionText(rendition, 0, "短い。", 0);
+      rendition.getContents.mockReturnValue([next] as never);
+      Object.defineProperty(previous.document, "defaultView", {
+        value: { getComputedStyle: () => ({ writingMode: "vertical-rl" }) },
+      });
+      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
+      rangePrototype.getBoundingClientRect = () => ({ top, height: 20 }) as DOMRect;
+      let location = { index: 1, page: 1, total: 3 };
+      rendition.currentLocation.mockImplementation(
+        () =>
+          ({
+            atStart: false,
+            atEnd: false,
+            start: { index: location.index, displayed: { page: location.page, total: 1 } },
+            end: { index: location.index, displayed: { page: location.page, total: 1 } },
+          }) as never,
       );
-      display.mockImplementation(async () => {
+      rendition.prev.mockImplementation(async () => {
+        location = { index: 0, page: 1, total: 1 };
+        rendition.getContents.mockReturnValue([previous] as never);
         rendition.emit("relocated");
       });
-      display.mockClear();
-      await renderer.retreatPage();
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-      expect(rendition.next).not.toHaveBeenCalled();
-      expect(rendition.manager.scrollBy).not.toHaveBeenCalled();
-      expect(location).toEqual({ index: 0, page: 1, total: 1 });
-      expect(binding.onLocationChanged).toHaveBeenCalledOnce();
-      expect(binding.onLocationChanged).toHaveBeenCalledWith(
-        expect.objectContaining({ spineIndex: 0 }),
-      );
-    } finally {
-      delete rangePrototype.getBoundingClientRect;
-      renderer.dispose();
-    }
-  });
+      const host = document.createElement("div");
+      Object.defineProperty(host, "clientHeight", { value: 780 });
+      const binding = positionBinding();
+      const renderer = epubRendererFactory(id)();
+      try {
+        await renderer.mount(
+          host,
+          new AbortController().signal,
+          vi.fn(),
+          undefined,
+          undefined,
+          binding,
+        );
+        display.mockImplementation(async () => {
+          rendition.emit("relocated");
+        });
+        display.mockClear();
+        await renderer.retreatPage();
+        expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
+        expect(rendition.next).not.toHaveBeenCalled();
+        expect(rendition.manager.scrollBy).not.toHaveBeenCalled();
+        expect(location).toEqual({ index: 0, page: 1, total: 1 });
+        expect(binding.onLocationChanged).toHaveBeenCalledOnce();
+        expect(binding.onLocationChanged).toHaveBeenCalledWith(
+          expect.objectContaining({ spineIndex: 0 }),
+        );
+      } finally {
+        delete rangePrototype.getBoundingClientRect;
+        renderer.dispose();
+      }
+    },
+  );
 
   describe.each(["vertical-rl", "horizontal-tb"])("retreating into a %s section", (writingMode) => {
     const vertical = writingMode === "vertical-rl";
@@ -6395,6 +6399,12 @@ describe("EPUB.js renderer adapter", () => {
     expect(rendition.next).toHaveBeenCalledOnce();
     const calls = changed.mock.calls.length;
     renderer.dispose();
+    // The turn's wait for its relocation is released with the book, before the turn ends.
+    const listeners = (calls: unknown[][]) =>
+      calls.filter(([name]) => name === "relocated").map(([, listener]) => listener);
+    const added = listeners(rendition.on.mock.calls);
+    expect(added.length).toBeGreaterThan(1);
+    expect(listeners(rendition.off.mock.calls)).toEqual(expect.arrayContaining(added));
     finish();
     await pending;
     expect(changed).toHaveBeenCalledTimes(calls);
@@ -7287,9 +7297,15 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
-  it.each(["vertical-rl", "vertical-lr"])(
-    "pages to a saved %s text point by page height instead of display(cfi)",
-    async (writingMode) => {
+  // 30 characters a page: the saved point's own box decides the page.
+  it.each([
+    ["vertical-rl", 0.5, 1],
+    ["vertical-rl", 0.7, 2],
+    ["vertical-lr", 0.5, 1],
+    ["vertical-lr", 0.7, 2],
+  ])(
+    "pages to a saved %s text point at %f by page height instead of display(cfi)",
+    async (writingMode, progress, pages) => {
       const { rendition, display } = mockBook([
         section("Text/one.xhtml", "一".repeat(50)),
         section("Text/two.xhtml", "二".repeat(50)),
@@ -7300,7 +7316,9 @@ describe("EPUB.js renderer adapter", () => {
         value: { getComputedStyle: () => ({ writingMode }) },
       });
       const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      rangePrototype.getBoundingClientRect = () => ({ top: 1700, height: 20 }) as DOMRect;
+      rangePrototype.getBoundingClientRect = function (this: Range) {
+        return { top: Math.floor(this.startOffset / 30) * 780 + 20, height: 20 } as DOMRect;
+      };
       let page = 1;
       rendition.currentLocation.mockImplementation(
         () =>
@@ -7328,14 +7346,14 @@ describe("EPUB.js renderer adapter", () => {
             vi.fn(),
             undefined,
             undefined,
-            positionBinding(Promise.resolve({ spineIndex: 1, progress: 0.5 })),
+            positionBinding(Promise.resolve({ spineIndex: 1, progress })),
           ),
         ).toBe("ready");
         expect(display.mock.calls).toEqual([["Text/two.xhtml"], ["Text/two.xhtml"]]);
         expect(contents.cfiFromRange).not.toHaveBeenCalled();
         expect(rendition.next).not.toHaveBeenCalled();
-        expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 2 * 780, true]]);
-        expect(page).toBe(3);
+        expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, pages * 780, true]]);
+        expect(page).toBe(1 + pages);
       } finally {
         delete rangePrototype.getBoundingClientRect;
         renderer.dispose();
