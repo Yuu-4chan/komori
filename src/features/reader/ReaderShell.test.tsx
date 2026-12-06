@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registerWindowFlush } from "../../app/windowLifecycle";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
@@ -29,6 +29,11 @@ const pageActions = {
   advancePage: vi.fn(async () => undefined),
   retreatPage: vi.fn(async () => undefined),
 };
+
+// Shared by many factories: each test starts with no calls recorded.
+afterEach(() => {
+  vi.clearAllMocks();
+});
 
 function renderReader(
   factory?: ReaderRendererFactory,
@@ -208,6 +213,48 @@ describe("Reader shell", () => {
     view.unmount();
     expect(secondDispose).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["fails", (finish: (value: "error") => void) => finish("error")],
+    ["rejects", (_finish: unknown, fail: (error: Error) => void) => fail(Error("late"))],
+  ] as const)(
+    "keeps the new book when the replaced book's opening %s late",
+    async (_name, settle) => {
+      let finishFirst!: (value: "error") => void;
+      let failFirst!: (error: Error) => void;
+      const firstDispose = vi.fn();
+      const first: ReaderRendererFactory = () => ({
+        ...pageActions,
+        mount: () =>
+          new Promise<"error">((resolve, reject) => {
+            finishFirst = resolve;
+            failFirst = reject;
+          }),
+        dispose: firstDispose,
+      });
+      const second: ReaderRendererFactory = () => ({
+        ...pageActions,
+        mount: async () => "ready",
+        dispose: vi.fn(),
+      });
+      const tree = (factory: ReaderRendererFactory) => (
+        <MemoryRouter>
+          <AppearanceProvider>
+            <ReaderShell rendererFactory={factory} />
+          </AppearanceProvider>
+        </MemoryRouter>
+      );
+      const view = render(tree(first));
+      view.rerender(tree(second));
+      await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+      expect(firstDispose).toHaveBeenCalledOnce();
+      settle(finishFirst, failFirst);
+      await act(async () => {});
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText("Reader ready")).toBeInTheDocument();
+      expect(firstDispose).toHaveBeenCalledOnce();
+    },
+  );
 
   it("fills the window with the book and floats the sidebar over it", async () => {
     const user = userEvent.setup();
@@ -778,20 +825,34 @@ describe("Reader shell", () => {
       retreatPage,
       dispose: vi.fn(),
     });
+    const added = vi.spyOn(document, "addEventListener");
+    const removed = vi.spyOn(document, "removeEventListener");
     const { unmount } = renderReader(factory);
     await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
     const viewport = screen.getByRole("main");
     fireEvent.wheel(viewport, { deltaY: 100 });
     expect(advancePage).toHaveBeenCalledOnce();
+    // The turn has finished, so a wheel the Reader took would turn at once.
+    await act(async () => {});
     fireEvent.wheel(screen.getByRole("complementary"), { deltaY: -100 });
     fireEvent.wheel(screen.getByRole("button", { name: "Pin reader sidebar" }), { deltaY: -100 });
+    await act(async () => {});
     expect(retreatPage).not.toHaveBeenCalled();
     viewport.focus();
     await userEvent.setup().keyboard("{ArrowLeft}");
     expect(advancePage).toHaveBeenCalledTimes(2);
+    const listeners = (spy: typeof added) =>
+      spy.mock.calls.filter(([type]) => type === "keydown" || type === "wheel");
+    const listening = listeners(added);
+    expect(listening.map(([type]) => type)).toEqual(expect.arrayContaining(["keydown", "wheel"]));
     unmount();
-    fireEvent.wheel(viewport, { deltaY: 100 });
+    // Every key and wheel listener the Reader put on the document is taken off it.
+    for (const [type, listener] of listening)
+      expect(listeners(removed)).toContainEqual(expect.arrayContaining([type, listener]));
+    fireEvent.wheel(document, { deltaY: 100 });
     expect(advancePage).toHaveBeenCalledTimes(2);
+    added.mockRestore();
+    removed.mockRestore();
   });
 
   it("finishes a VN reveal, then reads on, by a click in the book or Space", async () => {
@@ -1643,7 +1704,9 @@ describe("Reader shell", () => {
         </AppearanceProvider>
       </MemoryRouter>,
     );
-    expect(within(sidebar).queryByText(/· 2$/)).not.toBeInTheDocument();
+    // The series line is the only paragraph with the series name.
+    expect(within(sidebar).queryByText("星降る町の手紙", { selector: "p" })).toBeNull();
+    expect(within(sidebar).getByRole("heading", { name: "星降る町の手紙" })).toBeInTheDocument();
   });
 
   it("shows book and chapter progress in the footer once the book is counted", async () => {
@@ -1954,10 +2017,11 @@ describe("Reader shell", () => {
       factory: ReaderRendererFactory,
       saved: Partial<AppearancePreferences> = {},
       identity?: ReaderIdentity,
+      save: (preferences: AppearancePreferences) => Promise<void> = async () => undefined,
     ) {
       return render(
         <MemoryRouter>
-          <AppearanceProvider store={{ load: async () => saved, save: async () => undefined }}>
+          <AppearanceProvider store={{ load: async () => saved, save }}>
             <ReaderShell rendererFactory={factory} identity={identity} />
           </AppearanceProvider>
         </MemoryRouter>,
@@ -2455,13 +2519,19 @@ describe("Reader shell", () => {
         const user = userEvent.setup();
         const mount = vi.fn(async () => "ready" as const);
         const setPresentation = vi.fn(async () => undefined);
-        readerWithAppearance(() => ({
-          ...pageActions,
-          mount,
-          setPresentation,
-          getImageBlurBoundary: () => boundary,
-          dispose: vi.fn(),
-        }));
+        const save = vi.fn(async (_preferences: AppearancePreferences) => undefined);
+        readerWithAppearance(
+          () => ({
+            ...pageActions,
+            mount,
+            setPresentation,
+            getImageBlurBoundary: () => boundary,
+            dispose: vi.fn(),
+          }),
+          {},
+          undefined,
+          save,
+        );
         await screen.findByText("Reader ready");
         await user.click(screen.getByRole("button", { name: "Reader appearance" }));
         // The blur's scope shows only while images blur.
@@ -2475,6 +2545,11 @@ describe("Reader shell", () => {
             blurImage: true,
             blurMode: "after-toc",
           }),
+        );
+        await waitFor(() =>
+          expect(save).toHaveBeenLastCalledWith(
+            expect.objectContaining({ readerBlurImage: true, readerBlurMode: "after-toc" }),
+          ),
         );
         expect(mode).toHaveAttribute("aria-pressed", "true");
         expect(
