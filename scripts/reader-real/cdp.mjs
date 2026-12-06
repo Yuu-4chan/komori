@@ -1,5 +1,5 @@
 // Chrome DevTools Protocol client for the isolated Komori build: evaluation, Tauri commands,
-// protocol events and synthetic key and wheel input sent to the page only.
+// protocol events and synthetic key, wheel and click input sent to the page only.
 export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Longer than any one step waits in the page, such as a settle or a reopen.
@@ -83,5 +83,9 @@ export async function connect(port, { timeoutMs = 60000 } = {}) {
   async function wheel(x, y, deltaY) {
     await send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
   }
-  return { send, on, evaluate, invoke, key, wheel, close: () => socket.close() };
+  async function click(x, y) {
+    for (const type of ["mousePressed", "mouseReleased"])
+      await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  }
+  return { send, on, evaluate, invoke, key, wheel, click, close: () => socket.close() };
 }

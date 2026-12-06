@@ -398,6 +398,23 @@ export function buildBooks() {
       ],
     }),
   );
+  // S20: a note reference and the note's link back, as links inside the book.
+  const notes = textSections(3, 40);
+  notes[0].doc = notes[0].doc.replace(
+    '<p id="p0-3">[00-003] ',
+    '<p id="p0-3">[00-003] <a id="r1" epub:type="noteref" href="s2.xhtml#p2-30">note</a> ',
+  );
+  notes[2].doc = notes[2].doc.replace(
+    '<p id="p2-30">[02-030] ',
+    '<p id="p2-30">[02-030] <a id="back" href="s0.xhtml#r1">back</a> ',
+  );
+  books.push(
+    epub("S20-note-links", {
+      title: "Reader real S20 note links",
+      sections: notes,
+      navEntries: navOf(notes),
+    }),
+  );
   // S09: right-to-left script whose documents set dir="rtl" themselves.
   const rtl = Array.from({ length: 6 }, (_, i) => ({
     id: `s${i}`,
