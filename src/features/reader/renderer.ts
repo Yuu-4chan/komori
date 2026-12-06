@@ -64,8 +64,8 @@ export interface ReaderRenderer {
   watchScroll?(listener: () => void): () => void;
   /**
    * Publish where a continuously displayed book's scrolling stopped without waiting for
-   * it to settle, as when the window or the book closes. A navigation or reflow under
-   * way publishes its own point instead.
+   * it to settle, as when the window or the book closes, a page turn that has scrolled
+   * included. Another navigation or a reflow under way publishes its own point instead.
    */
   settlePosition?(): void;
   /** Resolve an adapter-owned authored destination by its session-local identity. */

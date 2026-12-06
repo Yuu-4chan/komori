@@ -830,6 +830,8 @@ class EpubRenderer implements ReaderRenderer {
    * rendered vertically. A continuous book scrolls along one axis for all its sections.
    */
   private bookVertical = false;
+  /** A continuous turn has scrolled and waits for EPUB.js to settle before it publishes. */
+  private scrolledTurn = false;
   /** Continuous sections of both axes were shown before the book was found vertical. */
   private axisConflict = false;
   /** The book's section hooks before any rendition added its own. */
@@ -4168,6 +4170,12 @@ class EpubRenderer implements ReaderRenderer {
 
   settlePosition(): void {
     if (this.reflowPending()) return;
+    // A continuous turn still settling has scrolled already: the book closes where it shows.
+    if (this.scrolledTurn && this.ready && !this.disposed) {
+      const settled = this.continuousPosition();
+      if (settled) this.publishScroll(settled);
+      return;
+    }
     this.settleScrollNow();
   }
 
@@ -4182,13 +4190,16 @@ class EpubRenderer implements ReaderRenderer {
     if (this.scrollTimer === undefined || !this.continuous || !this.ready || this.disposed) return;
     if (this.turnPending || this.layoutPending) return;
     const settled = this.continuousPosition();
+    if (settled) this.publishScroll(settled);
+  }
+
+  /** Publishes a continuous place at once, as the settle would; that settle then finds it published. */
+  private publishScroll(settled: DisplayedPosition): void {
     if (
-      !settled ||
-      (this.published?.spineIndex === settled.locator.spineIndex &&
-        this.published.progress === settled.locator.progress)
+      this.published?.spineIndex === settled.locator.spineIndex &&
+      this.published.progress === settled.locator.progress
     )
       return;
-    // Published at once, as the settle would; that settle then finds it published.
     this.jumpedEntryId = undefined;
     this.reflowAnchor = undefined;
     this.readerScrolled = false;
@@ -5313,7 +5324,12 @@ class EpubRenderer implements ReaderRenderer {
           const distance = Math.round(extent * CONTINUOUS_PAGE);
           this.scrollReading(direction === "advance" ? distance : -distance);
         }
-        await this.managerSettled();
+        this.scrolledTurn = true;
+        try {
+          await this.managerSettled();
+        } finally {
+          this.scrolledTurn = false;
+        }
         if (this.disposed) return;
         await this.refreshPageTurns();
         await this.publishLocation();

@@ -3492,6 +3492,20 @@ describe("EPUB.js renderer adapter", () => {
     // The settle that follows finds that point published already.
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(position.onLocationChanged).toHaveBeenCalledOnce();
+
+    // A turn that has scrolled but not settled yet, as when the book closes right after it,
+    // publishes where it shows.
+    Object.defineProperty(container, "clientHeight", { configurable: true, value: 50 });
+    const turn = renderer.advancePage();
+    await Promise.resolve();
+    renderer.settlePosition?.();
+    expect(position.onLocationChanged).toHaveBeenCalledTimes(2);
+    expect(position.onLocationChanged).toHaveBeenLastCalledWith(
+      expect.objectContaining({ spineIndex: 0, progress: expect.any(Number) }),
+    );
+    const progress = vi.mocked(position.onLocationChanged).mock.lastCall![0].progress;
+    expect(progress).toBeGreaterThan(0.3);
+    await turn;
     renderer.dispose();
     container.remove();
   });
