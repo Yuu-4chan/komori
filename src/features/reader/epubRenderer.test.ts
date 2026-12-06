@@ -12061,9 +12061,9 @@ describe("EPUB.js renderer adapter", () => {
         rendition.emit("relocated");
         await new Promise((resolve) => setTimeout(resolve, 250));
         await vi.waitFor(() => expect(display).toHaveBeenCalled());
-        expect(new Set(display.mock.calls.map(([target]) => target))).toEqual(
-          new Set(["epubcfi(offset-30)"]),
-        );
+        expect(
+          new Set((display.mock.calls as unknown as [unknown][]).map(([target]) => target)),
+        ).toEqual(new Set(["epubcfi(offset-30)"]));
       } finally {
         renderer.dispose();
         vi.unstubAllGlobals();
