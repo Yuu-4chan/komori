@@ -895,7 +895,8 @@ whole figures (with their captions) always form a group of their own, so a group
 either text or an image, never both.
 Groups never cross a linear spine section. Image-only sections appear whole.
 Bare mixed container text or more than 20,000 blocks in a section uses a whole-section
-fallback with an honest notice; derived navigation is capped at 100,000 groups.
+fallback with an honest notice; derived navigation is capped at 100,000 groups: past the cap each further section shows
+whole, with the same notice, rather than the book being refused.
 Fixed-layout books keep their original pages and show a VN-unavailable notice.
 The paragraph count is an upper bound when a section/chapter ends sooner.
 

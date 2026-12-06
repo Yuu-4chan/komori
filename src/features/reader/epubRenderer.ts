@@ -159,6 +159,8 @@ interface DisplayedPosition {
   pageEnd?: PagePoint;
 }
 
+/** The most VN groups a book is split into; later sections show whole. */
+const VN_GROUP_LIMIT = 100_000;
 const WEB_LINK = /^https?:\/\//iu;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 
@@ -4554,11 +4556,16 @@ class EpubRenderer implements ReaderRenderer {
     for (const [spineIndex, section] of sections.entries()) {
       if (this.disposed) return [];
       if (!section.linear) continue;
+      // Preflight bounds book bytes; derived navigation is capped on its own. Past the cap a
+      // section shows whole, as one too large to group does, with the same notice.
+      if (starts.length >= VN_GROUP_LIMIT) {
+        starts.push({ spineIndex });
+        continue;
+      }
       const document = await this.sectionDocument(book, section);
       if (this.disposed) return [];
-      starts.push(...this.vnSectionStarts(book, section, spineIndex, document));
-      // Preflight bounds book bytes; cap derived navigation independently.
-      if (starts.length > 100_000) throw new EpubResourceLimit();
+      const found = this.vnSectionStarts(book, section, spineIndex, document);
+      starts.push(...(starts.length + found.length > VN_GROUP_LIMIT ? [{ spineIndex }] : found));
     }
     return starts;
   }

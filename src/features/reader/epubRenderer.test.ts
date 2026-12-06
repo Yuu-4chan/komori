@@ -21,6 +21,7 @@ import { renderBookImage } from "./bookImages";
 import type { ReaderPresentation } from "./renderer";
 import { defaultLookupTriggers } from "./lookupTriggers";
 import { openExternalLink } from "../dictionary/dictionaryApi";
+import { vnGroupStarts } from "./vnGroups";
 
 vi.mock("epubjs", () => ({ default: vi.fn() }));
 vi.mock("./contentApi", () => ({ prepareReaderContent: vi.fn() }));
@@ -29,6 +30,10 @@ vi.mock("../dictionary/dictionaryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../dictionary/dictionaryApi")>()),
   openExternalLink: vi.fn(async () => undefined),
 }));
+vi.mock("./vnGroups", async (importOriginal) => {
+  const groups = await importOriginal<typeof import("./vnGroups")>();
+  return { ...groups, vnGroupStarts: vi.fn(groups.vnGroupStarts) };
+});
 vi.mock("./bookImages", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./bookImages")>()),
   renderBookImage: vi.fn(async () => ({
@@ -4442,6 +4447,33 @@ describe("EPUB.js renderer adapter", () => {
 
     const extents = (book: ReturnType<typeof chapterBook>) =>
       book.layout().map(({ shown }) => shown);
+
+    it("shows sections whole past the VN group limit instead of refusing the book", async () => {
+      const book = chapterBook([], "vertical", [
+        "<p>ab</p><p>cd</p><p>ef</p>",
+        "<p>gh</p><p>ij</p>",
+      ]);
+      vi.mocked(vnGroupStarts).mockReturnValueOnce(Array.from({ length: 100_001 }, (_, i) => i));
+      const { renderer, turns, position } = await mountChapters(book, {
+        fontSize: 16,
+        viewMode: "vn",
+        vnParagraphs: 1,
+        vnTextSpeed: 0,
+      });
+      // The first section shows whole, with the notice; the next one is grouped again.
+      expect(turns).toHaveBeenLastCalledWith(
+        expect.objectContaining({ vnNotice: "whole-section" }),
+      );
+      const section = () =>
+        (vi.mocked(position.onLocationChanged).mock.lastCall?.[0] as { spineIndex: number })
+          ?.spineIndex ?? 0;
+      for (let turn = 0; turn < 5 && section() === 0; turn++) await renderer.advancePage();
+      expect(section()).toBe(1);
+      expect(turns).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ vnNotice: "whole-section" }),
+      );
+      renderer.dispose();
+    });
 
     it.each(["vertical", "horizontal"] as const)(
       "reads VN groups, changes count and resumes in the %s reading axis",
