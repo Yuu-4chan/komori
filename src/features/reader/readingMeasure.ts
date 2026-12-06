@@ -1,3 +1,4 @@
+import { isUnreadElement } from "./hiddenText";
 import type { ReaderProgressUnit } from "./renderer";
 
 /** A DOM point: a text node and character offset, or an element and child index. */
@@ -26,15 +27,13 @@ const wordBreakingElements = new Set(
     "nav ol p pre section summary table tbody td tfoot th thead tr ul"
   ).split(" "),
 );
-/** Text a reader does not read: ruby annotations, their fallback parentheses, scripts, styles. */
-const unreadText = "rt, rp, script, style";
 const cjkLetter = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/gu;
 const letter = /\p{L}/gu;
 
 /**
  * The text a reader reads in a section body, optionally only up to a point: every text
- * node except ruby annotations such as furigana (`rt`), their fallback parentheses (`rp`),
- * scripts and styles, with a line break where a block or line break separates two of them.
+ * node except ruby annotations such as furigana (`rt`) and text the reader cannot see
+ * (`hiddenText.ts`), with a line break where a block or line break separates two of them.
  */
 export function readableText(document: Document, until?: TextPoint): string {
   const body = document.body;
@@ -206,7 +205,7 @@ function readableEnd(index: ReadableIndex, document: Document, point: TextPoint)
 }
 
 function isUnread(node: Node): boolean {
-  return !!node.parentElement?.closest(unreadText);
+  return isUnreadElement(node.parentElement);
 }
 
 /**

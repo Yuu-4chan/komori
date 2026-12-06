@@ -1,9 +1,9 @@
+import { isUnreadElement } from "./hiddenText";
 import type { ReaderSearchMatch } from "./renderer";
 
 export const SEARCH_LIMIT = 100;
 export const SEARCH_QUERY_LIMIT = 256;
 const SECTION_TEXT_LIMIT = 4_000_000;
-const excluded = "rt, rp, script, style, template, noscript, [hidden], [aria-hidden='true']";
 /** Elements whose text the search map and a note's passage keep apart from what surrounds it. */
 export const TEXT_BLOCKS = [
   "p, div, section, article, aside, nav, header, footer, main, address",
@@ -25,7 +25,7 @@ export function searchText(document: Document) {
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-      if (element?.closest(excluded)) continue;
+      if (isUnreadElement(element)) continue;
       if (node.nodeType === Node.ELEMENT_NODE) {
         if (element?.localName === "br") text += "\n";
         continue;

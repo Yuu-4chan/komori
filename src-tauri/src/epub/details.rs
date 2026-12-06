@@ -1,8 +1,9 @@
 //! A book's language, series, and, for Chinese, Japanese, and Korean books, how much text it has.
 //!
-//! The language and series come from the package metadata. The text counts read every spine
-//! document's text the way the Reader counts it: letters and numbers outside ruby annotations
-//! for Chinese, Japanese, and Korean books, words for the rest.
+//! The language and series come from the package metadata. The text counts read the spine
+//! documents the Reader shows, and their text the way the Reader counts it: letters and numbers
+//! outside ruby annotations and hidden text for Chinese, Japanese, and Korean books, words for
+//! the rest. A book the Reader would refuse as too large has no count.
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
@@ -14,12 +15,14 @@ use zip::ZipArchive;
 
 use super::{
     cover::archive_path_candidates,
-    package::{read_index, Budget, Entries, ReadFailure},
+    package::{read_index, Budget, Entries, ReadFailure, MAX_XML_BYTES},
     words::{classify, is_spaceless, spaceless_words, WORD_BREAKING_ELEMENTS},
 };
 
-// A content document over this is not counted; real chapters are far smaller.
-const MAX_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
+// The Reader refuses a book with a linear document over 2 MiB (`MAX_XML_BYTES`), with more than
+// 10,000 linear sections, or with more than 64 MiB of them, as `epubTolerance.ts` does.
+const MAX_SECTIONS: usize = 10_000;
+const MAX_SPINE_BYTES: u64 = 64 * 1024 * 1024;
 // The most content text one book may decompress for counting, so an archive can't stall it.
 // Every byte decompressed counts, whether or not its document could then be read.
 const MAX_BOOK_TEXT_BYTES: usize = 512 * 1024 * 1024;
@@ -283,7 +286,9 @@ pub(super) fn text_statistics<R: Read + Seek>(
     document: &Document<'_>,
 ) -> (Option<TextStatistics>, Option<i64>) {
     let mut budget = Budget::new(MAX_BOOK_TEXT_BYTES);
-    let counter = count_spine(archive, entries, package_path, document, &mut budget);
+    let Some(counter) = count_spine(archive, entries, package_path, document, &mut budget) else {
+        return (None, None);
+    };
     let words = counter.words();
     (counter.statistics(), words)
 }
@@ -294,57 +299,143 @@ fn count_spine<R: Read + Seek>(
     package_path: &str,
     document: &Document<'_>,
     budget: &mut Budget,
-) -> TextCounter {
+) -> Option<TextCounter> {
     let base = package_path.rsplit_once('/').map_or("", |(base, _)| base);
-    let manifest: HashMap<&str, (&str, &str)> = document
+    let manifest: HashMap<&str, &str> = document
         .descendants()
         .filter(|node| node.tag_name().name() == "item")
-        .filter_map(|node| {
-            Some((
-                node.attribute("id")?,
-                (
-                    node.attribute("href")?,
-                    node.attribute("media-type").unwrap_or_default(),
-                ),
-            ))
-        })
+        .filter_map(|node| Some((node.attribute("id")?, node.attribute("href")?)))
         .collect();
-    let mut counter = TextCounter::default();
-    // A document listed in the spine more than once is counted once, as the Reader shows it.
-    let mut counted = HashSet::new();
     // As EPUB.js reads the spine for the Reader's progress: only `linear="yes"` (or no value)
     // is linear.
-    for itemref in document
+    let sections: Vec<&str> = document
         .descendants()
         .filter(|node| node.tag_name().name() == "itemref")
         .filter(|node| {
             node.attribute("linear")
                 .is_none_or(|linear| linear.is_empty() || linear == "yes")
         })
-    {
-        let Some((href, media_type)) = itemref.attribute("idref").and_then(|id| manifest.get(id))
-        else {
+        .filter_map(|itemref| manifest.get(itemref.attribute("idref")?).copied())
+        .collect();
+    if sections.len() > MAX_SECTIONS {
+        return None;
+    }
+    let found: Vec<Option<usize>> = sections
+        .iter()
+        .map(|href| {
+            archive_path_candidates(base, href)
+                .iter()
+                .find_map(|path| entries.find(path))
+        })
+        .collect();
+    let mut declared = 0u64;
+    for index in found.iter().flatten() {
+        declared += archive.by_index(*index).map_or(0, |entry| entry.size());
+        if declared > MAX_SPINE_BYTES {
+            return None;
+        }
+    }
+    let mut counter = TextCounter::default();
+    // A document listed in the spine more than once is counted once, as the Reader shows it.
+    let mut counted = HashSet::new();
+    for (href, index) in sections.iter().zip(found) {
+        let Some(index) = index else {
             continue;
         };
-        if !matches!(*media_type, "application/xhtml+xml" | "text/html" | "") {
+        // The Reader reads a section by its file name, whatever its declared media type.
+        if !shown_by_name(href) {
             continue;
         }
-        let Some(index) = archive_path_candidates(base, href)
-            .iter()
-            .find_map(|path| entries.find(path))
-        else {
-            continue;
-        };
         if !counted.insert(index) {
             continue;
         }
-        match read_index(archive, index, MAX_DOCUMENT_BYTES, budget) {
+        match read_index(archive, index, MAX_XML_BYTES, budget) {
             Ok(bytes) => counter.count_markup(&String::from_utf8_lossy(&bytes)),
+            Err(ReadFailure::TooLarge) => return None,
             Err(ReadFailure::Spent) => break,
             Err(_) => {}
         }
     }
-    counter
+    Some(counter)
+}
+
+/// Whether the Reader reads a spine item as a document by its file name: XHTML, HTML, XML or an
+/// SVG page (whose `title`, `desc` and `metadata` are hidden text).
+fn shown_by_name(href: &str) -> bool {
+    let path = href.split(['#', '?']).next().unwrap_or(href);
+    path.rsplit_once('.').is_some_and(|(_, extension)| {
+        ["xhtml", "html", "htm", "xml", "svg"]
+            .iter()
+            .any(|known| extension.eq_ignore_ascii_case(known))
+    })
+}
+
+/// Elements whose text is not read: ruby annotations (`rt`), and the elements whose text a reader
+/// cannot see, as `src/features/reader/hiddenText.ts` lists them.
+const UNREAD_ELEMENTS: [&str; 11] = [
+    "rt", "head", "script", "style", "template", "rp", "video", "audio", "title", "desc",
+    "metadata",
+];
+/// HTML elements that never have content, whether or not their tag closes itself.
+const VOID_ELEMENTS: [&str; 13] = [
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
+
+/// Whether a start tag hides its element: a `hidden` attribute or an inline `display: none`.
+fn hides(tag: &str) -> bool {
+    let inner = tag.trim_start_matches('<').trim_end_matches('>');
+    let mut rest = inner.trim_start_matches(|c: char| !c.is_whitespace() && c != '/');
+    loop {
+        rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '/');
+        if rest.is_empty() {
+            return false;
+        }
+        let name_end = rest
+            .find(|c: char| c.is_whitespace() || c == '=' || c == '/')
+            .unwrap_or(rest.len());
+        let name = rest[..name_end].to_ascii_lowercase();
+        rest = rest[name_end..].trim_start();
+        let mut value = "";
+        if let Some(after) = rest.strip_prefix('=') {
+            let after = after.trim_start();
+            let (found, remaining) = match after.chars().next() {
+                Some(quote @ ('"' | '\'')) => {
+                    let body = &after[1..];
+                    let end = body.find(quote).unwrap_or(body.len());
+                    (&body[..end], body.get(end + 1..).unwrap_or(""))
+                }
+                _ => {
+                    let end = after.find(char::is_whitespace).unwrap_or(after.len());
+                    (&after[..end], &after[end..])
+                }
+            };
+            value = found;
+            rest = remaining;
+        }
+        let local = name.rsplit(':').next().unwrap_or(&name);
+        if local == "hidden" || (local == "style" && display_none(value)) {
+            return true;
+        }
+    }
+}
+
+/// Whether an inline style declares `display: none`, with or without `!important`.
+fn display_none(style: &str) -> bool {
+    style.split(';').any(|declaration| {
+        let Some((property, value)) = declaration.split_once(':') else {
+            return false;
+        };
+        let value = value.trim().to_ascii_lowercase();
+        let value = match value.strip_suffix("important") {
+            Some(rest) => match rest.trim_end().strip_suffix('!') {
+                Some(rest) => rest.trim_end().to_string(),
+                None => value.clone(),
+            },
+            None => value.clone(),
+        };
+        property.trim().eq_ignore_ascii_case("display") && value == "none"
+    })
 }
 
 #[derive(Default)]
@@ -438,14 +529,16 @@ enum WordState {
 }
 
 impl TextCounter {
-    /// Counts the text of one HTML or XHTML document: everything outside tags except the head,
-    /// scripts, styles, and ruby annotations (`rt`, `rp`), with numeric character references
-    /// decoded and named ones (`&amp;`, `&nbsp;`) between words. Markup need not be well-formed.
+    /// Counts the text of one HTML, XHTML or SVG document: everything outside tags except ruby
+    /// annotations and hidden text ([`UNREAD_ELEMENTS`], [`hides`]), with numeric character
+    /// references decoded and named ones (`&amp;`, `&nbsp;`) between words. Markup need not be
+    /// well-formed.
     fn count_markup(&mut self, markup: &str) {
-        let mut skipped = 0usize;
+        // The unread element being skipped, and how deep elements of its name nest in it.
+        let mut skipped: Option<(String, usize)> = None;
         let mut rest = markup;
         while let Some(start) = rest.find(['<', '&']) {
-            if skipped == 0 {
+            if skipped.is_none() {
                 self.count_text(&rest[..start]);
             }
             rest = &rest[start..];
@@ -453,7 +546,7 @@ impl TextCounter {
                 let end = rest[1..]
                     .find(|c: char| c == ';' || c == '<' || c == '&' || c.is_whitespace())
                     .map_or(rest.len(), |end| end + 1);
-                if skipped == 0 && rest[end..].starts_with(';') {
+                if skipped.is_none() && rest[end..].starts_with(';') {
                     match numeric_reference(&rest[1..end]) {
                         Some(character) => self.count_char(character),
                         None => self.end_word(),
@@ -478,16 +571,27 @@ impl TextCounter {
                 self.end_word();
                 self.end_paragraph();
             }
-            if !matches!(name.as_str(), "head" | "script" | "style" | "rt" | "rp") {
+            if self_closing || VOID_ELEMENTS.contains(&name.as_str()) {
                 continue;
             }
-            if closing {
-                skipped = skipped.saturating_sub(1);
-            } else if !self_closing {
-                skipped += 1;
+            match &mut skipped {
+                Some((open, depth)) if *open == name => {
+                    if !closing {
+                        *depth += 1;
+                    } else if *depth > 1 {
+                        *depth -= 1;
+                    } else {
+                        skipped = None;
+                    }
+                }
+                Some(_) => {}
+                None if !closing && (UNREAD_ELEMENTS.contains(&name.as_str()) || hides(tag)) => {
+                    skipped = Some((name, 1));
+                }
+                None => {}
             }
         }
-        if skipped == 0 {
+        if skipped.is_none() {
             self.count_text(rest);
         }
         self.end_word();
@@ -727,9 +831,14 @@ mod tests {
     use super::*;
 
     /// Counts the spine of a book whose `count` chapters each hold `size` letters but fail their
-    /// checksum, listed `repeats` times each, with `budget` bytes; gives the count and the bytes
-    /// read.
-    fn damaged_spine(count: usize, size: usize, repeats: usize, budget: usize) -> (i64, usize) {
+    /// checksum, listed `repeats` times each, with `budget` bytes; gives the count (none when the
+    /// Reader would refuse the book) and the bytes read.
+    fn damaged_spine(
+        count: usize,
+        size: usize,
+        repeats: usize,
+        budget: usize,
+    ) -> (Option<i64>, usize) {
         use std::io::{Cursor, Write};
         use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
@@ -767,21 +876,109 @@ mod tests {
             &document,
             &mut spine_budget,
         );
-        (counter.characters, spine_budget.spent_from(budget))
+        (
+            counter.map(|counter| counter.characters),
+            spine_budget.spent_from(budget),
+        )
     }
 
     #[test]
     fn a_chapter_listed_many_times_is_read_once() {
-        let (characters, spent) = damaged_spine(1, 1 << 20, 5000, MAX_BOOK_TEXT_BYTES);
-        assert_eq!(characters, 0);
+        let (characters, spent) = damaged_spine(1, 1 << 20, 60, MAX_BOOK_TEXT_BYTES);
+        assert_eq!(characters, Some(0));
         assert_eq!(spent, (1 << 20) + 4);
     }
 
     #[test]
     fn chapters_that_fail_to_read_spend_the_budget() {
         let (characters, spent) = damaged_spine(10, 1 << 20, 1, 5 << 19);
-        assert_eq!(characters, 0);
+        assert_eq!(characters, Some(0));
         assert!(((2 << 20)..=(5 << 19) + 1).contains(&spent), "{spent}");
+    }
+
+    /// The spine of `files` (name, media type, content), each listed once in order.
+    fn spine_of(files: &[(&str, &str, String)]) -> Option<TextCounter> {
+        use std::io::{Cursor, Write};
+        use zip::{write::SimpleFileOptions, ZipWriter};
+
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, _, content) in files {
+            zip.start_file(format!("OPS/{name}"), SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        let mut archive = ZipArchive::new(zip.finish().unwrap()).unwrap();
+        let entries = Entries::new(&mut archive);
+        let (manifest, spine): (String, String) = files
+            .iter()
+            .enumerate()
+            .map(|(index, (name, media_type, _))| {
+                (
+                    format!(r#"<item id="i{index}" href="{name}" media-type="{media_type}"/>"#),
+                    format!(r#"<itemref idref="i{index}"/>"#),
+                )
+            })
+            .unzip();
+        let package =
+            format!("<package><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
+        let document = Document::parse(&package).unwrap();
+        count_spine(
+            &mut archive,
+            &entries,
+            "OPS/package.opf",
+            &document,
+            &mut Budget::new(MAX_BOOK_TEXT_BYTES),
+        )
+    }
+
+    #[test]
+    fn counts_the_documents_the_reader_shows_by_their_file_names() {
+        let counter = spine_of(&[
+            ("a.xhtml", "application/xhtml+xml", "<html><body><p>本文</p></body></html>".into()),
+            (
+                "page.svg",
+                "image/svg+xml",
+                r#"<svg xmlns="http://www.w3.org/2000/svg"><title>T</title><desc>説明</desc><text>漢字かな</text></svg>"#.into(),
+            ),
+            ("old.html", "text/x-oeb1-document", "<html><body><p>古い</p></body></html>".into()),
+            ("art.png", "image/png", "<p>画像</p>".into()),
+        ])
+        .unwrap();
+        assert_eq!(counter.characters, 8);
+    }
+
+    #[test]
+    fn a_book_the_reader_refuses_as_too_large_has_no_count() {
+        let chapter = |size: usize| format!("<p>{}</p>", "a".repeat(size - 7));
+        let within = spine_of(&[("a.xhtml", "", chapter(MAX_XML_BYTES))]);
+        assert_eq!(within.unwrap().characters, (MAX_XML_BYTES - 7) as i64);
+        assert!(spine_of(&[
+            ("a.xhtml", "", "<p>a</p>".into()),
+            ("b.xhtml", "", chapter(MAX_XML_BYTES + 1)),
+        ])
+        .is_none());
+        // 64 MiB of linear sections at most, as the Reader declares them, repeats included.
+        assert_eq!(
+            damaged_spine(1, (1 << 20) - 4, 64, MAX_BOOK_TEXT_BYTES).0,
+            Some(0)
+        );
+        assert_eq!(
+            damaged_spine(1, (1 << 20) - 4, 65, MAX_BOOK_TEXT_BYTES).0,
+            None
+        );
+        // And 10,000 of them.
+        assert_eq!(damaged_spine(2, 1, 5000, MAX_BOOK_TEXT_BYTES).0, Some(0));
+        assert_eq!(damaged_spine(1, 1, 10_001, MAX_BOOK_TEXT_BYTES).0, None);
+    }
+
+    #[test]
+    fn hidden_markup_ends_where_its_element_closes() {
+        let counter = counted(
+            r#"<body><div hidden=""><div><p>不</p></div><p>見</p></div><p>見え<br hidden>る</p>
+            <section style='color:red; display : none !important'>隠</section><img hidden src="a.png">
+            <span data-hidden="x">字</span><span style="display:none;">影</span>終</body>"#,
+        );
+        assert_eq!(counter.characters, 5);
     }
 
     fn counted(markup: &str) -> TextCounter {
