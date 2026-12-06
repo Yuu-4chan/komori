@@ -11989,6 +11989,60 @@ describe("EPUB.js renderer adapter", () => {
       }
     });
 
+    it("keeps the reading point for a setting changed while a window resize settles", async () => {
+      const observers: Array<() => void> = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            observers.push(callback);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const text = "ab ".repeat(50);
+      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const pageStart = { offset: 30 };
+      reflowingSection(rendition, 0, text, pageStart);
+      const host = document.createElement("div");
+      const size = { width: 1066, height: 780 };
+      Object.defineProperty(host, "clientWidth", { get: () => size.width });
+      Object.defineProperty(host, "clientHeight", { get: () => size.height });
+      const binding = positionBinding();
+      const renderer = epubRendererFactory(id)();
+      try {
+        await renderer.mount(
+          host,
+          new AbortController().signal,
+          vi.fn(),
+          undefined,
+          undefined,
+          binding,
+          undefined,
+          { fontSize: 16 },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        display.mockClear();
+        // A window resize: EPUB.js shows the paragraph start pages before the reading point,
+        // and a font size chosen before the size settles must not take that as its anchor.
+        size.height = 700;
+        rendition.emit("resized");
+        pageStart.offset = 3;
+        await renderer.setPresentation?.({ fontSize: 20 });
+        observers[0]();
+        rendition.emit("relocated");
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        await vi.waitFor(() => expect(display).toHaveBeenCalled());
+        expect(new Set(display.mock.calls.map(([target]) => target))).toEqual(
+          new Set(["epubcfi(offset-30)"]),
+        );
+      } finally {
+        renderer.dispose();
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("follows a window resize whose EPUB.js display reports no location", async () => {
       const observers: Array<() => void> = [];
       vi.stubGlobal(

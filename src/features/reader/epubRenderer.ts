@@ -2290,7 +2290,12 @@ class EpubRenderer implements ReaderRenderer {
     try {
       // Repeated changes return to the same point rather than to each reflowed page's
       // first character, which would creep backwards with every larger size or spacing.
-      const anchor = this.reflowAnchor ?? (await this.displayedAnchor());
+      // While a window resize settles, EPUB.js shows its own earlier place: the settled
+      // reading point is the one to keep.
+      const anchor =
+        this.reflowAnchor ??
+        (this.resizeDisplaced ? this.settledAnchor : undefined) ??
+        (await this.displayedAnchor());
       if (this.disposed) return;
       const marginChanged = next.sideMargin !== this.presentation.sideMargin;
       const heightChanged = next.maxHeight !== this.presentation.maxHeight;
