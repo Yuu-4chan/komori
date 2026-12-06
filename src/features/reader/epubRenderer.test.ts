@@ -2582,6 +2582,61 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
+  it("follows SVG and image-map links as the book's other links", async () => {
+    const open = vi.mocked(openExternalLink);
+    open.mockClear();
+    const { rendition } = mockBook();
+    const register = vi.fn();
+    Object.assign(rendition, { hooks: { content: { register } } });
+    const renderer = epubRendererFactory(id)();
+    const followed = vi.fn();
+    renderer.setLinkHandler?.(followed);
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { fontSize: 20, viewMode: "paginated" },
+    );
+    const section = document.implementation.createHTMLDocument("");
+    Object.defineProperty(section, "fonts", { value: { load: () => undefined } });
+    section.head.innerHTML = '<base href="/OPS/text/ch1.xhtml"/>';
+    section.body.innerHTML =
+      '<svg><a id="svg" xlink:href="ch2.xhtml#n%C3%A9"><text>next</text></a>' +
+      '<a id="svgweb" xlink:href="https://example.com/svg"><text>web</text></a>' +
+      '<a id="svgapp" xlink:href="ms-settings:display"><text>app</text></a></svg>' +
+      '<map name="m"><area id="area" href="../notes.xhtml" alt="notes"/>' +
+      '<area id="areaweb" href="https://example.com/area" alt="web"/><area id="plain" alt="none"/></map>';
+    const contents = {
+      document: section,
+      textWidth: () => 600,
+      resizeCheck: vi.fn(),
+      emit: vi.fn(),
+    };
+    for (const [hook] of register.mock.calls) await hook(contents);
+    const click = (target: Element) => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    expect(click(section.querySelector("#svg text")!).defaultPrevented).toBe(true);
+    expect(followed).toHaveBeenLastCalledWith("/OPS/text/ch2.xhtml#n%C3%A9");
+    expect(click(section.getElementById("area")!).defaultPrevented).toBe(true);
+    expect(followed).toHaveBeenLastCalledWith("/OPS/notes.xhtml");
+    expect(click(section.querySelector("#svgweb text")!).defaultPrevented).toBe(true);
+    expect(click(section.getElementById("areaweb")!).defaultPrevented).toBe(true);
+    expect(open.mock.calls).toEqual([["https://example.com/svg"], ["https://example.com/area"]]);
+    expect(click(section.querySelector("#svgapp text")!).defaultPrevented).toBe(true);
+    expect(click(section.getElementById("plain")!).defaultPrevented).toBe(false);
+    expect(followed).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledTimes(2);
+    renderer.dispose();
+  });
+
   it("counts a page's side padding once when a paginated section's text starts at its edge", async () => {
     const { rendition } = mockBook();
     const register = vi.fn();

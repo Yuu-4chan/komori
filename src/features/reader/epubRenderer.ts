@@ -162,26 +162,62 @@ interface DisplayedPosition {
 const WEB_LINK = /^https?:\/\//iu;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 
+const XLINK = "http://www.w3.org/1999/xlink";
+
+/**
+ * A link EPUB.js leaves alone: an SVG link written with `xlink:href`, or an image map's `area`.
+ * Its href, or nothing for a link EPUB.js handles (`a[href]`) or no link at all.
+ */
+function otherLinkHref(link: Element): string | undefined {
+  if (link.localName === "a" && link.hasAttribute("href")) return undefined;
+  const href = link.getAttribute("href") ?? link.getAttributeNS(XLINK, "href");
+  return href?.trim() || undefined;
+}
+
+/** A relative link's place in the book, as EPUB.js gives one: its path and fragment. */
+function bookLinkPath(section: Document, href: string): string | undefined {
+  const base = section.querySelector("base")?.getAttribute("href") ?? section.baseURI;
+  try {
+    const url = new URL(href, new URL(base, "http://book.invalid/"));
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A book's web link opens in the browser. EPUB.js marks it for a new window, which the
  * section frame's sandbox blocks. A link to anything else outside the book (mail, an app,
  * a script) does nothing; EPUB.js would look for it as a chapter or let the frame follow it.
- * The browser listener runs after the Reader's own, so a click on a VN page still finishes
- * the reveal.
+ * An SVG `xlink:href` link and an image map's `area`, which EPUB.js does not handle, follow
+ * the same rules, and one to another place in the book goes to `followInBook` as EPUB.js's
+ * own links do. The browser listener runs after the Reader's own, so a click on a VN page
+ * still finishes the reveal.
  */
-function followBookLinks(section: Document): void {
+function followBookLinks(section: Document, followInBook: (path: string) => void): void {
   for (const link of section.querySelectorAll<HTMLElement>("a[href]")) {
     const href = link.getAttribute("href")?.trim() ?? "";
     if (SCHEME.test(href) && !WEB_LINK.test(href)) link.onclick = () => false;
   }
   (section.defaultView ?? section).addEventListener("click", (event) => {
     if (event.defaultPrevented) return;
-    const href = (event.target as Element | null)?.closest?.("a[href]")?.getAttribute("href");
-    if (!href || !WEB_LINK.test(href.trim())) return;
+    const link = (event.target as Element | null)?.closest?.("a, area");
+    if (!link) return;
+    const other = otherLinkHref(link);
+    const href = other ?? link.getAttribute("href")?.trim();
+    if (!href) return;
+    if (!WEB_LINK.test(href)) {
+      if (other === undefined) return;
+      // The section frame must never follow it.
+      event.preventDefault();
+      const path = SCHEME.test(href) ? undefined : bookLinkPath(section, href);
+      if (path) followInBook(path);
+      return;
+    }
     event.preventDefault();
     let url: string;
     try {
-      url = new URL(href.trim()).href;
+      url = new URL(href).href;
     } catch {
       return;
     }
@@ -1224,7 +1260,12 @@ class EpubRenderer implements ReaderRenderer {
     this.applyHostInset();
     rendition.hooks?.content?.register(async (contents: EpubPageContents) => {
       if (this.disposed) return;
-      followBookLinks(contents.document);
+      followBookLinks(contents.document, (path) =>
+        (contents as unknown as { emit?: (type: string, href: string) => void }).emit?.(
+          "linkClicked",
+          path,
+        ),
+      );
       this.followInternalLinks(contents);
       if (!this.continuous && !this.fixedLayout) pageTextWidth(contents);
       this.restyleIfStale(contents, false);

@@ -795,7 +795,11 @@ in the default browser through native `open_external_link` (see the Dictionary p
 links), after the Reader's own click handling, so a click on a saved passage or an
 image keeps its action and a click on a VN page still finishes the reveal. A link to
 anything else outside the book (`mailto:`, an app's scheme, `javascript:`) does
-nothing: the section frame neither follows it nor looks for it as a chapter.
+nothing: the section frame neither follows it nor looks for it as a chapter. An SVG link
+written with `xlink:href` and an image map's `area`, which EPUB.js does not handle, follow
+the same rules: a web link opens in the browser, another outside link does nothing, and a
+link to another place in the book (resolved against the section's `base`) jumps there as the
+book's other links do; the section frame never follows one itself.
 
 In Komori's own window, outside links are `ExternalLink`s (`src/features/dictionary/ExternalLink.tsx`:
 glossary links and the Lapis dialog's source and license links), which open in the default
