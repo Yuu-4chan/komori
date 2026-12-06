@@ -232,7 +232,20 @@ export function scriptCounts(text: string): { cjk: number; letters: number } {
   };
 }
 
-/** Characters for mostly Chinese, Japanese, or Korean text, otherwise words. */
-export function progressUnit(counts: { cjk: number; letters: number }): ReaderProgressUnit {
-  return counts.letters > 0 && counts.cjk * 2 >= counts.letters ? "characters" : "words";
+/** A declared language written in Chinese, Japanese, or Korean script, as native code tells it. */
+const cjkLanguage = /^(?:ja|ko|zh|yue|cmn|wuu|lzh)(?:-|$)/i;
+
+/**
+ * Characters for mostly Chinese, Japanese, or Korean text, or for a book that declares one of
+ * those languages and has any of their text (an English licence must not outweigh a short
+ * story); otherwise words. Native `details.rs` decides the same way.
+ */
+export function progressUnit(
+  counts: { cjk: number; letters: number },
+  language?: string,
+): ReaderProgressUnit {
+  const declared = !!language && cjkLanguage.test(language.trim()) && counts.cjk > 0;
+  return counts.letters > 0 && (declared || counts.cjk * 2 >= counts.letters)
+    ? "characters"
+    : "words";
 }

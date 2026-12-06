@@ -286,9 +286,13 @@ pub(super) fn text_statistics<R: Read + Seek>(
     document: &Document<'_>,
 ) -> (Option<TextStatistics>, Option<i64>) {
     let mut budget = Budget::new(MAX_BOOK_TEXT_BYTES);
-    let Some(counter) = count_spine(archive, entries, package_path, document, &mut budget) else {
+    let Some(mut counter) = count_spine(archive, entries, package_path, document, &mut budget)
+    else {
         return (None, None);
     };
+    counter.declared_cjk = package_details(document)
+        .language
+        .is_some_and(|language| text_language(&language).is_some());
     let words = counter.words();
     (counter.statistics(), words)
 }
@@ -455,6 +459,8 @@ struct TextCounter {
     word: WordState,
     /// Thai, Lao, Khmer or Myanmar text not yet split into words.
     spaceless: String,
+    /// Whether the book declares Chinese, Japanese, or Korean.
+    declared_cjk: bool,
 }
 
 /// Chinese, Japanese, and Korean letters, and those of them kana or Hangul.
@@ -698,16 +704,23 @@ impl TextCounter {
         }
     }
 
-    /// The words of text the Reader counts in words: with letters, under half of them CJK.
-    fn words(&self) -> Option<i64> {
-        (self.letters > 0 && self.scripts.cjk * 2 < self.letters).then_some(self.words)
+    /// Whether the Reader counts this text in characters: at least half its letters CJK, or a
+    /// book that declares Chinese, Japanese, or Korean and has any of their text (as
+    /// `progressUnit` in `readingMeasure.ts`).
+    fn in_characters(&self) -> bool {
+        self.letters > 0
+            && (self.scripts.cjk * 2 >= self.letters || (self.declared_cjk && self.scripts.cjk > 0))
     }
 
-    /// The Reader counts characters for text at least half CJK letters; so does this. The
-    /// book's kanji are those of its language's paragraphs and of every paragraph whose
-    /// language could not be told.
+    /// The words of text the Reader counts in words.
+    fn words(&self) -> Option<i64> {
+        (self.letters > 0 && !self.in_characters()).then_some(self.words)
+    }
+
+    /// Statistics for text the Reader counts in characters. The book's kanji are those of its
+    /// language's paragraphs and of every paragraph whose language could not be told.
     fn statistics(self) -> Option<TextStatistics> {
-        if self.letters == 0 || self.scripts.cjk * 2 < self.letters {
+        if !self.in_characters() {
             return None;
         }
         let language = self.scripts.language();
@@ -1040,6 +1053,25 @@ mod tests {
                 .into_iter()
                 .collect::<String>()
         );
+    }
+
+    #[test]
+    fn a_declared_cjk_language_counts_characters_however_much_english_surrounds_them() {
+        let licence = "<p>This eBook is for the use of anyone anywhere at no cost.</p>".repeat(20);
+        let story = format!("<p>ある日の暮方の事である。</p>{licence}");
+        let mut english = counted(&story);
+        assert!(english.statistics().is_none());
+        let mut english = counted(&story);
+        assert!(english.words().is_some());
+        english.declared_cjk = true;
+        assert_eq!(english.words(), None);
+        let japanese = english.statistics().unwrap();
+        assert_eq!(japanese.language, "ja");
+        // A declared language with no such text keeps words.
+        let mut plain = counted(&licence);
+        plain.declared_cjk = true;
+        assert!(plain.words().is_some());
+        assert!(plain.statistics().is_none());
     }
 
     #[test]

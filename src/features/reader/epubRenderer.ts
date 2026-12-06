@@ -5656,7 +5656,9 @@ class EpubRenderer implements ReaderRenderer {
     if (signal.aborted || this.disposed) return;
     const coverIndex = cover ? sections.indexOf(book.spine.get(cover) as never) : -1;
     this.pairImagePages(sections, imagePages, coverIndex, textPages);
-    const unit = progressUnit(script);
+    const declared = (book as unknown as { packaging?: { metadata?: { language?: unknown } } })
+      .packaging?.metadata?.language;
+    const unit = progressUnit(script, typeof declared === "string" ? declared : undefined);
     const lengths = measured.map((section) => section.length[unit]);
     const before: number[] = [];
     let total = 0;
