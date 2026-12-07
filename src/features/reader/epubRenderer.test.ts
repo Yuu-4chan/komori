@@ -6088,8 +6088,12 @@ describe("EPUB.js renderer adapter", () => {
         });
       }
       const cfiFromRange = vi.fn((_range: Range) => "epubcfi(previous-last-word)");
+      // The section being left is still shown beside it, listed last, as in a spread.
+      const leftDocument = document.implementation.createHTMLDocument();
+      leftDocument.body.textContent = "First words of the next story.";
       rendition.getContents.mockReturnValue([
-        { document: previousDocument, cfiFromRange },
+        { document: previousDocument, sectionIndex: 0, cfiFromRange },
+        { document: leftDocument, sectionIndex: 1, cfiFromRange: () => "epubcfi(wrong)" },
       ] as never);
       let position = 1;
       rendition.currentLocation.mockImplementation(() =>
