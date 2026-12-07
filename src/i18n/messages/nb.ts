@@ -1506,6 +1506,7 @@ export const nb: MessageCatalog = {
   "reader.skip": "Gå til leseområdet",
   "reader.title": "Komori-leser",
   "reader.noBookmarkYet": "Ingen bokmerker i denne boken ennå.",
+  "reader.placeUnreadable": "Kunne ikke lese den lagrede plasseringen.",
   "reader.returnPoint": "Forrige sted",
   "reader.returnTo": "Tilbake til {percent} %",
   "reader.dismissReturn": "Lukk",

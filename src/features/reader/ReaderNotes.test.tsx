@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +14,7 @@ import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { ReaderShell } from "./ReaderShell";
 import type { NoteStore, ReaderNote } from "./notes";
 import type { ReaderRenderer } from "./renderer";
+import { useNotes } from "./useNotes";
 const place = {
   passage: "Selected 本文",
   locator: { spineIndex: 1, sectionKey: "abcd1234", contentKey: "a".repeat(64), progress: 0.25 },
@@ -53,6 +62,28 @@ async function confirmDelete(user: { click: (element: Element) => Promise<void> 
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
   );
 }
+describe("useNotes", () => {
+  it("says so when a note action must wait for another", async () => {
+    const notes = store();
+    let finish!: () => void;
+    vi.mocked(notes.create).mockImplementationOnce(
+      (passage, body) =>
+        new Promise((resolve) => (finish = () => resolve({ ...note, ...passage, body }))),
+    );
+    const { result } = renderHook(() => useNotes(notes));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    let first!: Promise<boolean>;
+    act(() => void (first = result.current.create(place, "One")));
+    let second!: boolean;
+    await act(async () => void (second = await result.current.create(place, "Two")));
+    expect(second).toBe(false);
+    expect(result.current.error).toBe("Wait for the current reader action to finish.");
+    act(() => finish());
+    expect(await first).toBe(true);
+    expect(notes.create).toHaveBeenCalledOnce();
+  });
+});
+
 describe("Reader notes through real actions", () => {
   it("captures N, cancels, creates, jumps, edits and removes without remounting", async () => {
     const reader = adapter();
@@ -208,6 +239,45 @@ describe("Reader notes through real actions", () => {
     else Reflect.deleteProperty(navigator, "clipboard");
     frame.remove();
   });
+  it("opens a note editor without the last action's error", async () => {
+    const reader = adapter();
+    const notes = store();
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const book = frame.contentDocument!;
+    book.body.innerHTML = '<p id="text">Selected 本文</p>';
+    vi.mocked(reader.mount).mockImplementation(async (...args) => {
+      args[2]({ canAdvance: true, canRetreat: true });
+      args[3]?.(book);
+      return "ready";
+    });
+    vi.mocked(notes.create).mockRejectedValueOnce(Error("Note limit reached"));
+    const user = userEvent.setup();
+    render(shell(reader, notes));
+    await screen.findByText("Reader ready");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Notes (0)" })).toBeInTheDocument(),
+    );
+    const menuItem = async (name: string) => {
+      book.getSelection()!.selectAllChildren(book.getElementById("text")!);
+      act(
+        () =>
+          void book
+            .getElementById("text")!
+            .dispatchEvent(
+              new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+            ),
+      );
+      await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name }));
+    };
+    await menuItem("Highlight");
+    await waitFor(() => expect(notes.create).toHaveBeenCalledOnce());
+    await menuItem("Add note");
+    const editor = await screen.findByRole("dialog");
+    expect(within(editor).queryByRole("alert")).not.toBeInTheDocument();
+    frame.remove();
+  });
+
   it("opens a clicked saved passage in Notes or deletes it", async () => {
     const reader = adapter();
     const notes = store([note]);

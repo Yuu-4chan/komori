@@ -126,6 +126,7 @@ import type {
   ReaderSelection,
 } from "./renderer";
 import { readerRangeRect, watchTextSelection, type SelectionWatch } from "./textSelection";
+import { bookLinkOf, XLINK } from "./bookLinks";
 import { defaultLookupTriggers, type LookupTriggerPreferences } from "./lookupTriggers";
 import {
   SEARCH_LIMIT,
@@ -159,29 +160,65 @@ interface DisplayedPosition {
   pageEnd?: PagePoint;
 }
 
+/** The most VN groups a book is split into; later sections show whole. */
+const VN_GROUP_LIMIT = 100_000;
 const WEB_LINK = /^https?:\/\//iu;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
+
+/**
+ * A link EPUB.js leaves alone: an SVG link written with `xlink:href`, or an image map's `area`.
+ * Its href, or nothing for a link EPUB.js handles (`a[href]`) or no link at all.
+ */
+function otherLinkHref(link: Element): string | undefined {
+  if (link.localName === "a" && link.hasAttribute("href")) return undefined;
+  const href = link.getAttribute("href") ?? link.getAttributeNS(XLINK, "href");
+  return href?.trim() || undefined;
+}
+
+/** A relative link's place in the book, as EPUB.js gives one: its path and fragment. */
+function bookLinkPath(section: Document, href: string): string | undefined {
+  const base = section.querySelector("base")?.getAttribute("href") ?? section.baseURI;
+  try {
+    const url = new URL(href, new URL(base, "http://book.invalid/"));
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A book's web link opens in the browser. EPUB.js marks it for a new window, which the
  * section frame's sandbox blocks. A link to anything else outside the book (mail, an app,
  * a script) does nothing; EPUB.js would look for it as a chapter or let the frame follow it.
- * The browser listener runs after the Reader's own, so a click on a VN page still finishes
- * the reveal.
+ * An SVG `xlink:href` link and an image map's `area`, which EPUB.js does not handle, follow
+ * the same rules, and one to another place in the book goes to `followInBook` as EPUB.js's
+ * own links do. The browser listener runs after the Reader's own, so a click on a VN page
+ * still finishes the reveal.
  */
-function followBookLinks(section: Document): void {
+function followBookLinks(section: Document, followInBook: (path: string) => void): void {
   for (const link of section.querySelectorAll<HTMLElement>("a[href]")) {
     const href = link.getAttribute("href")?.trim() ?? "";
     if (SCHEME.test(href) && !WEB_LINK.test(href)) link.onclick = () => false;
   }
   (section.defaultView ?? section).addEventListener("click", (event) => {
     if (event.defaultPrevented) return;
-    const href = (event.target as Element | null)?.closest?.("a[href]")?.getAttribute("href");
-    if (!href || !WEB_LINK.test(href.trim())) return;
+    const link = bookLinkOf(event.target);
+    if (!link) return;
+    const other = otherLinkHref(link);
+    const href = other ?? link.getAttribute("href")?.trim();
+    if (!href) return;
+    if (!WEB_LINK.test(href)) {
+      if (other === undefined) return;
+      // The section frame must never follow it.
+      event.preventDefault();
+      const path = SCHEME.test(href) ? undefined : bookLinkPath(section, href);
+      if (path) followInBook(path);
+      return;
+    }
     event.preventDefault();
     let url: string;
     try {
-      url = new URL(href.trim()).href;
+      url = new URL(href).href;
     } catch {
       return;
     }
@@ -792,6 +829,8 @@ class EpubRenderer implements ReaderRenderer {
    * rendered vertically. A continuous book scrolls along one axis for all its sections.
    */
   private bookVertical = false;
+  /** A continuous turn has scrolled and waits for EPUB.js to settle before it publishes. */
+  private scrolledTurn = false;
   /** Continuous sections of both axes were shown before the book was found vertical. */
   private axisConflict = false;
   /** The book's section hooks before any rendition added its own. */
@@ -1224,7 +1263,12 @@ class EpubRenderer implements ReaderRenderer {
     this.applyHostInset();
     rendition.hooks?.content?.register(async (contents: EpubPageContents) => {
       if (this.disposed) return;
-      followBookLinks(contents.document);
+      followBookLinks(contents.document, (path) =>
+        (contents as unknown as { emit?: (type: string, href: string) => void }).emit?.(
+          "linkClicked",
+          path,
+        ),
+      );
       this.followInternalLinks(contents);
       if (!this.continuous && !this.fixedLayout) pageTextWidth(contents);
       this.restyleIfStale(contents, false);
@@ -2173,20 +2217,24 @@ class EpubRenderer implements ReaderRenderer {
             (item) => item.sectionIndex === section.index && item.document?.getElementById(id),
           ) ?? shown.find((item) => item.document?.getElementById(id));
         const anchor = contents?.document.getElementById(id);
-        if (!contents || !anchor) return false;
-        const range = contents.document.createRange();
-        range.selectNodeContents(anchor);
-        range.collapse(true);
-        if (this.continuous && !anchor.textContent?.trim())
-          await this.scrollToPoint(contents, anchor);
-        else
-          await this.displayPoint(
-            rendition,
-            contents,
-            range,
-            destination.split("#")[0],
-            relocation,
-          );
+        if (contents && anchor) {
+          const range = contents.document.createRange();
+          range.selectNodeContents(anchor);
+          range.collapse(true);
+          if (this.continuous && !anchor.textContent?.trim())
+            await this.scrollToPoint(contents, anchor);
+          else
+            await this.displayPoint(
+              rendition,
+              contents,
+              range,
+              destination.split("#")[0],
+              relocation,
+            );
+        } else if (this.continuous && section.index !== undefined) {
+          // A fragment the section lacks opens the section's start, where the count puts it.
+          if (!(await this.showSectionStart(rendition, section.index))) return false;
+        }
         if (this.disposed) return false;
       } else if (this.continuous && section.index !== undefined) {
         if (!(await this.showSectionStart(rendition, section.index)) || this.disposed) return false;
@@ -2247,7 +2295,12 @@ class EpubRenderer implements ReaderRenderer {
     try {
       // Repeated changes return to the same point rather than to each reflowed page's
       // first character, which would creep backwards with every larger size or spacing.
-      const anchor = this.reflowAnchor ?? (await this.displayedAnchor());
+      // While a window resize settles, EPUB.js shows its own earlier place: the settled
+      // reading point is the one to keep.
+      const anchor =
+        this.reflowAnchor ??
+        (this.resizeDisplaced ? this.settledAnchor : undefined) ??
+        (await this.displayedAnchor());
       if (this.disposed) return;
       const marginChanged = next.sideMargin !== this.presentation.sideMargin;
       const heightChanged = next.maxHeight !== this.presentation.maxHeight;
@@ -4116,6 +4169,12 @@ class EpubRenderer implements ReaderRenderer {
 
   settlePosition(): void {
     if (this.reflowPending()) return;
+    // A continuous turn still settling has scrolled already: the book closes where it shows.
+    if (this.scrolledTurn && this.ready && !this.disposed) {
+      const settled = this.continuousPosition();
+      if (settled) this.publishScroll(settled);
+      return;
+    }
     this.settleScrollNow();
   }
 
@@ -4130,13 +4189,16 @@ class EpubRenderer implements ReaderRenderer {
     if (this.scrollTimer === undefined || !this.continuous || !this.ready || this.disposed) return;
     if (this.turnPending || this.layoutPending) return;
     const settled = this.continuousPosition();
+    if (settled) this.publishScroll(settled);
+  }
+
+  /** Publishes a continuous place at once, as the settle would; that settle then finds it published. */
+  private publishScroll(settled: DisplayedPosition): void {
     if (
-      !settled ||
-      (this.published?.spineIndex === settled.locator.spineIndex &&
-        this.published.progress === settled.locator.progress)
+      this.published?.spineIndex === settled.locator.spineIndex &&
+      this.published.progress === settled.locator.progress
     )
       return;
-    // Published at once, as the settle would; that settle then finds it published.
     this.jumpedEntryId = undefined;
     this.reflowAnchor = undefined;
     this.readerScrolled = false;
@@ -4513,11 +4575,16 @@ class EpubRenderer implements ReaderRenderer {
     for (const [spineIndex, section] of sections.entries()) {
       if (this.disposed) return [];
       if (!section.linear) continue;
+      // Preflight bounds book bytes; derived navigation is capped on its own. Past the cap a
+      // section shows whole, as one too large to group does, with the same notice.
+      if (starts.length >= VN_GROUP_LIMIT) {
+        starts.push({ spineIndex });
+        continue;
+      }
       const document = await this.sectionDocument(book, section);
       if (this.disposed) return [];
-      starts.push(...this.vnSectionStarts(book, section, spineIndex, document));
-      // Preflight bounds book bytes; cap derived navigation independently.
-      if (starts.length > 100_000) throw new EpubResourceLimit();
+      const found = this.vnSectionStarts(book, section, spineIndex, document);
+      starts.push(...(starts.length + found.length > VN_GROUP_LIMIT ? [{ spineIndex }] : found));
     }
     return starts;
   }
@@ -4533,7 +4600,14 @@ class EpubRenderer implements ReaderRenderer {
     const anchors = document
       ? [...this.destinations.values()].flatMap((destination) => {
           if (book.spine.get(destination) !== section) return [];
-          const anchor = document.getElementById(destination.split("#")[1] ?? "");
+          const fragment = destination.split("#")[1] ?? "";
+          let id = fragment;
+          try {
+            id = decodeURIComponent(fragment);
+          } catch {
+            // A malformed escape is looked up as written.
+          }
+          const anchor = id ? document.getElementById(id) : null;
           return anchor ? [anchor] : [];
         })
       : [];
@@ -5249,7 +5323,12 @@ class EpubRenderer implements ReaderRenderer {
           const distance = Math.round(extent * CONTINUOUS_PAGE);
           this.scrollReading(direction === "advance" ? distance : -distance);
         }
-        await this.managerSettled();
+        this.scrolledTurn = true;
+        try {
+          await this.managerSettled();
+        } finally {
+          this.scrolledTurn = false;
+        }
         if (this.disposed) return;
         await this.refreshPageTurns();
         await this.publishLocation();
@@ -5656,7 +5735,9 @@ class EpubRenderer implements ReaderRenderer {
     if (signal.aborted || this.disposed) return;
     const coverIndex = cover ? sections.indexOf(book.spine.get(cover) as never) : -1;
     this.pairImagePages(sections, imagePages, coverIndex, textPages);
-    const unit = progressUnit(script);
+    const declared = (book as unknown as { packaging?: { metadata?: { language?: unknown } } })
+      .packaging?.metadata?.language;
+    const unit = progressUnit(script, typeof declared === "string" ? declared : undefined);
     const lengths = measured.map((section) => section.length[unit]);
     const before: number[] = [];
     let total = 0;
@@ -6776,7 +6857,8 @@ function fixedSpreads<Page>(
   for (let page = 0; page < pages.length;) {
     const side = sides[page];
     const following = sides[page + 1];
-    const recto = side === "second" || (page === 0 && side !== "first");
+    // A first page that declares no side is a recto; one that declares the center stays there.
+    const recto = side === "second" || (page === 0 && side === undefined);
     if (
       !recto &&
       side !== "center" &&

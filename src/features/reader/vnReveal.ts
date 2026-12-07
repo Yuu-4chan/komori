@@ -1,3 +1,5 @@
+import { isHiddenElement } from "./hiddenText";
+
 const name = "komori-vn-hidden";
 const limit = 100_000;
 
@@ -31,10 +33,24 @@ export class VnReveal {
     }
     if (!registry || !view?.Highlight) return;
     const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    // Hidden text, and furigana hidden by the Reader, is never waited on.
+    const unseen = new Map<Element | null, boolean>();
+    const isUnseen = (element: Element | null): boolean => {
+      let result = unseen.get(element);
+      if (result === undefined) {
+        const annotation = element?.closest("rt");
+        const style = annotation && view?.getComputedStyle(annotation);
+        result =
+          isHiddenElement(element) ||
+          (!!style && (style.display === "none" || style.visibility === "hidden"));
+        unseen.set(element, result);
+      }
+      return result;
+    };
     for (const element of elements) {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.parentElement?.closest("script, style, [hidden], [aria-hidden='true']")) continue;
+        if (isUnseen(node.parentElement)) continue;
         const text = node as Text;
         const ends: number[] = [];
         for (const part of segmenter.segment(text.data))

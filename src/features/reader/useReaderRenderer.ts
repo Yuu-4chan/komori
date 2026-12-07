@@ -53,6 +53,8 @@ interface RendererState {
   /** Whether the progress follows a jump (contents, bookmark, search, image, or reflow). */
   progressJumped: boolean;
   imageBlurBoundary: ReaderImageBlurBoundary;
+  /** Whether the saved place could not be read, so this opening saves no place until it is. */
+  placeUnreadable: boolean;
 }
 
 const emptyBook = {
@@ -63,6 +65,7 @@ const emptyBook = {
   progress: null,
   progressJumped: true,
   imageBlurBoundary: "unavailable" as ReaderImageBlurBoundary,
+  placeUnreadable: false,
 };
 
 export function useReaderRenderer(
@@ -189,7 +192,7 @@ export function useReaderRenderer(
     /** Whether the latest move was a jump rather than a turn or a scroll. */
     jumped: boolean;
     /** While `kept`, the saved place stays as saved: see the position binding. */
-    place: { kept: boolean; section: number | null };
+    place: { kept: boolean; section: number | null; held: boolean; retrying: boolean };
     /** The presentation the renderer displays or is applying. */
     presentation: ReaderPresentation;
   } | null>(null);
@@ -404,6 +407,12 @@ export function useReaderRenderer(
     applyPresentation,
   ]);
 
+  // The latest callbacks, so a new one (a lookup popup resized, say) never opens the book again.
+  const contentDocumentRef = useRef(onContentDocument);
+  contentDocumentRef.current = onContentDocument;
+  const selectionChangedRef = useRef(onSelectionChanged);
+  selectionChangedRef.current = onSelectionChanged;
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -453,11 +462,7 @@ export function useReaderRenderer(
     // brought (`goToPosition`). A reflow keeps the place too; another section, as a link in
     // the book leads to, is a move.
     // A saved place that could not be read is not overwritten from this opening.
-    const place: { kept: boolean; section: number | null; held: boolean } = {
-      kept: false,
-      section: null,
-      held: false,
-    };
+    const place = { kept: false, section: null as number | null, held: false, retrying: false };
     const position: ReaderPositionBinding | undefined = saver && {
       initial: positionStore
         .load()
@@ -468,6 +473,10 @@ export function useReaderRenderer(
         })
         .catch(() => {
           place.held = true;
+          if (active)
+            setState((current) =>
+              current.factory === factory ? { ...current, placeUnreadable: true } : current,
+            );
           return null;
         }),
       onLocationChanged: (locator) => {
@@ -533,7 +542,7 @@ export function useReaderRenderer(
               current.factory === factory ? { ...current, availability } : current,
             );
           },
-          onContentDocument,
+          (document) => contentDocumentRef.current?.(document),
           (contents) => {
             if (!active) return;
             setState((current) =>
@@ -560,7 +569,7 @@ export function useReaderRenderer(
           },
           presentation,
           (selection) => {
-            if (active) onSelectionChanged?.(selection);
+            if (active) selectionChangedRef.current?.(selection);
           },
         ),
       ).then(
@@ -615,14 +624,7 @@ export function useReaderRenderer(
       active = false;
       dispose();
     };
-  }, [
-    factory,
-    awaitingFonts,
-    onContentDocument,
-    positionStore,
-    applyPresentation,
-    onSelectionChanged,
-  ]);
+  }, [factory, awaitingFonts, positionStore, applyPresentation]);
 
   const visible: RendererState =
     state.factory === factory
@@ -783,6 +785,38 @@ export function useReaderRenderer(
     return jumpTo("goToOffset", (renderer) => renderer.goToOffset!(offset), onSettled);
   }
 
+  /**
+   * Reads the saved place again after a failed read. Once it reads, the book shows it (when there
+   * is one) and places are saved again; while it fails, nothing is saved over it.
+   */
+  function retryPlace(): void {
+    const active = activeRef.current;
+    if (!positionStore || !active?.ready || active.factory !== factory) return;
+    const { place } = active;
+    if (!place.held || place.retrying) return;
+    place.retrying = true;
+    const release = () => {
+      place.held = false;
+      setState((current) =>
+        current.factory === factory ? { ...current, placeUnreadable: false } : current,
+      );
+    };
+    void positionStore
+      .load()
+      .then(
+        (saved) => {
+          if (activeRef.current !== active) return;
+          if (!saved) return release();
+          // The jump keeps the place as saved; one that cannot start now keeps the hold.
+          if (goToPosition(saved, () => undefined)) release();
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        place.retrying = false;
+      });
+  }
+
   /** Shows a saved reading position, as when the phone continues from the PC's place. */
   function goToPosition(locator: ReaderLocator, onSettled: (succeeded: boolean) => void): boolean {
     const started = jumpTo(
@@ -929,6 +963,8 @@ export function useReaderRenderer(
     goToBookmark,
     goToOffset,
     goToPosition,
+    placeUnreadable: visible.placeUnreadable,
+    retryPlace,
     searchBook,
     goToSearchResult: (id: string, signal: AbortSignal, settled: (success: boolean) => void) =>
       jumpToResult("goToSearchResult", id, signal, settled),

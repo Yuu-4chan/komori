@@ -18,6 +18,15 @@ describe("readable book search", () => {
     expect([...literalMatches(map.text, "[a.b]")]).toHaveLength(1);
   });
 
+  it("finds only text a reader can see", () => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML =
+      '<p>one <span style="display: none">two</span><span aria-hidden="true">three</span></p>' +
+      '<video src="a.mp4">four</video><audio>five</audio><svg><title>six</title><desc>seven</desc>' +
+      "<text>eight</text></svg>";
+    expect(searchText(doc).text).toBe("one three\neight");
+  });
+
   it("keeps terms, captions and their neighbours apart", () => {
     const doc = document.implementation.createHTMLDocument();
     doc.body.innerHTML =

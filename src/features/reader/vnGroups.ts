@@ -1,3 +1,5 @@
+import { isUnreadRoot } from "./hiddenText";
+
 /** Semantic blocks retained in the original DOM, in authored order. */
 export interface VnBlock {
   element: Element;
@@ -7,7 +9,6 @@ export interface VnBlock {
 const structural =
   "p, div, section, article, h1, h2, h3, h4, h5, h6, li, blockquote, pre, table, figure";
 const atomic = "p, h1, h2, h3, h4, h5, h6, pre, table, figure, img, svg";
-const ignored = "script, style, rt, rp, head, [hidden], [aria-hidden='true']";
 export const VN_BLOCK_LIMIT = 20_000;
 
 /**
@@ -20,7 +21,8 @@ export function vnBlocks(document: Document): VnBlock[] {
   const blocks: VnBlock[] = [];
   let unsupported = false;
   const visit = (element: Element) => {
-    if (unsupported || element.matches(ignored)) return;
+    // Ruby annotations and hidden text (`hiddenText.ts`) are never a block of their own.
+    if (unsupported || isUnreadRoot(element)) return;
     const nested = !!element.querySelector(structural);
     if (element !== document.body && (element.matches(atomic) || !nested)) {
       const text = [...element.childNodes].some((node) => node.textContent?.trim());
@@ -54,9 +56,16 @@ export function vnBlocks(document: Document): VnBlock[] {
  */
 export function vnGroupStarts(blocks: VnBlock[], count: number, anchors: Element[]): number[] {
   if (!blocks.length) return [];
+  // A chapter starts at the block holding its anchor, or at the first one inside or after it:
+  // an anchor may wrap the chapter (`<section id>`) or stand empty between paragraphs.
   const boundaries = new Set(
     anchors.map((anchor) =>
-      blocks.findIndex(({ element }) => element === anchor || element.contains(anchor)),
+      blocks.findIndex(
+        ({ element }) =>
+          element === anchor ||
+          element.contains(anchor) ||
+          !!(anchor.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ),
     ),
   );
   const starts = [0];

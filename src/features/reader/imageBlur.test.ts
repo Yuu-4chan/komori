@@ -30,6 +30,35 @@ describe("image blur session", () => {
     expect(image.getAttribute("width")).toBe("300");
     session.dispose();
   });
+  it("leaves a revealed video's clicks and keys to the video", () => {
+    const doc = page('<video id="video" controls title="Clip"></video>');
+    const session = new ImageBlurSession(
+      () => session.apply(doc, 0, true, "all"),
+      () => true,
+    );
+    session.apply(doc, 0, true, "all");
+    session.watchDocuments([doc]);
+    const video = doc.querySelector("video")!;
+    expect(video.getAttribute("role")).toBe("button");
+    const click = () => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      video.dispatchEvent(event);
+      return event;
+    };
+    // The first click reveals it; later clicks and Space play it, and never blur it again.
+    expect(click().defaultPrevented).toBe(true);
+    expect(blurred(doc)).toEqual([]);
+    expect(click().defaultPrevented).toBe(false);
+    const space = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    video.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+    expect(blurred(doc)).toEqual([]);
+    expect(video.hasAttribute("role")).toBe(false);
+    expect(video.hasAttribute("tabindex")).toBe(false);
+    expect(video.getAttribute("title")).toBe("Clip");
+    session.dispose();
+  });
+
   it("overrides and restores an inline important publisher filter without changing image size", () => {
     const doc = page('<img style="filter: grayscale(1) !important; width: 80px" alt="Art">');
     const image = doc.querySelector("img")!;

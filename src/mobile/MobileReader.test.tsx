@@ -315,7 +315,7 @@ function selectingPage(text: string, note?: string) {
  * time stamps are a moment apart however long the Reader takes with the first: a slow machine
  * never makes a tap a hold. False when the Reader cancels the touch's click.
  */
-function touch(target: HTMLElement, from: { x: number; y: number }, to = from) {
+function touch(target: Element, from: { x: number; y: number }, to = from) {
   const start = createEvent.touchStart(target, {
     touches: [{ clientX: from.x, clientY: from.y }],
     changedTouches: [{ clientX: from.x, clientY: from.y }],
@@ -328,7 +328,7 @@ function touch(target: HTMLElement, from: { x: number; y: number }, to = from) {
   return fireEvent(target, end);
 }
 
-function tap(target: HTMLElement, x: number, y = 400) {
+function tap(target: Element, x: number, y = 400) {
   return touch(target, { x, y });
 }
 
@@ -373,6 +373,14 @@ describe("the Reader by touch", () => {
     link.href = "#note";
     paginated.viewport.append(link);
     tap(link, 950);
+    expect(paginated.onTurn).toHaveBeenCalledTimes(2);
+    // An SVG link and an image map's area are links too.
+    const picture = document.createElement("div");
+    picture.innerHTML =
+      '<svg><a xlink:href="notes.xhtml"><rect /></a></svg><map name="m"><area href="notes.xhtml"></map>';
+    paginated.viewport.append(picture);
+    tap(picture.querySelector("rect")!, 950);
+    tap(picture.querySelector("area")!, 950);
     expect(paginated.onTurn).toHaveBeenCalledTimes(2);
     cleanup();
     document.body.replaceChildren();

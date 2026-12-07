@@ -628,6 +628,103 @@ scenario("close-reopen", async () => {
   );
 });
 
+/**
+ * Where an element of a shown section lies in the page, and whether it shows in the reading
+ * area: null when no shown section has it.
+ */
+const shownElement = (selector) =>
+  evaluate(`(() => {
+    const vp = document.querySelector(".reader-viewport").getBoundingClientRect();
+    for (const v of __readerReal.adapter()?.rendition?.manager?.views?._views ?? []) {
+      const element = v.contents?.document?.querySelector(${JSON.stringify(selector)});
+      if (!element || v.iframe.style.visibility === "hidden") continue;
+      const frame = v.iframe.getBoundingClientRect();
+      const r = element.getBoundingClientRect();
+      const x = frame.x + r.x + r.width / 2;
+      const y = frame.y + r.y + r.height / 2;
+      return {
+        section: v.section.index,
+        x,
+        y,
+        shown: x > vp.left && x < vp.right && y > vp.top && y < vp.bottom,
+      };
+    }
+    return null;
+  })()`);
+
+/** Clicks the shown link `selector` and waits for the Reader to settle. */
+async function follow(selector) {
+  const link = await shownElement(selector);
+  if (!link?.shown) return false;
+  await cdp.click(link.x, link.y);
+  await delay(300);
+  await settle();
+  return true;
+}
+
+// A note reference and its link back, clicked in the section frame as a reader does.
+scenario("internal-links", async () => {
+  const book = "S20-note-links";
+  for (const viewMode of ["paginated", "continuous"]) {
+    const label = `in-book links ${viewMode}`;
+    await open(book, { readerViewMode: viewMode });
+    const clicked = await follow("#r1");
+    const note = await shownElement("#p2-30");
+    check(
+      label,
+      "a note reference shows its note",
+      clicked && note?.shown && (await state()).published?.spineIndex === 2,
+      JSON.stringify(note),
+    );
+    const saved = await savedMatchesPublished(book);
+    check(
+      label,
+      "saves the note's place",
+      saved.ok && saved.saved.spineIndex === 2,
+      JSON.stringify(saved.saved),
+    );
+    const back = await follow("#back");
+    const reference = await shownElement("#r1");
+    check(
+      label,
+      "the note's link goes back to the reference",
+      back && reference?.shown && (await state()).published?.spineIndex === 0,
+      JSON.stringify(reference),
+    );
+    check(label, "stays in the Reader", (await state()).path.startsWith("/reader/"));
+    const savedBack = await savedMatchesPublished(book);
+    check(
+      label,
+      "saves the reference's place",
+      savedBack.ok && savedBack.saved.spineIndex === 0,
+      JSON.stringify(savedBack.saved),
+    );
+  }
+});
+
+// Another book opened while a scroll is still settling: the first book keeps where it stopped.
+scenario("switch-mid-scroll", async () => {
+  const label = "switch books mid-scroll";
+  const opened = await open("S05-flow-paginated", { readerViewMode: "continuous" });
+  await scroll(500, 6);
+  // Switched as soon as the scroll stops, inside the 250 ms settle debounce.
+  await evaluate("__readerReal.still()");
+  const point = await firstVisible();
+  check(label, "the scroll moved the reading point", after(point, opened.first), at(point));
+  await evaluate(`__readerReal.open(${JSON.stringify(bookId["S20-note-links"])})`);
+  const other = await reopened();
+  check(label, "opens the other book", other.settled.settled && !!other.first, at(other.first));
+  await evaluate(`__readerReal.open(${JSON.stringify(bookId["S05-flow-paginated"])})`);
+  const back = await reopened();
+  // Within a few lines: the Reader's own first visible point may be a partly shown line apart.
+  check(
+    label,
+    "reopens the first book where the scroll stopped",
+    back.first?.section === point.section && Math.abs(back.first.offset - point.offset) <= 400,
+    `${at(point)} -> ${at(back.first)}`,
+  );
+});
+
 async function resizeKeepsPoint(label, patch, move) {
   await open("S05-flow-paginated", patch);
   await move();
@@ -1003,7 +1100,7 @@ scenario("many-sections", async () => {
   const frames = () => evaluate(`document.querySelectorAll("iframe").length`);
   // The end of the section before can lie above the scroll container, inside the viewport.
   const shownFirst = () => evaluate("__readerReal.firstVisible({ clipped: true })");
-  for (const viewMode of ["continuous", "semi-continuous", "vn"]) {
+  for (const viewMode of ["paginated", "continuous", "semi-continuous", "vn"]) {
     const label = `many sections ${viewMode}`;
     await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
     await startAt(bookId[book], 600);

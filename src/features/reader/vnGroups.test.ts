@@ -52,6 +52,19 @@ describe("VN paragraph grouping", () => {
     ]);
   });
 
+  it("restarts at a chapter wrapped in its anchor and at an empty anchor between paragraphs", () => {
+    expect(
+      groups(
+        '<p>One</p><p>Two</p><section id="two"><p class="title">Chapter 2</p><p>Three</p></section>',
+        20,
+        ["two"],
+      ).starts,
+    ).toEqual([0, 2]);
+    expect(
+      groups('<p>One</p><p>Two</p><a id="three"></a><p>Three</p><p>Four</p>', 20, ["three"]).starts,
+    ).toEqual([0, 2]);
+  });
+
   it("keeps a captioned figure whole and apart from the text around it", () => {
     const { blocks, starts } = groups(
       "<p>One</p><figure><img/><figcaption><p>Caption</p></figcaption></figure><p>Two</p>",
@@ -59,6 +72,13 @@ describe("VN paragraph grouping", () => {
     );
     expect(blocks.map((block) => block.kind)).toEqual(["paragraph", "media", "paragraph"]);
     expect(starts).toEqual([0, 1, 2]);
+  });
+
+  it("makes blocks of visible text only, as search and the count read the section", () => {
+    const { blocks } = groups(
+      '<p>One</p><p aria-hidden="true">Two</p><noscript>Three</noscript><p style="display: none">Four</p><p hidden>Five</p><template><p>Six</p></template>',
+    );
+    expect(blocks.map((block) => block.element.textContent)).toEqual(["One", "Two", "Three"]);
   });
 
   it("keeps image-only sections and unstructured text whole and bounds derived blocks", () => {

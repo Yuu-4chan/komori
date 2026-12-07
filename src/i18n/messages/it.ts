@@ -1577,6 +1577,7 @@ export const it: MessageCatalog = {
   "reader.skip": "Vai all’area di lettura",
   "reader.title": "Lettore Komori",
   "reader.noBookmarkYet": "Ancora nessun segnalibro in questo libro.",
+  "reader.placeUnreadable": "Impossibile leggere la posizione salvata.",
   "reader.returnPoint": "Posizione precedente",
   "reader.returnTo": "Torna al {percent}%",
   "reader.dismissReturn": "Ignora",

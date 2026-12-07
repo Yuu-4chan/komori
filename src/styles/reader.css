@@ -2389,6 +2389,24 @@
 .reader-floating-feedback:empty {
   display: none;
 }
+/* A saved place that could not be read: stays until it reads, above the floating feedback. */
+.reader-place-notice {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  top: 0.7rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(34rem, calc(100% - 2rem));
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-float);
+}
 .reader-note-passage,
 .reader-note-body {
   white-space: pre-wrap;

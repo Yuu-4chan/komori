@@ -1,7 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { changeDownloadedFont, importReaderFonts, useReaderFonts } from "./readerFonts";
+import {
+  changeDownloadedFont,
+  importReaderFonts,
+  refreshReaderFonts,
+  useBookFontSupport,
+  useReaderFonts,
+} from "./readerFonts";
+import { googleFontUrl } from "./fontChoices";
 import { act, renderHook } from "@testing-library/react";
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -88,4 +95,38 @@ it("keeps imports pending across consumers, retains safe successful files from a
   expect(invoke).toHaveBeenLastCalledWith("remove_reader_font", { id });
   expect(hook.result.current.fonts.some((f) => f.source === "uploaded")).toBe(false);
   hook.unmount();
+});
+
+it("checks a book's font again when a font is downloaded, imported or removed", async () => {
+  const answers: boolean[] = [];
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "font_supports_book") return answers.shift() ?? true;
+    if (command === "list_reader_fonts") return [];
+    return undefined;
+  });
+  await refreshReaderFonts();
+  answers.push(false, true);
+  const font = { source: "system" as const, family: "Old Mincho" };
+  const { result } = renderHook(() => useBookFontSupport(font, "book"));
+  await vi.waitFor(() => expect(result.current).toBe(false));
+  // The font list changes as the font arrives: the same choice is checked again.
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === "font_supports_book") return answers.shift() ?? true;
+    if (command === "list_reader_fonts")
+      return [
+        {
+          id: "zen-old-mincho-700",
+          family: "Zen Old Mincho",
+          available: true,
+          url: googleFontUrl("zen-old-mincho-700"),
+          source: "google",
+        },
+      ];
+    return undefined;
+  });
+  await act(() => refreshReaderFonts());
+  await vi.waitFor(() => expect(result.current).toBe(true));
+  expect(
+    vi.mocked(invoke).mock.calls.filter(([command]) => command === "font_supports_book"),
+  ).toHaveLength(2);
 });

@@ -31,6 +31,7 @@ import { copyText, guardDocument } from "../../app/nativeSurfaces";
 import { isAndroid } from "../../app/platform";
 import { AutoscrollController } from "../../app/autoscroll";
 import { WindowControls } from "../../components/layout/WindowControls";
+import { Button } from "../../components/ui/Button";
 import type { StepperSource } from "../../components/ui/Stepper";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import {
@@ -118,6 +119,7 @@ import { commandTarget, escapeReturnWindow, matchesModifiers, shortcutCommand } 
 import { popupShortcut } from "./popupShortcuts";
 import { libraryCache, libraryReturn } from "../library/libraryCache";
 import { amountOf } from "../../i18n/amounts";
+import { bookLinkOf } from "./bookLinks";
 
 interface Lookup {
   id: number;
@@ -567,7 +569,7 @@ export function ReaderShell({
           event.metaKey ||
           event.shiftKey ||
           document.getSelection()?.isCollapsed === false ||
-          (event.target as Element | null)?.closest?.("a[href]")
+          bookLinkOf(event.target)
         )
           return;
         const id = noteAtPoint(document, event.clientX, event.clientY);
@@ -587,6 +589,8 @@ export function ReaderShell({
         )
           return;
         const target = event.target as Element | null;
+        // A linked image, an SVG link or an image map's area follows its link.
+        if (bookLinkOf(target)) return;
         let image = target?.closest?.("svg") ?? target?.closest?.("img");
         while (image?.parentElement?.closest("svg")) image = image.parentElement.closest("svg");
         if (!image || image.hasAttribute("data-komori-image-action")) return;
@@ -602,7 +606,7 @@ export function ReaderShell({
         if (!step || event.defaultPrevented || event.button !== 0) return;
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (document.getSelection()?.isCollapsed === false) return;
-        const link = !!(event.target as Element | null)?.closest?.("a[href]");
+        const link = !!bookLinkOf(event.target);
         step(
           !closingLookup &&
             !lookupOpen.current &&
@@ -683,6 +687,8 @@ export function ReaderShell({
     goToBookmark,
     goToOffset,
     goToPosition,
+    placeUnreadable,
+    retryPlace,
     searchBook,
     goToSearchResult,
     searchMatchRect,
@@ -980,7 +986,10 @@ export function ReaderShell({
         {
           label: t("noteMenu.delete"),
           icon: <TrashIcon aria-hidden="true" />,
-          onSelect: () => setDeletingNote(id),
+          onSelect: () => {
+            notes.clearError();
+            setDeletingNote(id);
+          },
         },
       ];
     }
@@ -1195,8 +1204,10 @@ export function ReaderShell({
         return;
       }
       closeLookup();
-      if (kind === "note") setNoteDraft({ store, place });
-      else if (await notes.create(place, "")) showFeedback(i18n().t("notes.highlighted"));
+      if (kind === "note") {
+        notes.clearError();
+        setNoteDraft({ store, place });
+      } else if (await notes.create(place, "")) showFeedback(i18n().t("notes.highlighted"));
     } finally {
       capturingNote.current = false;
     }
@@ -1996,6 +2007,7 @@ export function ReaderShell({
                 const clear = () => contentDocument.getSelection()?.removeAllRanges();
                 if (action === "delete") {
                   clear();
+                  notes.clearError();
                   if (note) setDeletingNote(note);
                   return;
                 }
@@ -2003,6 +2015,7 @@ export function ReaderShell({
                 if (action === "note" && note) {
                   clear();
                   closeLookup();
+                  notes.clearError();
                   setNoteEditing({ store: noteStore, id: note });
                   return;
                 }
@@ -2123,6 +2136,14 @@ export function ReaderShell({
                 : undefined
             }
           />
+        )}
+        {status === "ready" && placeUnreadable && (
+          <div className="reader-place-notice" role="status">
+            <span>{t("reader.placeUnreadable")}</span>
+            <Button tone="secondary" onClick={retryPlace}>
+              {t("common.tryAgain")}
+            </Button>
+          </div>
         )}
         <p className="reader-floating-feedback" role="status" aria-live="polite">
           {escapeWarning ? t("reader.escapeAgain") : feedback}

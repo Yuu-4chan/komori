@@ -79,6 +79,7 @@ import {
   useBackCloser,
 } from "./system";
 import { amount, amountOf } from "../i18n/amounts";
+import { bookLinkOf } from "../features/reader/bookLinks";
 
 /** The Reader's tools, as the PC's sidebar shows them. */
 export interface MobileReaderTools {
@@ -394,7 +395,8 @@ export function MobileReader({
         // Links, and the session's play/stop button over the page, take their own clicks.
         if (
           event.timeStamp - began.at > tapTime ||
-          target?.closest?.("a[href], .mobile-reader__session")
+          bookLinkOf(target) ||
+          target?.closest?.(".mobile-reader__session")
         )
           return;
         if (owner.getSelection()?.isCollapsed === false) return;

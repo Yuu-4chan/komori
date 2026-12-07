@@ -1601,6 +1601,7 @@ export const pl: MessageCatalog = {
   "reader.skip": "Przejdź do obszaru czytania",
   "reader.title": "Czytnik Komori",
   "reader.noBookmarkYet": "Brak zakładek w tej książce.",
+  "reader.placeUnreadable": "Nie udało się odczytać zapisanego miejsca.",
   "reader.returnPoint": "Poprzednie miejsce",
   "reader.returnTo": "Wróć do {percent}%",
   "reader.dismissReturn": "Odrzuć",

@@ -1610,6 +1610,7 @@ export const ru: MessageCatalog = {
   "reader.skip": "Перейти к области чтения",
   "reader.title": "Komori — режим чтения",
   "reader.noBookmarkYet": "В этой книге пока нет закладок.",
+  "reader.placeUnreadable": "Не удалось прочитать сохранённое место.",
   "reader.returnPoint": "Предыдущее место",
   "reader.returnTo": "Вернуться к {percent}%",
   "reader.dismissReturn": "Скрыть",

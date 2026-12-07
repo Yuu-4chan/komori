@@ -1452,6 +1452,7 @@ export const id: MessageCatalog = {
   "reader.skip": "Lompat ke area baca",
   "reader.title": "Pembaca Komori",
   "reader.noBookmarkYet": "Belum ada penanda di buku ini.",
+  "reader.placeUnreadable": "Tidak dapat membaca posisi yang disimpan.",
   "reader.returnPoint": "Posisi sebelumnya",
   "reader.returnTo": "Kembali ke {percent}%",
   "reader.dismissReturn": "Tutup",

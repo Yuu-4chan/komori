@@ -1502,6 +1502,7 @@ export const sv: MessageCatalog = {
   "reader.skip": "Hoppa till läsytan",
   "reader.title": "Komori-läsaren",
   "reader.noBookmarkYet": "Inga bokmärken i den här boken än.",
+  "reader.placeUnreadable": "Det gick inte att läsa den sparade platsen.",
   "reader.returnPoint": "Föregående ställe",
   "reader.returnTo": "Tillbaka till {percent} %",
   "reader.dismissReturn": "Stäng",

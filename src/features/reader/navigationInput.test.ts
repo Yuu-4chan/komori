@@ -59,6 +59,23 @@ describe("Reader input", () => {
     for (const value of [0, 21, 1.5, NaN, "3", null])
       expect(isChapterWheelThreshold(value)).toBe(false);
   });
+  it("keeps steps queued behind a slow turn through a pause", () => {
+    const queue = new WheelNavigationQueue(3);
+    queue.add(3, false, true, 0);
+    expect(queue.take(false)).toBe(1);
+    // The first turn takes over 700 ms; the next step still waits for it.
+    queue.add(1, false, true, 1000);
+    expect(queue.take(false)).toBe(1);
+    expect(queue.take(false)).toBe(1);
+    expect(queue.take(false)).toBe(1);
+    expect(queue.take(false)).toBe(0);
+    // A reversal still drops them.
+    queue.add(2, false, true, 1100);
+    queue.add(-1, false, true, 1200);
+    expect(queue.take(false)).toBe(-1);
+    expect(queue.take(false)).toBe(0);
+  });
+
   it("maps physical arrows using adapter-normalized progression", () => {
     expect(arrowTurn("ArrowRight", "ArrowRight")).toBe("advance");
     expect(arrowTurn("ArrowLeft", "ArrowRight")).toBe("retreat");

@@ -1519,6 +1519,7 @@ export const ptBR: MessageCatalog = {
   "reader.skip": "Pular para a área de leitura",
   "reader.title": "Leitor do Komori",
   "reader.noBookmarkYet": "Ainda não há marcadores neste livro.",
+  "reader.placeUnreadable": "Não foi possível ler a posição salva.",
   "reader.returnPoint": "Lugar anterior",
   "reader.returnTo": "Voltar para {percent}%",
   "reader.dismissReturn": "Dispensar",

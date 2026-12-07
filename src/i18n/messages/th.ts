@@ -1418,6 +1418,7 @@ export const th: MessageCatalog = {
   "reader.skip": "ข้ามไปยังพื้นที่อ่าน",
   "reader.title": "หน้าอ่าน Komori",
   "reader.noBookmarkYet": "ยังไม่มีบุ๊กมาร์กในหนังสือเล่มนี้",
+  "reader.placeUnreadable": "อ่านตำแหน่งที่บันทึกไว้ไม่ได้",
   "reader.returnPoint": "ตำแหน่งก่อนหน้า",
   "reader.returnTo": "กลับไปที่ {percent}%",
   "reader.dismissReturn": "ปิด",

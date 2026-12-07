@@ -1,3 +1,4 @@
+import { isUnreadElement } from "./hiddenText";
 import type { ReaderProgressUnit } from "./renderer";
 
 /** A DOM point: a text node and character offset, or an element and child index. */
@@ -26,15 +27,13 @@ const wordBreakingElements = new Set(
     "nav ol p pre section summary table tbody td tfoot th thead tr ul"
   ).split(" "),
 );
-/** Text a reader does not read: ruby annotations, their fallback parentheses, scripts, styles. */
-const unreadText = "rt, rp, script, style";
 const cjkLetter = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/gu;
 const letter = /\p{L}/gu;
 
 /**
  * The text a reader reads in a section body, optionally only up to a point: every text
- * node except ruby annotations such as furigana (`rt`), their fallback parentheses (`rp`),
- * scripts and styles, with a line break where a block or line break separates two of them.
+ * node except ruby annotations such as furigana (`rt`) and text the reader cannot see
+ * (`hiddenText.ts`), with a line break where a block or line break separates two of them.
  */
 export function readableText(document: Document, until?: TextPoint): string {
   const body = document.body;
@@ -206,7 +205,7 @@ function readableEnd(index: ReadableIndex, document: Document, point: TextPoint)
 }
 
 function isUnread(node: Node): boolean {
-  return !!node.parentElement?.closest(unreadText);
+  return isUnreadElement(node.parentElement);
 }
 
 /**
@@ -233,7 +232,41 @@ export function scriptCounts(text: string): { cjk: number; letters: number } {
   };
 }
 
-/** Characters for mostly Chinese, Japanese, or Korean text, otherwise words. */
-export function progressUnit(counts: { cjk: number; letters: number }): ReaderProgressUnit {
-  return counts.letters > 0 && counts.cjk * 2 >= counts.letters ? "characters" : "words";
+/**
+ * Primary language subtags written in Chinese, Japanese, or Korean script, two- or three-letter,
+ * as native code tells them after normalizing a declared language (`normalize_language` and
+ * `text_language` in `details.rs`).
+ */
+const cjkLanguages = new Set([
+  "ja",
+  "jpn",
+  "ko",
+  "kor",
+  "zh",
+  "zho",
+  "chi",
+  "yue",
+  "cmn",
+  "wuu",
+  "lzh",
+]);
+
+/** Whether a declared language tag (`ja`, `ja-JP`, `ja_JP`, `jpn`, in either case) is one of them. */
+function declaresCjk(language: string): boolean {
+  return cjkLanguages.has(language.trim().split(/[-_]/u)[0].toLowerCase());
+}
+
+/**
+ * Characters for mostly Chinese, Japanese, or Korean text, or for a book that declares one of
+ * those languages and has any of their text (an English licence must not outweigh a short
+ * story); otherwise words. Native `details.rs` decides the same way.
+ */
+export function progressUnit(
+  counts: { cjk: number; letters: number },
+  language?: string,
+): ReaderProgressUnit {
+  const declared = !!language && declaresCjk(language) && counts.cjk > 0;
+  return counts.letters > 0 && (declared || counts.cjk * 2 >= counts.letters)
+    ? "characters"
+    : "words";
 }

@@ -1498,6 +1498,7 @@ export const da: MessageCatalog = {
   "reader.skip": "Spring til læseområdet",
   "reader.title": "Komori-læser",
   "reader.noBookmarkYet": "Ingen bogmærker i denne bog endnu.",
+  "reader.placeUnreadable": "Det gemte læsested kunne ikke læses.",
   "reader.returnPoint": "Forrige sted",
   "reader.returnTo": "Tilbage til {percent}%",
   "reader.dismissReturn": "Luk",

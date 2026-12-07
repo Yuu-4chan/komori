@@ -1513,6 +1513,7 @@ export const hi: MessageCatalog = {
   "reader.skip": "पढ़ने के क्षेत्र पर जाएँ",
   "reader.title": "Komori रीडर",
   "reader.noBookmarkYet": "इस किताब में अभी कोई बुकमार्क नहीं है।",
+  "reader.placeUnreadable": "सहेजी गई जगह पढ़ी नहीं जा सकी।",
   "reader.returnPoint": "पिछली जगह",
   "reader.returnTo": "{percent}% पर वापस",
   "reader.dismissReturn": "हटाएँ",

@@ -32,6 +32,20 @@ describe("the Reader's word and character counts", () => {
     }
   });
 
+  it("counts a book that declares Chinese, Japanese or Korean in characters", () => {
+    const counts = scriptCounts("ある日の暮方の事である。" + " This eBook is free.".repeat(20));
+    expect(progressUnit(counts)).toBe("words");
+    expect(progressUnit(counts, "en")).toBe("words");
+    expect(progressUnit(counts, "ja")).toBe("characters");
+    expect(progressUnit(counts, "zh-TW")).toBe("characters");
+    // Tags as native code normalizes them: underscores, three-letter codes, either case.
+    for (const tag of ["jpn", "ja_JP", " JA ", "zho", "chi", "kor", "zh_TW", "cmn-Hans", "yue"])
+      expect(progressUnit(counts, tag), tag).toBe("characters");
+    expect(progressUnit(counts, "jav")).toBe("words");
+    expect(progressUnit(counts, "jpx")).toBe("words");
+    expect(progressUnit(scriptCounts("Only English here."), "ko")).toBe("words");
+  });
+
   it("counts the text before a point as the whole section counts it", () => {
     const document = section("<p>Line one<br/>line two</p><p>ภาษาไทย<b>เป็น</b>ภาษา</p>");
     const [, second] = document.querySelectorAll("p");

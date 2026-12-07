@@ -132,7 +132,10 @@ export function useReaderFonts() {
  * and true when the check fails, so a failed check keeps the chosen font.
  */
 export function useBookFontSupport(font?: ReaderFontChoice, bookId?: string): boolean | undefined {
-  const key = font && bookId ? `${bookId}|${fontChoiceKey(font)}` : undefined;
+  // A font downloaded, imported or removed while the book is open is checked again.
+  const { fonts } = useReaderFonts();
+  const installed = fonts.map((f) => `${f.id}:${f.available ? 1 : 0}`).join(",");
+  const key = font && bookId ? `${bookId}|${fontChoiceKey(font)}|${installed}` : undefined;
   const [answer, setAnswer] = useState<{ key: string; supported: boolean }>();
   useEffect(() => {
     if (!key || !font || !isTauri()) return;
@@ -144,7 +147,7 @@ export function useBookFontSupport(font?: ReaderFontChoice, bookId?: string): bo
     return () => {
       current = false;
     };
-    // The key stands for the font and the book.
+    // The key stands for the font, the book and the fonts installed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   if (!key || !isTauri()) return true;

@@ -1547,6 +1547,7 @@ export const nl: MessageCatalog = {
   "reader.skip": "Naar leesgebied gaan",
   "reader.title": "Komori-lezer",
   "reader.noBookmarkYet": "Nog geen bladwijzers in dit boek.",
+  "reader.placeUnreadable": "Kan de opgeslagen plek niet lezen.",
   "reader.returnPoint": "Vorige plek",
   "reader.returnTo": "Terug naar {percent}%",
   "reader.dismissReturn": "Sluiten",

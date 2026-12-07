@@ -26,5 +26,46 @@
   { "body": "<p>ภาษาไทย</p><p>ภาษาไทย</p>", "words": 4, "characters": 14 },
   { "body": "<p>ភាសាខ្មែរគឺជាភាសាផ្លូវការនៃប្រទេសកម្ពុជា</p>", "words": 6, "characters": 23 },
   { "body": "<p>ພາສາລາວແມ່ນພາສາຂອງປະເທດລາວ</p>", "words": 7, "characters": 25 },
-  { "body": "<p>Komoriはไทยabc</p>", "words": 3, "characters": 13 }
+  { "body": "<p>Komoriはไทยabc</p>", "words": 3, "characters": 13 },
+  { "body": "<p>Seen <span hidden>not seen</span>text</p>", "words": 2, "characters": 8 },
+  {
+    "body": "<p>Seen <span style=\"color: red; display:none\">not seen</span>text</p>",
+    "words": 2,
+    "characters": 8
+  },
+  {
+    "body": "<p>Seen text</p><div style=\"DISPLAY: none !important\"><p>not seen</p></div>",
+    "words": 2,
+    "characters": 8
+  },
+  {
+    "body": "<p>Seen <span style=\"display: inline\">shown</span> text</p>",
+    "words": 3,
+    "characters": 13
+  },
+  {
+    "body": "<p>Seen text</p><video src=\"a.mp4\">Your reader cannot play this video</video><audio>No audio</audio>",
+    "words": 2,
+    "characters": 8
+  },
+  {
+    "body": "<p>Seen text</p><svg xmlns=\"http://www.w3.org/2000/svg\"><title>Title</title><desc>Description</desc><metadata>Data</metadata><text>Drawn</text></svg>",
+    "words": 3,
+    "characters": 13
+  },
+  {
+    "body": "<p>Seen text</p><noscript><p>Shown without scripts</p></noscript>",
+    "words": 5,
+    "characters": 27
+  },
+  {
+    "body": "<p>Seen <span aria-hidden=\"true\">shown</span> text</p>",
+    "words": 3,
+    "characters": 13
+  },
+  {
+    "body": "<div hidden><div><p>not</p></div><p>seen</p></div><p>Seen text</p><br hidden/><p>more</p>",
+    "words": 3,
+    "characters": 12
+  }
 ]

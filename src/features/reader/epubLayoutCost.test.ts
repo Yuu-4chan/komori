@@ -5,6 +5,8 @@ import IframeView from "epubjs/src/managers/views/iframe";
 import Views from "epubjs/src/managers/helpers/views";
 // @ts-expect-error EPUB.js declares no modules for its rendition source.
 import Rendition from "epubjs/src/rendition";
+// @ts-expect-error EPUB.js declares no modules for its contents source.
+import Contents from "epubjs/src/contents";
 
 // Measuring a section or its view lays out every view of a continuous book, so Komori's
 // EPUB.js patch measures only what is used, when it is used, and groups the views so that
@@ -43,6 +45,26 @@ describe("EPUB.js layout cost", () => {
     expect(view.lockedWidth).toBe(492);
     expect(view.lockedHeight).toBe(300);
     expect(computed).toHaveBeenCalledTimes(4);
+  });
+
+  it("sizes a scrolled section's contents without reading its style back", () => {
+    const content = document.createElement("div");
+    document.body.append(content);
+    // The contents' own resize checks measure text, which this test leaves out.
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
+    const contents = new Contents(document, content);
+    const computed = vi.spyOn(window, "getComputedStyle");
+    // EPUB.js gives a continuous book's sections their width, then their height.
+    contents.size(600, null);
+    expect(content.style.width).toBe("600px");
+    expect(content.style.padding).toBe("0px 50px");
+    expect(content.style.margin).toBe("0px");
+    expect(content.style.boxSizing).toBe("border-box");
+    contents.size(null, 400);
+    expect(content.style.height).toBe("400px");
+    expect(content.style.width).toBe("600px");
+    expect(computed).not.toHaveBeenCalled();
+    contents.destroy();
   });
 
   it("keeps a locked size assigned after the lock asked for", () => {

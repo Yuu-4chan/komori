@@ -63,6 +63,29 @@ describe("VN text reveal", () => {
     iframe.remove();
   });
 
+  it("never waits on text the reader cannot see or on hidden furigana", () => {
+    vi.useFakeTimers();
+    const { doc, registry, iframe } = fixture();
+    doc.body.innerHTML =
+      "<p>A<ruby>本<rp>(</rp><rt>ほん</rt><rp>)</rp></ruby><span hidden>xx</span>" +
+      '<span style="display: none">yy</span><svg><title>zz</title></svg>B</p>';
+    const ranges = () => registry.get("komori-vn-hidden")?.ranges.map(String).join("|");
+    const reveal = new VnReveal(vi.fn());
+    reveal.start("one", [...doc.body.children], 10, document);
+    // Shown furigana is revealed with its text; the fallback parentheses and hidden text are not.
+    expect(ranges()).toBe("A|本|ほん|B");
+    const style = doc.createElement("style");
+    style.textContent = "rt { visibility: hidden; }";
+    doc.head.append(style);
+    reveal.start("two", [...doc.body.children], 10, document);
+    expect(ranges()).toBe("A|本|B");
+    // Three graphemes at 10 a second end the reveal; the hidden ones add no wait.
+    vi.advanceTimersByTime(320);
+    expect(reveal.revealing).toBe(false);
+    reveal.dispose();
+    iframe.remove();
+  });
+
   it("shows text instantly for zero speed or unavailable browser support", () => {
     const { doc, registry, iframe } = fixture();
     const reveal = new VnReveal(vi.fn());

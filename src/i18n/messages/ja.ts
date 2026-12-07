@@ -1437,6 +1437,7 @@ export const ja: MessageCatalog = {
   "reader.skip": "読書エリアへ移動",
   "reader.title": "Komori読書画面",
   "reader.noBookmarkYet": "この本にはまだブックマークがありません。",
+  "reader.placeUnreadable": "保存された位置を読み込めませんでした。",
   "reader.returnPoint": "前の場所",
   "reader.returnTo": "{percent}%に戻る",
   "reader.dismissReturn": "閉じる",

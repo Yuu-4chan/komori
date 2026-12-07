@@ -1550,6 +1550,7 @@ export const en = {
   "reader.skip": "Skip to reading area",
   "reader.title": "Komori Reader",
   "reader.noBookmarkYet": "No bookmarks in this book yet.",
+  "reader.placeUnreadable": "Could not read the saved place.",
   "reader.returnPoint": "Previous place",
   "reader.returnTo": "Back to {percent}%",
   "reader.dismissReturn": "Dismiss",

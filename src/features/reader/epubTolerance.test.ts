@@ -116,7 +116,10 @@ describe("diagnosed EPUB XML tolerance", () => {
           ].forEach(cb),
       },
       archive: {
-        zip: { file: vi.fn(() => ({ _data: { uncompressedSize: 1024 } })) },
+        zip: {
+          file: vi.fn((_name: string) => ({ _data: { uncompressedSize: 1024 } })),
+          prefetch: vi.fn(),
+        },
         request: vi.fn(async (_url: string) =>
           parseEpubXml(
             '<html xmlns="http://www.w3.org/1999/xhtml"><body>Text</body></html>',
@@ -131,7 +134,13 @@ describe("diagnosed EPUB XML tolerance", () => {
       "/cover.xhtml",
       "/text.xhtml",
     ]);
+    // A book within the budget has all its documents read ahead at once.
+    expect(book.archive.zip.prefetch).toHaveBeenCalledExactlyOnceWith([
+      "cover.xhtml",
+      "text.xhtml",
+    ]);
     book.archive.request.mockClear();
+    book.archive.zip.prefetch.mockClear();
     const aborted = new AbortController();
     aborted.abort();
     await validateEpubSpine(book, aborted.signal);
@@ -141,6 +150,15 @@ describe("diagnosed EPUB XML tolerance", () => {
       EpubResourceLimit,
     );
     expect(book.archive.request).not.toHaveBeenCalled();
+    // Documents each within the budget count together: the first is read, and the second,
+    // which takes the book over it, is refused before it is read.
+    book.archive.zip.file.mockReturnValue({ _data: { uncompressedSize: 40 * 1024 * 1024 } });
+    await expect(validateEpubSpine(book, new AbortController().signal)).rejects.toThrow(
+      EpubResourceLimit,
+    );
+    expect(book.archive.request.mock.calls.map((c) => c[0])).toEqual(["/cover.xhtml"]);
+    expect(book.archive.zip.prefetch).not.toHaveBeenCalled();
+    book.archive.request.mockClear();
     book.archive.zip.file.mockReturnValue({ _data: { uncompressedSize: 1024 } });
     // A book with some unreadable linear documents opens; one with none readable does not.
     const unreadable = new DOMParser().parseFromString(
