@@ -11886,10 +11886,7 @@ describe("EPUB.js renderer adapter", () => {
         true,
         '<p id="title" style="text-align: right !important">Title</p><p><img src="art.png"></p><p>Prose</p>',
       );
-      const { book, display } = mockBook(
-        [one],
-        [{ label: "Chapter", href: "Text/one.xhtml#title" }],
-      );
+      const { book } = mockBook([one], [{ label: "Chapter", href: "Text/one.xhtml#title" }]);
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
