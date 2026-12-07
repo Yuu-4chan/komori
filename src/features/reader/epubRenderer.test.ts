@@ -253,11 +253,17 @@ describe("EPUB.js renderer adapter", () => {
   });
 
   /** A fixed-layout book whose pages declare these spread sides, and its view manager. */
-  async function mountFixedSpreads(direction: "ltr" | "rtl", sides: Array<string | undefined>) {
+  async function mountFixedSpreads(
+    direction: "ltr" | "rtl",
+    sides: Array<string | undefined>,
+    outsideOrder: number[] = [],
+  ) {
     const pages = sides.map((side, index) =>
-      Object.assign(section(`Text/p${index}.xhtml`, ""), {
+      Object.assign(section(`Text/p${index}.xhtml`, "", !outsideOrder.includes(index)), {
         index,
         properties: side ? [`page-spread-${side}`] : [],
+        next: () => pages[index + 1],
+        prev: () => pages[index - 1],
       }),
     );
     const { book, rendition } = mockBook(pages);
@@ -417,6 +423,64 @@ describe("EPUB.js renderer adapter", () => {
       css.mockClear();
       hooked.layout.format(contents({ width: "", height: "" }), pages[1]);
       expect(css).not.toHaveBeenCalled();
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("shows a fixed-layout spread's pages after each display and turn, and what it could of a turn", async () => {
+    const { pages, manager, hooked, shown, renderer } = await mountFixedSpreads("ltr", [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    const viewsShown = (manager as unknown as { views: { show: Mock } }).views.show;
+    const add = (manager as unknown as { add: Mock }).add;
+    const unreadable = add.getMockImplementation()!;
+    add.mockImplementation(async (page: (typeof pages)[number]) => {
+      if (page === pages[4]) throw Error("Unreadable page");
+      return unreadable(page);
+    });
+    try {
+      await hooked.display(pages[1]);
+      expect(shown()).toEqual([1, 2]);
+      expect(viewsShown).toHaveBeenCalledOnce();
+      // The turn reaches the spread with the unreadable page and shows the page it could.
+      await hooked.next();
+      expect(shown()).toEqual([3]);
+      expect(viewsShown).toHaveBeenCalledTimes(2);
+      await hooked.prev();
+      expect(shown()).toEqual([1, 2]);
+      expect(viewsShown).toHaveBeenCalledTimes(3);
+      await hooked.prev();
+      expect(shown()).toEqual([0]);
+      expect(viewsShown).toHaveBeenCalledTimes(4);
+      // Opening that spread directly reports the failure.
+      await expect(hooked.display(pages[4])).rejects.toThrow("Unreadable page");
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("shows a fixed-layout page outside the reading order alone and turns on from it", async () => {
+    const { pages, hooked, views, shown, renderer } = await mountFixedSpreads(
+      "ltr",
+      ["right", "left", "right", undefined, "left", "right"],
+      [3],
+    );
+    try {
+      // A colour insert reached through a link stands alone in the center.
+      await hooked.display(pages[3]);
+      expect(shown()).toEqual([3]);
+      expect(views[0].element.style.marginLeft).toBe("266.5px");
+      // Its neighbours in the spine lead back into the reading order's spreads.
+      await hooked.next();
+      expect(shown()).toEqual([4, 5]);
+      await hooked.display(pages[3]);
+      await hooked.prev();
+      expect(shown()).toEqual([1, 2]);
     } finally {
       renderer.dispose();
     }
