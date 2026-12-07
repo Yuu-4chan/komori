@@ -8368,6 +8368,25 @@ describe("EPUB.js renderer adapter", () => {
       const paragraph = contentDocument.createElement("p");
       paragraph.textContent = text;
       contentDocument.body.append(paragraph);
+      // The root's writing mode, as the Reader sets it, is inherited and decides how the
+      // section pages.
+      const inherited = (element: Element | null, property: string): string =>
+        !element
+          ? ""
+          : (element as HTMLElement).style?.getPropertyValue(property) ||
+            inherited(element.parentElement, property);
+      Object.defineProperty(contentDocument, "defaultView", {
+        configurable: true,
+        value: {
+          getComputedStyle: (element: Element) => ({
+            writingMode: inherited(element, "writing-mode") || "horizontal-tb",
+            direction: inherited(element, "direction") || "ltr",
+            getPropertyValue: (property: string) => inherited(element, property),
+          }),
+          addEventListener: contentDocument.addEventListener.bind(contentDocument),
+          removeEventListener: contentDocument.removeEventListener.bind(contentDocument),
+        },
+      });
       const contents = {
         document: contentDocument,
         sectionIndex: index,
@@ -8388,6 +8407,24 @@ describe("EPUB.js renderer adapter", () => {
       } as never);
       return contents;
     }
+
+    /**
+     * A host a vertical section pages by height in: pages of 780 px, each holding 20
+     * characters, so the point at offset 30 is on the second page.
+     */
+    function pagedByHeight() {
+      const host = document.createElement("div");
+      Object.defineProperty(host, "clientHeight", { value: 780 });
+      (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>).getBoundingClientRect =
+        function (this: Range) {
+          return { top: Math.floor(this.startOffset / 20) * 780 + 20, height: 20 } as DOMRect;
+        };
+      return host;
+    }
+    afterEach(() => {
+      delete (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>)
+        .getBoundingClientRect;
+    });
 
     function fontSizeHook(book: ReturnType<typeof mockBook>["book"]) {
       const hooks = book.spine.hooks.content.register.mock.calls.map(
@@ -8474,7 +8511,7 @@ describe("EPUB.js renderer adapter", () => {
             },
           };
           await renderer.mount(
-            document.createElement("div"),
+            writingMode === "vertical" ? pagedByHeight() : document.createElement("div"),
             new AbortController().signal,
             vi.fn(),
             undefined,
@@ -8498,8 +8535,17 @@ describe("EPUB.js renderer adapter", () => {
             );
           expect(book.renderTo).toHaveBeenCalledOnce();
           expect(rendition.manager.clear).not.toHaveBeenCalled();
-          if (viewMode === "paginated")
-            expect(display).toHaveBeenLastCalledWith("epubcfi(offset-30)");
+          // A vertical page is found by height, which EPUB.js's display(cfi) can miss.
+          const reflowed = () => {
+            if (viewMode !== "paginated") return;
+            if (writingMode === "horizontal")
+              expect(display).toHaveBeenLastCalledWith("epubcfi(offset-30)");
+            else {
+              expect(display).toHaveBeenLastCalledWith("one.xhtml");
+              expect(rendition.manager.scrollBy).toHaveBeenLastCalledWith(0, 780, true);
+            }
+          };
+          reflowed();
           const calls = display.mock.calls.length;
           await renderer.setPresentation?.({
             ...shown,
@@ -8551,8 +8597,7 @@ describe("EPUB.js renderer adapter", () => {
           expect(rendition.manager.clear).not.toHaveBeenCalled();
           await renderer.setPresentation?.({ fontSize: 16, viewMode, writingMode });
           expect(familyStyle(contents.document)).toBeUndefined();
-          if (viewMode === "paginated")
-            expect(display).toHaveBeenLastCalledWith("epubcfi(offset-30)");
+          reflowed();
           renderer.dispose();
         });
       }
@@ -9705,7 +9750,7 @@ describe("EPUB.js renderer adapter", () => {
       const changed = vi.fn();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        document.createElement("div"),
+        pagedByHeight(),
         new AbortController().signal,
         changed,
         undefined,
@@ -9727,7 +9772,8 @@ describe("EPUB.js renderer adapter", () => {
       // The new axis lays the pages out again and pages by height.
       expect(manager.updateLayout).toHaveBeenCalledOnce();
       expect(manager.layout.delta).toBe(780);
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"], ["epubcfi(offset-30)"]]);
+      expect(display.mock.calls).toEqual([["Text/one.xhtml"], ["Text/one.xhtml"]]);
+      expect(manager.scrollBy.mock.calls).toEqual([[0, 780, true]]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 30 / text.length }),
       );
@@ -9867,7 +9913,7 @@ describe("EPUB.js renderer adapter", () => {
       const binding = positionBinding();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        document.createElement("div"),
+        pagedByHeight(),
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -9892,7 +9938,8 @@ describe("EPUB.js renderer adapter", () => {
       // The axis stays, so the section reflows in place rather than rendering again.
       expect(manager.clear).not.toHaveBeenCalled();
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
+      expect(manager.scrollBy).toHaveBeenLastCalledWith(0, 780, true);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
@@ -9904,7 +9951,8 @@ describe("EPUB.js renderer adapter", () => {
         textOrientation: "mixed",
       });
       expect(orientationStyle(contents.document)).toContain("text-orientation: mixed !important");
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(display.mock.calls.at(-1)).toEqual(["Text/one.xhtml"]);
+      expect(manager.scrollBy).toHaveBeenCalledTimes(2);
       await renderer.setPresentation?.({
         fontSize: 16,
         writingMode: "vertical",
@@ -9915,7 +9963,8 @@ describe("EPUB.js renderer adapter", () => {
       await renderer.setPresentation?.({ fontSize: 16, writingMode: "vertical" });
       for (const target of [sections[0].document, contents.document])
         expect(orientationStyle(target)).toBeNull();
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(display.mock.calls.at(-1)).toEqual(["Text/one.xhtml"]);
+      expect(manager.scrollBy).toHaveBeenCalledTimes(3);
       expect(display).toHaveBeenCalledTimes(3);
       expect(manager.clear).not.toHaveBeenCalled();
       renderer.dispose();
@@ -10104,7 +10153,7 @@ describe("EPUB.js renderer adapter", () => {
       const binding = positionBinding();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        document.createElement("div"),
+        pagedByHeight(),
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -10129,7 +10178,8 @@ describe("EPUB.js renderer adapter", () => {
       // The axis stays, so the section reflows in place rather than rendering again.
       expect(manager.clear).not.toHaveBeenCalled();
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
+      expect(manager.scrollBy).toHaveBeenLastCalledWith(0, 780, true);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
@@ -10150,7 +10200,7 @@ describe("EPUB.js renderer adapter", () => {
       });
       for (const target of [sections[0].document, contents.document])
         expect(furiganaStyle(target)).toBeNull();
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(display.mock.calls.at(-1)).toEqual(["Text/one.xhtml"]);
       expect(display).toHaveBeenCalledTimes(2);
       expect(manager.clear).not.toHaveBeenCalled();
       renderer.dispose();
@@ -10827,7 +10877,7 @@ describe("EPUB.js renderer adapter", () => {
       contents.document.body.insertAdjacentHTML("beforeend", imageMarkup);
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        document.createElement("div"),
+        pagedByHeight(),
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -10839,7 +10889,11 @@ describe("EPUB.js renderer adapter", () => {
       display.mockClear();
       await renderer.setPresentation?.({ fontSize: 18, writingMode: "vertical" });
       await renderer.setPresentation?.({ fontSize: 20, writingMode: "vertical" });
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"], ["epubcfi(offset-30)"]]);
+      expect(display.mock.calls).toEqual([["Text/one.xhtml"], ["Text/one.xhtml"]]);
+      expect(rendition.manager.scrollBy.mock.calls).toEqual([
+        [0, 780, true],
+        [0, 780, true],
+      ]);
       for (const target of [sections[0].document, contents.document]) {
         expect(centerImagesStyles(target)).toHaveLength(1);
         expect(target.querySelectorAll("[data-komori-image-block]")).toHaveLength(3);
