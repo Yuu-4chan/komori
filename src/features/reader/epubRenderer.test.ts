@@ -2816,50 +2816,54 @@ describe("EPUB.js renderer adapter", () => {
       value: () => ({ left: range.left, right: range.right }) as DOMRect,
     });
     const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 20, viewMode: "paginated" },
-    );
-    for (const [hook] of register.mock.calls) await hook(contents);
-    // Forty full columns end at the fortieth page, not before an empty one.
-    expect(contents.textWidth()).toBe(57600);
-    expect(contents.resizeCheck).toHaveBeenCalled();
-    // Text that starts after the padding keeps EPUB.js's measure.
-    range.left = 20;
-    expect(contents.textWidth()).toBe(57600);
-    range.right = 57700;
-    expect(contents.textWidth()).toBe(57720);
-    // A glyph overhanging the body's left edge adds nothing to the pages after the text.
-    range.left = -2;
-    range.right = 57580;
-    expect(contents.textWidth()).toBe(57600);
-    // Right-to-left columns run from the body's right edge: every page after the first
-    // lies to the left of the body, and the padding is measured on the right.
-    document.body.style.direction = "rtl";
-    document.body.style.paddingRight = "20px";
-    vi.spyOn(document.body, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      right: 1440,
-    } as DOMRect);
-    range.left = 1440 - 57580;
-    range.right = 1440;
-    expect(contents.textWidth()).toBe(57600);
-    range.right = 1420;
-    expect(contents.textWidth()).toBe(57600);
-    range.right = 1442;
-    expect(contents.textWidth()).toBe(57600);
-    vi.mocked(document.body.getBoundingClientRect).mockRestore();
-    document.body.style.direction = "";
-    document.body.style.paddingRight = "";
-    Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
-    document.body.style.paddingLeft = "";
-    renderer.dispose();
+    try {
+      await renderer.mount(
+        document.createElement("div"),
+        new AbortController().signal,
+        vi.fn(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { fontSize: 20, viewMode: "paginated" },
+      );
+      for (const [hook] of register.mock.calls) await hook(contents);
+      // Forty full columns end at the fortieth page, not before an empty one.
+      expect(contents.textWidth()).toBe(57600);
+      expect(contents.resizeCheck).toHaveBeenCalled();
+      // Text that starts after the padding keeps EPUB.js's measure.
+      range.left = 20;
+      expect(contents.textWidth()).toBe(57600);
+      range.right = 57700;
+      expect(contents.textWidth()).toBe(57720);
+      // A glyph overhanging the body's left edge adds nothing to the pages after the text.
+      range.left = -2;
+      range.right = 57580;
+      expect(contents.textWidth()).toBe(57600);
+      // Right-to-left columns run from the body's right edge: every page after the first
+      // lies to the left of the body, and the padding is measured on the right.
+      document.body.style.direction = "rtl";
+      document.body.style.paddingRight = "20px";
+      vi.spyOn(document.body, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        right: 1440,
+      } as DOMRect);
+      range.left = 1440 - 57580;
+      range.right = 1440;
+      expect(contents.textWidth()).toBe(57600);
+      range.right = 1420;
+      expect(contents.textWidth()).toBe(57600);
+      range.right = 1442;
+      expect(contents.textWidth()).toBe(57600);
+    } finally {
+      // The page itself is restored whatever failed, so later tests see it unchanged.
+      vi.restoreAllMocks();
+      document.body.style.direction = "";
+      document.body.style.paddingRight = "";
+      Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+      document.body.style.paddingLeft = "";
+      renderer.dispose();
+    }
   });
 
   it.each([
