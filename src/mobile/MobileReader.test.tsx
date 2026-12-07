@@ -374,6 +374,14 @@ describe("the Reader by touch", () => {
     paginated.viewport.append(link);
     tap(link, 950);
     expect(paginated.onTurn).toHaveBeenCalledTimes(2);
+    // An SVG link and an image map's area are links too.
+    const picture = document.createElement("div");
+    picture.innerHTML =
+      '<svg><a xlink:href="notes.xhtml"><rect /></a></svg><map name="m"><area href="notes.xhtml"></map>';
+    paginated.viewport.append(picture);
+    tap(picture.querySelector("rect")!, 950);
+    tap(picture.querySelector("area")!, 950);
+    expect(paginated.onTurn).toHaveBeenCalledTimes(2);
     cleanup();
     document.body.replaceChildren();
 

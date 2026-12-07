@@ -793,8 +793,10 @@ Library relinking; it does not expose archive paths or parser diagnostics.
 
 A link in a book to another place in it is followed by EPUB.js. An http(s) link opens
 in the default browser through native `open_external_link` (see the Dictionary page's
-links), after the Reader's own click handling, so a click on a saved passage or an
-image keeps its action and a click on a VN page still finishes the reveal. A link to
+links), after the Reader's own click handling, so a click on a VN page still finishes the
+reveal. A click on a link of any kind (below), an image or a saved passage inside one
+included, is the link's: it opens neither the image viewer nor the passage's menu, and on
+the phone a tap on one turns no page (`bookLinkOf` in `bookLinks.ts`). A link to
 anything else outside the book (`mailto:`, an app's scheme, `javascript:`) does
 nothing: the section frame neither follows it nor looks for it as a chapter. An SVG link
 written with `xlink:href` and an image map's `area`, which EPUB.js does not handle, follow

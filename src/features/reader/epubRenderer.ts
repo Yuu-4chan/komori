@@ -126,6 +126,7 @@ import type {
   ReaderSelection,
 } from "./renderer";
 import { readerRangeRect, watchTextSelection, type SelectionWatch } from "./textSelection";
+import { bookLinkOf, XLINK } from "./bookLinks";
 import { defaultLookupTriggers, type LookupTriggerPreferences } from "./lookupTriggers";
 import {
   SEARCH_LIMIT,
@@ -164,8 +165,6 @@ const VN_GROUP_LIMIT = 100_000;
 const WEB_LINK = /^https?:\/\//iu;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 
-const XLINK = "http://www.w3.org/1999/xlink";
-
 /**
  * A link EPUB.js leaves alone: an SVG link written with `xlink:href`, or an image map's `area`.
  * Its href, or nothing for a link EPUB.js handles (`a[href]`) or no link at all.
@@ -203,7 +202,7 @@ function followBookLinks(section: Document, followInBook: (path: string) => void
   }
   (section.defaultView ?? section).addEventListener("click", (event) => {
     if (event.defaultPrevented) return;
-    const link = (event.target as Element | null)?.closest?.("a, area");
+    const link = bookLinkOf(event.target);
     if (!link) return;
     const other = otherLinkHref(link);
     const href = other ?? link.getAttribute("href")?.trim();

@@ -119,6 +119,7 @@ import { commandTarget, escapeReturnWindow, matchesModifiers, shortcutCommand } 
 import { popupShortcut } from "./popupShortcuts";
 import { libraryCache, libraryReturn } from "../library/libraryCache";
 import { amountOf } from "../../i18n/amounts";
+import { bookLinkOf } from "./bookLinks";
 
 interface Lookup {
   id: number;
@@ -568,7 +569,7 @@ export function ReaderShell({
           event.metaKey ||
           event.shiftKey ||
           document.getSelection()?.isCollapsed === false ||
-          (event.target as Element | null)?.closest?.("a[href]")
+          bookLinkOf(event.target)
         )
           return;
         const id = noteAtPoint(document, event.clientX, event.clientY);
@@ -588,6 +589,8 @@ export function ReaderShell({
         )
           return;
         const target = event.target as Element | null;
+        // A linked image, an SVG link or an image map's area follows its link.
+        if (bookLinkOf(target)) return;
         let image = target?.closest?.("svg") ?? target?.closest?.("img");
         while (image?.parentElement?.closest("svg")) image = image.parentElement.closest("svg");
         if (!image || image.hasAttribute("data-komori-image-action")) return;
@@ -603,7 +606,7 @@ export function ReaderShell({
         if (!step || event.defaultPrevented || event.button !== 0) return;
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (document.getSelection()?.isCollapsed === false) return;
-        const link = !!(event.target as Element | null)?.closest?.("a[href]");
+        const link = !!bookLinkOf(event.target);
         step(
           !closingLookup &&
             !lookupOpen.current &&

@@ -139,7 +139,7 @@ back. The search stays in the top bar even in an empty Library.
   days, amount and speed, and what is left with the time it takes at each speed; both center
   over the available reading area, including while the sidebar is pinned. Empty pills disappear.
 - **Images.** The book's illustrations as cards and a modal viewer with zoom, rotation,
-  reset, panning, pinch to zoom on a touch screen and Go to location, fitting the picture to the window but enlarging a small one no more than three times; clicking an unblurred book image opens it.
+  reset, panning, pinch to zoom on a touch screen and Go to location, fitting the picture to the window but enlarging a small one no more than three times; clicking an unblurred book image opens it, unless the image is a link.
 - **Find in book.** Whole book or this chapter, up to 100 results with excerpts.
 - **Bookmarks and Notes.** Optional labels, B quick bookmarks, N notes from selected
   text, editing, removal after a confirmation, note search and order; saved passages use the theme's

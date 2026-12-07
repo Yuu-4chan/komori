@@ -383,7 +383,7 @@ describe("Reader images", () => {
     vi.mocked(renderer.mount).mockImplementation(async (_host, _signal, _turns, onDocument) => {
       content = document.implementation.createHTMLDocument();
       content.body.innerHTML =
-        '<a href="#other"><img alt="Book art"></a><svg><rect /></svg><img data-komori-image-action="reveal">';
+        '<img alt="Book art"><svg><rect /></svg><img data-komori-image-action="reveal">';
       onDocument?.(content);
       return "ready";
     });
@@ -438,6 +438,42 @@ describe("Reader images", () => {
     clickImage("img");
     expect(renderer.imageAt).not.toHaveBeenCalled();
   });
+  it("leaves a click on an SVG link, an image map's area or a linked image to the link", async () => {
+    const renderer = adapter();
+    let content!: Document;
+    vi.mocked(renderer.mount).mockImplementation(async (_host, _signal, _turns, onDocument) => {
+      content = document.implementation.createHTMLDocument();
+      content.body.innerHTML =
+        '<svg id="linked"><a xlink:href="next.xhtml"><rect /></a></svg>' +
+        '<a href="https://example.com/"><img id="web" alt="Web"></a>' +
+        '<img usemap="#m" alt="Map"><map name="m"><area id="area" href="notes.xhtml"></map>' +
+        '<svg id="plain"><a id="bare"><rect /></a></svg>';
+      onDocument?.(content);
+      return "ready";
+    });
+    renderer.imageAt = vi.fn<NonNullable<ReaderRenderer["imageAt"]>>(() => new Promise(() => {}));
+    render(shell(() => renderer));
+    await waitFor(() => expect(screen.getByText("Reader ready")).toBeInTheDocument());
+    const click = (selector: string) => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      act(() => {
+        content.querySelector(selector)!.dispatchEvent(event);
+      });
+      return event;
+    };
+    // The book's link handler, which runs after the Reader's, still sees each click.
+    expect(click("#linked rect").defaultPrevented).toBe(false);
+    expect(click("#web").defaultPrevented).toBe(false);
+    expect(click("#area").defaultPrevented).toBe(false);
+    expect(renderer.imageAt).not.toHaveBeenCalled();
+    // An `a` without a link is no link: its picture opens as any other.
+    expect(click("#plain rect").defaultPrevented).toBe(true);
+    expect(renderer.imageAt).toHaveBeenCalledWith(
+      content.getElementById("plain"),
+      expect.any(AbortSignal),
+    );
+  });
+
   it("keeps boundary keys from resetting zoom and begins each sidebar panel at its heading", async () => {
     render(shell(() => adapter()));
     await open();
