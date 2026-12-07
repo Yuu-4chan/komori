@@ -16,6 +16,7 @@ import {
 import { EpubResourceLimit, InvalidEpubDocument } from "./epubTolerance";
 import { NativeZip } from "./nativeArchive";
 import { svgPageDocument } from "./svgPage";
+import { SEARCH_MARKS } from "./noteHighlights";
 import { imageInkShift } from "./imageInk";
 import { renderBookImage } from "./bookImages";
 import type { ReaderPresentation } from "./renderer";
@@ -1511,16 +1512,28 @@ describe("EPUB.js renderer adapter", () => {
     );
     const { rendition, display } = mockBook([original]);
     const binding = positionBinding();
+    // The page shown starts at the book's start, or at the match once displayed there.
+    let target = "";
+    display.mockImplementation(async (displayed?: string) => {
+      target = displayed ?? "";
+    });
     const contents = {
       document: original.document,
       sectionIndex: 0,
       cfiFromRange: vi.fn(
         (range: Range) => `epubcfi(${range.startContainer.textContent}:${range.startOffset})`,
       ),
+      range: vi.fn(() => {
+        const range = original.document.createRange();
+        const paragraph = original.document.querySelector("p")!;
+        const ruby = original.document.querySelector("ruby")!;
+        range.setStart(target === "epubcfi(読:0)" ? ruby.firstChild! : paragraph.firstChild!, 0);
+        return range;
+      }),
     };
     rendition.getContents.mockReturnValue([contents] as never);
     rendition.currentLocation.mockReturnValue({
-      start: { index: 0, href: "one.xhtml", displayed: { page: 1 } },
+      start: { index: 0, href: "one.xhtml", cfi: "epubcfi(page-start)", displayed: { page: 1 } },
       end: { displayed: { page: 1, total: 1 } },
     } as never);
     const renderer = epubRendererFactory(id)();
@@ -1535,10 +1548,63 @@ describe("EPUB.js renderer adapter", () => {
     const controller = new AbortController();
     const result = await renderer.searchBook!("読む", "book", controller.signal);
     display.mockClear();
-    expect(await renderer.goToSearchResult!(result.matches[0].id, controller.signal)).toBe(true);
-    expect(display).toHaveBeenCalledWith("epubcfi(読:0)");
-    expect(binding.onLocationChanged).toHaveBeenCalled();
+    // The match is marked for a while, then the mark clears.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const marked = () =>
+      original.document.querySelector(`[${SEARCH_MARKS}], [${SEARCH_MARKS}-fade]`) !== null;
+    try {
+      const jumped = renderer.goToSearchResult!(result.matches[0].id, controller.signal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await jumped).toBe(true);
+      expect(display).toHaveBeenCalledWith("epubcfi(読:0)");
+      // The page the match shows on, which starts at it: "before " of the section's text,
+      // ruby included, leads it.
+      expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          spineIndex: 0,
+          progress: "before ".length / "before 読よむ after".length,
+        }),
+      );
+      expect(marked()).toBe(true);
+      await vi.advanceTimersByTimeAsync(3_400);
+      expect(marked()).toBe(true);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(marked()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(original.document.querySelector("rt")?.textContent).toBe("よ");
+    renderer.dispose();
+  });
+
+  it("searches only the chapter shown when each chapter is its own section", async () => {
+    const sections = ["zero", "one", "two"].map((name) =>
+      section(`${name}.xhtml`, `${name} match ${name}`),
+    );
+    const { rendition } = mockBook(
+      sections,
+      sections.map(({ href }, index) => ({ label: `Chapter ${index}`, href })),
+    );
+    const range = sections[1].document.createRange();
+    range.setStart(sections[1].document.body.firstChild!, 0);
+    rendition.getContents.mockReturnValue([
+      {
+        document: sections[1].document,
+        sectionIndex: 1,
+        range: () => range,
+        cfiFromRange: vi.fn(),
+      },
+    ] as never);
+    rendition.currentLocation.mockReturnValue({
+      start: { index: 1, href: "one.xhtml", cfi: "epubcfi(current)", displayed: { page: 1 } },
+      end: { displayed: { page: 1, total: 1 } },
+    } as never);
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+    const result = await renderer.searchBook!("match", "chapter", new AbortController().signal);
+    expect(result.matches.map(({ label, before }) => [label, before])).toEqual([
+      ["Chapter 1", "one "],
+    ]);
     renderer.dispose();
   });
 
