@@ -4283,19 +4283,37 @@ describe("EPUB.js renderer adapter", () => {
       section("Text/one.xhtml", "", true, '<p><img src="plate.png" width="146" height="1920"></p>'),
       { index: 0 },
     );
+    // An observer that never reports, as before the browser's next layout: the reading
+    // area's size is cached, and each change that moves it must measure it again.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     const { book, rendition } = mockBook([item]);
     const container = document.createElement("div");
+    const host = document.createElement("div");
     const manager = rendition.manager;
     manager.settings.axis = "vertical";
+    // The Reader's stylesheet caps the host, which the container fills, at a chosen height.
+    const cap = () => parseFloat(host.style.getPropertyValue("--reader-max-height")) || Infinity;
     Object.defineProperties(container, {
       clientWidth: { get: () => (manager.settings.axis === "horizontal" ? 1538 : 1526) },
-      clientHeight: { get: () => (manager.settings.axis === "horizontal" ? 1174 : 1186) },
+      clientHeight: {
+        get: () => Math.min(manager.settings.axis === "horizontal" ? 1174 : 1186, cap() - 14),
+      },
     });
     Object.assign(manager, {
       container,
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     Object.assign(rendition, { destroy: vi.fn() });
+    rendition.getContents.mockReturnValue([
+      { document: item.document, sectionIndex: 0, resizeCheck: vi.fn() },
+    ] as never);
     rendition.display.mockImplementation(async () => {
       for (const [hook] of book.spine.hooks.content.register.mock.calls)
         await (hook as (document: Document) => unknown)(item.document);
@@ -4309,7 +4327,7 @@ describe("EPUB.js renderer adapter", () => {
       ":root body img, :root body svg { max-width: 1538px !important; max-height: 1174px !important; object-fit: contain !important; }";
     expect(
       await renderer.mount(
-        document.createElement("div"),
+        host,
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -4337,6 +4355,13 @@ describe("EPUB.js renderer adapter", () => {
     expect(imageStyle()).toBe(horizontal);
     expect(item.document.querySelectorAll("style[data-komori-continuous-images]")).toHaveLength(1);
     expect(item.document.querySelector("img")?.getAttribute("height")).toBe("1920");
+    await renderer.setPresentation?.({
+      fontSize: 16,
+      viewMode: "continuous",
+      writingMode: "horizontal",
+      maxHeight: 900,
+    });
+    expect(imageStyle()).toBe(horizontal.replace("max-height: 1186px", "max-height: 886px"));
     await renderer.setPresentation?.({
       fontSize: 16,
       viewMode: "paginated",
