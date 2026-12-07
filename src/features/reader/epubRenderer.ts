@@ -359,6 +359,8 @@ interface EpubManager {
   /** Continuous view: the writing mode EPUB.js converts right-to-left scroll offsets by. */
   writingMode?: string;
   updateWritingMode?(mode: string): void;
+  /** Continuous view: add a view for a section after the others, without rendering it. */
+  append?(section: EpubSection): EpubView;
   /** Continuous view: remove a section that has scrolled far out of view. */
   erase?(view: EpubView, above?: EpubView[]): void;
   /** Continuous view: keep the text in view when a section added before it renders. */
@@ -789,6 +791,13 @@ class EpubRenderer implements ReaderRenderer {
   }
   /** Where the book's chapters begin, found once per book, and once found. */
   private chapterStarts?: Promise<ChapterStart[]>;
+  /** The book-wide pass over every section's text, once per book. */
+  private measures?: Promise<SectionMeasures | undefined>;
+  private showBook = () => {};
+  /** Settles once the book shows, or is disposed. */
+  private shown = new Promise<void>((resolve) => (this.showBook = resolve));
+  /** The VN groups of each section, found by that pass, and the paragraphs they group. */
+  private vnGroupsRead?: { paragraphs: unknown; starts: Map<number, ChapterStart[]> };
   private foundChapterStarts?: ChapterStart[];
   private chapters: ChapterStart[] = [];
   /**
@@ -801,6 +810,11 @@ class EpubRenderer implements ReaderRenderer {
   private shownChapter?: number;
   /** Sections collapsed outside the shown chapter, and how much of each is clipped before it. */
   private collapsedViews = new WeakSet<Element>();
+  /** A long continuous book's views given an estimated size, until each is rendered. */
+  private estimatedViews = new WeakSet<Element>();
+  private layoutWatchers = new Set<(layingOut: boolean) => void>();
+  /** Every section of a long book is being added at once (addEverySection). */
+  private addingSections = false;
   private clippedStarts = new WeakMap<Element, number>();
   /** Section views kept from scrolling themselves while a chapter view clips them. */
   private pinnedViews = new WeakSet<Element>();
@@ -1168,6 +1182,7 @@ class EpubRenderer implements ReaderRenderer {
       if (signal.aborted || this.disposed) return "error";
       await this.refreshPageTurns();
       this.ready = true;
+      this.showBook();
       this.updateVnReveal();
       await this.refreshPageTurns();
       this.observeHost(host);
@@ -1369,6 +1384,11 @@ class EpubRenderer implements ReaderRenderer {
   async listImages(signal: AbortSignal): Promise<ReaderImages> {
     const book = this.book;
     if (!book || !this.ready || this.disposed || signal.aborted) throw Error("Images unavailable");
+    // The book's images are read once; a later opening of the panel takes them over.
+    if (this.imageCatalog && !this.imageCatalog.failedSections) {
+      for (const destination of this.imageDestinations.values()) destination.signal = signal;
+      return this.imageCatalog;
+    }
     const revision = ++this.imageRevision;
     this.imageCatalog = null;
     this.imageDestinations.clear();
@@ -2906,6 +2926,7 @@ class EpubRenderer implements ReaderRenderer {
     this.turnPending = true;
     this.ownWork = true;
     this.onPageTurnsChanged?.(unavailable);
+    this.notifyLayout(true);
     try {
       const anchor = this.reflowAnchor ?? this.settledAnchor;
       this.anchoredSize = hostSize(host);
@@ -2922,6 +2943,7 @@ class EpubRenderer implements ReaderRenderer {
     } finally {
       this.turnPending = false;
       this.ownWork = false;
+      this.notifyLayout(false);
       if (!this.disposed) await this.refreshPageTurns();
     }
     await this.applySkippedPresentation();
@@ -3609,8 +3631,9 @@ class EpubRenderer implements ReaderRenderer {
               expanding = false;
             }
           };
-        // A chapter view shows no section outside its chapter, even for a moment.
-        if (this.chapterView) this.clipView(view);
+        // A chapter view shows no section outside its chapter, even for a moment. Sections
+        // added all at once are clipped together once added.
+        if (this.chapterView && !this.addingSections) this.clipView(view);
         anchoring?.observe(view.element);
         this.scrollExtent?.observe(view.element);
         // While the rest of the book loads, a section added before the text in view keeps
@@ -3799,7 +3822,8 @@ class EpubRenderer implements ReaderRenderer {
       return;
     }
     // A book read quickly opens with all its chapters; a long one, with those around it.
-    await settledWithin(this.sectionChapterList(book), LOCAL_CHAPTERS_AFTER_MS);
+    if (this.measuresKnown())
+      await settledWithin(this.sectionChapterList(book), LOCAL_CHAPTERS_AFTER_MS);
     if (this.disposed) return;
     const chapters =
       this.foundChapterStarts ??
@@ -3823,7 +3847,9 @@ class EpubRenderer implements ReaderRenderer {
 
   /**
    * Load the rest of a continuous book once it shows. Meanwhile its scrollbar, whose
-   * length grows with each section, is held back.
+   * length grows with each section, is held back. A long book adds every section at once
+   * instead, each at an estimated size, and lays out only those near its reading area
+   * (followLoadedSections).
    */
   private loadRemainingSections(): void {
     const manager = this.manager();
@@ -3840,6 +3866,113 @@ class EpubRenderer implements ReaderRenderer {
       void this.refreshPageTurns();
     });
     this.sectionsLoading = loading;
+  }
+
+  /**
+   * Add a view for every linear section of a long continuous book that has none yet, each
+   * at an estimated size and not rendered, keeping the text in view in place. Each takes
+   * its real size as it is rendered, and one entirely before the reading area keeps the
+   * text in view in place as it does (followSectionSize).
+   */
+  private addEverySection(manager: EpubManager): boolean {
+    const views = manager.views?.all() ?? [];
+    const first = views[0];
+    const last = views.at(-1);
+    const prepend = manager.prepend as unknown as ((section: EpubSection) => EpubView) | undefined;
+    if (!first || !last || !manager.append || !prepend) return false;
+    const estimate = this.sectionEstimate();
+    const prepended: EpubView[] = [];
+    this.addingSections = true;
+    try {
+      for (let section = last.section.next(); section; section = (section as EpubSection).next())
+        this.estimateView(manager.append(section as EpubSection), estimate);
+      for (let section = first.section.prev(); section; section = (section as EpubSection).prev()) {
+        const view = prepend.call(manager, section as EpubSection);
+        this.estimateView(view, estimate);
+        prepended.push(view);
+      }
+    } finally {
+      this.addingSections = false;
+    }
+    if (this.chapterView) this.applyChapterBounds();
+    this.scrollReading(
+      prepended.filter((view) => !this.collapsedViews.has(view.element)).length * estimate,
+    );
+    this.resyncSectionExtents();
+    return true;
+  }
+
+  /**
+   * The size along the reading order a section not yet rendered is given: the average of
+   * the whole sections rendered, or a reading area's length.
+   */
+  private sectionEstimate(): number {
+    const manager = this.manager();
+    const horizontal = manager?.settings?.axis === "horizontal";
+    const sizes = (manager?.views?.all() ?? [])
+      .filter(
+        (view) =>
+          view.displayed &&
+          !this.estimatedViews.has(view.element) &&
+          !CHAPTER_CLIP_PROPERTIES.some((property) =>
+            view.element.style.getPropertyValue(property),
+          ),
+      )
+      .map((view) => {
+        const rect = view.element.getBoundingClientRect();
+        return horizontal ? rect.width : rect.height;
+      })
+      .filter((size) => size > 0);
+    if (sizes.length) return Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length);
+    const container = manager?.container;
+    return (horizontal ? container?.clientWidth : container?.clientHeight) || 1000;
+  }
+
+  /**
+   * Size a long continuous book's sections not yet rendered by their counted text, at the
+   * rendered sections' size per character, once the whole book is counted. A section
+   * showing one image, or no text, is given a reading area's length.
+   */
+  private reestimateSections(characters: number[], imagePages: Set<number>): void {
+    const manager = this.manager();
+    if (!this.limitsLoadedSections || this.chapterView || this.disposed || !manager) return;
+    const views = manager.views?.all() ?? [];
+    const horizontal = manager.settings?.axis === "horizontal";
+    const extent = (view: EpubView) => {
+      const rect = view.element.getBoundingClientRect();
+      return horizontal ? rect.width : rect.height;
+    };
+    let size = 0;
+    let counted = 0;
+    let least = Infinity;
+    for (const view of views) {
+      const count = characters[view.section.index] ?? 0;
+      if (!view.displayed || this.estimatedViews.has(view.element)) continue;
+      if (imagePages.has(view.section.index) || !count || !extent(view)) continue;
+      size += extent(view);
+      counted += count;
+      least = Math.min(least, extent(view));
+    }
+    if (!counted) return;
+    const page =
+      (horizontal ? manager.container?.clientWidth : manager.container?.clientHeight) || least;
+    for (const view of views) {
+      if (!this.estimatedViews.has(view.element)) continue;
+      const count = characters[view.section.index] ?? 0;
+      this.estimateView(
+        view,
+        imagePages.has(view.section.index) || !count
+          ? page
+          : Math.max(least, Math.round((count * size) / counted)),
+      );
+    }
+  }
+
+  /** Give a view not yet rendered an estimated size along the reading order. */
+  private estimateView(view: EpubView, size: number): void {
+    const horizontal = this.manager()?.settings?.axis === "horizontal";
+    view.element.style.setProperty(horizontal ? "width" : "height", `${size}px`);
+    this.estimatedViews.add(view.element);
   }
 
   /** Wait for the rest of a continuous book to load, as a jump or a new layout needs it. */
@@ -3911,10 +4044,28 @@ class EpubRenderer implements ReaderRenderer {
    * layout. A window resize lays the loaded sections out again where they are.
    */
   private followAllSections(manager: EpubManager): void {
-    // EPUB.js answers a window resize by clearing every section and laying the whole book
-    // out again from its location. With every section loaded, the views stay, and are laid
-    // out again in place as the host's size is followed, as when the Reader's own layout
-    // changes the host. A book still opening is laid out again by EPUB.js.
+    this.resizeInPlace(manager);
+    if (!manager.update) return;
+    manager.update = () =>
+      Promise.all(
+        (manager.views?.all() ?? []).map((view) =>
+          view.displayed
+            ? view.show?.()
+            : view.display(manager.request).then(
+                () => view.show?.(),
+                () => view.hide?.(),
+              ),
+        ),
+      );
+  }
+
+  /**
+   * EPUB.js answers a window resize by clearing every section and laying the whole book
+   * out again from its location. Once the book shows, the views stay instead, and are laid
+   * out again in place as the host's size is followed, as when the Reader's own layout
+   * changes the host. A book still opening is laid out again by EPUB.js.
+   */
+  private resizeInPlace(manager: EpubManager): void {
     const resize = manager.resize?.bind(manager);
     if (resize)
       manager.resize = (...args) => {
@@ -3932,18 +4083,6 @@ class EpubRenderer implements ReaderRenderer {
           manager.updateLayout = updateLayout;
         }
       };
-    if (!manager.update) return;
-    manager.update = () =>
-      Promise.all(
-        (manager.views?.all() ?? []).map((view) =>
-          view.displayed
-            ? view.show?.()
-            : view.display(manager.request).then(
-                () => view.show?.(),
-                () => view.hide?.(),
-              ),
-        ),
-      );
   }
 
   /**
@@ -3953,16 +4092,25 @@ class EpubRenderer implements ReaderRenderer {
    * scroll length stays the same.
    */
   private followLoadedSections(manager: EpubManager, container: HTMLElement): void {
+    this.resizeInPlace(manager);
     // EPUB.js's update loads every section within its unbounded offset.
     manager.update = () => this.loadNearbySections();
-    // EPUB.js queues its update after a scroll behind the rest of the book's load, so while
-    // that load lasts, a scroll would reach sections that are not loaded and show nothing.
-    // The sections near each scrolled frame load at once instead.
+    // EPUB.js fills the book by adding one section on each side at a time and rendering it,
+    // after the opening and after each display that cleared the book. Past the opening,
+    // every section is added at once at an estimated size instead, and those near the
+    // reading area are rendered.
+    const fill = manager.fill?.bind(manager);
+    if (fill)
+      manager.fill = () =>
+        this.openingSections || !this.addEverySection(manager) ? fill() : this.loadNearbySections();
+    // EPUB.js queues its update after a scroll behind anything else in its queue and runs
+    // it only once scrolling pauses, so a quick scroll would reach sections that are not
+    // loaded and show nothing. The sections near each scrolled frame load at once instead.
     let frame: number | undefined;
     container.addEventListener(
       "scroll",
       () => {
-        if (frame !== undefined || !this.sectionsLoading) return;
+        if (frame !== undefined || !this.ready) return;
         frame = requestAnimationFrame(() => {
           frame = undefined;
           void this.loadNearbySections();
@@ -4115,6 +4263,15 @@ class EpubRenderer implements ReaderRenderer {
   private notifyScroll = () => {
     for (const listener of this.scrollWatchers) listener();
   };
+
+  watchLayout(listener: (layingOut: boolean) => void): () => void {
+    this.layoutWatchers.add(listener);
+    return () => this.layoutWatchers.delete(listener);
+  }
+
+  private notifyLayout(layingOut: boolean): void {
+    for (const listener of this.layoutWatchers) listener(layingOut);
+  }
 
   watchScroll(listener: () => void): () => void {
     this.scrollWatchers.add(listener);
@@ -4535,19 +4692,24 @@ class EpubRenderer implements ReaderRenderer {
   private async findChapterStarts(book: Book): Promise<ChapterStart[]> {
     const sections = spineSections(book);
     const fragments = this.chapterFragments(book, sections);
+    // The book-wide count reads every section once for both.
+    const measures = await this.bookMeasures(book);
+    if (this.disposed) return [];
+    if (!measures) throw new Error("The book's sections were not read");
     const candidates: Array<ChapterStart & { offset: number; raw: number }> = [];
     let total = 0;
     for (const [index, section] of sections.entries()) {
       if (!section.linear) continue;
       if (!candidates.length) candidates.push({ spineIndex: index, offset: 0, raw: -1 });
-      const document = await this.sectionDocument(book, section);
-      if (this.disposed) return [];
-      if (!document?.body) continue;
-      const length = countUnits(readableText(document), "characters");
+      const measured = measures.sections[index];
+      // An unreadable section was measured with no text and no anchors.
+      if (!measured) continue;
+      const length = measured.length.characters;
       if (!fragments.size && length > 0)
         candidates.push({ spineIndex: index, offset: total, raw: 0 });
       for (const fragment of fragments.get(index) ?? []) {
-        const anchor = anchorPosition(document, fragment);
+        const anchor = measured.anchors.get(fragment);
+        if (!anchor) continue;
         candidates.push({
           spineIndex: index,
           anchorId: anchor.id,
@@ -4571,6 +4733,11 @@ class EpubRenderer implements ReaderRenderer {
   /** VN groups restart at section boundaries and authored chapter destinations. */
   private async findVnStarts(book: Book): Promise<ChapterStart[]> {
     const sections = spineSections(book);
+    // The book-wide count reads every section once, and finds each one's groups as it does.
+    await this.bookMeasures(book);
+    const read = this.vnGroupsRead;
+    const shared =
+      read && read.paragraphs === this.presentation.vnParagraphs ? read.starts : undefined;
     const starts: ChapterStart[] = [];
     for (const [spineIndex, section] of sections.entries()) {
       if (this.disposed) return [];
@@ -4581,9 +4748,12 @@ class EpubRenderer implements ReaderRenderer {
         starts.push({ spineIndex });
         continue;
       }
-      const document = await this.sectionDocument(book, section);
-      if (this.disposed) return [];
-      const found = this.vnSectionStarts(book, section, spineIndex, document);
+      let found = shared?.get(spineIndex);
+      if (!found) {
+        const document = await this.sectionDocument(book, section);
+        if (this.disposed) return [];
+        found = this.vnSectionStarts(book, section, spineIndex, document);
+      }
       starts.push(...(starts.length + found.length > VN_GROUP_LIMIT ? [{ spineIndex }] : found));
     }
     return starts;
@@ -4684,17 +4854,25 @@ class EpubRenderer implements ReaderRenderer {
    * chapter view shows before the whole book is read: in semi-continuous view, the chapter
    * starts of the last section at or before it that a chapter starts in, and of the first
    * one after it; in VN view, the section's groups and the next section's first. Sections
-   * between those are taken to hold text, as nearly all do. Undefined for a section outside
-   * the linear reading order.
+   * between those are taken to hold text, as nearly all do. In semi-continuous view a
+   * section outside the linear reading order, as a note a link leads to, takes those of the
+   * linear section before it (or the first one), as the whole book's chapters place it: a
+   * long book's opening cannot wait for those, which are read only once it shows. Undefined
+   * for a section outside the linear reading order in VN view, or a book without one.
    */
   private async localChapters(
     book: Book,
     spineIndex: number,
   ): Promise<{ starts: ChapterStart[]; before: boolean } | undefined> {
     const sections = spineSections(book);
-    if (!sections[spineIndex]?.linear) return undefined;
     const linear = [...sections.keys()].filter((index) => sections[index].linear);
-    const position = linear.indexOf(spineIndex);
+    const own = !!sections[spineIndex]?.linear;
+    if (!sections[spineIndex] || !linear.length || (!own && this.vnView)) return undefined;
+    let position = linear.indexOf(spineIndex);
+    if (!own) {
+      position = 0;
+      for (const [at, index] of linear.entries()) if (index < spineIndex) position = at;
+    }
     const documents = new Map<number, Document | undefined>();
     const read = async (index: number) => {
       if (!documents.has(index))
@@ -4821,7 +4999,7 @@ class EpubRenderer implements ReaderRenderer {
     if (!book || contents.sectionIndex === undefined) return;
     // The chapters around the section show first; the whole book's follow once found.
     // A book read quickly opens with all its chapters; a long one, with those around it.
-    if (!this.foundChapters() && !this.ready)
+    if (!this.foundChapters() && !this.ready && this.measuresKnown())
       await settledWithin(this.chapterList(book), LOCAL_CHAPTERS_AFTER_MS);
     if (this.disposed) return;
     let chapters = this.foundChapters();
@@ -5654,6 +5832,7 @@ class EpubRenderer implements ReaderRenderer {
     sections: Array<{ linear?: boolean; url?: string }>,
     anchors: Map<number, Set<string>>,
     signal: AbortSignal,
+    visit?: (index: number, document: Document) => void,
   ): Promise<SectionMeasures | undefined> {
     const measures: SectionMeasures = {
       sections: [],
@@ -5672,6 +5851,7 @@ class EpubRenderer implements ReaderRenderer {
         try {
           const document = (await book.load(section.url)) as Document | undefined;
           if (document?.body) {
+            visit?.(index, document);
             const text = readableText(document);
             if (showsOneImage(document)) imagePages.add(index);
             else if (text.trim()) textPages.add(index);
@@ -5698,12 +5878,13 @@ class EpubRenderer implements ReaderRenderer {
     return signal.aborted || this.disposed ? undefined : measures;
   }
 
-  private async countProgress(book: Book): Promise<void> {
-    const signal = this.navigationAbort.signal;
+  /**
+   * The spine's sections, and the contents destinations in contents order with their
+   * anchors grouped by spine index: "" for a section start, else a fragment ID.
+   */
+  private measureTargets(book: Book) {
     const sections: Array<{ linear?: boolean; url?: string }> = [];
     book.spine.each((section: { linear?: boolean; url?: string }) => sections.push(section));
-    // Destinations in contents order, and their anchors grouped by spine index:
-    // "" for a section start, else a fragment ID.
     const targets: Array<{ id: string; index: number; fragment: string }> = [];
     const anchors = new Map<number, Set<string>>();
     for (const [id, destination] of this.destinations) {
@@ -5714,27 +5895,91 @@ class EpubRenderer implements ReaderRenderer {
       if (!anchors.has(index)) anchors.set(index, new Set());
       anchors.get(index)?.add(fragment);
     }
+    return { sections, targets, anchors };
+  }
+
+  /**
+   * Every linear section's counted text, page kind and anchors, read once per book in the
+   * background for the book-wide count and the chapter views' chapters alike; a book
+   * reopened unchanged is not read again. In VN view the same pass finds each section's
+   * groups. A pass that ends unfinished is made again when next asked for.
+   */
+  private bookMeasures(book: Book): Promise<SectionMeasures | undefined> {
+    if (this.measures) return this.measures;
+    const signal = this.navigationAbort.signal;
+    const { sections, anchors } = this.measureTargets(book);
     const url = this.contentUrl;
     const known = url === undefined ? undefined : measuredBooks.get(url);
-    const measures =
-      known && known.sections.length === sections.length && measuresAnchors(known, anchors)
-        ? known
-        : await this.measureSections(book, sections, anchors, signal);
-    if (!measures || signal.aborted || this.disposed) return;
-    if (url !== undefined) {
-      measuredBooks.delete(url);
-      measuredBooks.set(url, measures);
-      for (const old of measuredBooks.keys()) {
-        if (measuredBooks.size <= MEASURED_BOOKS) break;
-        measuredBooks.delete(old);
-      }
+    let found: Promise<SectionMeasures | undefined>;
+    if (known && known.sections.length === sections.length && measuresAnchors(known, anchors))
+      found = Promise.resolve(known);
+    else {
+      const groups = this.vnView
+        ? { paragraphs: this.presentation.vnParagraphs, starts: new Map<number, ChapterStart[]>() }
+        : undefined;
+      this.vnGroupsRead = groups;
+      // In a long book the pass starts once the book shows, so it never slows the first page.
+      const start = this.linearSections > LOADED_SECTIONS_LIMIT ? this.shown : Promise.resolve();
+      found = start.then(() =>
+        this.measureSections(
+          book,
+          sections,
+          anchors,
+          signal,
+          groups &&
+            ((index, document) =>
+              groups.starts.set(
+                index,
+                this.vnSectionStarts(book, sections[index] as SpineEntry, index, document),
+              )),
+        ),
+      );
     }
+    const measures = found.then((measured) => {
+      if (!measured) {
+        if (this.measures === measures) this.measures = undefined;
+        return undefined;
+      }
+      if (url !== undefined) {
+        measuredBooks.delete(url);
+        measuredBooks.set(url, measured);
+        for (const old of measuredBooks.keys()) {
+          if (measuredBooks.size <= MEASURED_BOOKS) break;
+          measuredBooks.delete(old);
+        }
+      }
+      return measured;
+    });
+    this.measures = measures;
+    return measures;
+  }
+
+  /**
+   * Whether a chapter view waits, as it opens, for the whole book's chapters: a book of at
+   * most 400 linear sections, read quickly, or one read earlier in this session.
+   */
+  private measuresKnown(): boolean {
+    const url = this.contentUrl;
+    return (
+      this.linearSections <= LOADED_SECTIONS_LIMIT || (url !== undefined && measuredBooks.has(url))
+    );
+  }
+
+  private async countProgress(book: Book): Promise<void> {
+    const signal = this.navigationAbort.signal;
+    const { sections, targets } = this.measureTargets(book);
+    const measures = await this.bookMeasures(book);
+    if (!measures || signal.aborted || this.disposed) return;
     const { sections: measured, imagePages, textPages, resolved, script } = measures;
     const navigation = await book.loaded.navigation.catch(() => undefined);
     const cover = await spineCoverPage(book, navigation, navigationBase(book)).catch(() => null);
     if (signal.aborted || this.disposed) return;
     const coverIndex = cover ? sections.indexOf(book.spine.get(cover) as never) : -1;
     this.pairImagePages(sections, imagePages, coverIndex, textPages);
+    this.reestimateSections(
+      measured.map((section) => section.length.characters),
+      imagePages,
+    );
     const declared = (book as unknown as { packaging?: { metadata?: { language?: unknown } } })
       .packaging?.metadata?.language;
     const unit = progressUnit(script, typeof declared === "string" ? declared : undefined);
@@ -5976,6 +6221,7 @@ class EpubRenderer implements ReaderRenderer {
     // A long continuous book releases the sections it lays out far from its reading area.
     if (view && this.limitsLoadedSections) {
       this.renderedViews.add(view);
+      this.estimatedViews.delete(view.element);
       void this.loadNearbySections(false);
     }
     // A section rendered only now can hold the shown chapter's start or end.
@@ -6144,6 +6390,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   dispose(): void {
+    this.showBook();
     if (this.disposed) return;
     this.highlightPointerMatch(null);
     this.clearSearchMatch();

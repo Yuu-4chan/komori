@@ -63,6 +63,11 @@ export interface ReaderRenderer {
   /** Follow a continuous book's scrolling and size changes. Returns the unsubscribe. */
   watchScroll?(listener: () => void): () => void;
   /**
+   * Follow the layouts the renderer starts on its own, as when the host's size changes:
+   * true as one starts, false once it ends. Returns the unsubscribe.
+   */
+  watchLayout?(listener: (layingOut: boolean) => void): () => void;
+  /**
    * Publish where a continuously displayed book's scrolling stopped without waiting for
    * it to settle, as when the window or the book closes, a page turn that has scrolled
    * included. Another navigation or a reflow under way publishes its own point instead.

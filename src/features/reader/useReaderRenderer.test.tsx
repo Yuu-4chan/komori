@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ReaderRendererFactory, ReaderSelection } from "./renderer";
@@ -13,7 +13,7 @@ function Reader({
   onContentDocument: (document: Document) => void;
   onSelectionChanged: (selection: ReaderSelection | null) => void;
 }) {
-  const { hostRef } = useReaderRenderer(
+  const { hostRef, reflowing } = useReaderRenderer(
     factory,
     onContentDocument,
     undefined,
@@ -34,7 +34,7 @@ function Reader({
     undefined,
     onSelectionChanged,
   );
-  return <div ref={hostRef} />;
+  return <div ref={hostRef} data-reflowing={reflowing} />;
 }
 
 describe("useReaderRenderer", () => {
@@ -67,6 +67,32 @@ describe("useReaderRenderer", () => {
     expect(second.onContentDocument).toHaveBeenCalledWith(document);
     expect(second.onSelectionChanged).toHaveBeenCalledWith(null);
     expect(first.onContentDocument).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("reports a layout the renderer starts on its own, as after a resize, as a reflow", async () => {
+    let layout!: (layingOut: boolean) => void;
+    const mount = vi.fn(async () => "ready" as const);
+    const factory: ReaderRendererFactory = () => ({
+      advancePage: vi.fn(async () => undefined),
+      retreatPage: vi.fn(async () => undefined),
+      mount,
+      dispose: vi.fn(),
+      watchLayout: (listener) => {
+        layout = listener;
+        return () => undefined;
+      },
+    });
+    const view = render(
+      <Reader factory={factory} onContentDocument={vi.fn()} onSelectionChanged={vi.fn()} />,
+    );
+    const host = view.container.firstElementChild!;
+    await vi.waitFor(() => expect(layout).toBeDefined());
+    expect(host.getAttribute("data-reflowing")).toBe("false");
+    act(() => layout(true));
+    expect(host.getAttribute("data-reflowing")).toBe("true");
+    act(() => layout(false));
+    expect(host.getAttribute("data-reflowing")).toBe("false");
     view.unmount();
   });
 });
