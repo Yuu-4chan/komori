@@ -4854,17 +4854,25 @@ class EpubRenderer implements ReaderRenderer {
    * chapter view shows before the whole book is read: in semi-continuous view, the chapter
    * starts of the last section at or before it that a chapter starts in, and of the first
    * one after it; in VN view, the section's groups and the next section's first. Sections
-   * between those are taken to hold text, as nearly all do. Undefined for a section outside
-   * the linear reading order.
+   * between those are taken to hold text, as nearly all do. In semi-continuous view a
+   * section outside the linear reading order, as a note a link leads to, takes those of the
+   * linear section before it (or the first one), as the whole book's chapters place it: a
+   * long book's opening cannot wait for those, which are read only once it shows. Undefined
+   * for a section outside the linear reading order in VN view, or a book without one.
    */
   private async localChapters(
     book: Book,
     spineIndex: number,
   ): Promise<{ starts: ChapterStart[]; before: boolean } | undefined> {
     const sections = spineSections(book);
-    if (!sections[spineIndex]?.linear) return undefined;
     const linear = [...sections.keys()].filter((index) => sections[index].linear);
-    const position = linear.indexOf(spineIndex);
+    const own = !!sections[spineIndex]?.linear;
+    if (!sections[spineIndex] || !linear.length || (!own && this.vnView)) return undefined;
+    let position = linear.indexOf(spineIndex);
+    if (!own) {
+      position = 0;
+      for (const [at, index] of linear.entries()) if (index < spineIndex) position = at;
+    }
     const documents = new Map<number, Document | undefined>();
     const read = async (index: number) => {
       if (!documents.has(index))

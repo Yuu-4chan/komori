@@ -3209,13 +3209,13 @@ describe("EPUB.js renderer adapter", () => {
      * section alone and checks; the fill the Reader asks for once the book shows waits to
      * be let through.
      */
-    function openingBook(toc: unknown[] = [], count = 6) {
+    function openingBook(toc: unknown[] = [], count = 6, linear = (_index: number) => true) {
       const sections = Array.from({ length: count }, (_, index) =>
         Object.assign(
           section(
             `Text/s${index}.xhtml`,
             "",
-            true,
+            linear(index),
             `<p>Section ${index} opens.</p><p id="mid">Section ${index} goes on.</p>`,
           ),
           { index },
@@ -3369,6 +3369,22 @@ describe("EPUB.js renderer adapter", () => {
       // A jump right after opening waits for no load.
       expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
       expect(book.events).toEqual(["display Text/s300.xhtml", "display Text/s10.xhtml"]);
+      renderer.dispose();
+    });
+
+    it("opens a long book in a chapter view at a place outside the linear reading order", async () => {
+      // 450 linear chapters and notes after them that a link leads to, not in the reading order.
+      const toc = [
+        { label: "Start", href: "Text/s0.xhtml" },
+        { label: "Last", href: "Text/s449.xhtml" },
+      ];
+      const book = openingBook(toc, 451, (index) => index !== 450);
+      // The notes lie in the chapter of the linear section before them, found from that section
+      // alone: the whole book's chapters are read only once the book shows, so the opening
+      // never waits for them.
+      const renderer = await open(book, "semi-continuous", 450);
+      expect(book.events[0]).toBe("display Text/s450.xhtml");
+      expect(book.indexes()).toContain(450);
       renderer.dispose();
     });
 
