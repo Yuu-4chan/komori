@@ -1059,7 +1059,7 @@ mod tests {
     fn a_declared_cjk_language_counts_characters_however_much_english_surrounds_them() {
         let licence = "<p>This eBook is for the use of anyone anywhere at no cost.</p>".repeat(20);
         let story = format!("<p>ある日の暮方の事である。</p>{licence}");
-        let mut english = counted(&story);
+        let english = counted(&story);
         assert!(english.statistics().is_none());
         let mut english = counted(&story);
         assert!(english.words().is_some());
