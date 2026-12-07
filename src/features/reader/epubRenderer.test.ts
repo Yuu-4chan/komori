@@ -10714,8 +10714,9 @@ describe("EPUB.js renderer adapter", () => {
             resizeCheck: vi.fn(),
           };
           rendition.getContents.mockReturnValue([contents] as never);
-          const rendered = rendition.on.mock.calls.find(([event]) => event === "rendered")?.[1];
-          rendered?.(sections[2], { contents } as never);
+          const rendered = rendition.on.mock.calls.find(([event]) => event === "rendered")?.[1] as
+            ((section: unknown, view: unknown) => void) | undefined;
+          rendered?.(sections[2], { contents });
           expect(late.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(2);
           late
             .querySelector("img")!
