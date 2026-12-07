@@ -18,7 +18,7 @@ import { NativeZip } from "./nativeArchive";
 import { svgPageDocument } from "./svgPage";
 import { SEARCH_MARKS } from "./noteHighlights";
 import { imageInkShift } from "./imageInk";
-import { renderBookImage } from "./bookImages";
+import { renderBookImage, THUMBNAIL_CACHE_BYTES } from "./bookImages";
 import type { ReaderPresentation } from "./renderer";
 import { defaultLookupTriggers } from "./lookupTriggers";
 import { openExternalLink } from "../dictionary/dictionaryApi";
@@ -1430,6 +1430,72 @@ describe("EPUB.js renderer adapter", () => {
     await renderer.loadImage!(again.items[0].id, "viewer", signal);
     expect(renderBookImage).toHaveBeenCalledTimes(renders + 2);
     renderer.dispose();
+  });
+
+  it("keeps the thumbnails used most recently within the cache's size", async () => {
+    const { book } = mockBook([
+      section("one.xhtml", "", true, '<img src="one.png"><img src="two.png"><img src="three.png">'),
+    ]);
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = vi.fn(() => "blob:generated");
+        static revokeObjectURL = vi.fn();
+      },
+    );
+    // Each thumbnail takes a little over a third of the cache.
+    const made = vi.mocked(renderBookImage).getMockImplementation()!;
+    const large = { size: Math.ceil(THUMBNAIL_CACHE_BYTES * 0.4), type: "image/png" } as Blob;
+    vi.mocked(renderBookImage).mockResolvedValue({ blob: large, width: 320, height: 240 });
+    const renderer = epubRendererFactory(id)();
+    try {
+      await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+      book.archive.request.mockResolvedValue(
+        new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never,
+      );
+      const signal = new AbortController().signal;
+      const { items } = await renderer.listImages!(signal);
+      const renders = () => vi.mocked(renderBookImage).mock.calls.length;
+      const thumbnail = async (index: number) => {
+        const before = renders();
+        await renderer.loadImage!(items[index].id, "thumbnail", signal);
+        return renders() > before ? "made" : "kept";
+      };
+      expect(await thumbnail(0)).toBe("made");
+      expect(await thumbnail(1)).toBe("made");
+      // Seeing the first again makes the second the oldest, which the third pushes out.
+      expect(await thumbnail(0)).toBe("kept");
+      expect(await thumbnail(2)).toBe("made");
+      expect(await thumbnail(0)).toBe("kept");
+      expect(await thumbnail(2)).toBe("kept");
+      expect(await thumbnail(1)).toBe("made");
+    } finally {
+      renderer.dispose();
+      vi.mocked(renderBookImage).mockImplementation(made);
+    }
+  });
+
+  it("stops listing images and searching once the book's text passes its limit", async () => {
+    // Nine sections, each under the one-section limit, together over the book's.
+    const text = "x".repeat(3_600_000);
+    const sections = Array.from({ length: 9 }, (_, index) => {
+      const shown = section(`s${index}.xhtml`, "", true, `<img src="${index}.png">`);
+      shown.document.body.append(text);
+      return shown;
+    });
+    mockBook(sections);
+    const renderer = epubRendererFactory(id)();
+    try {
+      await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+      const catalog = await renderer.listImages!(new AbortController().signal);
+      expect(catalog.truncated).toBe(true);
+      expect(catalog.items).toHaveLength(8);
+      await expect(
+        renderer.searchBook!("missing", "book", new AbortController().signal),
+      ).rejects.toThrow("Book search text limit");
+    } finally {
+      renderer.dispose();
+    }
   });
 
   it("loads bounded adapter-owned raster URLs, refuses external/oversized resources and revokes on dispose", async () => {
