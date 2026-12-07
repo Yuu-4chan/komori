@@ -1003,7 +1003,64 @@ describe("EPUB.js renderer adapter", () => {
     }
   });
 
-  it("keeps the first page alone when the declared cover lies outside the reading order", async () => {
+  it("keeps a declared cover image page alone after a text title page", async () => {
+    const image = (href: string) =>
+      section(href, "", true, '<p><img src="../Images/a.png" alt=""></p>');
+    const { book, rendition } = mockBook([
+      section("Text/title.xhtml", "Readable title page text ".repeat(20)),
+      image("Text/cover.xhtml"),
+      image("Text/one.xhtml"),
+      image("Text/two.xhtml"),
+      section("Text/story.xhtml", "Readable story text ".repeat(20)),
+    ]);
+    book.loaded.navigation = Promise.resolve({
+      toc: [],
+      landmark: (type: string) =>
+        type === "cover" ? { href: "Text/cover.xhtml", type } : undefined,
+    } as never);
+    const { manager } = rendition;
+    const createView = vi.fn((shown: { index: number }) => ({
+      reframe: vi.fn(),
+      section: shown,
+      settings: { forceEvenPages: true },
+    }));
+    Object.assign(manager.layout, { divisor: 2 });
+    Object.assign(manager, {
+      views: { all: () => [], displayed: () => [], remove: vi.fn() },
+      createView,
+      handleNextPrePaginated: vi.fn(),
+      prepend: vi.fn(async () => undefined),
+    });
+    const contents = vi.fn();
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      contents,
+      undefined,
+      undefined,
+      { fontSize: 16, pageLayout: "double" },
+    );
+    const hooked = manager as unknown as {
+      createView(section: { index: number }): { settings: { forceEvenPages: boolean } };
+    };
+    try {
+      await vi.waitFor(() => expect(contents).toHaveBeenCalled());
+      await vi.waitFor(() =>
+        expect(hooked.createView({ index: 2 }).settings.forceEvenPages).toBe(false),
+      );
+      // The cover stands alone; the plates after it share a spread.
+      expect(
+        [1, 2, 3].map((index) => hooked.createView({ index }).settings.forceEvenPages),
+      ).toEqual([true, false, false]);
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("keeps the first linear page alone when the first section is not in the reading order", async () => {
     const image = (href: string, linear = true) =>
       section(href, "", linear, '<p><img src="../Images/a.png" alt=""></p>');
     const { book, rendition } = mockBook([
