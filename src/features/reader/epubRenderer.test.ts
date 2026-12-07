@@ -1940,6 +1940,64 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
+  it("releases a continuous book's scroll listener, observers and settle timer at dispose", async () => {
+    const observers: Array<Set<unknown>> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly targets = new Set<unknown>();
+        constructor() {
+          observers.push(this.targets);
+        }
+        observe(target: unknown) {
+          this.targets.add(target);
+        }
+        unobserve(target: unknown) {
+          this.targets.delete(target);
+        }
+        disconnect() {
+          this.targets.clear();
+        }
+      },
+    );
+    const { rendition } = mockBook([section("Text/one.xhtml", "一")]);
+    const container = document.createElement("div");
+    document.body.append(container);
+    Object.assign(rendition.manager, {
+      container,
+      settings: { axis: "vertical", direction: "ltr" },
+      views: { all: () => [], displayed: () => [], remove: vi.fn() },
+    });
+    const removed = vi.spyOn(container, "removeEventListener");
+    const binding = positionBinding();
+    const renderer = epubRendererFactory(id)();
+    try {
+      await renderer.mount(
+        document.createElement("div"),
+        new AbortController().signal,
+        vi.fn(),
+        undefined,
+        undefined,
+        binding,
+        undefined,
+        { fontSize: 16, viewMode: "continuous" },
+      );
+      expect(observers.some((targets) => targets.size > 0)).toBe(true);
+      // A scroll whose settle is still waiting when the book closes.
+      container.dispatchEvent(new Event("scroll"));
+      renderer.dispose();
+      expect(removed).toHaveBeenCalledWith("scroll", expect.any(Function));
+      expect(observers.every((targets) => targets.size === 0)).toBe(true);
+      binding.onLocationChanged.mockClear();
+      container.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(binding.onLocationChanged).not.toHaveBeenCalled();
+    } finally {
+      renderer.dispose();
+      container.remove();
+    }
+  });
+
   it("keeps the text in view in place when a continuous section before it changes size or is removed", async () => {
     const observers: Array<{
       callback: (entries: Array<{ target: Element }>) => void;
@@ -5405,8 +5463,8 @@ describe("EPUB.js renderer adapter", () => {
     expect(await pending).toBe("error");
     expect(epub).not.toHaveBeenCalled();
 
-    // Every window listener added while a book is open goes with it, and the view manager
-    // EPUB.js destroys no longer refers to the renderer.
+    // No window listener outlives the book (the adapter adds none of its own), and the view
+    // manager EPUB.js destroys no longer refers to the renderer.
     const listening = new Map<string, Set<unknown>>();
     const add = window.addEventListener.bind(window);
     const remove = window.removeEventListener.bind(window);
