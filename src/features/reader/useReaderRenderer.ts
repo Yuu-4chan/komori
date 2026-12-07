@@ -46,6 +46,8 @@ interface RendererState {
   turning: boolean;
   /** Whether a presentation change is laying the book out again. */
   reflowing: boolean;
+  /** Whether the renderer is laying the book out again on its own, as after a resize. */
+  layingOut: boolean;
   contents: ReaderContentsEntry[];
   currentEntryId: string | null;
   navigationError: boolean;
@@ -59,6 +61,7 @@ interface RendererState {
 
 const emptyBook = {
   reflowing: false,
+  layingOut: false,
   contents: [],
   currentEntryId: null,
   navigationError: false,
@@ -580,6 +583,12 @@ export function useReaderRenderer(
             dispose();
           } else {
             mounted.ready = true;
+            renderer?.watchLayout?.((layingOut) => {
+              if (!active) return;
+              setState((current) =>
+                current.factory === factory ? { ...current, layingOut } : current,
+              );
+            });
             // A size, spacing, or weight chosen while the book was opening applies now.
             applyPresentation();
           }
@@ -947,7 +956,7 @@ export function useReaderRenderer(
     status: visible.status,
     pageTurns: visible.availability,
     turning: visible.turning,
-    reflowing: visible.reflowing,
+    reflowing: visible.reflowing || visible.layingOut,
     turnPage,
     scrollBy,
     scrollWithin,

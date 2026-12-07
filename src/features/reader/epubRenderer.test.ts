@@ -1395,6 +1395,29 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
+  it("reads the book's images once, and gives a later opening of the panel the same list", async () => {
+    const { book } = mockBook([
+      section("one.xhtml", "", true, '<img src="one.png">'),
+      section("two.xhtml", "", true, '<img src="two.png">'),
+    ]);
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+    const closed = new AbortController();
+    const first = await renderer.listImages!(closed.signal);
+    const reads = book.load.mock.calls.length;
+    closed.abort();
+    const open = new AbortController();
+    const again = await renderer.listImages!(open.signal);
+    expect(book.load).toHaveBeenCalledTimes(reads);
+    expect(again).toBe(first);
+    // Its images belong to the panel opened now, and stop with it.
+    open.abort();
+    await expect(
+      renderer.loadImage!(again.items[0].id, "thumbnail", open.signal),
+    ).rejects.toThrow();
+    renderer.dispose();
+  });
+
   it("shows a thumbnail it already made at once, after scrolling back or listing again", async () => {
     const { book } = mockBook([
       section("one.xhtml", "", true, '<img src="one.png"><img src="two.png">'),
@@ -2553,8 +2576,11 @@ describe("EPUB.js renderer adapter", () => {
   it("keeps only the sections near the reading area loaded in a continuous book too long for its frames", async () => {
     const book = await mountLongContinuous(450);
     try {
-      // 200 sections in, each section rendered far from the reading area is released.
+      // A section is released only once it has rendered and run its content hooks.
       book.container.scrollTop = 20_000;
+      await book.manager.update();
+      expect(book.views[0].destroy).not.toHaveBeenCalled();
+      // 200 sections in, each section rendered far from the reading area is released.
       book.rendered(0, 449);
       expect(book.loaded()).toEqual(sectionRange(176, 228));
       expect(book.views[0].destroy).toHaveBeenCalled();
@@ -2587,10 +2613,11 @@ describe("EPUB.js renderer adapter", () => {
       await book.manager.update();
       expect(book.loaded()).toEqual([...sectionRange(276, 324), ...sectionRange(376, 428)]);
 
-      // A window resize lays the whole book out again, measuring the released sections too.
+      // A window resize keeps every view, laid out again in place as the host's size is
+      // followed: the released sections keep their places.
       book.manager.resize();
-      expect(book.manager.clear).toHaveBeenCalled();
-      expect(book.manager.updateLayout).toHaveBeenCalled();
+      expect(book.manager.clear).not.toHaveBeenCalled();
+      expect(book.manager.updateLayout).not.toHaveBeenCalled();
     } finally {
       book.dispose();
     }
@@ -3182,8 +3209,8 @@ describe("EPUB.js renderer adapter", () => {
      * section alone and checks; the fill the Reader asks for once the book shows waits to
      * be let through.
      */
-    function openingBook(toc: unknown[] = []) {
-      const sections = Array.from({ length: 6 }, (_, index) =>
+    function openingBook(toc: unknown[] = [], count = 6) {
+      const sections = Array.from({ length: count }, (_, index) =>
         Object.assign(
           section(
             `Text/s${index}.xhtml`,
@@ -3249,6 +3276,17 @@ describe("EPUB.js renderer adapter", () => {
           while (await manager.check()) {}
           events.push("loaded");
         }),
+        // EPUB.js adds a view for a section before or after the others, not yet rendered.
+        append: (added: (typeof spine)[number]) => {
+          const item = { ...view(added.index), displayed: false };
+          shown.push(item);
+          return item;
+        },
+        prepend: (added: (typeof spine)[number]) => {
+          const item = { ...view(added.index), displayed: false };
+          shown.unshift(item);
+          return item;
+        },
       });
       rendition.getContents.mockImplementation(
         () =>
@@ -3312,6 +3350,25 @@ describe("EPUB.js renderer adapter", () => {
       // The jump waited for the rest of the book, which was then laid out whole.
       expect(book.events).toEqual(["display Text/s2.xhtml", "loaded", "display Text/s0.xhtml"]);
       expect(renderer.scrollMetrics?.()).not.toBeNull();
+      renderer.dispose();
+    });
+
+    it("adds every section of a long book at once at an estimated size, so a jump goes at once", async () => {
+      const book = openingBook([{ label: "Start", href: "Text/s10.xhtml" }], 450);
+      const renderer = await open(book, "continuous", 300);
+      // Every section has a view, in reading order, without EPUB.js's one-by-one load.
+      expect(book.indexes()).toEqual(Array.from({ length: 450 }, (_, index) => index));
+      expect(book.events).toEqual(["display Text/s300.xhtml"]);
+      // Each section not yet rendered takes a reading area's length here, where jsdom
+      // measures none rendered, and the text in view keeps its place below the ones added.
+      const added = book.manager.views.all()[0];
+      expect(added.displayed).toBe(false);
+      expect(added.element.style.height).toBe("600px");
+      expect(book.manager.container.scrollTop).toBe(300 * 600);
+      await vi.waitFor(() => expect(renderer.scrollMetrics?.()).not.toBeNull());
+      // A jump right after opening waits for no load.
+      expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
+      expect(book.events).toEqual(["display Text/s300.xhtml", "display Text/s10.xhtml"]);
       renderer.dispose();
     });
 
