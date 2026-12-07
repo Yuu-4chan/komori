@@ -674,7 +674,8 @@ describe("EPUB.js renderer adapter", () => {
     expect(columns).toHaveBeenCalledWith(1066, 780, 740, 40, "ltr");
     expect(book.renderTo).toHaveBeenCalledOnce();
     // A chosen page margin is each page's side space, the column gap holding two of them,
-    // and widens the pages' cap by it.
+    // and widens the pages' cap by it; EPUB.js lays its columns out again with the new gap.
+    rendition.manager.updateLayout.mockClear();
     await renderer.setPresentation!({
       fontSize: 17,
       maxWidth: 600,
@@ -683,6 +684,15 @@ describe("EPUB.js renderer adapter", () => {
     });
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("1440px");
     expect((book.renderTo.mock.calls as unknown[][])[0][1]).toMatchObject({ gap: 120 });
+    expect(rendition.manager.updateLayout).toHaveBeenCalled();
+    // Single pages again: no spread.
+    await renderer.setPresentation!({
+      fontSize: 17,
+      maxWidth: 600,
+      pageLayout: "single",
+      sideMargin: 60,
+    });
+    expect(rendition.manager.layout._spread).toBe(false);
     renderer.dispose();
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("");
   });
