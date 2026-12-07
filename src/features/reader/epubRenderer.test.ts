@@ -1416,8 +1416,18 @@ describe("EPUB.js renderer adapter", () => {
       document: first.document,
       sectionIndex: 0,
       cfiFromRange: vi.fn(() => "epubcfi(image)"),
+      // The page shown starts at the paragraph after the image.
+      range: vi.fn(() => {
+        const range = first.document.createRange();
+        range.setStart(first.document.querySelectorAll("p")[1].firstChild!, 0);
+        return range;
+      }),
     };
     rendition.getContents.mockReturnValue([contents] as never);
+    rendition.currentLocation.mockReturnValue({
+      start: { index: 0, href: "one.xhtml", cfi: "epubcfi(page-start)", displayed: { page: 1 } },
+      end: { index: 0, displayed: { page: 1, total: 1 } },
+    } as never);
     const binding = positionBinding();
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -1434,6 +1444,12 @@ describe("EPUB.js renderer adapter", () => {
     expect(await renderer.goToImage!(images.items[0].id, new AbortController().signal)).toBe(true);
     expect(display.mock.calls.length).toBeGreaterThan(calls);
     expect(display).toHaveBeenLastCalledWith(expect.stringMatching(/^one\.xhtml#komori/));
+    // The jump's place is saved, and the temporary id the jump gave the image is gone.
+    expect(binding.onLocationChanged).toHaveBeenCalledOnce();
+    expect(binding.onLocationChanged).toHaveBeenCalledWith(
+      expect.objectContaining({ spineIndex: 0, progress: "before".length / "beforeafter".length }),
+    );
+    expect(first.document.querySelector('[id^="komori-point"]')).toBeNull();
     renderer.dispose();
   });
 
