@@ -2961,12 +2961,15 @@ describe("EPUB.js renderer adapter", () => {
     ).toBe("ready");
     expect(container.scrollTop).toBe(200);
     container.scrollTop = 500;
+    view.display.mockClear();
+    view.show.mockClear();
     expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
     // Every section stays laid out, so the jump only scrolls to its target.
     expect(rendition.manager.clear).not.toHaveBeenCalled();
     expect(container.scrollTop).toBe(200);
-    // Every section lies within EPUB.js's unbounded offset, so its update loads each.
-    expect(view.display).toHaveBeenCalled();
+    // Every section lies within EPUB.js's unbounded offset, so the jump's own update shows
+    // each again (the opening already loaded it).
+    expect(view.show).toHaveBeenCalled();
     renderer.dispose();
   });
 
