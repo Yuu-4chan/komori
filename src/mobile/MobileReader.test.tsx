@@ -315,7 +315,7 @@ function selectingPage(text: string, note?: string) {
  * time stamps are a moment apart however long the Reader takes with the first: a slow machine
  * never makes a tap a hold. False when the Reader cancels the touch's click.
  */
-function touch(target: HTMLElement, from: { x: number; y: number }, to = from) {
+function touch(target: Element, from: { x: number; y: number }, to = from) {
   const start = createEvent.touchStart(target, {
     touches: [{ clientX: from.x, clientY: from.y }],
     changedTouches: [{ clientX: from.x, clientY: from.y }],
@@ -328,7 +328,7 @@ function touch(target: HTMLElement, from: { x: number; y: number }, to = from) {
   return fireEvent(target, end);
 }
 
-function tap(target: HTMLElement, x: number, y = 400) {
+function tap(target: Element, x: number, y = 400) {
   return touch(target, { x, y });
 }
 
