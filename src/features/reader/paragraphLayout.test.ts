@@ -28,8 +28,11 @@ describe("paragraph composition", () => {
     expect(styles[0].namespaceURI).toBe("http://www.w3.org/1999/xhtml");
     expect(doc.querySelector("head")!.firstElementChild).toBe(styles[0]);
     expect(styles[0].textContent).toContain("@layer komori-paragraphs");
-    expect(styles[0].textContent).toContain(":not([data-komori-heading] *)");
-    expect(styles[0].textContent).toContain(":not([data-komori-image-block] *)");
+    // Neither a marked heading or image line nor anything inside one is a paragraph.
+    expect(styles[0].textContent).toContain(
+      ":root body p:not([data-komori-heading]):not([data-komori-heading] *)" +
+        ":not([data-komori-image-block]):not([data-komori-image-block] *)",
+    );
     expect(prose.style.getPropertyValue("text-align")).toBe("justify");
     expect(setProperty).toHaveBeenCalledWith("text-align", "justify", "important");
     expect(prose.style.getPropertyValue("text-align-last")).toBe("auto");

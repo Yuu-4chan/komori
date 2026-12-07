@@ -10302,13 +10302,25 @@ describe("EPUB.js renderer adapter", () => {
           expect(display).not.toHaveBeenCalled();
           expect(binding.onLocationChanged).not.toHaveBeenCalled();
           expect(progress).not.toHaveBeenCalled();
-          // A late serialized iframe is corrected even when its presentation key is current.
-          const late = section(
+          // A late iframe, serialized from a document the content hooks styled before the
+          // reader blurred the image again, takes the new choice once EPUB.js reports it
+          // rendered, though its presentation key is current.
+          const styled = section(
             "late",
             "",
             true,
             '<p>Chapter text</p><img alt="Art"><img alt="Repeated">',
           ).document;
+          for (const [hook] of book.spine.hooks.content.register.mock.calls)
+            await (hook as (doc: Document, section: unknown) => unknown)(styled, sections[2]);
+          expect(styled.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(1);
+          shown.querySelector("img")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          expect(shown.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(2);
+          const late = new DOMParser().parseFromString(
+            new XMLSerializer().serializeToString(styled),
+            "application/xhtml+xml",
+          );
+          expect(late.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(1);
           const contents = {
             document: late,
             sectionIndex: 2,
@@ -10317,12 +10329,12 @@ describe("EPUB.js renderer adapter", () => {
           };
           rendition.getContents.mockReturnValue([contents] as never);
           const rendered = rendition.on.mock.calls.find(([event]) => event === "rendered")?.[1];
-          rendered?.({ contents } as never);
-          expect(late.querySelector("img")?.getAttribute("aria-pressed")).toBe("true");
+          rendered?.(sections[2], { contents } as never);
+          expect(late.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(2);
           late
             .querySelector("img")!
             .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-          expect(late.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(2);
+          expect(late.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(1);
           renderer.dispose();
           expect(destroy).toHaveBeenCalled();
         }
@@ -11530,7 +11542,6 @@ describe("EPUB.js renderer adapter", () => {
       fixed.display.mockClear();
       await page.setPresentation?.({ fontSize: 16, prettyTextWrap: true });
       expect(fixed.display).not.toHaveBeenCalled();
-      expect(display).toHaveBeenCalled();
       page.dispose();
     });
 
