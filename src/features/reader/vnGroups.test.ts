@@ -74,6 +74,13 @@ describe("VN paragraph grouping", () => {
     expect(starts).toEqual([0, 1, 2]);
   });
 
+  it("makes blocks of visible text only, as search and the count read the section", () => {
+    const { blocks } = groups(
+      '<p>One</p><p aria-hidden="true">Two</p><noscript>Three</noscript><p style="display: none">Four</p><p hidden>Five</p><template><p>Six</p></template>',
+    );
+    expect(blocks.map((block) => block.element.textContent)).toEqual(["One", "Two", "Three"]);
+  });
+
   it("keeps image-only sections and unstructured text whole and bounds derived blocks", () => {
     expect(groups("<div><img/></div>").starts).toEqual([0]);
     expect(groups("Bare text<p>More</p>").blocks).toEqual([]);

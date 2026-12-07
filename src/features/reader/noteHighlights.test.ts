@@ -61,6 +61,37 @@ describe("saved passage paint resolution", () => {
     const joined = noteHighlightRanges(doc, { passage: passage.replace(/\s+/g, ""), locator });
     expect(joined.map((r) => r.toString()).join("")).toBe(text);
   });
+  it.each([
+    [
+      "visible aria-hidden text",
+      '<p>Before the mark <span aria-hidden="true">12</span> and after it.</p>',
+      "Before the mark 12 and after it.",
+    ],
+    [
+      "noscript text, which book frames show",
+      "<p>Before the mark <noscript>shown</noscript> and after it.</p>",
+      "Before the mark shown and after it.",
+    ],
+    [
+      "an inline display: none",
+      '<p>Before the mark <span style="display:none">secret</span> and after it.</p>',
+      "Before the mark  and after it.",
+    ],
+  ])("captures and marks a passage across %s as search reads the section", (_, html, text) => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = html;
+    const whole = doc.createRange();
+    whole.selectNodeContents(doc.body);
+    const passage = notePassage(whole)!;
+    expect(passage).toBe(text);
+    const ranges = noteHighlightRanges(doc, { passage, locator });
+    expect(ranges.map((r) => r.toString()).join("")).toBe(text);
+    expect(
+      textRanges(whole)
+        .map((r) => r.toString())
+        .join(" "),
+    ).toBe(text.replace(/\s+/g, " "));
+  });
   it("pads marks around their letters, joins one line's pieces and keeps lines apart", () => {
     const line = (left: number, top: number, width: number) => ({ left, top, width, height: 20 });
     // Two pieces of one line, then the next line.

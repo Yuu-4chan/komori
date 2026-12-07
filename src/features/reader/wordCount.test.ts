@@ -38,7 +38,11 @@ describe("the Reader's word and character counts", () => {
     expect(progressUnit(counts, "en")).toBe("words");
     expect(progressUnit(counts, "ja")).toBe("characters");
     expect(progressUnit(counts, "zh-TW")).toBe("characters");
+    // Tags as native code normalizes them: underscores, three-letter codes, either case.
+    for (const tag of ["jpn", "ja_JP", " JA ", "zho", "chi", "kor", "zh_TW", "cmn-Hans", "yue"])
+      expect(progressUnit(counts, tag), tag).toBe("characters");
     expect(progressUnit(counts, "jav")).toBe("words");
+    expect(progressUnit(counts, "jpx")).toBe("words");
     expect(progressUnit(scriptCounts("Only English here."), "ko")).toBe("words");
   });
 

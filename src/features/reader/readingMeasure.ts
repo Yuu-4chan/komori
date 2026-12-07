@@ -232,8 +232,29 @@ export function scriptCounts(text: string): { cjk: number; letters: number } {
   };
 }
 
-/** A declared language written in Chinese, Japanese, or Korean script, as native code tells it. */
-const cjkLanguage = /^(?:ja|ko|zh|yue|cmn|wuu|lzh)(?:-|$)/i;
+/**
+ * Primary language subtags written in Chinese, Japanese, or Korean script, two- or three-letter,
+ * as native code tells them after normalizing a declared language (`normalize_language` and
+ * `text_language` in `details.rs`).
+ */
+const cjkLanguages = new Set([
+  "ja",
+  "jpn",
+  "ko",
+  "kor",
+  "zh",
+  "zho",
+  "chi",
+  "yue",
+  "cmn",
+  "wuu",
+  "lzh",
+]);
+
+/** Whether a declared language tag (`ja`, `ja-JP`, `ja_JP`, `jpn`, in either case) is one of them. */
+function declaresCjk(language: string): boolean {
+  return cjkLanguages.has(language.trim().split(/[-_]/u)[0].toLowerCase());
+}
 
 /**
  * Characters for mostly Chinese, Japanese, or Korean text, or for a book that declares one of
@@ -244,7 +265,7 @@ export function progressUnit(
   counts: { cjk: number; letters: number },
   language?: string,
 ): ReaderProgressUnit {
-  const declared = !!language && cjkLanguage.test(language.trim()) && counts.cjk > 0;
+  const declared = !!language && declaresCjk(language) && counts.cjk > 0;
   return counts.letters > 0 && (declared || counts.cjk * 2 >= counts.letters)
     ? "characters"
     : "words";

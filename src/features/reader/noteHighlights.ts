@@ -1,7 +1,6 @@
 import { searchText } from "./bookSearch";
+import { isUnreadElement } from "./hiddenText";
 import type { NotePassage } from "./notes";
-
-const excluded = "rt, rp, script, style, template, noscript, [hidden], [aria-hidden='true']";
 
 /** Resolve only the saved start, never another occurrence of the same passage. */
 export function noteHighlightRanges(document: Document, note: NotePassage): Range[] {
@@ -22,7 +21,7 @@ export function noteHighlightResolver(document: Document): (note: NotePassage) =
   return (note) => {
     const start = Math.round(note.locator.progress * total);
     const firstNode = nodes.find(
-      ({ node, offset }) => offset + node.length > start && !node.parentElement?.closest(excluded),
+      ({ node, offset }) => offset + node.length > start && !isUnreadElement(node.parentElement),
     );
     if (!firstNode) return [];
     const mappedStart = mapped.offsetAt(firstNode.node, Math.max(0, start - firstNode.offset));
@@ -49,7 +48,7 @@ export function noteHighlightResolver(document: Document): (note: NotePassage) =
       if (
         nodeStart + node.length <= offset ||
         nodeStart >= end ||
-        node.parentElement?.closest(excluded)
+        isUnreadElement(node.parentElement)
       )
         return [];
       const range = document.createRange();
@@ -82,7 +81,7 @@ export function textRanges(range: Range): Range[] {
   const document = root.ownerDocument ?? (root as Document);
   const pieces: Range[] = [];
   const add = (node: Text) => {
-    if (node.parentElement?.closest(excluded)) return;
+    if (isUnreadElement(node.parentElement)) return;
     let start = node === range.startContainer ? range.startOffset : 0;
     let end = node === range.endContainer ? range.endOffset : node.length;
     while (start < end && /\s/u.test(node.data[start])) start++;
