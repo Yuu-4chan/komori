@@ -3714,14 +3714,17 @@ describe("EPUB.js renderer adapter", () => {
     vi.spyOn(container, "getBoundingClientRect").mockImplementation(
       () => ({ top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 }) as DOMRect,
     );
+    // Lines are taller in a narrower window: 20 px at 1066 px wide.
+    let followsWidth = true;
+    const line = () => (followsWidth ? (20 * 1066) / size.width : 20);
     const sectionRect = () =>
       ({
         top: -container.scrollTop,
-        bottom: 200 - container.scrollTop,
+        bottom: 10 * line() - container.scrollTop,
         left: 0,
         right: 100,
         width: 100,
-        height: 200,
+        height: 10 * line(),
       }) as DOMRect;
     vi.spyOn(viewElement, "getBoundingClientRect").mockImplementation(sectionRect);
     vi.spyOn(iframe, "getBoundingClientRect").mockImplementation(sectionRect);
@@ -3732,12 +3735,12 @@ describe("EPUB.js renderer adapter", () => {
       range.getClientRects = () =>
         [
           {
-            top: range.startOffset * 20,
-            bottom: range.endOffset * 20,
+            top: range.startOffset * line(),
+            bottom: range.endOffset * line(),
             left: 0,
             right: 10,
             width: 10,
-            height: (range.endOffset - range.startOffset) * 20,
+            height: (range.endOffset - range.startOffset) * line(),
           },
         ] as unknown as DOMRectList;
       return range;
@@ -3797,7 +3800,8 @@ describe("EPUB.js renderer adapter", () => {
       rendition.emit("relocated");
       followHost();
       await wait(400);
-      expect(container.scrollTop).toBe(60);
+      // The reading point's character, not the old scroll offset: 3 lines of the new height.
+      expect(container.scrollTop).toBeCloseTo(3 * line());
       expect(position.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 0.3 }),
       );
@@ -3809,7 +3813,8 @@ describe("EPUB.js renderer adapter", () => {
       rendition.emit("relocated");
       followHost();
       await wait(400);
-      expect(container.scrollTop).toBe(60);
+      // The reading point's character, not the old scroll offset: 3 lines of the new height.
+      expect(container.scrollTop).toBeCloseTo(3 * line());
       expect(position.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 0.3 }),
       );
@@ -3819,7 +3824,12 @@ describe("EPUB.js renderer adapter", () => {
         );
 
       // A resize that starts before a scroll settles keeps that scroll's point, not the
-      // one settled before it.
+      // one settled before it. The lines keep their height here, so that only the timing
+      // decides (the point is read in the layout the resize has already given).
+      renderer.scrollBy?.(-container.scrollTop + 60);
+      container.dispatchEvent(new Event("scroll"));
+      await wait(400);
+      followsWidth = false;
       renderer.scrollBy?.(40);
       container.dispatchEvent(new Event("scroll"));
       resize(1066, 20);
@@ -8112,7 +8122,10 @@ describe("EPUB.js renderer adapter", () => {
           showPage(rendition, index, page, offset);
           rendition.emit("relocated");
         });
+        onProgress.mockClear();
         await renderer[direction === "advance" ? "advancePage" : "retreatPage"]();
+        // Each turn publishes its own progress, so the entry read is this page's.
+        await vi.waitFor(() => expect(onProgress).toHaveBeenCalledOnce());
         return entry();
       };
       // A page with nothing counted at a section end belongs to the chapter that starts
