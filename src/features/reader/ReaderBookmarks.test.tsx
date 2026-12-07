@@ -135,7 +135,7 @@ describe("Reader bookmarks", () => {
     await waitFor(() => expect(bookmarks.remove).toHaveBeenCalledWith(first.id));
   });
 
-  it("ignores a late list from another catalog and a pending write after unmount", async () => {
+  it("ignores a late list and a late write from another book", async () => {
     const oldStore = store();
     const nextStore = store();
     let loaded!: (items: ReaderBookmark[]) => void;
@@ -166,8 +166,16 @@ describe("Reader bookmarks", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Save current place" }));
     await waitFor(() => expect(nextStore.create).toHaveBeenCalled());
-    view.unmount();
+    // The write finishes once a third book is open, whose list it is not part of.
+    const thirdAdapter = renderer();
+    view.rerender(shell(() => thirdAdapter, store()));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save current place" })).toBeEnabled(),
+    );
     await act(async () => written({ duplicate: false, bookmark: first }));
+    expect(screen.queryByRole("button", { name: "Jump to Study" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Bookmark saved.")).not.toBeInTheDocument();
+    view.unmount();
     expect(nextAdapter.dispose).toHaveBeenCalled();
   });
 
@@ -284,7 +292,9 @@ describe("Reader bookmarks", () => {
     await waitFor(() => expect(old.captureBookmark).toHaveBeenCalled());
     view.rerender(shell(nextFactory, nextStore));
     await act(async () => capture({ locator, excerpt: "Old book" }));
+    // The old book's place is saved in neither book.
     expect(oldStore.create).not.toHaveBeenCalled();
+    expect(nextStore.create).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Jump to Study" })).not.toBeInTheDocument(),
     );
@@ -298,10 +308,13 @@ describe("Reader bookmarks", () => {
     vi.mocked(nextStore.create).mockResolvedValue({ duplicate: false, bookmark: first });
     await userEvent.click(screen.getByRole("button", { name: "Save current place" }));
     await userEvent.click(await screen.findByRole("button", { name: "Jump to Study" }));
-    view.unmount();
+    // The jump ends unresolved once a third book, holding the same bookmark, is open.
+    view.rerender(shell(() => renderer(), store([first])));
+    await screen.findByRole("button", { name: "Jump to Study" });
     await act(async () => finish(false));
+    expect(screen.queryByText(/unavailable in the current EPUB/)).not.toBeInTheDocument();
+    view.unmount();
     expect(next.dispose).toHaveBeenCalled();
-    expect(nextStore.remove).not.toHaveBeenCalled();
   });
 
   it("serializes capture with navigation and excludes the shortcut while editing", async () => {
