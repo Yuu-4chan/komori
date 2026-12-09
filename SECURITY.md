@@ -6,10 +6,10 @@ Komori is maintained by me. Security fixes go into the latest release only.
 
 Please report security problems privately first, so they can be fixed before details are public:
 
-- **Discord:** send a direct message to **nahccuy** or ping me on the [learnjapanese.moe](https://learnjapanese.moe) (TMW) Discord server Komori's thread.
+- **Discord:** send a direct message to **nahccuy**.
 - **GitHub issue:** if you cannot reach me on Discord, [open an issue](https://github.com/Yuu-4chan/komori/issues/new) saying you have a security report and how to contact you. Do not include exploit details, proof-of-concept files or crafted EPUBs or dictionaries in a public issue.
 
-Please include the Komori version (shown under the Settings categories), your Windows or Android version, what an attacker can achieve, and the steps to reproduce it.
+Please include the Komori version (shown under the settings categories), your Windows or Android version, what an attacker can achieve, and the steps to reproduce it.
 
 ## Scope
 
