@@ -29,6 +29,29 @@ describe("GlossaryText", () => {
     expect(termGlossaries([["a", "b"]])).toEqual([["a", "b"]]);
   });
 
+  it("leaves stray control characters out of card content, which native would refuse", () => {
+    const cards = glossaryCardContent([
+      {
+        type: "structured-content",
+        content: {
+          tag: "span",
+          title: "a\u0085b",
+          data: { code: "n\u0085" },
+          content: [
+            { tag: "ruby", content: ["読", { tag: "rt", content: "よ\u0001む" }] },
+            "x\u007fy\tz",
+          ],
+        },
+      },
+    ]);
+    const json = JSON.stringify(cards);
+    expect(json).not.toMatch(/\\u00(0[0-8bcef]|1[0-9a-f]|7f|8[0-9a-f]|9[0-9a-f])/i);
+    expect(json).toContain('"title":"ab"');
+    expect(json).toContain('"code":"n"');
+    expect(json).toContain("よむ");
+    expect(json).toContain("xy\\tz");
+  });
+
   it("exports the popup's joins, separate glossaries and semantic roles with only checked styles and web links", () => {
     const presentation = glossaryCardContent([
       {

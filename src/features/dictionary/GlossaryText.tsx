@@ -598,12 +598,16 @@ export function GlossaryText({
  * http(s) URLs that parser checked.
  */
 export function glossaryCardContent(value: unknown): GlossaryCardNode[][] {
+  // Native refuses control characters other than tabs and line breaks anywhere in a card, so a
+  // stray one from a converted dictionary is left out rather than refusing the card.
+  const clean = (text: string) => text.replace(/[^\P{Cc}\t\n\r]/gu, "");
   function content(nodes: GlossaryNode[], parent = "", joined = false): GlossaryCardNode[] {
     return nodes.flatMap((node, index): GlossaryCardNode[] => {
       const prefix: GlossaryCardNode[] = separates(nodes[index - 1], node, parent, joined)
         ? [{ kind: "text", value: " " }]
         : [];
-      if (node.kind === "text" || node.kind === "break") return [...prefix, node];
+      if (node.kind === "text") return [...prefix, { kind: "text", value: clean(node.value) }];
+      if (node.kind === "break") return [...prefix, node];
       if (node.kind === "link") {
         const children = content(node.children, "a", true);
         if (node.url) return [...prefix, { kind: "link", children, url: node.url }];
@@ -613,11 +617,15 @@ export function glossaryCardContent(value: unknown): GlossaryCardNode[][] {
       }
       // Stray ruby annotations become inline readings, as they do in the popup.
       const tag = (node.tag === "rt" || node.tag === "rp") && parent !== "ruby" ? "span" : node.tag;
-      const { children: nested, reading, presentation, ...attributes } = node;
+      const { children: nested, reading, presentation, title, data, ...attributes } = node;
       return [
         ...prefix,
         {
           ...attributes,
+          ...(title === undefined ? {} : { title: clean(title) }),
+          ...(data
+            ? { data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, clean(v)])) }
+            : {}),
           kind: "element",
           tag,
           children: content(nested, node.tag, joined || node.tag === "ruby"),
