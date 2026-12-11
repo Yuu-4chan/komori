@@ -1717,20 +1717,17 @@ impl<'a> TagResolver<'a> {
 
 /// A pitch row as lookups return it: a nonempty reading and the pitches with a position, each a
 /// nonnegative integer or, as the format also allows, a pattern of H and L morae, given as the
-/// position its accent falls after (LHHL: 3, LHH: 0, HLL: 1). An entry with neither is left out;
+/// position its accent falls after (see `pattern_position`). An entry with neither is left out;
 /// a row left without any is not shown.
 fn pitch_data(mut data: Value) -> Option<Value> {
-    if !data
-        .get("reading")
-        .and_then(Value::as_str)
-        .is_some_and(|reading| !reading.is_empty())
-    {
-        return None;
-    }
+    let morae = match data.get("reading").and_then(Value::as_str) {
+        Some(reading) if !reading.is_empty() => kana_morae(reading),
+        _ => return None,
+    };
     let pitches = data.get_mut("pitches")?.as_array_mut()?;
     pitches.retain_mut(|pitch| {
         let position = match pitch.get("position") {
-            Some(Value::String(pattern)) => pattern_position(pattern),
+            Some(Value::String(pattern)) => pattern_position(pattern, morae),
             Some(position) => position.as_u64(),
             None => None,
         };
@@ -1745,21 +1742,63 @@ fn pitch_data(mut data: Value) -> Option<Value> {
     (!pitches.is_empty()).then_some(data)
 }
 
-/// The accent position an H/L pattern draws: high on the first mora and low after (atamadaka, 1),
-/// or low, then high to a fall (its mora) or to the end (heiban, 0). Other patterns have none.
-fn pattern_position(pattern: &str) -> Option<u64> {
-    let morae: Vec<char> = pattern.chars().collect();
-    let highs = morae.iter().take_while(|&&mora| mora == 'H').count();
-    if highs == 1 && morae[1..].iter().all(|&mora| mora == 'L') {
-        return Some(1);
-    }
-    let rest = morae.strip_prefix(&['L'])?;
-    let highs = rest.iter().take_while(|&&mora| mora == 'H').count();
-    let lows = &rest[highs..];
-    if highs == 0 || lows.iter().any(|&mora| mora != 'L') {
+/// The accent position an H/L pattern draws on a reading of `morae` morae (`None` when the reading
+/// is not kana): high on the first mora only (atamadaka, 1), or low, then high to a fall after
+/// mora k (k). The format gives a pattern per mora of the word (HHLL for four morae), so one high to
+/// its end cannot tell heiban from odaka (はな LH: 0 or 2) and has none; it is heiban (0) only when
+/// it carries the particle after the word, high (はな LHH). A single mora alone is H (1) or L (0).
+/// Other shapes, and a pattern neither as long as the reading nor one mora longer, have none.
+fn pattern_position(pattern: &str, morae: Option<usize>) -> Option<u64> {
+    let marks: Vec<char> = pattern.chars().collect();
+    if marks.is_empty() || marks.iter().any(|&mark| mark != 'H' && mark != 'L') {
         return None;
     }
-    Some(if lows.is_empty() { 0 } else { highs as u64 + 1 })
+    if morae.is_some_and(|morae| marks.len() != morae && marks.len() != morae + 1) {
+        return None;
+    }
+    if morae == Some(1) && marks.len() == 1 {
+        return Some(u64::from(marks[0] == 'H'));
+    }
+    let rise = usize::from(marks[0] == 'L');
+    let highs = marks[rise..]
+        .iter()
+        .take_while(|&&mark| mark == 'H')
+        .count();
+    let lows = &marks[rise + highs..];
+    if highs == 0 || (rise == 0 && highs != 1) || lows.iter().any(|&mark| mark != 'L') {
+        return None;
+    }
+    if !lows.is_empty() {
+        return Some((rise + highs) as u64);
+    }
+    morae
+        .is_some_and(|morae| marks.len() == morae + 1)
+        .then_some(0)
+}
+
+/// A kana reading's mora count, as the popup's pitch drawing counts it (`readingMoras`): a small
+/// kana joins the one before it. `None` for any other text.
+fn kana_morae(reading: &str) -> Option<usize> {
+    const JOINING: &str = "ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ";
+    let (mut count, mut joined) = (0, false);
+    for kana in reading.chars() {
+        if !matches!(kana, 'ぁ'..='ゖ' | 'ァ'..='ヺ' | 'ー') {
+            return None;
+        }
+        if JOINING.contains(kana) {
+            if count == 0 || joined {
+                return None;
+            }
+            joined = true;
+        } else {
+            if kana == 'ー' && count == 0 {
+                return None;
+            }
+            count += 1;
+            joined = false;
+        }
+    }
+    (count > 0).then_some(count)
 }
 
 /// The archives the reader picks to import; `None` when they closed the picker.
@@ -8141,6 +8180,12 @@ mod tests {
                 "pitch",
                 r#"{"reading":"ほん","pitches":[{"position":"HH"}]}"#,
             ),
+            // One high to the end of the word alone: heiban or odaka, so not shown.
+            (
+                "本",
+                "pitch",
+                r#"{"reading":"ほん","pitches":[{"position":"LH"}]}"#,
+            ),
         ] {
             connection
                 .execute(
@@ -8168,6 +8213,48 @@ mod tests {
         );
         assert_eq!(groups[1].pitches.len(), 1);
         assert_eq!(groups[1].pitches[0].data["pitches"][0]["position"], 2);
+    }
+
+    #[test]
+    fn an_hl_pattern_is_a_position_only_when_the_readings_morae_tell_one() {
+        let position =
+            |pattern: &str, reading: &str| pattern_position(pattern, kana_morae(reading));
+        // Per mora of the word, as the format gives it.
+        assert_eq!(position("HL", "はし"), Some(1));
+        assert_eq!(position("LHL", "おとこ"), Some(2));
+        assert_eq!(position("LHHL", "いもうと"), Some(3));
+        assert_eq!(position("H", "き"), Some(1));
+        assert_eq!(position("L", "ひ"), Some(0));
+        // Heiban or odaka: はな (鼻 0, 花 2) is LH either way.
+        assert_eq!(position("LH", "はな"), None);
+        assert_eq!(position("LHHH", "さくらんぼ"), None);
+        // With the particle after the word, its pitch tells them apart.
+        assert_eq!(position("LHH", "はな"), Some(0));
+        assert_eq!(position("LHL", "はな"), Some(2));
+        assert_eq!(position("LH", "ひ"), Some(0));
+        assert_eq!(position("HL", "き"), Some(1));
+        // A small kana joins the mora before it, and ー is one.
+        assert_eq!(kana_morae("きょねん"), Some(3));
+        assert_eq!(position("HLL", "きょねん"), Some(1));
+        assert_eq!(kana_morae("コーヒー"), Some(4));
+        assert_eq!(position("LHHHH", "コーヒー"), Some(0));
+        assert_eq!(position("LHHH", "コーヒー"), None);
+        // A length the reading does not fit, or a shape with no Tokyo accent.
+        assert_eq!(position("HLLL", "はし"), None);
+        assert_eq!(position("L", "はし"), None);
+        assert_eq!(position("HH", "はし"), None);
+        assert_eq!(position("HLH", "はしら"), None);
+        assert_eq!(position("LL", "はし"), None);
+        assert_eq!(position("", "はし"), None);
+        assert_eq!(position("hl", "はし"), None);
+        // Without a kana reading only a fall tells the position.
+        assert_eq!(kana_morae("hashi"), None);
+        assert_eq!(kana_morae("ょう"), None);
+        assert_eq!(kana_morae("ーい"), None);
+        assert_eq!(kana_morae("きょょ"), None);
+        assert_eq!(position("LHL", "hashi"), Some(2));
+        assert_eq!(position("LHH", "hashi"), None);
+        assert_eq!(position("H", "hashi"), None);
     }
 
     #[test]
