@@ -259,13 +259,15 @@ fn render_node(node: &Node) -> String {
 }
 
 /// `data-sc-*` as a browser's dataset names `sc` + the key: `content` → `data-sc-content`,
-/// `用例囲み-g` → `data-sc用例囲み-g`. Keys that could leave the attribute are dropped.
+/// `用例囲み-g` → `data-sc用例囲み-g`. Keys that could leave the attribute are dropped, and so
+/// are those with `$`, `\`, `{` or `}`, which mean something inside the JavaScript template
+/// literals of a note type such as Lapis.
 fn data_attribute(key: &str) -> Option<String> {
     if key.is_empty()
         || key.chars().count() > 64
         || key
             .chars()
-            .any(|c| c.is_whitespace() || c.is_control() || "\"'<>/=`&".contains(c))
+            .any(|c| c.is_whitespace() || c.is_control() || "\"'<>/=`&$\\{}".contains(c))
     {
         return None;
     }
@@ -583,7 +585,9 @@ mod tests {
             data_attribute("用例囲み-g").as_deref(),
             Some("data-sc用例囲み-g")
         );
-        for key in ["", "a b", "x\"y", "on>", "a=b", "a/b"] {
+        for key in [
+            "", "a b", "x\"y", "on>", "a=b", "a/b", "a${b}", "a\\b", "a`b", "a{b", "a}b", "$x",
+        ] {
             assert_eq!(data_attribute(key), None, "{key:?}");
         }
     }
