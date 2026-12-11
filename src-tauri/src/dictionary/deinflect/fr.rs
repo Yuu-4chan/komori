@@ -2733,6 +2733,14 @@ const YOMITAN: &[Rule] = &[
 
 /// Komori's rules after Yomitan's.
 const KOMORI: &[Rule] = &[
+    // Frequent simple tenses Yomitan's table leaves out: viendra, (com)prennent, vienne.
+    rule(FUTURE, "iendra", "enir", V, V),
+    rule(PRESENT_INDICATIVE, "ennent", "endre", V, V),
+    rule(PRESENT_SUBJUNCTIVE, "enne", "endre", V, V),
+    rule(PRESENT_SUBJUNCTIVE, "ennes", "endre", V, V),
+    rule(PRESENT_SUBJUNCTIVE, "ienne", "enir", V, V),
+    rule(PRESENT_SUBJUNCTIVE, "iennes", "enir", V, V),
+    rule(PRESENT_SUBJUNCTIVE, "iennent", "enir", V, V),
     rule(PAST_PARTICIPLE, "é", "er", V, V),
     rule(PAST_PARTICIPLE, "ée", "er", V, V),
     rule(PAST_PARTICIPLE, "és", "er", V, V),
@@ -2765,6 +2773,11 @@ const KOMORI: &[Rule] = &[
     rule(FEMININE, "ce", "x", ADJ, ADJ),
     rule(FEMININE, "le", "l", ADJ, ADJ),
     rule(FEMININE, "elle", "eau", ADJ, ADJ),
+    rule(FEMININE, "gue", "g", ADJ, ADJ),
+    rule(FEMININE, "ieille", "ieux", ADJ, ADJ),
+    rule(FEMININE, "ille", "il", ADJ, ADJ),
+    rule(FEMININE, "que", "c", ADJ, ADJ),
+    rule(FEMININE, "ète", "et", ADJ, ADJ),
     rule(ADVERB, "ment", "", ADV, ADJ),
     rule(ADVERB, "amment", "ant", ADV, ADJ),
     rule(ADVERB, "emment", "ent", ADV, ADJ),
@@ -2801,6 +2814,16 @@ mod tests {
             ("normaux", "normal", &[PLURAL]),
             ("lentement", "lente", &[ADVERB]),
             ("couramment", "courant", &[ADVERB]),
+            ("viendra", "venir", &[FUTURE]),
+            ("comprennent", "comprendre", &[PRESENT_INDICATIVE]),
+            ("vienne", "venir", &[PRESENT_SUBJUNCTIVE]),
+            ("prenne", "prendre", &[PRESENT_SUBJUNCTIVE]),
+            ("longue", "long", &[FEMININE]),
+            ("vieille", "vieux", &[FEMININE]),
+            ("gentille", "gentil", &[FEMININE]),
+            ("publique", "public", &[FEMININE]),
+            ("complète", "complet", &[FEMININE]),
+            ("longues", "long", &[FEMININE, PLURAL]),
         ];
         for &(text, form, inflections) in cases {
             let candidates = deinflect(text);

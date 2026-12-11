@@ -496,6 +496,80 @@ describe("English scanning and sentences", () => {
     view.cleanup();
   });
 
+  it("starts a scan on a later part of a hyphenated word at the word's start, naming the part", () => {
+    const view = englishBook("<p>C’est peut-être là-bas, dis\u2011moi. Un livre - un seul.</p>", {
+      lookupLanguage: "fr",
+    });
+    // The ê of être: the scan reads peut-être whole, and its part starts after peut-; the part
+    // keeps the whole scan length (24) after the 5 characters before it.
+    view.at("être", 0);
+    view.shift();
+    expect(view.report).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: "peut-être là-bas, dis\u2011moi. Un", part: 5 }),
+    );
+    // The first part needs no part: the scan starts where it always did.
+    view.at("peut", 2);
+    view.shift();
+    expect(view.report).toHaveBeenCalledTimes(2);
+    expect(view.report.mock.calls[1][0]).not.toHaveProperty("part");
+    // A non-breaking hyphen joins too, and each part is its own scan.
+    view.at("moi", 1);
+    view.shift();
+    expect(view.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: expect.stringMatching(/^dis\u2011moi\./), part: 4 }),
+    );
+    view.at("dis", 1);
+    view.shift();
+    expect(view.report).toHaveBeenCalledTimes(4);
+    expect(view.report.mock.calls[3][0]).not.toHaveProperty("part");
+    // A hyphen between spaces is a dash, not part of a word.
+    view.at("un seul", 1);
+    view.shift();
+    expect(view.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: expect.stringMatching(/^un seul/) }),
+    );
+    expect(view.report.mock.calls[4][0]).not.toHaveProperty("part");
+    view.cleanup();
+  });
+
+  it("reads a hyphenated word's later part for the whole scan length and shows the popup by it", () => {
+    const view = englishBook(
+      "<p>My great-grandfather, the commander-in-chief, spoke with self-consciousness.</p>",
+      { readerPopupScanLength: 16 },
+    );
+    // Each range's box still holds the pointer, and its left edge tells its start offset, so the
+    // popup's anchor tells which character it is.
+    const createRange = Object.getPrototypeOf(view.doc).createRange as () => Range;
+    vi.mocked(view.doc.createRange).mockImplementation(() => {
+      const range = createRange.call(view.doc);
+      range.getClientRects = () =>
+        [
+          {
+            left: 10 - range.startOffset / 10,
+            top: 10,
+            right: 30,
+            bottom: 30,
+            width: 20 + range.startOffset / 10,
+            height: 20,
+          },
+        ] as unknown as DOMRectList;
+      return range;
+    });
+    const data = view.doc.querySelector("p")!.textContent!;
+    for (const [word, from, text, part] of [
+      ["grandfather", "great", "great-grandfather, the", 6],
+      ["chief", "commander", "commander-in-chief, spoke wit", 13],
+      ["consciousness", "self", "self-consciousness.", 5],
+    ] as const) {
+      view.at(word, 2);
+      view.shift();
+      expect(view.report).toHaveBeenLastCalledWith(expect.objectContaining({ text, part }));
+      expect(view.report.mock.lastCall![0].rect.left).toBe(10 - data.indexOf(word) / 10);
+      expect(data.indexOf(from)).toBeLessThan(data.indexOf(word));
+    }
+    view.cleanup();
+  });
+
   it("reads a source's line break and indentation as spaces, a run counting once toward the length", () => {
     const view = englishBook("<p>she looked\n      up at him, then hy\u00adphen\tsigns.</p>", {
       readerPopupScanLength: 12,

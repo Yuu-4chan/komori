@@ -67,8 +67,8 @@ enum Kind {
         particles: &'static [&'static str],
     },
     /// A stem's vowel change before an ending (piensan → pensar): the text must end in one of
-    /// `endings` after a `from` followed only by lowercase ASCII letters; its first `from` becomes
-    /// `to`, then the longest of `strip` ending it becomes the base. A text must begin with
+    /// `endings` after a `from` followed only by lowercase ASCII letters; that `from` (the stem's
+    /// last) becomes `to`, then the longest of `strip` ending it becomes the base. A text must begin with
     /// `starts` and must not begin with `not_starts`, where they are not empty.
     StemChange {
         from: &'static str,
@@ -374,17 +374,17 @@ impl Rule {
                 {
                     return None;
                 }
-                let inflected = endings.iter().any(|ending| {
-                    text.strip_suffix(ending)
-                        .and_then(|stem| stem.rfind(from).map(|at| &stem[at + from.len()..]))
-                        .is_some_and(|between| {
-                            between.bytes().all(|byte| byte.is_ascii_lowercase())
-                        })
-                });
-                if !inflected {
-                    return None;
-                }
-                let changed = text.replacen(from, to, 1);
+                // The stem's last `from`, which only lowercase letters follow before the ending:
+                // the vowel that changed (impide: the second i, so impedir).
+                let at = endings.iter().find_map(|ending| {
+                    let stem = text.strip_suffix(ending)?;
+                    let at = stem.rfind(from)?;
+                    stem[at + from.len()..]
+                        .bytes()
+                        .all(|byte| byte.is_ascii_lowercase())
+                        .then_some(at)
+                })?;
+                let changed = format!("{}{to}{}", &text[..at], &text[at + from.len()..]);
                 let ending = strip
                     .iter()
                     .filter(|ending| changed.ends_with(*ending))

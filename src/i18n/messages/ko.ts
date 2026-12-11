@@ -1367,6 +1367,7 @@ export const ko: MessageCatalog = {
   "inflection.pronoun": "대명사",
   "inflection.diminutive": "지소사",
   "inflection.gerund": "동명사",
+  "inflection.stem": "어간",
   "inflection.pluperfect": "대과거",
   "inflection.futureSubjunctive": "접속법 미래",
   "inflection.case": "격",

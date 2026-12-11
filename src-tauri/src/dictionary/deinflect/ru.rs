@@ -90,6 +90,9 @@ const PRESENTS: &[(&[&str], &str)] = &[
     (&["ю", "у", "ишь", "ит", "им", "ите", "ят", "ат"], "ить"),
     (&["лю"], "ить"),
     (&["ю", "ишь", "ит", "им", "ите", "ят"], "еть"),
+    // Second-conjugation verbs in -ать and -ять (лежит, держу, слышишь; стоит, боюсь).
+    (&["у", "ю", "ишь", "ит", "им", "ите", "ат", "ят"], "ать"),
+    (&["ю", "ишь", "ит", "им", "ите", "ят"], "ять"),
     (&["ую", "уешь", "ует", "уем", "уете", "уют"], "овать"),
     (&["ую", "уешь", "ует", "уем", "уете", "уют"], "евать"),
     (&["у", "ешь", "ет", "ем", "ете", "ут"], "уть"),
@@ -149,8 +152,17 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     ));
     rules.extend(endings(IMPERATIVE, "", &["й", "йте"], "ть", VF, V));
     rules.extend(endings(IMPERATIVE, "", &["и", "ите"], "ить", VF, V));
+    // The second conjugation's -еть, -ать and -ять verbs: смотри, держи; стой.
+    for base in ["еть", "ать"] {
+        rules.extend(endings(IMPERATIVE, "", &["и", "ите"], base, VF, V));
+    }
+    rules.extend(endings(IMPERATIVE, "", &["й", "йте"], "ять", VF, V));
     rules.extend(endings(GERUND, "", &["я", "в", "вши"], "ть", VF, V));
     rules.extend(endings(GERUND, "", &["я", "а"], "ить", VF, V));
+    // сидя, держа, стоя.
+    for base in ["еть", "ать", "ять"] {
+        rules.extend(endings(GERUND, "", &["я", "а"], base, VF, V));
+    }
     rules.extend(endings(
         PARTICIPLE,
         "",
@@ -167,6 +179,17 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         ADJ,
         V,
     ));
+    // смотрящий, лежащий, стоящий.
+    for base in ["еть", "ать", "ять"] {
+        rules.extend(endings(
+            PARTICIPLE,
+            "",
+            &["ящий", "ащий", "имый"],
+            base,
+            ADJ,
+            V,
+        ));
+    }
     rules
 });
 
@@ -200,6 +223,18 @@ mod tests {
     #[test]
     fn inflected_forms_reach_their_dictionary_forms() {
         check(&[
+            ("лежит", "лежать", &[PRESENT]),
+            ("держу", "держать", &[PRESENT]),
+            ("слышишь", "слышать", &[PRESENT]),
+            ("стою", "стоять", &[PRESENT]),
+            ("стоит", "стоять", &[PRESENT]),
+            ("боюсь", "бояться", &[PRESENT]),
+            ("смотри", "смотреть", &[IMPERATIVE]),
+            ("стой", "стоять", &[IMPERATIVE]),
+            ("сидя", "сидеть", &[GERUND]),
+            ("держа", "держать", &[GERUND]),
+            ("смотрящий", "смотреть", &[PARTICIPLE]),
+            ("лежащий", "лежать", &[PARTICIPLE]),
             ("столами", "стол", &[CASE]),
             ("книгу", "книга", &[CASE]),
             ("книг", "книга", &[CASE]),

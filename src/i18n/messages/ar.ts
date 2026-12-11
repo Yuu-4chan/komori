@@ -1591,6 +1591,7 @@ export const ar: MessageCatalog = {
   "inflection.pronoun": "ضمير",
   "inflection.diminutive": "تصغير",
   "inflection.gerund": "صيغة الفعل الاسمية",
+  "inflection.stem": "جذع",
   "inflection.pluperfect": "ماضٍ بعيد",
   "inflection.futureSubjunctive": "مستقبل شرطي",
   "inflection.case": "حالة إعرابية",

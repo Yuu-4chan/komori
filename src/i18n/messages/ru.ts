@@ -1551,6 +1551,7 @@ export const ru: MessageCatalog = {
   "inflection.pronoun": "местоимение",
   "inflection.diminutive": "уменьшительная форма",
   "inflection.gerund": "деепричастие",
+  "inflection.stem": "основа",
   "inflection.pluperfect": "плюсквамперфект",
   "inflection.futureSubjunctive": "будущее сослагательного наклонения",
   "inflection.case": "падеж",

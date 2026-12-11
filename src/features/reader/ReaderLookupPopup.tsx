@@ -21,7 +21,7 @@ import { DictionaryLookupEntry, LookupEntry } from "../dictionary/LookupEntry";
 import { type ReaderCardContext } from "../anki/AnkiAction";
 import { lookupPopupFontSize, lookupQuery } from "./lookupPopup";
 import { triggerEnabled, lookupTextAllowed, type LookupTriggerPreferences } from "./lookupTriggers";
-import { characterAtPoint, textFromCharacter, wordStart } from "./textSelection";
+import { characterAtPoint, textFromCharacter, wordAt } from "./textSelection";
 import type { ReaderRect } from "./renderer";
 import { activateExpression } from "./popupShortcuts";
 import { usePopupFont } from "./popupFont";
@@ -45,12 +45,19 @@ type LookupState =
 /** A lookup asked for from inside a popup: its text and where that text shows. */
 export interface ChildLookupRequest {
   query: string;
+  /** A scan's hyphenated-word part (see `ReaderSelection.part`). */
+  part?: number;
   rect: ReaderRect;
 }
 
 interface ReaderLookupPopupProps {
   /** The trimmed text to look up. A new query needs a new popup (keyed by its selection). */
   query: string;
+  /**
+   * For a scan from a later part of a hyphenated word, how many characters of `query` come before
+   * that part (see `ReaderSelection.part`).
+   */
+  part?: number;
   readerContext?: ReaderCardContext;
   /**
    * Where the popup shows, in its container's CSS pixels. Outside the preview the height is a
@@ -60,8 +67,11 @@ interface ReaderLookupPopupProps {
   placement?: { left: number; top: number; width: number; height: number; above?: boolean };
   /** A lookup kept under the one a sheet shows, until Back returns to it. */
   hidden?: boolean;
-  /** Successful longest matched start in Unicode characters; zero for failure/no match. */
-  onMatch?: (length: number) => void;
+  /**
+   * Successful longest matched start in Unicode characters, and where it starts in the query;
+   * zero for failure/no match.
+   */
+  onMatch?: (length: number, offset?: number) => void;
   /** Search the Dictionary page, as a headword kanji or glossary term link does there. */
   onSearchTerm: (term: string) => void;
   /**
@@ -93,6 +103,7 @@ interface ReaderLookupPopupProps {
  */
 export function ReaderLookupPopup({
   query,
+  part,
   readerContext,
   placement,
   hidden,
@@ -162,12 +173,16 @@ export function ReaderLookupPopup({
         : policy,
       readerPopupMaxResults,
       lookupLanguage,
+      part,
     ).then(
       (lookup) => {
         if (!active) return;
         setState({ status: "ready", lookup });
         const hasKanji = lookup.kanji.entries.length > 0 || lookup.kanji.frequencies.length > 0;
-        onMatch?.(lookup.groups.length > 0 ? [...lookup.matched].length : hasKanji ? 1 : 0);
+        if (lookup.groups.length > 0 && lookup.offset)
+          onMatch?.([...lookup.matched].length, lookup.offset);
+        else if (lookup.groups.length > 0) onMatch?.([...lookup.matched].length);
+        else onMatch?.(hasKanji ? 1 : 0);
       },
       () => {
         if (active) {
@@ -179,7 +194,7 @@ export function ReaderLookupPopup({
     return () => {
       active = false;
     };
-  }, [query, onMatch, policyKey, revision, retry, readerPopupMaxResults, lookupLanguage]);
+  }, [query, part, onMatch, policyKey, revision, retry, readerPopupMaxResults, lookupLanguage]);
 
   usePopupScanning(root, onChildLookup, appearance);
 
@@ -390,21 +405,36 @@ function usePopupScanning(
     const element = root.current;
     if (!enabled || !element) return;
     let pointer: { x: number; y: number } | null = null;
-    let scanned: { node: Node; offset: number } | null = null;
+    let scanned: { node: Node; offset: number; part?: number } | null = null;
     let hoverTimer: ReturnType<typeof setTimeout> | undefined;
     const body = () => element.querySelector(".reader-lookup__body");
     let touch: { id: number; x: number; y: number; at: number } | null = null;
     const scan = (origin: "shift" | "hover" | "tap") => {
       const { onScan, settings } = latest.current;
       if (!pointer || !onScan || !triggerEnabled(settings, origin)) return;
-      const range = wordStart(characterAtPoint(document, pointer.x, pointer.y), settings);
+      const { range, part, partRange } = wordAt(
+        characterAtPoint(document, pointer.x, pointer.y),
+        settings,
+      );
       if (!range || !body()?.contains(range.startContainer)) return;
-      if (scanned && scanned.node === range.startContainer && scanned.offset === range.startOffset)
+      if (
+        scanned &&
+        scanned.node === range.startContainer &&
+        scanned.offset === range.startOffset &&
+        scanned.part === part
+      )
         return;
-      scanned = { node: range.startContainer, offset: range.startOffset };
-      const query = lookupQuery(textFromCharacter(range, settings.readerPopupScanLength).text);
+      scanned = { node: range.startContainer, offset: range.startOffset, part };
+      // A hyphenated word's later part is read for the whole scan length (see `wordAt`).
+      const query = lookupQuery(
+        textFromCharacter(range, settings.readerPopupScanLength + (part ?? 0)).text,
+      );
       if (query && lookupTextAllowed(settings, query))
-        onScan({ query, rect: range.getBoundingClientRect() });
+        onScan({
+          query,
+          ...(part !== undefined && part < [...query].length ? { part } : {}),
+          rect: (partRange ?? range).getBoundingClientRect(),
+        });
     };
     const cancelHover = () => clearTimeout(hoverTimer);
     const move = (event: PointerEvent) => {

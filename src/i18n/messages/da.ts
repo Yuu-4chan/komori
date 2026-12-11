@@ -1439,6 +1439,7 @@ export const da: MessageCatalog = {
   "inflection.pronoun": "pronomen",
   "inflection.diminutive": "diminutiv",
   "inflection.gerund": "gerundium",
+  "inflection.stem": "stamme",
   "inflection.pluperfect": "pluskvamperfektum",
   "inflection.futureSubjunctive": "futurum konjunktiv",
   "inflection.case": "kasus",

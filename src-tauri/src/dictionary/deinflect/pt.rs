@@ -175,6 +175,10 @@ static TABLE: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(DIMINUTIVE, "zinha", "", N | ADJ, N | ADJ),
         rule(SUPERLATIVE, "íssimo", "o", ADJ, ADJ),
         rule(SUPERLATIVE, "íssima", "a", ADJ, ADJ),
+        rule(SUPERLATIVE, "íssimo", "e", ADJ, ADJ),
+        rule(SUPERLATIVE, "íssima", "e", ADJ, ADJ),
+        rule(SUPERLATIVE, "císsimo", "z", ADJ, ADJ),
+        rule(SUPERLATIVE, "císsima", "z", ADJ, ADJ),
         rule(ADVERB, "mente", "", ADV, ADJ),
     ]);
     for (name, groups) in TENSES {
@@ -182,9 +186,19 @@ static TABLE: LazyLock<Vec<Rule>> = LazyLock::new(|| {
             rules.extend(endings(name, "", group, base, VF, V));
         }
     }
-    rules.extend(endings(PRETERITE, "qu", BEFORE_E, "car", VF, V));
-    rules.extend(endings(PRETERITE, "gu", BEFORE_E, "gar", VF, V));
-    rules.extend(endings(PRETERITE, "c", BEFORE_E, "çar", VF, V));
+    // The respelled stem before e: the preterite's first person (fiquei) and the present
+    // subjunctive (fique, fiquemos).
+    for (stem, base) in [("qu", "car"), ("gu", "gar"), ("c", "çar")] {
+        rules.extend(endings(PRETERITE, stem, &BEFORE_E[..1], base, VF, V));
+        rules.extend(endings(
+            PRESENT_SUBJUNCTIVE,
+            stem,
+            &BEFORE_E[1..],
+            base,
+            VF,
+            V,
+        ));
+    }
     rules.extend(endings(PRESENT, "ç", BEFORE_A_O, "cer", VF, V));
     rules.extend(endings(PRESENT, "j", BEFORE_A_O, "ger", VF, V));
     rules.extend(endings(PRESENT, "j", BEFORE_A_O, "gir", VF, V));
@@ -262,7 +276,79 @@ static RULES: LazyLock<RuleSet<'static>> = LazyLock::new(|| RuleSet::new(&TABLE,
 
 /// The forms `text` may be an inflection of (see `deinflect_bounded`).
 pub(crate) fn deinflect(text: &str) -> Vec<Candidate> {
-    deinflect_bounded(text, &RULES, MAX_STEPS, MAX_CANDIDATES)
+    let candidates = deinflect_bounded(text, &RULES, MAX_STEPS, MAX_CANDIDATES);
+    let mut result: Vec<Candidate> = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        let accented = if candidate
+            .inflections
+            .iter()
+            .any(|name| [ADVERB, SUPERLATIVE].contains(name))
+        {
+            accented(&candidate.text)
+        } else {
+            Vec::new()
+        };
+        let (classes, inflections) = (candidate.classes, candidate.inflections.clone());
+        result.push(candidate);
+        for text in accented {
+            if !result
+                .iter()
+                .any(|seen| seen.text == text && seen.classes == classes)
+            {
+                result.push(Candidate {
+                    text,
+                    classes,
+                    inflections: inflections.clone(),
+                });
+            }
+        }
+    }
+    result
+}
+
+/// An adjective an adverb in -mente or a superlative came from, with the accent its stressed
+/// vowel loses there: on the third vowel from the end of one in -o or -a (rapidamente → rápido,
+/// praticamente → prático, necessariamente → necessário), and on the second from the end of one
+/// in -l (facilmente → fácil, possivelmente → possível). E and o are also tried with a circumflex
+/// (economicamente → econômico).
+fn accented(adjective: &str) -> Vec<String> {
+    if adjective.chars().any(|letter| "áéíóúâêô".contains(letter)) {
+        return Vec::new();
+    }
+    let letters: Vec<char> = adjective.chars().collect();
+    let vowels: Vec<usize> = letters
+        .iter()
+        .enumerate()
+        .filter(|(_, letter)| "aeiou".contains(**letter))
+        .map(|(at, _)| at)
+        .collect();
+    let from_end = match letters.last() {
+        Some('o' | 'a') => 3,
+        Some('l') => 2,
+        _ => return Vec::new(),
+    };
+    let Some(&at) = vowels
+        .len()
+        .checked_sub(from_end)
+        .and_then(|i| vowels.get(i))
+    else {
+        return Vec::new();
+    };
+    let marks: &[char] = match letters[at] {
+        'a' => &['á'],
+        'e' => &['é', 'ê'],
+        'i' => &['í'],
+        'o' => &['ó', 'ô'],
+        _ => &['ú'],
+    };
+    marks
+        .iter()
+        .map(|&mark| {
+            let mut word = letters.clone();
+            word[at] = mark;
+            word.into_iter().collect()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -308,6 +394,9 @@ mod tests {
             ("fiquei", "ficar", &[PRETERITE]),
             ("cheguei", "chegar", &[PRETERITE]),
             ("comecei", "começar", &[PRETERITE]),
+            ("fique", "ficar", &[PRESENT_SUBJUNCTIVE]),
+            ("cheguem", "chegar", &[PRESENT_SUBJUNCTIVE]),
+            ("comecemos", "começar", &[PRESENT_SUBJUNCTIVE]),
             ("conheço", "conhecer", &[PRESENT]),
             ("protejo", "proteger", &[PRESENT]),
             ("passeio", "passear", &[PRESENT]),
@@ -334,7 +423,27 @@ mod tests {
             ("casinha", "casa", &[DIMINUTIVE]),
             ("lindíssimo", "lindo", &[SUPERLATIVE]),
             ("felizmente", "feliz", &[ADVERB]),
+            ("importantíssimo", "importante", &[SUPERLATIVE]),
+            ("felicíssima", "feliz", &[SUPERLATIVE]),
+            ("facilmente", "fácil", &[ADVERB]),
+            ("possivelmente", "possível", &[ADVERB]),
+            ("rapidamente", "rápido", &[FEMININE, ADVERB]),
+            ("praticamente", "prático", &[FEMININE, ADVERB]),
+            ("economicamente", "econômico", &[FEMININE, ADVERB]),
+            ("rapidíssimo", "rápido", &[SUPERLATIVE]),
         ]);
+    }
+
+    #[test]
+    fn a_respelled_present_subjunctive_is_not_named_preterite() {
+        for text in ["fique", "cheguem", "comece"] {
+            assert!(
+                !deinflect(text)
+                    .iter()
+                    .any(|candidate| candidate.inflections.contains(&PRETERITE)),
+                "{text}"
+            );
+        }
     }
 
     #[test]

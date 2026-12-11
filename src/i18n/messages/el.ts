@@ -1496,6 +1496,7 @@ export const el: MessageCatalog = {
   "inflection.pronoun": "αντωνυμία",
   "inflection.diminutive": "υποκοριστικό",
   "inflection.gerund": "γερούνδιο",
+  "inflection.stem": "θέμα",
   "inflection.pluperfect": "υπερσυντέλικος",
   "inflection.futureSubjunctive": "υποτακτική μέλλοντα",
   "inflection.case": "πτώση",

@@ -1379,6 +1379,7 @@ export const vi: MessageCatalog = {
   "inflection.pronoun": "đại từ",
   "inflection.diminutive": "giảm nhẹ",
   "inflection.gerund": "danh động từ",
+  "inflection.stem": "gốc từ",
   "inflection.pluperfect": "quá khứ hoàn thành",
   "inflection.futureSubjunctive": "giả định tương lai",
   "inflection.case": "cách",

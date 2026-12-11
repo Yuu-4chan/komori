@@ -188,6 +188,10 @@ pub struct Deinflection {
 const FORM_ENTRY_TAG: &str = "non-lemma";
 /// How many of a form entry's names a lookup shows; a German adjective form has dozens.
 const MAX_FORM_NAMES: usize = 3;
+/// Names Wiktionary gives a form entry that points at a verb's aspect partner (делать:
+/// imperfective of сделать): another verb, which a lookup reaching that entry from another word
+/// (a rule candidate, or a second step) never follows.
+const ASPECT_PARTNERS: &[&str] = &["imperfective", "perfective"];
 
 /// One imported kanji row, with its dictionary.
 #[derive(Debug, PartialEq, Serialize)]
@@ -374,10 +378,12 @@ pub async fn lookup_terms(
     sources: Option<SourcePolicy>,
     max_results: Option<usize>,
     language: Option<Language>,
+    reach: Option<usize>,
     store: State<'_, DictionaryStoreState>,
 ) -> Result<TermLookup, String> {
     let sources = sources.unwrap_or_default();
     let query = checked_term_lookup(&query, &sources, max_results)?;
+    let reach = reach.unwrap_or(0);
     if query.is_empty() {
         return Ok(TermLookup {
             text: query,
@@ -389,13 +395,14 @@ pub async fn lookup_terms(
     tauri::async_runtime::spawn_blocking(move || {
         let connection = open_store(&database)?;
         let sources = language_sources(&connection, &sources, language)?;
-        lookup_longest_start_in(
+        lookup_longest_start_reaching(
             &connection,
             &query,
             &sources,
             language,
             max_results,
             GLOSSARY_LIMITS,
+            reach,
         )
     })
     .await
@@ -628,6 +635,15 @@ fn add_form_lemmas(
         }
     }
     Ok(())
+}
+
+/// Whether a form entry names `lemma` only as a verb's aspect partner (see `ASPECT_PARTNERS`).
+fn is_aspect_partner(lemma: &Deinflection) -> bool {
+    !lemma.inflections.is_empty()
+        && lemma
+            .inflections
+            .iter()
+            .all(|name| ASPECT_PARTNERS.contains(&name.as_str()))
 }
 
 /// Removes form entries from `groups`, and the groups they leave empty.
@@ -1118,6 +1134,7 @@ fn lookup_longest_start_bounded(
 /// Each start is also tried as the language's other spellings of it (see `Language::variants`),
 /// still naming the start as scanned; in a language that spaces its words, only starts that end
 /// a word are tried; and the trailing-particle reorder applies only to Japanese.
+#[cfg(test)]
 fn lookup_longest_start_in(
     connection: &Connection,
     query: &str,
@@ -1125,6 +1142,20 @@ fn lookup_longest_start_in(
     language: Language,
     limit: Option<usize>,
     limits: GlossaryLimits,
+) -> Result<TermLookup, String> {
+    lookup_longest_start_reaching(connection, query, sources, language, limit, limits, 0)
+}
+
+/// `lookup_longest_start_in`, trying only starts longer than `reach` characters: a scan from a
+/// later part of a hyphenated word (the être of peut-être) needs a start that reaches into it.
+fn lookup_longest_start_reaching(
+    connection: &Connection,
+    query: &str,
+    sources: &SourcePolicy,
+    language: Language,
+    limit: Option<usize>,
+    limits: GlossaryLimits,
+    reach: usize,
 ) -> Result<TermLookup, String> {
     let query = checked_query(query)?;
     let mut probe = connection
@@ -1154,6 +1185,7 @@ fn lookup_longest_start_in(
     let mut listed_starts = 0;
     for start in starts.filter(|start| {
         !start.is_empty()
+            && (reach == 0 || start.chars().count() > reach)
             && !query[start.len()..]
                 .chars()
                 .next()
@@ -1262,8 +1294,8 @@ fn add_transcriptions(
 
 /// Whether `start`, a start of `query`, ends a word: it does not end in a space, and the query
 /// ends with it or goes on with a character that is not a letter, digit, mark, joiner, soft
-/// hyphen or apostrophe (`looked`
-/// in `looked up`, `up` in `up.`, but not `look` in `looked` or `cat` in `cat's`).
+/// hyphen or an apostrophe before one of those (`looked` in `looked up`, `up` in `up.`,
+/// `nonsense` in `nonsense’ he`, but not `look` in `looked` or `cat` in `cat's`).
 static COMBINING_MARK: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"^\p{M}$").expect("valid pattern"));
 
@@ -1271,17 +1303,18 @@ fn ends_word(query: &str, start: &str) -> bool {
     // Combining marks (a virama, a nukta, Arabic short vowels) and joiners belong to their word.
     let word = |character: char| {
         character.is_alphanumeric()
-            || matches!(
-                character,
-                '\'' | '\u{2019}' | '\u{200C}' | '\u{200D}' | '\u{AD}'
-            )
+            || matches!(character, '\u{200C}' | '\u{200D}' | '\u{AD}')
             || COMBINING_MARK.is_match(character.encode_utf8(&mut [0; 4]))
     };
+    let mut rest = query[start.len()..].chars();
     !start.ends_with(char::is_whitespace)
-        && query[start.len()..]
-            .chars()
-            .next()
-            .is_none_or(|next| !word(next))
+        && match rest.next() {
+            None => true,
+            // An apostrophe belongs to the word only before more of it (cat's); before a space or
+            // punctuation it is a closing quote (‘nonsense’), and the word ends before it.
+            Some('\'' | '\u{2019}') => !rest.next().is_some_and(word),
+            Some(next) => !word(next),
+        }
 }
 
 /// Whether `start`, a start of `query`, ends with an elided word's apostrophe that a letter
@@ -1401,6 +1434,16 @@ fn add_start_groups(
     let mut resolved = false;
     for lemma in &mut lemmas {
         let mut found = exact_groups(connection, &lemma.form, TermFilter::All, sources, limits)?;
+        // A form entry may name another form (faite: fait, a form of faire); one more step
+        // follows it when it names an inflection. A verb's aspect partner, which Wiktionary
+        // lists the same way (стоять: imperfective of постоять), is another verb, not a form.
+        let mut further = Vec::new();
+        for term in found.iter().flat_map(|group| &group.terms) {
+            if term.is_form_entry() {
+                add_form_lemmas(term, &mut further, limits)?;
+            }
+        }
+        further.retain(|next| !next.inflections.is_empty() && !is_aspect_partner(next));
         drop_form_entries(&mut found);
         // A rule candidate's own names are translated, where the dictionary's are its own wording.
         if let Some(form) = forms.iter().find(|form| {
@@ -1415,6 +1458,25 @@ fn add_start_groups(
         }
         resolved |= !found.is_empty();
         add(found, Some(lemma));
+        for next in further {
+            let mut found = exact_groups(connection, &next.form, TermFilter::All, sources, limits)?;
+            drop_form_entries(&mut found);
+            resolved |= !found.is_empty();
+            // At most `MAX_FORM_NAMES` names, the word's own kept before the form's (at least one).
+            let inner = MAX_FORM_NAMES
+                .saturating_sub(lemma.inflections.len())
+                .max(1);
+            let mut inflections = next.inflections.into_iter().take(inner).collect::<Vec<_>>();
+            let outer = MAX_FORM_NAMES.saturating_sub(inflections.len());
+            inflections.extend(lemma.inflections.iter().take(outer).cloned());
+            add(
+                found,
+                Some(&Deinflection {
+                    form: next.form,
+                    inflections,
+                }),
+            );
+        }
     }
     // Entries that point nowhere still say what they point at.
     if !lemmas.is_empty() && !resolved {
@@ -1462,13 +1524,15 @@ fn add_start_groups(
             };
             let mut found = exact_groups(connection, text, filter, sources, limits)?;
             // A candidate a dictionary lists as a form leads on to the word it is a form of
-            // (Finnish talossanikin: talossa, a form of talo).
+            // (Finnish talossanikin: talossa, a form of talo), never to a verb's aspect partner
+            // (делает: делать, imperfective of сделать).
             let mut candidate_lemmas = Vec::new();
             for term in found.iter().flat_map(|group| &group.terms) {
                 if term.is_form_entry() {
                     add_form_lemmas(term, &mut candidate_lemmas, limits)?;
                 }
             }
+            candidate_lemmas.retain(|lemma| !is_aspect_partner(lemma));
             drop_form_entries(&mut found);
             add(found, Some(&deinflection));
             for lemma in candidate_lemmas {
@@ -5233,7 +5297,17 @@ mod tests {
                         ["ran","","non-lemma","",0,[["leave",["past past participle simple and","alternative"]]],8,""],
                         ["ghost","","non-lemma","",0,[["nowhere",["plural"]]],9,""],
                         ["hide","","n","n",0,["an animal skin"],10,""],
-                        ["hide","","non-lemma","",0,[["mouse",["plural"]]],11,""]]"#,
+                        ["hide","","non-lemma","",0,[["mouse",["plural"]]],11,""],
+                        ["faire","","v","v",0,["to do"],13,""],
+                        ["fait","","non-lemma","",0,[["faire",["past participle"]]],14,""],
+                        ["faite","","non-lemma","",0,[["fait",["feminine singular"]]],15,""],
+                        ["стоять","","v","v",0,["to stand"],16,""],
+                        ["постоять","","v","v",0,["to stand for a while"],17,""],
+                        ["стоять","","non-lemma","",0,[["постоять",["imperfective"]]],18,""],
+                        ["стоит","","non-lemma","",0,[["стоять",["third-person singular present"]]],19,""],
+                        ["zero","","n","n",0,["nothing"],20,""],
+                        ["zeroa","","non-lemma","",0,[["zero",["d","e"]]],21,""],
+                        ["zeroas","","non-lemma","",0,[["zeroa",["a","b","c"]]],22,""]]"#,
                 ),
             ],
         );
@@ -5289,6 +5363,22 @@ mod tests {
         let hide = look("hide");
         assert_eq!(hide[0], ("hide".to_owned(), "hide".to_owned(), None));
         assert_eq!(hide[1], group("mouse", "hide", &["plural"]));
+        // A form entry naming another form leads on through it, the names from the word out.
+        assert_eq!(
+            look("faite"),
+            [group(
+                "faire",
+                "faite",
+                &["past participle", "feminine singular"]
+            )]
+        );
+        // Never to a verb's aspect partner, which is another verb.
+        assert_eq!(
+            look("стоит"),
+            [group("стоять", "стоит", &["third-person singular present"])]
+        );
+        // The chain keeps at most three names, the word's own after one of its form's.
+        assert_eq!(look("zeroas"), [group("zero", "zeroas", &["d", "a", "b"])]);
     }
 
     #[test]
@@ -5342,6 +5432,50 @@ mod tests {
                 })
             )]
         );
+    }
+
+    #[test]
+    fn a_rule_candidate_never_leads_to_its_aspect_partner() {
+        let directory = tempdir().unwrap();
+        let words = fixture_with(
+            directory.path(),
+            "ru.zip",
+            &[
+                (
+                    "index.json",
+                    r#"{"title":"ru","revision":"1","format":3,"sourceLanguage":"ru"}"#,
+                ),
+                (
+                    "term_bank_1.json",
+                    r#"[["делать","","","",0,["to do"],1,""],
+                        ["сделать","","","",0,["to do (perfective)"],2,""],
+                        ["делать","","non-lemma","",0,[["сделать",["imperfective"]]],3,""]]"#,
+                ),
+            ],
+        );
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        import_one_into(&mut connection, &words, Language::Japanese);
+        let sources =
+            language_sources(&connection, &SourcePolicy::default(), Language::Russian).unwrap();
+        let look = |query: &str| {
+            lookup_longest_start_in(
+                &connection,
+                query,
+                &sources,
+                Language::Russian,
+                None,
+                GLOSSARY_LIMITS,
+            )
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|group| group.expression)
+            .collect::<Vec<_>>()
+        };
+        // делает is a form of делать only; сделать is its aspect partner, another verb.
+        assert_eq!(look("делает"), ["делать"]);
+        // The infinitive itself still shows what its own entry names.
+        assert_eq!(look("делать"), ["делать", "сделать"]);
     }
 
     #[test]
@@ -6772,6 +6906,109 @@ mod tests {
         for (query, expression) in [("hoped", "hope"), ("hoping", "hope"), ("using", "use")] {
             assert_eq!(first(query, Language::English), pair(query, expression));
         }
+    }
+
+    #[test]
+    fn a_word_before_a_closing_quote_is_looked_up_by_itself() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        let archive = fixture_with(
+            directory.path(),
+            "en.zip",
+            &[
+                (
+                    "index.json",
+                    r#"{"title":"en","revision":"1","format":3,"sourceLanguage":"en"}"#,
+                ),
+                (
+                    "term_bank_1.json",
+                    r#"[["nonsense","","n","n",0,["silly talk"],1,""],
+                        ["see","","v","v",0,["to look"],2,""],
+                        ["cat","","n","n",0,["an animal"],3,""],
+                        ["dog","","n","n",0,["an animal"],4,""]]"#,
+                ),
+            ],
+        );
+        import_one_into(&mut connection, &archive, Language::Japanese);
+        let first = |query: &str| {
+            language_lookup(&connection, query, Language::English)
+                .into_iter()
+                .next()
+        };
+        let pair = |text: &str, expression: &str| Some((text.to_owned(), expression.to_owned()));
+        assert_eq!(
+            first("nonsense\u{2019} he said"),
+            pair("nonsense", "nonsense")
+        );
+        assert_eq!(first("see' and"), pair("see", "see"));
+        assert_eq!(first("see\u{2019}"), pair("see", "see"));
+        // An apostrophe before a letter stays inside its word: cat's is the possessive of cat,
+        // never cat alone.
+        assert_eq!(first("cat's tail"), pair("cat's", "cat"));
+        assert_eq!(first("dogs' tails"), pair("dogs'", "dog"));
+    }
+
+    #[test]
+    fn a_scan_from_a_later_part_of_a_hyphenated_word_tries_only_starts_reaching_into_it() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        for (name, terms) in [
+            (
+                "whole",
+                r#"[["peut-être","","adv","",0,["maybe"],1,""],
+                    ["être","","v","",0,["to be"],2,""],
+                    ["est","","v","",0,["is"],3,""]]"#,
+            ),
+            (
+                "parts",
+                r#"[["peut","","v","",0,["can"],1,""],
+                    ["dis","","v","",0,["say"],2,""],
+                    ["moi","","pron","",0,["me"],3,""]]"#,
+            ),
+        ] {
+            let archive = fixture_with(
+                directory.path(),
+                &format!("{name}.zip"),
+                &[
+                    (
+                        "index.json",
+                        &format!(
+                            r#"{{"title":"{name}","revision":"1","format":3,"sourceLanguage":"fr"}}"#
+                        ),
+                    ),
+                    ("term_bank_1.json", terms),
+                ],
+            );
+            import_one_into(&mut connection, &archive, Language::Japanese);
+        }
+        let reaching = |query: &str, reach| {
+            let sources =
+                language_sources(&connection, &SourcePolicy::default(), Language::French).unwrap();
+            lookup_longest_start_reaching(
+                &connection,
+                query,
+                &sources,
+                Language::French,
+                None,
+                GLOSSARY_LIMITS,
+                reach,
+            )
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|group| (group.text, group.expression))
+            .collect::<Vec<_>>()
+        };
+        // On the ê of peut-être: the whole word, never peut.
+        assert_eq!(
+            reaching("peut-être est", 5),
+            pairs(&[("peut-être", "peut-être")])
+        );
+        // On dis of dis-moi nothing changes; on moi, no start reaching into it matches, so the
+        // Reader looks moi up alone.
+        assert_eq!(reaching("dis-moi", 0), pairs(&[("dis", "dis")]));
+        assert!(reaching("dis-moi", 4).is_empty());
+        assert_eq!(reaching("moi", 0), pairs(&[("moi", "moi")]));
     }
 
     #[test]

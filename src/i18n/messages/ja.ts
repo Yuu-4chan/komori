@@ -1378,6 +1378,7 @@ export const ja: MessageCatalog = {
   "inflection.pronoun": "代名詞",
   "inflection.diminutive": "指小辞",
   "inflection.gerund": "動名詞",
+  "inflection.stem": "語幹",
   "inflection.pluperfect": "大過去",
   "inflection.futureSubjunctive": "接続法未来",
   "inflection.case": "格",

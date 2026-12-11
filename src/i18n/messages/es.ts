@@ -1520,6 +1520,7 @@ export const es: MessageCatalog = {
   "inflection.pronoun": "pronombre",
   "inflection.diminutive": "diminutivo",
   "inflection.gerund": "gerundio",
+  "inflection.stem": "raíz",
   "inflection.pluperfect": "pluscuamperfecto",
   "inflection.futureSubjunctive": "futuro de subjuntivo",
   "inflection.case": "caso",

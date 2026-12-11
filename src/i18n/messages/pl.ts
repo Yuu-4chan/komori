@@ -1542,6 +1542,7 @@ export const pl: MessageCatalog = {
   "inflection.pronoun": "zaimek",
   "inflection.diminutive": "zdrobnienie",
   "inflection.gerund": "gerundium",
+  "inflection.stem": "temat",
   "inflection.pluperfect": "zaprzeszły",
   "inflection.futureSubjunctive": "subjunktiw przyszły",
   "inflection.case": "przypadek",

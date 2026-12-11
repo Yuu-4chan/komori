@@ -28,6 +28,11 @@ import { useAppearance } from "../appearance/AppearanceProvider";
 export interface DictionaryLookup {
   query: string;
   matched: string;
+  /**
+   * Where `matched` starts in the text the Reader scanned, in Unicode characters: the start of a
+   * hyphenated word's part when no start reaching into it from the word's start matched.
+   */
+  offset?: number;
   inflected: boolean;
   deinflection: Deinflection | null;
   groups: TermGroup[];
@@ -36,14 +41,31 @@ export interface DictionaryLookup {
 
 export const noKanji: KanjiLookup = { entries: [], frequencies: [] };
 
-/** Look up a trimmed, nonempty query as the Dictionary page does, in the lookup language. */
+/**
+ * Look up a trimmed, nonempty query as the Dictionary page does, in the lookup language. With
+ * `part` (a Reader scan from a later part of a hyphenated word, see `ReaderSelection.part`), only
+ * starts reaching past that many characters are tried, and when none matches, the part alone.
+ */
 export async function lookupDictionary(
   query: string,
   sources?: SourcePolicy,
   maxResults?: number,
   language: LookupLanguage = defaultLookupLanguage,
+  part?: number,
 ): Promise<DictionaryLookup> {
   const japanese = language === defaultLookupLanguage;
+  const characters = [...query];
+  if (part && !japanese && part < characters.length) {
+    const { text: matched, groups } = await lookupTerms(query, sources, maxResults, language, part);
+    if (groups.length > 0) return termLookup(query, matched, groups, noKanji);
+    const lookup = await lookupDictionary(
+      characters.slice(part).join(""),
+      sources,
+      maxResults,
+      language,
+    );
+    return { ...lookup, offset: part };
+  }
   // Only a one-character query can be a kanji; the native lookup decides whether it is one.
   // Kanji are looked up only in Japanese.
   const [{ text: matched, groups }, kanji] = await Promise.all([
@@ -60,6 +82,15 @@ export async function lookupDictionary(
         : lookupKanji(query)
       : noKanji,
   ]);
+  return termLookup(query, matched, groups, kanji);
+}
+
+function termLookup(
+  query: string,
+  matched: string,
+  groups: TermGroup[],
+  kanji: KanjiLookup,
+): DictionaryLookup {
   // The header describes the longest start; shorter starts' cards name their own.
   const longest = groups.filter((group) => group.text === matched);
   const inflected = longest.every((group) => group.deinflection);
@@ -181,6 +212,7 @@ export const inflectionKeys: Record<string, MessageKey> = {
   pronoun: "inflection.pronoun",
   diminutive: "inflection.diminutive",
   gerund: "inflection.gerund",
+  stem: "inflection.stem",
   pluperfect: "inflection.pluperfect",
   "future subjunctive": "inflection.futureSubjunctive",
   case: "inflection.case",
