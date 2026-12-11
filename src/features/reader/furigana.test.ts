@@ -88,7 +88,7 @@ describe("furigana styles and session reveals", () => {
     const { ruby, doc, session } = fixture();
     // Only a ruby a click cannot toggle, inside a link or button, shows on hover or focus.
     expect(
-      rules(doc).replace(
+      (rules(doc) ?? "").replace(
         /@media \(hover: hover\) \{ :root body :is\(a\[href\], button\) ruby:hover rt, :root body :is\(a\[href\], button\):focus-visible ruby rt \{ visibility: visible !important; \} \}/,
         "",
       ),
