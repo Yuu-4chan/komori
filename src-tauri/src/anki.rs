@@ -2061,12 +2061,17 @@ fn write_note(path: &Path, request: &NoteRequest, audio: WordAudio) -> Result<Pr
             Err(_) => NoteOutcome::Uncertain,
         }
     };
-    connection
+    // The journal already holds the request as uncertain, which Check resolves: a storage error
+    // from Add always means nothing was journaled.
+    if connection
         .execute(
             "UPDATE anki_requests SET outcome=?2 WHERE id=?1",
             params![request.request_id, serde_json::to_string(&outcome).unwrap()],
         )
-        .map_err(|_| AnkiError::Storage)?;
+        .is_err()
+    {
+        return Ok(Prepared::Done(NoteOutcome::Uncertain));
+    }
     if let NoteOutcome::Created { id } | NoteOutcome::Updated { id } = &outcome {
         let _ = cleanup_note_tags(&connection, &prefs, *id);
     }

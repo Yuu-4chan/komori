@@ -491,6 +491,19 @@ describe("One-click Anki actions", () => {
     expect(button).toBeDisabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+  it("names a storage error on Add as the problem, with nothing to check", async () => {
+    vi.mocked(api.createNote).mockRejectedValueOnce("storage");
+    view(<AnkiAction sources={sources} />);
+    const button = await screen.findByRole("button", { name: "Add 読む to Anki" });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Add 読む to Anki" })).toHaveAttribute(
+        "aria-description",
+        expect.stringMatching(/request record could not be read or saved/),
+      ),
+    );
+    expect(api.checkNote).not.toHaveBeenCalled();
+  });
   it("keeps the action usable while a focus recheck runs, so the first click adds", async () => {
     vi.mocked(api.createNote).mockResolvedValue({ status: "created", id: 9 });
     view(<AnkiAction sources={sources} />);
