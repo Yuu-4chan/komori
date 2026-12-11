@@ -224,24 +224,29 @@ function watchPointerScan(
   };
   const scan = (origin: "shift" | "click" | "hover" | "tap", deduplicate = true) => {
     if (!pointer || !triggerEnabled(settings, origin)) return false;
-    const { range, part } = wordAt(characterAtPoint(document, pointer.x, pointer.y), settings);
+    const { range, part, partRange } = wordAt(
+      characterAtPoint(document, pointer.x, pointer.y),
+      settings,
+    );
     if (!range) {
       scanned = null;
       return false;
     }
     const bounds = { ...rangeBounds(range), part };
     if (deduplicate && scanned && sameBounds(scanned, bounds)) return false;
-    const { text, ranges } = textFromCharacter(range, settings.readerPopupScanLength);
+    // A scan from a hyphenated word's start reads the part under the pointer for the whole scan
+    // length, past what comes before it (great-grandfather).
+    const { text, ranges } = textFromCharacter(range, settings.readerPopupScanLength + (part ?? 0));
     if (!text.trim() || !lookupTextAllowed(settings, text)) return false;
     scanned = bounds;
     report({
       origin,
       ...(onPointerScan ? { scanId: onPointerScan(ranges) } : {}),
       text,
-      // A part the scan reaches past; a part cut off by the scan length is looked up alone.
       ...(part !== undefined && part < [...text].length ? { part } : {}),
       sentence: sentenceAt(range, settings.lookupLanguage),
-      rect: readerRangeRect(range, document.defaultView?.frameElement, readingArea()),
+      // The popup shows by the part under the pointer, which may be on the next line.
+      rect: readerRangeRect(partRange ?? range, document.defaultView?.frameElement, readingArea()),
       writingMode: writingModeAt(range.startContainer),
     });
     return true;
@@ -509,12 +514,13 @@ export function wordStart(
  * The start of the word holding a scanned character (see `wordStart`), and when the character
  * is on a later part of a hyphenated word, `part`: how many characters (code points) of the
  * word come before that part (5 for the être of peut-être), so a lookup can prefer a start
- * that reaches into it and fall back to the part alone.
+ * that reaches into it and fall back to the part alone, and `partRange`, the part's first
+ * character, where a popup for it shows (the word may wrap after its hyphen).
  */
 export function wordAt(
   range: Range | null,
   settings: Pick<LookupTriggerPreferences, "lookupLanguage">,
-): { range: Range | null; part?: number } {
+): { range: Range | null; part?: number; partRange?: Range } {
   if (
     !range ||
     !settings.lookupLanguage ||
@@ -547,15 +553,22 @@ export function wordAt(
     if (!hyphenated) partStart = start;
   }
   if (start === range.startOffset) return { range };
-  const result = range.startContainer.ownerDocument!.createRange();
-  result.setStart(range.startContainer, start);
-  result.setEnd(
-    range.startContainer,
-    start + String.fromCodePoint(data.codePointAt(start)!).length,
-  );
+  const characterAt = (offset: number) => {
+    const character = range.startContainer.ownerDocument!.createRange();
+    character.setStart(range.startContainer, offset);
+    character.setEnd(
+      range.startContainer,
+      offset + String.fromCodePoint(data.codePointAt(offset)!).length,
+    );
+    return character;
+  };
   return hyphenated
-    ? { range: result, part: Array.from(data.slice(start, partStart)).length }
-    : { range: result };
+    ? {
+        range: characterAt(start),
+        part: Array.from(data.slice(start, partStart)).length,
+        partRange: characterAt(partStart),
+      }
+    : { range: characterAt(start) };
 }
 
 function isLowSurrogate(code: number): boolean {

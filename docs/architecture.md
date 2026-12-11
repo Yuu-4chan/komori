@@ -1779,7 +1779,8 @@ imperfect and imperative forms alike). The rules read the bare spelling imports 
 reading. After the rules, a verb stem a rule reached, of two or three root letters after nothing,
 أ or است, also gives the dictionary forms of a weak root it may be: hollow (يكون, كنت → كان; يريد,
 أردت → أراد; يستطيع → استطاع), defective (يمشي → مشى, يدعو → دعا, أعطاني → أعطى), assimilated
-(يجد → وجد), رأى's يرى and doubled (رددت → رد); and a noun stem of three letters or more that a
+(يجد → وجد), رأى's يرى and doubled (رددت → رد), the stem read after each prefix it may begin
+with (the أ of يأتي → أتى is the root's own); and a noun stem of three letters or more that a
 suffix came off ends as the word alone does (معناه → معنى, مستشفيات → مستشفى, شيئا → شيء, أبناؤه →
 أبناء); each keeps the stem's inflections.
 
@@ -1787,7 +1788,8 @@ Komori's own rules cover the other inflecting lookup languages, whose Wiktionary
 name no word classes and list most inflected forms as form entries. A rule candidate that a
 dictionary lists as a form entry leads on to the word that entry names, with the entry's
 inflection names before the rules' (talossanikin: talossa, then talo as singular inessive,
-possessive, -kin). Turkish (`deinflect/tr.rs`) takes a noun's or adjective's plural, possessive,
+possessive, -kin), but never to a verb's aspect partner, which Wiktionary lists the same way
+(делает reaches делать, never сделать, of which делать is the imperfective). Turkish (`deinflect/tr.rs`) takes a noun's or adjective's plural, possessive,
 case and copula suffixes off in any order, restoring a softened final consonant (kitabı → kitap)
 or a high vowel dropped before a vowel suffix (şehre → şehir, oğlum → oğul, each spelling tried)
 and dropping a proper noun's apostrophe, and a verb's tense with its person ending, participle or
@@ -1839,10 +1841,12 @@ In the Reader, a language that spaces its words (every one but Japanese, Chinese
 the word under the pointer: letters, digits, marks, and apostrophes, soft hyphens and hyphens
 (U+002D, U+2010, U+2011) between them, within one text node. Its scan then reads on across spaces up to the Scan length, so phrasal verbs and
 multi-word entries match. On a later part of a hyphenated word the scan names that part
-(`ReaderSelection.part`, its offset in characters), and the lookup tries only starts that reach
+(`ReaderSelection.part`, its offset in characters), reads the Scan length past that part's
+start (the grandfather of great-grandfather), and the lookup tries only starts that reach
 into it (`lookup_terms`' `reach`): the être of peut-être finds peut-être, never peut; when none
 matches, the part is looked up alone and its match painted where it is, so the moi of dis-moi
-finds moi, never dis. Child popups scan the same way. Spaces and punctuation still start none, and an automatic English
+finds moi, never dis. The popup shows by the part, which may be on the line after the hyphen.
+Child popups scan the same way. Spaces and punctuation still start none, and an automatic English
 lookup needs its text to start with a letter; CJK only applies to Japanese, Chinese and
 Korean, and Settings shows it only for those three. An English sentence ends at `.`, `!` or `?` (and any closing quotes or brackets)
 followed by whitespace, at a line break, or at the end of its block. English entries show no
@@ -1865,7 +1869,7 @@ A term tagged `non-lemma` is a form entry: its glossary only names its dictionar
 lists those entries after the query's real ones, as inflected from the lemma, then the rule-based
 results. Their inflection names are a rule candidate's when one reaches the same word and class
 (translated), otherwise the dictionary's own first three, without its `alt-of`, `alternative`,
-`redirected` and truncated `… and` names. A form it names that is itself only a form entry leads on one step further (faite names fait, a form of faire), the further entry's names first. In every lookup language but Japanese, the results after the
+`redirected` and truncated `… and` names. A form it names that is itself a form entry leads on one step further (faite names fait, a form of faire), the further entry's names first, three names in all with at least one of each; a verb's aspect partner (стоять: imperfective of постоять) is another verb, and never followed from another word. In every lookup language but Japanese, the results after the
 query's real ones are then ordered by their number of inflection names, fewest first, in the order
 found otherwise, so a form entry naming three inflections follows a one-step rule candidate. When no
 form entry of the query leads to an entry, the query's own rows show as they are, form entries

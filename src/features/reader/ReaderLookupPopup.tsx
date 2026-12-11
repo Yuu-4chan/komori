@@ -412,7 +412,10 @@ function usePopupScanning(
     const scan = (origin: "shift" | "hover" | "tap") => {
       const { onScan, settings } = latest.current;
       if (!pointer || !onScan || !triggerEnabled(settings, origin)) return;
-      const { range, part } = wordAt(characterAtPoint(document, pointer.x, pointer.y), settings);
+      const { range, part, partRange } = wordAt(
+        characterAtPoint(document, pointer.x, pointer.y),
+        settings,
+      );
       if (!range || !body()?.contains(range.startContainer)) return;
       if (
         scanned &&
@@ -422,12 +425,15 @@ function usePopupScanning(
       )
         return;
       scanned = { node: range.startContainer, offset: range.startOffset, part };
-      const query = lookupQuery(textFromCharacter(range, settings.readerPopupScanLength).text);
+      // A hyphenated word's later part is read for the whole scan length (see `wordAt`).
+      const query = lookupQuery(
+        textFromCharacter(range, settings.readerPopupScanLength + (part ?? 0)).text,
+      );
       if (query && lookupTextAllowed(settings, query))
         onScan({
           query,
           ...(part !== undefined && part < [...query].length ? { part } : {}),
-          rect: range.getBoundingClientRect(),
+          rect: (partRange ?? range).getBoundingClientRect(),
         });
     };
     const cancelHover = () => clearTimeout(hoverTimer);

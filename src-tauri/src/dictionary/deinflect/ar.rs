@@ -487,18 +487,25 @@ fn noun_ending(stem: &str) -> Option<String> {
 /// drops: hollow (يكون → كون → كان, كنت → كن → كان, أريد → أراد, استطيع → استطاع), defective
 /// (مشي → مشى, دعو → دعا, أعطا → أعطى), assimilated (يجد → جد → وجد), both (يرى → رى → رأى) and
 /// doubled (ردد → رد). Only stems of two or three root letters after nothing, أ (form IV) or است
-/// (form X) are changed, so few candidates are added; the dictionary decides which exist.
+/// (form X) are changed, so few candidates are added; the dictionary decides which exist. A stem
+/// is read after each of them it may begin with: the أ of أتي is a root letter (يأتي → أتى), that
+/// of أريد form IV's.
 fn weak_roots(stem: &str) -> Vec<String> {
-    let (prefix, root) = ["است", "أ", ""]
-        .iter()
-        .find_map(|prefix| {
-            stem.strip_prefix(prefix)
-                .filter(|root| matches!(root.chars().count(), 2 | 3))
-                .map(|root| (*prefix, root))
-        })
-        .unwrap_or(("", ""));
-    let letters: Vec<char> = root.chars().collect();
     let mut forms = Vec::new();
+    for prefix in ["است", "أ", ""] {
+        if let Some(root) = stem
+            .strip_prefix(prefix)
+            .filter(|root| matches!(root.chars().count(), 2 | 3))
+        {
+            weak_root_forms(stem, prefix, root, &mut forms);
+        }
+    }
+    forms
+}
+
+/// `weak_roots` for a stem read as `prefix` and `root`.
+fn weak_root_forms(stem: &str, prefix: &str, root: &str, forms: &mut Vec<String>) {
+    let letters: Vec<char> = root.chars().collect();
     let mut add = |letters: &[char]| {
         let form: String = prefix.chars().chain(letters.iter().copied()).collect();
         if form != stem && !forms.contains(&form) {
@@ -538,7 +545,6 @@ fn weak_roots(stem: &str) -> Vec<String> {
         }
         _ => {}
     }
-    forms
 }
 
 #[cfg(test)]
@@ -625,6 +631,9 @@ mod tests {
             ("يجب", "وجب"),
             ("يصل", "وصل"),
             ("رددت", "رد"),
+            // A root's own hamza is not form IV's أ.
+            ("يأتي", "أتى"),
+            ("أتيت", "أتى"),
         ] {
             assert!(finds(text, base, V), "{text}: {:?}", forms(text));
         }
