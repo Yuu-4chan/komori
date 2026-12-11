@@ -366,7 +366,7 @@ fn style_declaration(property: &str, value: &str) -> Option<String> {
                         | "x-large"
                         | "smaller"
                         | "larger"
-                ) || length(value, false).is_some_and(|(amount, unit)| {
+                ) || length(value, false, false).is_some_and(|(amount, unit)| {
                     amount
                         <= if unit == "%" {
                             250.0
@@ -388,16 +388,19 @@ fn style_declaration(property: &str, value: &str) -> Option<String> {
                         | "middle"
                         | "top"
                         | "bottom"
-                ) || length(value, true).is_some()
+                ) || length(value, true, false).is_some()
             }
             "listStyleType" => list_marker(value),
             "borderWidth" => {
-                matches!(value, "thin" | "medium" | "thick") || lengths(&tokens, false, false)
+                matches!(value, "thin" | "medium" | "thick")
+                    || lengths(&tokens, false, false, false)
             }
-            "borderRadius" | "padding" | "paddingTop" | "paddingRight" | "paddingBottom"
-            | "paddingLeft" => lengths(&tokens, false, false),
+            "borderRadius" => lengths(&tokens, false, false, false),
+            "padding" | "paddingTop" | "paddingRight" | "paddingBottom" | "paddingLeft" => {
+                lengths(&tokens, false, false, true)
+            }
             "margin" | "marginTop" | "marginRight" | "marginBottom" | "marginLeft" => {
-                lengths(&tokens, true, true)
+                lengths(&tokens, true, true, true)
             }
             _ => false,
         }
@@ -417,8 +420,10 @@ fn style_declaration(property: &str, value: &str) -> Option<String> {
     Some(format!("{name}:{value};"))
 }
 
-/// A number with an optional unit, within the bounds that keep boxes inside a card.
-fn length(token: &str, negative: bool) -> Option<(f64, &str)> {
+/// A number with an optional unit, within the bounds that keep boxes inside a card: a margin or
+/// padding (`boxed`) at most 25% of the width, and a negative margin no further than a hanging
+/// indent pulls it.
+fn length(token: &str, negative: bool, boxed: bool) -> Option<(f64, &str)> {
     if token == "0" {
         return Some((0.0, ""));
     }
@@ -426,26 +431,27 @@ fn length(token: &str, negative: bool) -> Option<(f64, &str)> {
         .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
         .unwrap_or(token.len());
     let (number, unit) = token.split_at(split);
-    let limit = match unit {
-        "em" | "rem" | "" => 8.0,
-        "ex" | "ch" => 16.0,
-        "px" => 96.0,
-        "%" => 400.0,
+    let (limit, pull) = match unit {
+        "em" | "rem" | "" => (8.0, 2.0),
+        "ex" | "ch" => (16.0, 4.0),
+        "px" => (96.0, 32.0),
+        "%" => (if boxed { 25.0 } else { 400.0 }, 5.0),
         _ => return None,
     };
     let amount: f64 = number.parse().ok()?;
-    (amount.is_finite()
-        && (negative || amount >= 0.0)
-        && amount.abs() <= limit
-        && !number.starts_with("--"))
-    .then_some((amount.abs(), unit))
+    let within = if amount < 0.0 {
+        negative && -amount <= pull
+    } else {
+        amount <= limit
+    };
+    (amount.is_finite() && within && !number.starts_with("--")).then_some((amount.abs(), unit))
 }
 
-fn lengths(tokens: &[&str], negative: bool, auto: bool) -> bool {
+fn lengths(tokens: &[&str], negative: bool, auto: bool, boxed: bool) -> bool {
     (1..=4).contains(&tokens.len())
         && tokens
             .iter()
-            .all(|token| (auto && *token == "auto") || length(token, negative).is_some())
+            .all(|token| (auto && *token == "auto") || length(token, negative, boxed).is_some())
 }
 
 fn list_marker(value: &str) -> bool {
@@ -527,6 +533,12 @@ mod tests {
                 Some("padding:0.1em 0.25em 0em 0.2em;"),
             ),
             ("padding", "-1em", None),
+            ("padding", "400%", None),
+            ("paddingLeft", "25%", Some("padding-left:25%;")),
+            ("marginLeft", "-1.5em", Some("margin-left:-1.5em;")),
+            ("marginTop", "-8em", None),
+            ("margin", "0 0 0 -96px", None),
+            ("borderRadius", "50%", Some("border-radius:50%;")),
             (
                 "borderStyle",
                 "none none none solid",

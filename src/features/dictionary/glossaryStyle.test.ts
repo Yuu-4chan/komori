@@ -63,9 +63,27 @@ describe("imported glossary styles", () => {
       ["fontSize", "40em"],
       ["padding", "-1em"],
       ["margin", "9999px"],
+      // A box cannot be pushed far outside its place, over the headword or past the popup.
+      ["padding", "400%"],
+      ["paddingLeft", "30%"],
+      ["marginTop", "-8em"],
+      ["marginLeft", "-96px"],
+      ["margin", "0 0 0 -3em"],
+      ["marginTop", "-5"],
       ["listStyleType", "'a';x"],
     ])
       expect(glossaryStyle({ [property]: value })).toBeUndefined();
+  });
+
+  it("keeps hanging indents and small percentages", () => {
+    expect(
+      glossaryStyle({
+        marginLeft: "-1.5em",
+        paddingLeft: "25%",
+        marginTop: -2,
+        borderRadius: "50%",
+      }),
+    ).toEqual({ marginLeft: "-1.5em", paddingLeft: "25%", marginTop: "-2em", borderRadius: "50%" });
   });
 
   it("keeps short data values under attribute names that browsers and Lapis use", () => {

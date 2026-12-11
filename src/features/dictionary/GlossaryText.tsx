@@ -166,6 +166,62 @@ function presentationRole(tag: string, data: unknown): PresentationRole | undefi
   }
 }
 
+/** The glossary nodes of an imported value, with nested font sizes bounded. */
+function parseGlossary(value: unknown): GlossaryNode[] {
+  return boundFontScale(readNodes(value), 1);
+}
+
+/** The most a glossary's nested font sizes may scale its text, as one sized element may. */
+const MAX_FONT_SCALE = 2.5;
+const KEYWORD_SIZES: Record<string, number> = {
+  "xx-small": 0.6,
+  "x-small": 0.75,
+  small: 0.89,
+  medium: 1,
+  large: 1.2,
+  "x-large": 1.5,
+};
+
+/**
+ * Each element's font size passes its own bound, but relative sizes multiply: eight nested 250%
+ * spans would be 1,500 times the glossary's text. A size that takes the text past
+ * `MAX_FONT_SCALE` is dropped, so its text keeps its parent's size.
+ */
+function boundFontScale(nodes: GlossaryNode[], scale: number): GlossaryNode[] {
+  return nodes.map((node) => {
+    if (node.kind === "link") return { ...node, children: boundFontScale(node.children, scale) };
+    if (node.kind !== "element") return node;
+    let inner = scale;
+    let style = node.style;
+    const size = style?.fontSize;
+    if (style && size) {
+      const scaled = fontScale(size, scale);
+      if (scaled > MAX_FONT_SCALE) {
+        style = Object.fromEntries(Object.entries(style).filter(([name]) => name !== "fontSize"));
+        if (Object.keys(style).length === 0) style = undefined;
+      } else inner = scaled;
+    }
+    const bounded = { ...node, children: boundFontScale(node.children, inner) };
+    if (style) bounded.style = style;
+    else delete bounded.style;
+    return bounded;
+  });
+}
+
+/** The text scale a checked `fontSize` gives inside text scaled `parent` (1 = the glossary's). */
+function fontScale(size: string, parent: number): number {
+  if (Object.hasOwn(KEYWORD_SIZES, size)) return KEYWORD_SIZES[size];
+  if (size === "larger") return parent * 1.2;
+  if (size === "smaller") return parent / 1.2;
+  const amount = Number.parseFloat(size);
+  if (size.endsWith("rem")) return amount;
+  if (size.endsWith("px")) return amount / 16;
+  if (size.endsWith("%")) return (parent * amount) / 100;
+  if (size.endsWith("ex") || size.endsWith("ch")) return parent * amount * 0.5;
+  if (size.endsWith("em")) return parent * amount;
+  return parent;
+}
+
 function readNodes(value: unknown, depth = 0, structured = false): GlossaryNode[] {
   if (depth > 32) return [];
   if (typeof value === "string") return value ? [{ kind: "text", value }] : [];
@@ -528,7 +584,7 @@ export function GlossaryText({
   value: unknown;
   onSearchTerm?: (term: string) => void;
 }) {
-  const nodes = useMemo(() => readNodes(value), [value]);
+  const nodes = useMemo(() => parseGlossary(value), [value]);
   if (!nodes.length) return null;
   return (
     <div className="dictionary-glossary">
@@ -573,7 +629,7 @@ export function glossaryCardContent(value: unknown): GlossaryCardNode[][] {
   }
   // LookupDefinition presents each top-level glossary separately, without an invented sense list.
   return termGlossaries(value)
-    .map((entry) => content(readNodes(entry)))
+    .map((entry) => content(parseGlossary(entry)))
     .filter((nodes) => nodes.length > 0);
 }
 
@@ -612,7 +668,7 @@ export function glossaryPlainText(value: unknown): string {
       })
       .join("");
   }
-  return plain(readNodes(termGlossaries(value)))
+  return plain(parseGlossary(termGlossaries(value)))
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")

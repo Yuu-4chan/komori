@@ -1298,7 +1298,10 @@
 }
 
 /* Voice, Dictionary and Anki: the same plain icons, no box around them. */
+/* Above the glossary that follows, so a dictionary's negative margin cannot cover them. */
 .lookup-entry__actions {
+  position: relative;
+  z-index: 1;
   margin-inline-start: auto;
   display: flex;
   flex: none;
