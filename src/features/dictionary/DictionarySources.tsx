@@ -124,13 +124,14 @@ export function DictionarySources({
   const [language, setLanguage] = useState(lookupLanguage);
   useEffect(() => setLanguage(lookupLanguage), [lookupLanguage]);
   const moveHintId = useId();
-  const busy =
+  // Another operation than this card's own move, which the card names when it refuses a move.
+  const blocked =
     importing ||
     removing ||
     bulkRemoving ||
-    moving ||
     Boolean(operation?.active) ||
     starterActive(starter.snapshot);
+  const busy = blocked || moving;
   const installed = useMemo(() => (list.kind === "loaded" ? list.dictionaries : []), [list]);
   const dictionaries = useMemo(
     () => installed.filter((dictionary) => dictionary.language === language),
@@ -209,7 +210,8 @@ export function DictionarySources({
   }, []);
 
   async function move(dictionary: DictionarySummary, position: number, keepFocus = false) {
-    if (list.kind !== "loaded") return;
+    // A key pressed again while the last move saves waits for it, as a held key does.
+    if (list.kind !== "loaded" || moving) return;
     if (busy) {
       // A drag dropped, or a key pressed, while another operation runs keeps the order.
       setNotice(() => () => i18n().t("operation.busy"));
@@ -524,6 +526,7 @@ export function DictionarySources({
           ) : null}
 
           <DictionaryList
+            blocked={blocked}
             busy={busy}
             focusAfterMove={focusAfterMove}
             isSelected={selection.isSelected}
@@ -676,6 +679,7 @@ function movedOrder(order: number[], from: number, to: number): number[] {
 }
 
 function DictionaryList({
+  blocked,
   busy,
   focusAfterMove,
   isSelected,
@@ -687,6 +691,8 @@ function DictionaryList({
   onToggleSelection,
   pendingOrder,
 }: {
+  /** Another operation than the card's own move runs. */
+  blocked: boolean;
   busy: boolean;
   focusAfterMove: number | null;
   isSelected: (id: number) => boolean;
@@ -885,7 +891,9 @@ function DictionaryList({
               title={
                 movable
                   ? t("dictionarySources.drag", { title: dictionary.title })
-                  : t("operation.busy")
+                  : blocked
+                    ? t("operation.busy")
+                    : undefined
               }
               onPointerDown={(event) => startDrag(event, dictionary)}
             >

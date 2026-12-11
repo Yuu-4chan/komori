@@ -697,6 +697,33 @@ describe("Dictionary sources", () => {
       pending.resolve({ canceled: true, results: [] });
       await waitFor(() => expect(row("Jitendex")).toHaveClass("settings-source-row--movable"));
     });
+
+    it("lets a move being saved finish before the next Alt+Arrow, naming no other operation", async () => {
+      const user = userEvent.setup();
+      const pending = deferred<DictionaryMoveStatus>();
+      moveMock.mockReturnValue(pending.promise);
+      listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
+      render(<DictionarySources />);
+      await waitFor(() => expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC", "JPDB"]));
+      row("Jitendex").focus();
+      // Pressed again, as a held key repeats, while the first move is saved.
+      await user.keyboard("{Alt>}{ArrowDown}{ArrowDown}{/Alt}");
+      expect(moveMock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(BUSY)).toBeNull();
+      expect(handle("Jitendex")).not.toHaveAttribute("title", BUSY);
+      listMock.mockResolvedValue([kanjidic, jitendex, jpdb]);
+      await act(async () => pending.resolve("moved"));
+      expect(await screen.findByText("Jitendex moved to position 2 of 3.")).toBeInTheDocument();
+      expect(screen.queryByText(BUSY)).toBeNull();
+      // Once it is saved, the next press moves the row on from its new place.
+      moveMock.mockResolvedValue("moved");
+      listMock.mockResolvedValue([kanjidic, jpdb, jitendex]);
+      row("Jitendex").focus();
+      await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+      await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC", "JPDB", "Jitendex"]));
+      expect(moveMock).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(BUSY)).toBeNull();
+    });
   });
 
   describe("removing several dictionaries", () => {
