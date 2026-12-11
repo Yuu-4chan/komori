@@ -198,6 +198,26 @@ describe("Reader lookup gesture precedence and cancellation", () => {
     view.cleanup();
   });
 
+  it("leaves Shift+Enter to a focused app control or text field", () => {
+    const view = book();
+    view.select();
+    const controls = [
+      document.createElement("button"),
+      document.createElement("textarea"),
+      Object.assign(document.createElement("div"), { role: "switch" }),
+    ];
+    for (const control of controls) {
+      document.body.append(control);
+      expect(view.key({ key: "Enter", shiftKey: true }, control).defaultPrevented).toBe(false);
+      control.remove();
+    }
+    expect(view.report).not.toHaveBeenCalled();
+    // The app's own page, as the Reader's focused viewport, still looks the selection up.
+    expect(view.key({ key: "Enter", shiftKey: true }, document.body).defaultPrevented).toBe(true);
+    expect(view.report).toHaveBeenCalledOnce();
+    view.cleanup();
+  });
+
   it("an app-focused shortcut does not consume a later changed book keyboard selection", () => {
     const view = book();
     view.select();
