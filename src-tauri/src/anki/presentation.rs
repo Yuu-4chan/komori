@@ -355,28 +355,7 @@ fn style_declaration(property: &str, value: &str) -> Option<String> {
     } else {
         match property {
             "color" | "backgroundColor" | "borderColor" => color(value),
-            "fontSize" => {
-                matches!(
-                    value,
-                    "xx-small"
-                        | "x-small"
-                        | "small"
-                        | "medium"
-                        | "large"
-                        | "x-large"
-                        | "smaller"
-                        | "larger"
-                ) || length(value, false, false).is_some_and(|(amount, unit)| {
-                    amount
-                        <= if unit == "%" {
-                            250.0
-                        } else if unit == "px" {
-                            40.0
-                        } else {
-                            2.5
-                        }
-                })
-            }
+            "fontSize" => font_size(value),
             "verticalAlign" => {
                 matches!(
                     value,
@@ -420,6 +399,23 @@ fn style_declaration(property: &str, value: &str) -> Option<String> {
     Some(format!("{name}:{value};"))
 }
 
+/// A font size the popup's presentation keeps: a keyword, or at most 2.5em, 40px or 250%.
+pub(super) fn font_size(value: &str) -> bool {
+    matches!(
+        value,
+        "xx-small" | "x-small" | "small" | "medium" | "large" | "x-large" | "smaller" | "larger"
+    ) || length(value, false, false).is_some_and(|(amount, unit)| {
+        amount
+            <= if unit == "%" {
+                250.0
+            } else if unit == "px" {
+                40.0
+            } else {
+                2.5
+            }
+    })
+}
+
 /// A number with an optional unit, within the bounds that keep boxes inside a card: a margin or
 /// padding (`boxed`) at most 25% of the width, and a negative margin no further than a hanging
 /// indent pulls it.
@@ -447,7 +443,7 @@ fn length(token: &str, negative: bool, boxed: bool) -> Option<(f64, &str)> {
     (amount.is_finite() && within && !number.starts_with("--")).then_some((amount.abs(), unit))
 }
 
-fn lengths(tokens: &[&str], negative: bool, auto: bool, boxed: bool) -> bool {
+pub(super) fn lengths(tokens: &[&str], negative: bool, auto: bool, boxed: bool) -> bool {
     (1..=4).contains(&tokens.len())
         && tokens
             .iter()
