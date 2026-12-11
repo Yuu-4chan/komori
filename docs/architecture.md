@@ -495,7 +495,11 @@ is taller than the viewport; it never scrolls an ancestor or book. The active en
 has a screen-reader status without a visible indicator line.
 Pointer/focus also chooses the active expression. Disabled/missing Anki actions
 stay unavailable and their shortcuts never bypass native readiness, duplicate,
-pending or failure handling. Popup wheel handling consumes the event before book
+pending or failure handling. Alt+E or Alt+B pressed while the popup is still
+looking up (its body `aria-busy`) or the active entry is still checking Anki waits,
+for up to 10 s, until that button is ready and then presses it; a button left
+disabled for another reason, a missing Browser action once the check ends, a newer
+popup or the popup closing ends the wait, and a newer press replaces it. Popup wheel handling consumes the event before book
 scrolling/turning, including when focus remains in the EPUB.
 
 Escape dismisses an open gallery/dialog, deepest dismissible lookup or floating

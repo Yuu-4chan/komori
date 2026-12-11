@@ -258,7 +258,11 @@ export function ReaderLookupPopup({
         } as CSSProperties
       }
     >
-      <div className="reader-lookup__body scroll-safe" aria-live="polite">
+      <div
+        className="reader-lookup__body scroll-safe"
+        aria-busy={state.status === "loading" || undefined}
+        aria-live="polite"
+      >
         {!preview && <span className="visually-hidden" data-active-expression-status />}
         {state.status === "initial" && (
           <p className="dictionary-results__message">{t("popup.initial")}</p>

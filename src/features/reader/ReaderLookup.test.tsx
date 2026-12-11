@@ -619,6 +619,61 @@ describe("Reader lookup popup", () => {
     iframe.remove();
   });
 
+  it("keeps Alt+E pressed while the popup loads or checks Anki until its button is ready", async () => {
+    const prefs = {
+      port: 8765,
+      key: "",
+      deck: "Study",
+      deckId: 1,
+      model: "Basic",
+      mappings: {
+        Basic: {
+          modelId: 2,
+          fields: ["Front", "Back"],
+          templates: { Front: "{{expression}}", Back: "{{definition}}" },
+        },
+      },
+    };
+    vi.mocked(cachedAnki).mockResolvedValue(prefs);
+    vi.mocked(loadAnki).mockResolvedValue(prefs);
+    vi.mocked(discoverAnki).mockResolvedValue({
+      deckIds: { Study: 1 },
+      modelIds: { Basic: 2 },
+      decks: ["Study"],
+      models: ["Basic"],
+      fields: ["Front", "Back"],
+      lapis: "missing",
+    });
+    vi.mocked(createNote).mockResolvedValue({ status: "created", id: 321 });
+    let checked!: (status: { status: "missing" }) => void;
+    vi.mocked(noteStatus).mockReturnValue(new Promise((done) => (checked = done)));
+    let found!: (result: typeof dokusho) => void;
+    lookupMock.mockReturnValue(new Promise((done) => (found = done)));
+    kanjiMock.mockResolvedValue({ entries: [], frequencies: [] });
+    const reader = await openReader();
+    reader.select(horizontal("読書"));
+    const popup = await screen.findByRole("dialog", { name: "Lookup: 読書" });
+    // Pressed while the lookup runs.
+    fireEvent.keyDown(document.body, { altKey: true, key: "e" });
+    await act(async () => found(dokusho));
+    await within(popup).findByRole("button", { name: "Checking 読書 in Anki…" });
+    expect(createNote).not.toHaveBeenCalled();
+    await act(async () => checked({ status: "missing" }));
+    await waitFor(() =>
+      expect(createNote).toHaveBeenCalledWith(
+        expect.any(String),
+        prefs,
+        { Front: "読書", Back: "reading books" },
+        expect.any(Object),
+      ),
+    );
+    expect(createNote).toHaveBeenCalledOnce();
+    // The saved note can then be opened at once.
+    await within(popup).findByRole("button", { name: "Edit 読書 in Anki Browser" });
+    fireEvent.keyDown(document.body, { altKey: true, key: "b" });
+    await waitFor(() => expect(browseNote).toHaveBeenCalledWith(321));
+  });
+
   it("keeps lookup and definition state when every footer choice changes", async () => {
     lookupMock.mockResolvedValue(dokusho);
     const reader = await openReader();

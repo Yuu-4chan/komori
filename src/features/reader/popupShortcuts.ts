@@ -27,22 +27,70 @@ export function activateExpression(popup: HTMLElement, expression: Element, scro
   }
 }
 
-/** Only the topmost popup handles commands, even when focus is still in the EPUB iframe. */
-export function popupShortcut(event: KeyboardEvent | WheelEvent): boolean {
-  const popup = Array.from(
+function topmostPopup(): HTMLElement | undefined {
+  return Array.from(
     document.querySelectorAll<HTMLElement>(".reader-lookup:not(.reader-lookup--preview)"),
   ).at(-1);
+}
+
+function activeEntry(popup: HTMLElement): HTMLElement | undefined {
+  const expressions = Array.from(popup.querySelectorAll<HTMLElement>("[data-popup-expression]"));
+  return expressions.find((entry) => entry.dataset.active === "true") ?? expressions[0];
+}
+
+/** Stops waiting for the Anki shortcut pressed last, if it still waits. */
+let stopPending: (() => void) | null = null;
+/** How long a pressed Anki shortcut waits for the popup to load and its button to be ready. */
+const PENDING_LIMIT = 10_000;
+
+/**
+ * Presses the active entry's Anki `action` button. Pressed while the popup is still loading or
+ * the entry is still checking Anki, it waits until the button is ready, so the key is not lost;
+ * a button disabled for another reason (its tooltip says why) ends the wait.
+ */
+function pressAnkiAction(popup: HTMLElement, action: "add" | "browse") {
+  stopPending?.();
+  const attempt = (): boolean => {
+    if (!popup.isConnected || topmostPopup() !== popup) return true;
+    if (popup.querySelector(".reader-lookup__body[aria-busy='true']")) return false;
+    const entry = activeEntry(popup);
+    const button = entry?.querySelector<HTMLButtonElement>(`[data-anki-action="${action}"]`);
+    if (button && !button.disabled) {
+      button.click();
+      return true;
+    }
+    return !entry?.querySelector(".anki-action--checking");
+  };
+  if (attempt()) return;
+  const observer = new MutationObserver(() => {
+    if (attempt()) stop();
+  });
+  const timer = window.setTimeout(() => stop(), PENDING_LIMIT);
+  const stop = () => {
+    observer.disconnect();
+    window.clearTimeout(timer);
+    if (stopPending === stop) stopPending = null;
+  };
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["disabled", "class", "aria-busy", "data-active"],
+  });
+  stopPending = stop;
+}
+
+/** Only the topmost popup handles commands, even when focus is still in the EPUB iframe. */
+export function popupShortcut(event: KeyboardEvent | WheelEvent): boolean {
+  const popup = topmostPopup();
   if (!popup || event.defaultPrevented || editableTarget(event.target)) return false;
   const expressions = Array.from(popup.querySelectorAll<HTMLElement>("[data-popup-expression]"));
-  const active = expressions.find((entry) => entry.dataset.active === "true") ?? expressions[0];
+  const active = activeEntry(popup);
   if ("key" in event) {
     const command = shortcutCommand(event, "Dictionary popup");
     if (command !== "anki-add" && command !== "anki-browse") return false;
     event.preventDefault();
-    const button = active?.querySelector<HTMLButtonElement>(
-      `[data-anki-action="${command === "anki-add" ? "add" : "browse"}"]`,
-    );
-    if (button && !button.disabled) button.click();
+    pressAnkiAction(popup, command === "anki-add" ? "add" : "browse");
     return true;
   }
   if (!matchesModifiers(event, "alt") || !Number.isFinite(event.deltaY) || !event.deltaY)
