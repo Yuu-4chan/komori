@@ -97,6 +97,10 @@ export function stopBulkOperation(operation: BulkOperation): void {
   publishOperation(operation.operationId, (current) => ({ ...current, stopping: true }));
   void invoke("stop_bulk_operation", { operationId: operation.operationId }).catch(() => {});
 }
+/** The store's current operation ID, so a page can tell the operation it has just started. */
+export function bulkOperationId(store: Store): string | undefined {
+  return states[store]?.operationId;
+}
 export function bulkOperationActive(store: Store): boolean {
   return states[store]?.active ?? false;
 }

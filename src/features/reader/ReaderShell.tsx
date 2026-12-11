@@ -365,8 +365,22 @@ export function ReaderShell({
     highlightPointerMatchRef.current(null);
     setLookups([]);
   }, []);
+  // What held focus when each child popup opened, by its depth, so closing it gives focus back.
+  const childOpeners = useRef<(HTMLElement | null)[]>([]);
   // Escape closes the deepest popup first.
   const closeDeepestLookup = useCallback(() => {
+    const popups = Array.from(
+      document.querySelectorAll<HTMLElement>(".reader-lookup:not(.reader-lookup--preview)"),
+    );
+    const depth = popups.length - 1;
+    const focused = document.activeElement;
+    // Focus in the closing popup goes back to what opened it, or else to the book.
+    if (depth >= 1 && focused && popups[depth].contains(focused)) {
+      const opener = childOpeners.current[depth];
+      if (opener?.isConnected && popups[depth - 1].contains(opener))
+        opener.focus({ preventScroll: true });
+      else viewportRef.current?.focus({ preventScroll: true });
+    }
     setLookups((current) => {
       if (current.length <= 1) return current;
       return current.slice(0, -1);
@@ -377,6 +391,9 @@ export function ReaderShell({
       const area = viewportRef.current?.getBoundingClientRect();
       const origin = readingAreaRef.current?.getBoundingClientRect();
       if (!area || !origin || depth >= readerPopupChildLevels) return;
+      const focused = document.activeElement;
+      childOpeners.current[depth + 1] =
+        focused instanceof HTMLElement && focused.closest(".reader-lookup") ? focused : null;
       const shown = placeLookupPopup(request.rect, area, "horizontal", {
         width: readerPopupWidth,
         height: readerPopupHeight,
@@ -425,10 +442,13 @@ export function ReaderShell({
       // On the phone the popup shows above or below the word, as across horizontal text: the
       // narrow screen leaves no room beside a vertical line.
       const flow = isAndroid ? "horizontal" : selection.writingMode;
-      const shown = placeLookupPopup(selection.rect, area, flow, {
-        width: readerPopupWidth,
-        height: readerPopupHeight,
-      });
+      const shown = placeLookupPopup(
+        selection.rect,
+        area,
+        flow,
+        { width: readerPopupWidth, height: readerPopupHeight },
+        selection.direction,
+      );
       // Browser selections keep their own highlighting. A new pointer scan has already
       // cleared the old paint inside the adapter while retaining its new detached ranges.
       if (selection.scanId === undefined) highlightPointerMatchRef.current(null);

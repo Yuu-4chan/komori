@@ -183,7 +183,7 @@ export function ReaderPopupSettings({
               <Select
                 label={t("popupSettings.shortcutPreset")}
                 value={triggers.readerPopupShortcutPreset}
-                options={shortcutPresets}
+                options={shortcutPresets.map((option) => ({ ...option, label: t(option.label) }))}
                 onChange={(value) => setReaderPopupTriggers({ readerPopupShortcutPreset: value })}
               />
               <p className="settings-field__hint">{t("popupSettings.shortcutPresetHint")}</p>

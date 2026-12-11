@@ -41,6 +41,22 @@ describe("Reader lookup popup placement", () => {
     expect(leftEdge.left).toBe(8);
   });
 
+  it("ends at a right-to-left word's right edge, moved in from the area's edges", () => {
+    const word = { left: 500, top: 100, right: 560, bottom: 124 };
+    expect(placeLookupPopup(word, area, "horizontal", size, "rtl")).toEqual({
+      left: 140,
+      top: 134,
+      right: 560,
+      bottom: 494,
+    });
+    const nearLeft = { left: 40, top: 100, right: 100, bottom: 124 };
+    expect(placeLookupPopup(nearLeft, area, "horizontal", size, "rtl").left).toBe(8);
+    // Vertical text keeps its own placement.
+    expect(placeLookupPopup(word, area, "vertical-rl", size, "rtl")).toEqual(
+      placeLookupPopup(word, area, "vertical-rl", size),
+    );
+  });
+
   it("shrinks into the larger side, or lies over a selection with room on neither", () => {
     // 300px below and 232px above: below, shrunk to its room.
     expect(

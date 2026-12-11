@@ -470,6 +470,9 @@ export const nl: MessageCatalog = {
   "shortcuts.wheel.availability": "Boek gereed",
   "shortcuts.keyEscapeTwice": "Twee keer Escape",
   "shortcuts.keySpace": "Spatie",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Spatie",
   "shortcuts.vnSpace": "Alle tekst tonen, daarna verder lezen",
   "shortcuts.vnSpace.availability": "VN-leesmodus",
   "shortcuts.returnToLibrary": "Terug naar bibliotheek",
@@ -1413,11 +1416,8 @@ export const nl: MessageCatalog = {
   "dictionaryPage.searching": "Zoeken…",
   "dictionaryPage.searchFailed": "Zoeken kan niet worden voltooid. Probeer het opnieuw.",
   "dictionaryPage.noMatches": "Geen resultaten",
-  "dictionaryPage.noMatchesInSource": "Geen resultaten in deze bron",
   "dictionaryPage.noMatchesHint":
     "Probeer het woord in kanji of kana, of voeg een ander woordenboek toe in Instellingen.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Kies Alle bronnen om resultaten uit je andere woordenboeken te zien.",
   "dictionaryPage.matchingRows_one": "{count} overeenkomende rij",
   "dictionaryPage.matchingRows_other": "{count} overeenkomende rijen",
 

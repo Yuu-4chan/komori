@@ -188,6 +188,8 @@ describe("dictionary parts", () => {
     const list = jitendex.querySelector("ol")!;
     expect([...list.children].map((item) => item.textContent)).toEqual(["book", "main"]);
     expect(list).not.toHaveClass("lookup-source__senses--single");
+    // Numbered from the side the definitions read from, whatever the interface's direction.
+    expect(list).toHaveAttribute("dir", "auto");
     expect(screen.getByRole("region", { name: "国語" }).querySelector("ol")).toHaveClass(
       "lookup-source__senses--single",
     );

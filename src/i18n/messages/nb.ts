@@ -455,6 +455,9 @@ export const nb: MessageCatalog = {
   "shortcuts.wheel.availability": "Boken er klar",
   "shortcuts.keyEscapeTwice": "Escape to ganger",
   "shortcuts.keySpace": "Space",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Space",
   "shortcuts.vnSpace": "Vis hele teksten, og les så videre",
   "shortcuts.vnSpace.availability": "VN-lesemodus",
   "shortcuts.returnToLibrary": "Tilbake til biblioteket",
@@ -1376,11 +1379,8 @@ export const nb: MessageCatalog = {
   "dictionaryPage.searching": "Søker…",
   "dictionaryPage.searchFailed": "Søket kunne ikke fullføres. Prøv igjen.",
   "dictionaryPage.noMatches": "Ingen treff",
-  "dictionaryPage.noMatchesInSource": "Ingen treff i denne kilden",
   "dictionaryPage.noMatchesHint":
     "Prøv ordet med kanji eller kana, eller legg til en annen ordbok i Innstillinger.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Velg Alle kilder for å se treff fra de andre ordbøkene dine.",
   "dictionaryPage.matchingRows_one": "{count} rad med treff",
   "dictionaryPage.matchingRows_other": "{count} rader med treff",
   "dictionaryResults.showingFor": "Viser resultater for",

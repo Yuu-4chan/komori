@@ -469,6 +469,9 @@ export const en = {
   "shortcuts.wheel.availability": "Book ready",
   "shortcuts.keyEscapeTwice": "Escape twice",
   "shortcuts.keySpace": "Space",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Space",
   "shortcuts.vnSpace": "Show all of the text, then read on",
   "shortcuts.vnSpace.availability": "VN reading mode",
   "shortcuts.returnToLibrary": "Return to library",
@@ -1412,11 +1415,8 @@ export const en = {
   "dictionaryPage.searching": "Searching…",
   "dictionaryPage.searchFailed": "Search could not be completed. Try again.",
   "dictionaryPage.noMatches": "No matches",
-  "dictionaryPage.noMatchesInSource": "No matches in this source",
   "dictionaryPage.noMatchesHint":
     "Try the word in kanji or kana, or add another dictionary in Settings.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Choose All sources to see matches from your other dictionaries.",
   "dictionaryPage.matchingRows_one": "{count} matching row",
   "dictionaryPage.matchingRows_other": "{count} matching rows",
 

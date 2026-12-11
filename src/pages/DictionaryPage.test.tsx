@@ -1644,14 +1644,10 @@ describe("Dictionary page", () => {
       await user.type(input, "読まされていましたよ");
       await user.click(screen.getByRole("button", { name: /^Search$/ }));
       expect(await screen.findByText("to read")).toBeInTheDocument();
-      // The header names the whole chain and wraps within itself.
+      // The header names the whole chain ("keeps the query line within the results header" checks it wraps).
       const header = screen.getByText("Showing results for").parentElement!;
       expect(header).toHaveTextContent(
         "Showing results for 読まされていました → 読む (short causative, passive, -te, progressive, polite, past) No exact match for 読まされていましたよ",
-      );
-      const css = dictionaryCss.replace(/\r\n/g, "\n");
-      expect(css).toMatch(
-        /\.dictionary-results__header div \{[^}]*min-width: 0;[^}]*flex-wrap: wrap;[^}]*overflow-wrap: anywhere;/,
       );
       // The card's label names every step; its tooltip keeps them comma-separated.
       const card = screen.getByRole("article");
@@ -1828,6 +1824,29 @@ describe("Dictionary page", () => {
     expect(screen.queryByText("No matches")).not.toBeInTheDocument();
   });
 
+  it("drops a lookup's answer, or its failure, that arrives after Clear", async () => {
+    let answer!: (lookup: TermLookup) => void;
+    let fail!: (reason: unknown) => void;
+    lookupMock
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const user = userEvent.setup();
+    render(<DictionaryPage />);
+    const input = screen.getByRole("textbox", { name: "Dictionary search" });
+    for (const settle of [() => answer(matched("読む", [result])), () => fail(new Error("late"))]) {
+      await user.type(input, "読む");
+      await user.click(screen.getByRole("button", { name: /^Search$/ }));
+      expect(await screen.findByText("Searching…")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Clear search" }));
+      expect(screen.getByText("Search your dictionaries")).toBeInTheDocument();
+      await act(async () => settle());
+      expect(screen.getByText("Search your dictionaries")).toBeInTheDocument();
+      expect(screen.queryByRole("article")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(input).toHaveValue("");
+    }
+  });
+
   it("lets entries out of view skip layout, standing in at the shared placeholder size", () => {
     expect(tokensCss).toMatch(/--lookup-entry-placeholder-height:\s*15rem;/);
     expect(dictionaryCss).toMatch(
@@ -1990,7 +2009,8 @@ describe("Dictionary page", () => {
       "/settings?section=dictionary",
     );
     expect(screen.getByText("No dictionaries yet")).toBeInTheDocument();
-    expect(screen.queryByText("No dictionaries imported yet.")).toBeNull();
+    // A frequency list alone leaves the offer as the one empty message.
+    expect(screen.queryByText("Dictionaries with matches appear here.")).toBeNull();
     unmount();
     listMock.mockResolvedValue([frequencyOnly, dictionaries[0]]);
     render(<DictionaryPage />);
@@ -2005,7 +2025,7 @@ describe("Dictionary page", () => {
     render(<DictionaryPage />);
     // The offer above the search says it once; the source list adds no second empty message.
     expect(await screen.findByText("No dictionaries yet")).toBeInTheDocument();
-    expect(screen.queryByText("No dictionaries imported yet.")).toBeNull();
+    expect(screen.queryByText("Dictionaries with matches appear here.")).toBeNull();
     expect(screen.getByRole("link", { name: "Get dictionaries" })).toHaveAttribute(
       "href",
       "/settings?section=dictionary",
@@ -2013,7 +2033,7 @@ describe("Dictionary page", () => {
     expect(screen.getByRole("button", { name: /All sources/ })).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "読む");
     await user.click(screen.getByRole("button", { name: /^Search$/ }));
-    expect(screen.getByRole("article")).toHaveTextContent("to read");
+    expect(await screen.findByRole("article")).toHaveTextContent("to read");
   });
 
   it("reads the sources again when dictionaries change while it is open, keeping the latest answer", async () => {
@@ -2072,6 +2092,7 @@ describe("Dictionary page", () => {
     english();
     expect(await screen.findByText("Import ZIP archives for this language.")).toBeInTheDocument();
     expect(screen.getByText("No dictionaries yet")).toBeInTheDocument();
+    expect(screen.queryByText("Dictionaries with matches appear here.")).toBeNull();
     cleanup();
     // An English dictionary with definitions.
     listMock.mockResolvedValue([{ ...dictionaries[0], title: "Wiktionary", language: "en" }]);
@@ -2138,10 +2159,8 @@ describe("Dictionary page", () => {
     );
     render(<DictionaryPage />);
     await screen.findByText("Dictionaries with matches appear here.");
-    expect(
-      screen.queryByText("Every dictionary is turned off in Settings."),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText("No dictionaries imported yet.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No dictionary matches this search.")).toBeNull();
+    expect(screen.queryByText("No dictionaries yet")).toBeNull();
     expect(screen.getByRole("button", { name: /All sources/ })).toBeInTheDocument();
   });
 

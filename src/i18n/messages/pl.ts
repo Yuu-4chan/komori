@@ -501,6 +501,9 @@ export const pl: MessageCatalog = {
   "shortcuts.wheel.availability": "Książka gotowa",
   "shortcuts.keyEscapeTwice": "Escape dwa razy",
   "shortcuts.keySpace": "Spacja",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Spacja",
   "shortcuts.vnSpace": "Pokaż cały tekst, potem czytaj dalej",
   "shortcuts.vnSpace.availability": "Tryb czytania VN",
   "shortcuts.returnToLibrary": "Wróć do biblioteki",
@@ -1467,11 +1470,8 @@ export const pl: MessageCatalog = {
   "dictionaryPage.searching": "Wyszukiwanie…",
   "dictionaryPage.searchFailed": "Nie udało się dokończyć wyszukiwania. Spróbuj ponownie.",
   "dictionaryPage.noMatches": "Brak wyników",
-  "dictionaryPage.noMatchesInSource": "Brak wyników w tym źródle",
   "dictionaryPage.noMatchesHint":
     "Spróbuj wpisać słowo w kanji lub kanie albo dodaj inny słownik w Ustawieniach.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Wybierz Wszystkie źródła, aby zobaczyć wyniki z innych słowników.",
   "dictionaryPage.matchingRows_one": "{count} pasujący wiersz",
   "dictionaryPage.matchingRows_few": "{count} pasujące wiersze",
   "dictionaryPage.matchingRows_many": "{count} pasujących wierszy",

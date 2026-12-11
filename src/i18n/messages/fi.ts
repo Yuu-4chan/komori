@@ -460,6 +460,9 @@ export const fi: MessageCatalog = {
   "shortcuts.wheel.availability": "Kirja valmis",
   "shortcuts.keyEscapeTwice": "Esc kahdesti",
   "shortcuts.keySpace": "Välilyönti",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Välilyönti",
   "shortcuts.vnSpace": "Näytä koko teksti ja lue sitten eteenpäin",
   "shortcuts.vnSpace.availability": "VN-lukutila",
   "shortcuts.returnToLibrary": "Palaa kirjastoon",
@@ -1391,11 +1394,8 @@ export const fi: MessageCatalog = {
   "dictionaryPage.searching": "Haetaan…",
   "dictionaryPage.searchFailed": "Hakua ei voitu suorittaa. Yritä uudelleen.",
   "dictionaryPage.noMatches": "Ei osumia",
-  "dictionaryPage.noMatchesInSource": "Ei osumia tässä lähteessä",
   "dictionaryPage.noMatchesHint":
     "Kokeile sanaa kanjeilla tai kanalla tai lisää toinen sanakirja asetuksissa.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Valitse Kaikki lähteet nähdäksesi osumat muista sanakirjoistasi.",
   "dictionaryPage.matchingRows_one": "{count} vastaava rivi",
   "dictionaryPage.matchingRows_other": "{count} vastaavaa riviä",
   "dictionaryResults.showingFor": "Näytetään tulokset haulle",

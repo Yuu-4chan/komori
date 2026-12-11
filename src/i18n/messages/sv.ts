@@ -457,6 +457,9 @@ export const sv: MessageCatalog = {
   "shortcuts.wheel.availability": "Boken är klar",
   "shortcuts.keyEscapeTwice": "Esc två gånger",
   "shortcuts.keySpace": "Blanksteg",
+  "shortcuts.keyShiftEnter": "Skift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Blanksteg",
   "shortcuts.vnSpace": "Visa hela texten och läs sedan vidare",
   "shortcuts.vnSpace.availability": "VN-läsläge",
   "shortcuts.returnToLibrary": "Tillbaka till biblioteket",
@@ -1372,11 +1375,8 @@ export const sv: MessageCatalog = {
   "dictionaryPage.searching": "Söker…",
   "dictionaryPage.searchFailed": "Sökningen kunde inte slutföras. Försök igen.",
   "dictionaryPage.noMatches": "Inga träffar",
-  "dictionaryPage.noMatchesInSource": "Inga träffar i den här källan",
   "dictionaryPage.noMatchesHint":
     "Prova ordet med kanji eller kana, eller lägg till en annan ordbok i Inställningar.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Välj Alla källor för att se träffar från dina andra ordböcker.",
   "dictionaryPage.matchingRows_one": "{count} matchande rad",
   "dictionaryPage.matchingRows_other": "{count} matchande rader",
   "dictionaryResults.showingFor": "Visar resultat för",

@@ -12,23 +12,29 @@ const NUMBER = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)`;
 const LENGTH = new RegExp(`^${NUMBER}(em|rem|px|%|ex|ch)?$`);
 // Bounds keep imported boxes from pushing results out of the popup.
 const LIMITS: Record<string, number> = { em: 8, rem: 8, ex: 16, ch: 16, px: 96, "%": 400, "": 8 };
+// A box's margins and paddings are bounded tighter in %, a share of the popup's width.
+const BOX_PERCENT = 25;
+// A negative margin pulls a box only this far, as a hanging indent does, never over the headword.
+const NEGATIVE: Record<string, number> = { em: 2, rem: 2, ex: 4, ch: 4, px: 32, "%": 5, "": 2 };
 
-function length(token: string, negative: boolean): boolean {
+function length(token: string, negative: boolean, box = false): boolean {
   if (token === "0" || token === "auto") return true;
   const match = LENGTH.exec(token);
   if (!match) return false;
+  const unit = match[1] ?? "";
   const amount = Number.parseFloat(token);
-  return (negative || amount >= 0) && Math.abs(amount) <= LIMITS[match[1] ?? ""];
+  if (amount < 0) return negative && -amount <= NEGATIVE[unit];
+  return amount <= (box && unit === "%" ? BOX_PERCENT : LIMITS[unit]);
 }
 
 const lengths =
-  (negative = false, auto = false): Check =>
+  (negative = false, auto = false, box = false): Check =>
   (value) => {
     const tokens = value.trim().split(/\s+/u);
     return (
       tokens.length >= 1 &&
       tokens.length <= 4 &&
-      tokens.every((token) => (token === "auto" ? auto : length(token, negative)))
+      tokens.every((token) => (token === "auto" ? auto : length(token, negative, box)))
     );
   };
 
@@ -100,16 +106,16 @@ const checks: Record<string, Check> = {
   borderStyle: keywords(["none", "solid", "dashed", "dotted", "double", "hidden"], 4),
   borderWidth: (value) => keywords(["thin", "medium", "thick"])(value) || lengths()(value),
   borderRadius: lengths(),
-  margin: lengths(true, true),
-  marginTop: lengths(true, true),
-  marginRight: lengths(true, true),
-  marginBottom: lengths(true, true),
-  marginLeft: lengths(true, true),
-  padding: lengths(),
-  paddingTop: lengths(),
-  paddingRight: lengths(),
-  paddingBottom: lengths(),
-  paddingLeft: lengths(),
+  margin: lengths(true, true, true),
+  marginTop: lengths(true, true, true),
+  marginRight: lengths(true, true, true),
+  marginBottom: lengths(true, true, true),
+  marginLeft: lengths(true, true, true),
+  padding: lengths(false, false, true),
+  paddingTop: lengths(false, false, true),
+  paddingRight: lengths(false, false, true),
+  paddingBottom: lengths(false, false, true),
+  paddingLeft: lengths(false, false, true),
 };
 
 // Margins and paddings given as bare numbers are in em, as dictionaries write them.

@@ -2,10 +2,11 @@ import { spacesWords, writesCjk, type LookupLanguage } from "../dictionary/looku
 import { shortcutKey } from "../../app/shortcutKey";
 
 /** Input preferences are separate from book presentation: changing them never reflows text. */
+/** The lookup shortcut's presets, named as the Keyboard shortcuts page names their keys. */
 export const shortcutPresets = [
-  { value: "shift-enter", label: "Shift + Enter" },
-  { value: "alt-x", label: "Alt + X" },
-  { value: "ctrl-space", label: "Ctrl + Space" },
+  { value: "shift-enter", label: "shortcuts.keyShiftEnter" },
+  { value: "alt-x", label: "shortcuts.keyAltX" },
+  { value: "ctrl-space", label: "shortcuts.keyCtrlSpace" },
 ] as const;
 export const mouseTriggers = [
   { value: "left", label: "popupSettings.mouseLeft" },

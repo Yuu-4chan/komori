@@ -104,6 +104,28 @@ describe("Voice with word audio", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
   });
 
+  it("plays nothing when the answer comes after the popup closed or the word changed", async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    vi.mocked(invoke).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve as (value: unknown) => void)),
+    );
+    const user = userEvent.setup();
+    const closed = render(<PronunciationButton canPlay expression="読む" reading="よむ" />);
+    await user.click(screen.getByRole("button"));
+    closed.unmount();
+    await act(async () => answers[0](recording));
+    expect(MockAudio.played).toEqual([]);
+
+    const { rerender } = render(<PronunciationButton canPlay expression="読む" reading="よむ" />);
+    await user.click(screen.getByRole("button"));
+    rerender(<PronunciationButton canPlay expression="詠む" reading="よむ" />);
+    await act(async () => answers[1](recording));
+    expect(MockAudio.played).toEqual([]);
+    // The new word is ready to ask for its own recording.
+    expect(screen.getByRole("button")).toBeEnabled();
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("is disabled while asking the sources and stays so when none has the word", async () => {
     let answer: (value: null) => void = () => undefined;
     vi.mocked(invoke).mockReturnValue(new Promise((resolve) => (answer = resolve)));

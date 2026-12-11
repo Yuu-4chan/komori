@@ -330,9 +330,15 @@ describe("popup source policies", () => {
     const next = mount();
     await waitFor(() => expect(answers).toHaveLength(3));
     next.unmount();
+    // A fresh card, still waiting for its own list, ignores the disposed card's late answer.
+    const fresh = mount();
+    await waitFor(() => expect(answers).toHaveLength(4));
     await act(async () => answers[2](dictionaries));
-    expect(screen.queryByText("Dictionary cards")).not.toBeInTheDocument();
+    expect(within(fresh.container).queryByText("Definitions · 1 unavailable")).toBeNull();
+    await act(async () => answers[3]([dictionaries[0]]));
+    await within(fresh.container).findByText("Definitions · 1 unavailable");
     expect(save).not.toHaveBeenCalled();
+    fresh.unmount();
   });
 
   it("shows loading, safe failure/retry, empty collection and Dictionary settings handoff", async () => {
@@ -573,8 +579,14 @@ describe("real lookup preview", () => {
     const late = open();
     await waitFor(() => expect(answers).toHaveLength(3));
     late.unmount();
+    // A fresh preview, still waiting for its own lookup, ignores the disposed one's late answer.
+    const fresh = open();
+    await waitFor(() => expect(answers).toHaveLength(4));
     await act(async () => answers[2](result));
     expect(screen.queryByText("to read")).not.toBeInTheDocument();
+    await act(async () => answers[3]({ text: "読む", groups: [] }));
+    await screen.findByText("No matches");
+    fresh.unmount();
     vi.mocked(lookupTerms).mockRejectedValue(new Error("private path"));
     open();
     await screen.findByText(/Lookup could not be completed/);

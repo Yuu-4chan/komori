@@ -22,9 +22,12 @@ import { useI18n } from "../../i18n/i18n";
 export function OperationNotice({
   operation,
   items = [],
+  itemsReported = false,
 }: {
   operation: BulkOperation | null;
   items?: { id: string | number; title: string }[];
+  /** The page that ran this removal reports its items itself, so only a failed reclaim is told. */
+  itemsReported?: boolean;
 }) {
   const { t } = useI18n();
   // A finished outcome stays until the page showing it is left.
@@ -42,14 +45,20 @@ export function OperationNotice({
   // is left to tell here; one that removed shows the usual notice.
   const single = operation?.command === "remove_book" || operation?.command === "remove_dictionary";
   const singleUnremoved = single && results !== true && results !== "removed";
-  const unsuccessful = Array.isArray(results)
+  const unremoved = Array.isArray(results)
     ? results.filter((item) => item.status !== "removed")
     : [];
-  const failed = Array.isArray(results)
-    ? results.filter((item) => item.status === "failed").length
-    : results === "failed"
-      ? 1
-      : 0;
+  const allRemoved = Array.isArray(results)
+    ? unremoved.length === 0
+    : results === true || results === "removed";
+  const unsuccessful = itemsReported ? [] : unremoved;
+  const failed = itemsReported
+    ? 0
+    : Array.isArray(results)
+      ? results.filter((item) => item.status === "failed").length
+      : results === "failed"
+        ? 1
+        : 0;
   const close = () => {
     if (operation) dismissBulkOperation(operation);
   };
@@ -102,7 +111,7 @@ export function OperationNotice({
         <NoticeClose onClose={close} />
       </div>
     );
-  if (singleUnremoved && !error) return null;
+  if ((singleUnremoved || (itemsReported && !allRemoved)) && !error) return null;
   // A removal completed while another route was open still has its item outcomes here.
   if (operation.command.startsWith("remove_")) {
     return (

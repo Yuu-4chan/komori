@@ -63,9 +63,27 @@ describe("imported glossary styles", () => {
       ["fontSize", "40em"],
       ["padding", "-1em"],
       ["margin", "9999px"],
+      // A box cannot be pushed far outside its place, over the headword or past the popup.
+      ["padding", "400%"],
+      ["paddingLeft", "30%"],
+      ["marginTop", "-8em"],
+      ["marginLeft", "-96px"],
+      ["margin", "0 0 0 -3em"],
+      ["marginTop", "-5"],
       ["listStyleType", "'a';x"],
     ])
       expect(glossaryStyle({ [property]: value })).toBeUndefined();
+  });
+
+  it("keeps hanging indents and small percentages", () => {
+    expect(
+      glossaryStyle({
+        marginLeft: "-1.5em",
+        paddingLeft: "25%",
+        marginTop: -2,
+        borderRadius: "50%",
+      }),
+    ).toEqual({ marginLeft: "-1.5em", paddingLeft: "25%", marginTop: "-2em", borderRadius: "50%" });
   });
 
   it("keeps short data values under attribute names that browsers and Lapis use", () => {
@@ -132,6 +150,31 @@ describe("headword furigana", () => {
     // A reading that cannot be aligned stays over the whole headword.
     expect(furiganaSegments("可笑しい", "おかしかった")).toEqual([
       { text: "可笑しい", reading: "おかしかった" },
+    ]);
+  });
+
+  it("reads ヶ and ヵ with their kanji, skips a middle dot, and repeats a kana for ゝ and ゞ", () => {
+    // ヶ is read か, が or こ, so it belongs to its kanji run and the kana after it stay plain.
+    expect(furiganaSegments("一ヶ月ぶり", "いっかげつぶり")).toEqual([
+      { text: "一ヶ月", reading: "いっかげつ" },
+      { text: "ぶり" },
+    ]);
+    expect(furiganaSegments("霞ヶ関", "かすみがせき")).toEqual([
+      { text: "霞ヶ関", reading: "かすみがせき" },
+    ]);
+    expect(furiganaSegments("ヵ所の", "かしょの")).toEqual([
+      { text: "ヵ所", reading: "かしょ" },
+      { text: "の" },
+    ]);
+    // A dot the reading leaves out takes no sound, and a kana-only headword needs no reading.
+    expect(furiganaSegments("ボーイ・スカウト", "ボーイスカウト")).toEqual([
+      { text: "ボーイ・スカウト" },
+    ]);
+    expect(furiganaSegments("いすゞ", "いすず")).toEqual([{ text: "いすゞ" }]);
+    expect(furiganaSegments("こゝろ", "こころ")).toEqual([{ text: "こゝろ" }]);
+    expect(furiganaSegments("学ぶゝ", "まなぶぶ")).toEqual([
+      { text: "学", reading: "まな" },
+      { text: "ぶゝ" },
     ]);
   });
 });

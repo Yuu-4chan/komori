@@ -431,6 +431,9 @@ export const id: MessageCatalog = {
   "shortcuts.wheel.availability": "Buku siap",
   "shortcuts.keyEscapeTwice": "Escape dua kali",
   "shortcuts.keySpace": "Spasi",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Spasi",
   "shortcuts.vnSpace": "Tampilkan seluruh teks, lalu lanjut membaca",
   "shortcuts.vnSpace.availability": "Mode baca VN",
   "shortcuts.returnToLibrary": "Kembali ke pustaka",
@@ -1325,11 +1328,8 @@ export const id: MessageCatalog = {
   "dictionaryPage.searching": "Mencari…",
   "dictionaryPage.searchFailed": "Pencarian tidak dapat diselesaikan. Coba lagi.",
   "dictionaryPage.noMatches": "Tidak ada hasil",
-  "dictionaryPage.noMatchesInSource": "Tidak ada hasil di sumber ini",
   "dictionaryPage.noMatchesHint":
     "Coba kata dalam kanji atau kana, atau tambahkan kamus lain di Pengaturan.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Pilih Semua sumber untuk melihat hasil dari kamus Anda yang lain.",
   "dictionaryPage.matchingRows_other": "{count} baris cocok",
   "dictionaryResults.showingFor": "Menampilkan hasil untuk",
   "dictionaryResults.noExact": "Tidak ada yang sama persis untuk {query}",

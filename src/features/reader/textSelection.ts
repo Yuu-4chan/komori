@@ -18,6 +18,14 @@ export type SelectionWatch = (() => void) & {
   scanAt: (x: number, y: number) => boolean;
 };
 
+/** The app's controls that take Enter themselves. */
+const APP_CONTROLS =
+  'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="option"], [role="tab"], [role="combobox"], [role="slider"]';
+
+function appControl(target: EventTarget | null): boolean {
+  return !!(target as Element | null)?.closest?.(APP_CONTROLS);
+}
+
 /**
  * Report the reader's text selection in one displayed section document: its text and where
  * it shows once a pointer or keyboard selection ends with readable text, and null once it is
@@ -97,7 +105,10 @@ export function watchTextSelection(
   const onKeyDown = (event: KeyboardEvent) => {
     if (
       !triggerEnabled(settings, "shortcut") ||
-      !matchesLookupShortcut(event, settings.readerPopupShortcutPreset)
+      !matchesLookupShortcut(event, settings.readerPopupShortcutPreset) ||
+      editableTarget(event.target) ||
+      // On the app's page, a focused control keeps its own keys (Shift+Enter presses a button).
+      (event.currentTarget !== document && appControl(event.target))
     )
       return;
     if (read("shortcut")) {
@@ -173,6 +184,7 @@ function rangeReport(
       readingArea,
     ),
     writingMode: writingModeAt(range.startContainer),
+    ...directionAt(range.startContainer),
   };
 }
 
@@ -248,6 +260,7 @@ function watchPointerScan(
       // The popup shows by the part under the pointer, which may be on the next line.
       rect: readerRangeRect(partRange ?? range, document.defaultView?.frameElement, readingArea()),
       writingMode: writingModeAt(range.startContainer),
+      ...directionAt(range.startContainer),
     });
     return true;
   };
@@ -805,6 +818,15 @@ function sameBounds(a: RangeBounds, b: RangeBounds): boolean {
 
 function inRubyAnnotation(node: Node): boolean {
   return !!node.parentElement?.closest("rt, rp");
+}
+
+/** `{ direction: "rtl" }` where the text at `node` runs right to left, else nothing. */
+function directionAt(node: Node): Pick<ReaderSelection, "direction"> {
+  const element = node.nodeType === TEXT_NODE ? node.parentElement : (node as Element);
+  const view = element?.ownerDocument.defaultView;
+  return element && view && view.getComputedStyle(element).direction === "rtl"
+    ? { direction: "rtl" }
+    : {};
 }
 
 function writingModeAt(node: Node): ReaderSelection["writingMode"] {

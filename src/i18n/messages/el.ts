@@ -477,6 +477,9 @@ export const el: MessageCatalog = {
   "shortcuts.wheel.availability": "Βιβλίο έτοιμο",
   "shortcuts.keyEscapeTwice": "Escape δύο φορές",
   "shortcuts.keySpace": "Space",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Space",
   "shortcuts.vnSpace": "Εμφάνιση όλου του κειμένου και μετά συνέχεια",
   "shortcuts.vnSpace.availability": "Λειτουργία ανάγνωσης VN",
   "shortcuts.returnToLibrary": "Επιστροφή στη βιβλιοθήκη",
@@ -1425,11 +1428,8 @@ export const el: MessageCatalog = {
   "dictionaryPage.searching": "Αναζήτηση…",
   "dictionaryPage.searchFailed": "Η αναζήτηση δεν ολοκληρώθηκε. Δοκιμάστε ξανά.",
   "dictionaryPage.noMatches": "Κανένα αποτέλεσμα",
-  "dictionaryPage.noMatchesInSource": "Κανένα αποτέλεσμα σε αυτή την πηγή",
   "dictionaryPage.noMatchesHint":
     "Δοκιμάστε τη λέξη σε kanji ή kana, ή προσθέστε άλλο λεξικό στις Ρυθμίσεις.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Επιλέξτε «Όλες οι πηγές» για να δείτε αποτελέσματα από τα άλλα λεξικά σας.",
   "dictionaryPage.matchingRows_one": "{count} γραμμή",
   "dictionaryPage.matchingRows_other": "{count} γραμμές",
   "dictionaryResults.showingFor": "Αποτελέσματα για",

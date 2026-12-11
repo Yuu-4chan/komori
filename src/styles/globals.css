@@ -134,7 +134,7 @@ textarea,
   border-radius: var(--radius-pill);
 }
 
-:where(button, a, input):focus-visible {
+:where(button, a, input, textarea):focus-visible {
   outline: var(--focus-ring);
   outline-offset: 0.1875rem;
 }

@@ -94,10 +94,16 @@ export class FuriganaSession {
     }
     const revealed = `:root body ruby[${REVEALED}] rt`;
     const hover = ":root body ruby:hover rt, :root body ruby:focus-visible rt";
+    // A click on a ruby inside a link or button follows it, so Toggle shows those on hover or
+    // focus instead, as Full does; it never toggles them.
+    const unclickable =
+      mode === "toggle"
+        ? "@media (hover: hover) { :root body :is(a[href], button) ruby:hover rt, :root body :is(a[href], button):focus-visible ruby rt { visibility: visible !important; } }"
+        : "";
     const rules =
       mode === "partial"
         ? `:root body rt { opacity: 0.35 !important; } ${revealed} { opacity: 1 !important; } @media (hover: hover) { ${hover} { opacity: 1 !important; } }`
-        : `:root body rt { visibility: hidden !important; } ${revealed} { visibility: visible !important; } ${mode === "full" ? `@media (hover: hover) { ${hover} { visibility: visible !important; } }` : ""}`;
+        : `:root body rt { visibility: hidden !important; } ${revealed} { visibility: visible !important; } ${mode === "full" ? `@media (hover: hover) { ${hover} { visibility: visible !important; } }` : unclickable}`;
     style.textContent = `@layer komori-furigana { :root body rp { display: none !important; } ${rules} :root body [${ACTION}] { cursor: pointer; } :root body [${ACTION}]:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; } }`;
     if (style !== document.head?.firstElementChild) document.head?.prepend(style);
   }

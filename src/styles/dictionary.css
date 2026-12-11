@@ -22,8 +22,10 @@
   box-shadow: var(--shadow-xs);
 }
 
+/* The search box keeps its accent border and soft halo, as the Reader's search does. */
 .dictionary-search:focus-within {
   border-color: var(--border-accent);
+  box-shadow: 0 0 0 3px var(--accent-faint);
 }
 
 .dictionary-search input {

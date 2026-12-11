@@ -16,6 +16,7 @@ import {
   lookupTextAllowed,
 } from "./lookupTriggers";
 import { ReaderPopupSettings } from "./ReaderPopupSettings";
+import { ShortcutSettings } from "./ShortcutSettings";
 import { translatorFor } from "../../i18n/i18n";
 import { interfaceLanguages } from "../../i18n/languages";
 
@@ -208,7 +209,32 @@ describe("Lookup trigger preferences", () => {
     );
   });
 
-  it("names the lookup language in every interface language and hides CJK for other languages", async () => {
+  it("names the lookup shortcut's keys as the Keyboard shortcuts page does, in the interface language", async () => {
+    const { t } = translatorFor("de");
+    const saved = {
+      ...defaultAppearance,
+      interfaceLanguage: "de" as const,
+      readerPopupShortcutPreset: "ctrl-space" as const,
+    };
+    const store = { load: async () => saved, save: vi.fn(async () => {}) };
+    render(
+      <MemoryRouter>
+        <AppearanceProvider store={store}>
+          <ReaderPopupSettings />
+          <ShortcutSettings />
+        </AppearanceProvider>
+      </MemoryRouter>,
+    );
+    const preset = await screen.findByRole("combobox", { name: t("popupSettings.shortcutPreset") });
+    expect([...(preset as HTMLSelectElement).options].map((option) => option.text)).toEqual([
+      "Umschalt+Eingabe",
+      "Alt+X",
+      "Strg+Leertaste",
+    ]);
+    expect(screen.getByRole("cell", { name: "Strg+Leertaste" })).toBeInTheDocument();
+  });
+
+  it("follows the lookup language in every interface language: no picker, CJK only for CJK", async () => {
     for (const language of interfaceLanguages) {
       const { t } = translatorFor(language);
       const saved = { ...defaultAppearance, interfaceLanguage: language };

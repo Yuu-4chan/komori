@@ -3,6 +3,7 @@ import { Card } from "../../components/ui/Card";
 import { useI18n, type MessageKey } from "../../i18n/i18n";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import { commandShortcuts, escapeReturnWindow } from "./shortcuts";
+import { shortcutPresets } from "./lookupTriggers";
 
 type Context =
   | "Library"
@@ -37,9 +38,10 @@ interface Row {
 export function ShortcutSettings() {
   const appearance = useAppearance();
   const { t } = useI18n();
-  const lookupKey = { "shift-enter": "Shift+Enter", "alt-x": "Alt+X", "ctrl-space": "Ctrl+Space" }[
-    appearance.readerPopupShortcutPreset
-  ];
+  const lookupKey = t(
+    shortcutPresets.find((preset) => preset.value === appearance.readerPopupShortcutPreset)
+      ?.label ?? shortcutPresets[0].label,
+  );
   const ankiDisabled = !appearance.readerPopupAnkiAction;
   const rows: Row[] = [
     ...commandShortcuts.map((shortcut) => ({

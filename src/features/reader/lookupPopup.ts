@@ -64,7 +64,8 @@ export function lookupQuery(text: string): string {
 
 /**
  * Where the popup shows for a selection, within the reading area: below horizontal text,
- * starting at the selection's left edge, and beside vertical text, before it in its reading
+ * starting at the selection's left edge (ending at its right edge in right-to-left text), and
+ * beside vertical text, before it in its reading
  * order (left of right-to-left lines), starting at its top. Without room on that side it
  * shows on the other; with room on neither it shrinks into the larger, and with too little
  * room for that it lies over the selection. It never leaves the reading area.
@@ -74,6 +75,7 @@ export function placeLookupPopup(
   area: ReaderRect,
   writingMode: ReaderSelection["writingMode"],
   size: { width: number; height: number } = lookupPopupSize,
+  direction: ReaderSelection["direction"] = "ltr",
 ): ReaderRect {
   const inner = {
     left: area.left + AREA_MARGIN,
@@ -84,7 +86,8 @@ export function placeLookupPopup(
   const width = Math.max(0, Math.min(size.width, inner.right - inner.left));
   const height = Math.max(0, Math.min(size.height, inner.bottom - inner.top));
   if (writingMode === "horizontal") {
-    const left = clamp(selection.left, inner.left, inner.right - width);
+    const start = direction === "rtl" ? selection.right - width : selection.left;
+    const left = clamp(start, inner.left, inner.right - width);
     const [top, shownHeight] = beside(
       selection.top,
       selection.bottom,

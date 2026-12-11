@@ -966,4 +966,47 @@ describe("GlossaryText dictionary layouts", () => {
     expect(bold.style.fontWeight).toBe("bold");
     expect(bold.style.position).toBe("");
   });
+
+  it("keeps nested font sizes from growing past two and a half times the glossary's", () => {
+    let content: unknown = "大";
+    for (let level = 0; level < 8; level++)
+      content = {
+        tag: "span",
+        title: `level ${level}`,
+        style: { fontSize: "250%" },
+        content,
+      };
+    const { container } = render(
+      <GlossaryText
+        value={{
+          type: "structured-content",
+          content: [
+            content,
+            {
+              tag: "span",
+              style: { fontSize: "0.5em" },
+              content: { tag: "span", style: { fontSize: "250%" }, content: "small then large" },
+            },
+            {
+              tag: "span",
+              style: { fontSize: "40px" },
+              content: { tag: "span", style: { fontSize: "larger" }, content: "absolute" },
+            },
+          ],
+        }}
+      />,
+    );
+    const sizes = [...container.querySelectorAll<HTMLElement>("[title^=level]")].map(
+      (span) => span.style.fontSize,
+    );
+    // The outermost keeps its size; every span inside it would pass the bound and is plain.
+    expect(sizes).toEqual(["250%", "", "", "", "", "", "", ""]);
+    const small = screen.getByText("small then large");
+    expect(small.style.fontSize).toBe("250%");
+    expect((small.parentElement as HTMLElement).style.fontSize).toBe("0.5em");
+    expect(screen.getByText("absolute").style.fontSize).toBe("");
+    // The card a note gets is bounded the same way.
+    const card = JSON.stringify(glossaryCardContent([{ type: "structured-content", content }]));
+    expect(card.match(/250%/g)).toHaveLength(1);
+  });
 });

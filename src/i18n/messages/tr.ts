@@ -452,6 +452,9 @@ export const tr: MessageCatalog = {
   "shortcuts.wheel.availability": "Kitap hazır",
   "shortcuts.keyEscapeTwice": "İki kez Escape",
   "shortcuts.keySpace": "Space",
+  "shortcuts.keyShiftEnter": "Shift+Enter",
+  "shortcuts.keyAltX": "Alt+X",
+  "shortcuts.keyCtrlSpace": "Ctrl+Space",
   "shortcuts.vnSpace": "Metnin tamamını göster, sonra okumaya devam et",
   "shortcuts.vnSpace.availability": "VN okuma modu",
   "shortcuts.returnToLibrary": "Kitaplığa dön",
@@ -1364,11 +1367,8 @@ export const tr: MessageCatalog = {
   "dictionaryPage.searching": "Aranıyor…",
   "dictionaryPage.searchFailed": "Arama tamamlanamadı. Yeniden deneyin.",
   "dictionaryPage.noMatches": "Eşleşme yok",
-  "dictionaryPage.noMatchesInSource": "Bu kaynakta eşleşme yok",
   "dictionaryPage.noMatchesHint":
     "Kelimeyi kanji veya kana ile deneyin ya da Ayarlar’dan başka bir sözlük ekleyin.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Diğer sözlüklerinizdeki eşleşmeleri görmek için Tüm kaynaklar’ı seçin.",
   "dictionaryPage.matchingRows_one": "{count} eşleşen satır",
   "dictionaryPage.matchingRows_other": "{count} eşleşen satır",
   "dictionaryResults.showingFor": "Gösterilen sonuçlar:",
