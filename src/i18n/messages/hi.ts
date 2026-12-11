@@ -829,12 +829,14 @@ export const hi: MessageCatalog = {
   "popupSources.definitions": "पद शब्दकोश",
   "popupSources.frequency": "आवृत्ति शब्दकोश",
   "popupSources.pitch": "पिच शब्दकोश",
+  "popupSources.pronunciation": "उच्चारण शब्दकोश",
   "popupSources.selectDefinitions": "पद शब्दकोश चुनें",
   "popupSources.selectFrequency": "आवृत्ति शब्दकोश चुनें",
   "popupSources.selectPitch": "पिच शब्दकोश चुनें",
+  "popupSources.selectPronunciation": "उच्चारण शब्दकोश चुनें",
   "popupSources.title": "शब्दकोश कार्ड",
   "popupSources.description":
-    "पद, आवृत्ति और पिच के लिए स्रोत अलग-अलग चुनें। लुकअप क्रम शब्दकोश सेटिंग्स में तय होता है।",
+    "पद, आवृत्ति, पिच और उच्चारण के लिए स्रोत अलग-अलग चुनें। लुकअप क्रम शब्दकोश सेटिंग्स में तय होता है।",
   "popupSources.loading": "शब्दकोश स्रोत लोड हो रहे हैं…",
   "popupSources.loadFailed": "शब्दकोश स्रोत लोड नहीं हो सके।",
   "popupSources.retry": "फिर से कोशिश करें",
@@ -925,6 +927,8 @@ export const hi: MessageCatalog = {
   "dictionarySources.thisDictionary": "यह शब्दकोश",
   "dictionarySources.resultInvalid":
     "यह ऐसा शब्दकोश आर्काइव नहीं है जिसे Komori पढ़ सके। कुछ नहीं जोड़ा गया।",
+  "dictionarySources.resultTooLarge":
+    "यह शब्दकोश Komori द्वारा आयात किए जा सकने से बड़ा है। कुछ भी नहीं जोड़ा गया।",
   "dictionarySources.resultUnreadable": "Komori यह फ़ाइल नहीं पढ़ सका। कुछ नहीं जोड़ा गया।",
   "dictionarySources.resultFailed": "Komori यह शब्दकोश सहेज नहीं सका। कुछ नहीं जोड़ा गया।",
 

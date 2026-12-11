@@ -5,7 +5,7 @@ import { XIcon } from "@phosphor-icons/react";
 import type { BulkOperation, RemovalBatch } from "./bulkOperation";
 import {
   dismissBulkOperation,
-  libraryImportCommands,
+  stoppableCommands,
   operationLabel,
   stopBulkOperation,
   viewBulkOperation,
@@ -80,7 +80,7 @@ export function OperationNotice({
             />
           ) : null}
         </div>
-        {libraryImportCommands.includes(operation.command) ? (
+        {stoppableCommands.includes(operation.command) ? (
           <IconButton
             className="library-notice__close"
             compact

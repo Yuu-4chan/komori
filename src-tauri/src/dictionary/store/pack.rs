@@ -239,7 +239,8 @@ fn copy_pack(connection: &mut Connection) -> Result<PackImport, String> {
                has_definitions = ?2,
                has_frequency = EXISTS(SELECT 1 FROM term_meta WHERE dictionary = ?1 AND mode = 'freq')
                  OR EXISTS(SELECT 1 FROM kanji_meta WHERE dictionary = ?1),
-               has_pitch = EXISTS(SELECT 1 FROM term_meta WHERE dictionary = ?1 AND mode = 'pitch')
+               has_pitch = EXISTS(SELECT 1 FROM term_meta WHERE dictionary = ?1 AND mode = 'pitch'),
+               has_pronunciation = EXISTS(SELECT 1 FROM term_meta WHERE dictionary = ?1 AND mode = 'ipa')
              WHERE id = ?1",
             params![id, has_definitions],
         )

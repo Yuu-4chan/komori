@@ -874,12 +874,14 @@ export const es: MessageCatalog = {
   "popupSources.definitions": "Diccionarios de términos",
   "popupSources.frequency": "Diccionarios de frecuencia",
   "popupSources.pitch": "Diccionarios de acento",
+  "popupSources.pronunciation": "Diccionarios de pronunciación",
   "popupSources.selectDefinitions": "Seleccionar diccionarios de términos",
   "popupSources.selectFrequency": "Seleccionar diccionarios de frecuencia",
   "popupSources.selectPitch": "Seleccionar diccionarios de acento",
+  "popupSources.selectPronunciation": "Seleccionar diccionarios de pronunciación",
   "popupSources.title": "Tarjetas de diccionario",
   "popupSources.description":
-    "Elige las fuentes por separado para Términos, Frecuencia y Acento. El orden de búsqueda se define en los ajustes del diccionario.",
+    "Elige las fuentes por separado para Términos, Frecuencia, Acento y Pronunciación. El orden de búsqueda se define en los ajustes del diccionario.",
   "popupSources.loading": "Cargando las fuentes del diccionario…",
   "popupSources.loadFailed": "No se pudieron cargar las fuentes del diccionario.",
   "popupSources.retry": "Reintentar",
@@ -984,6 +986,8 @@ export const es: MessageCatalog = {
   "dictionarySources.thisDictionary": "Este diccionario",
   "dictionarySources.resultInvalid":
     "No es un archivo de diccionario que Komori pueda leer. No se añadió nada.",
+  "dictionarySources.resultTooLarge":
+    "Este diccionario es más grande de lo que Komori puede importar. No se añadió nada.",
   "dictionarySources.resultUnreadable": "Komori no pudo leer este archivo. No se añadió nada.",
   "dictionarySources.resultFailed": "Komori no pudo guardar este diccionario. No se añadió nada.",
   "starter.jitendexDescription": "Definiciones japonés–inglés con ejemplos y notas de uso.",

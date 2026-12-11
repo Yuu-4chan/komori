@@ -15,18 +15,22 @@ const roleLabels = {
   definitions: "popupSources.definitions",
   frequency: "popupSources.frequency",
   pitch: "popupSources.pitch",
+  pronunciation: "popupSources.pronunciation",
 } as const;
 const selectLabels = {
   definitions: "popupSources.selectDefinitions",
   frequency: "popupSources.selectFrequency",
   pitch: "popupSources.selectPitch",
+  pronunciation: "popupSources.selectPronunciation",
+} as const;
+const eligibility = {
+  definitions: "hasDefinitions",
+  frequency: "hasFrequency",
+  pitch: "hasPitch",
+  pronunciation: "hasPronunciation",
 } as const;
 function eligibleSource(source: DictionarySummary, role: SourceRole) {
-  return role === "definitions"
-    ? source.hasDefinitions
-    : role === "frequency"
-      ? source.hasFrequency
-      : source.hasPitch;
+  return source[eligibility[role]];
 }
 
 /**
@@ -44,6 +48,7 @@ export function PopupSourceSettings({
     definitions: appearance.readerPopupDefinitionSources,
     frequency: appearance.readerPopupFrequencySources,
     pitch: appearance.readerPopupPitchSources,
+    pronunciation: appearance.readerPopupPronunciationSources,
   };
   const [installed, setInstalled] = useState<DictionarySummary[]>([]);
   const language = appearance.lookupLanguage;

@@ -823,12 +823,14 @@ export const da: MessageCatalog = {
   "popupSources.definitions": "Termordbøger",
   "popupSources.frequency": "Frekvensordbøger",
   "popupSources.pitch": "Tonehøjdeordbøger",
+  "popupSources.pronunciation": "Udtaleordbøger",
   "popupSources.selectDefinitions": "Vælg termordbøger",
   "popupSources.selectFrequency": "Vælg frekvensordbøger",
   "popupSources.selectPitch": "Vælg tonehøjdeordbøger",
+  "popupSources.selectPronunciation": "Vælg udtaleordbøger",
   "popupSources.title": "Ordbogskort",
   "popupSources.description":
-    "Vælg kilder uafhængigt for Term, Frekvens og Tonehøjde. Opslagsrækkefølgen angives i ordbogsindstillingerne.",
+    "Vælg kilder uafhængigt for Term, Frekvens, Tonehøjde og Udtale. Opslagsrækkefølgen angives i ordbogsindstillingerne.",
   "popupSources.loading": "Indlæser ordbogskilder…",
   "popupSources.loadFailed": "Ordbogskilderne kunne ikke indlæses.",
   "popupSources.retry": "Prøv igen",
@@ -921,6 +923,8 @@ export const da: MessageCatalog = {
   "dictionarySources.thisDictionary": "Denne ordbog",
   "dictionarySources.resultInvalid":
     "Dette er ikke et ordbogsarkiv, Komori kan læse. Intet blev tilføjet.",
+  "dictionarySources.resultTooLarge":
+    "Denne ordbog er større, end Komori kan importere. Intet blev tilføjet.",
   "dictionarySources.resultUnreadable": "Komori kunne ikke læse denne fil. Intet blev tilføjet.",
   "dictionarySources.resultFailed": "Komori kunne ikke gemme denne ordbog. Intet blev tilføjet.",
   "starter.jitendexDescription": "Japansk-engelske definitioner med eksempler og brugsnoter.",

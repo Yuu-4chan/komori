@@ -848,12 +848,14 @@ export const en = {
   "popupSources.definitions": "Term dictionaries",
   "popupSources.frequency": "Frequency dictionaries",
   "popupSources.pitch": "Pitch dictionaries",
+  "popupSources.pronunciation": "Pronunciation dictionaries",
   "popupSources.selectDefinitions": "Select term dictionaries",
   "popupSources.selectFrequency": "Select frequency dictionaries",
   "popupSources.selectPitch": "Select pitch dictionaries",
+  "popupSources.selectPronunciation": "Select pronunciation dictionaries",
   "popupSources.title": "Dictionary cards",
   "popupSources.description":
-    "Choose sources independently for Term, Frequency, and Pitch. Lookup order is set in dictionary settings.",
+    "Choose sources independently for Term, Frequency, Pitch, and Pronunciation. Lookup order is set in dictionary settings.",
   "popupSources.loading": "Loading dictionary sources…",
   "popupSources.loadFailed": "Dictionary sources could not be loaded.",
   "popupSources.retry": "Retry",
@@ -948,6 +950,8 @@ export const en = {
   "dictionarySources.thisDictionary": "This dictionary",
   "dictionarySources.resultInvalid":
     "This is not a dictionary archive Komori can read. Nothing was added.",
+  "dictionarySources.resultTooLarge":
+    "This dictionary is larger than Komori can import. Nothing was added.",
   "dictionarySources.resultUnreadable": "Komori could not read this file. Nothing was added.",
   "dictionarySources.resultFailed": "Komori could not save this dictionary. Nothing was added.",
 

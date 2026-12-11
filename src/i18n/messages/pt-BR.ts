@@ -834,12 +834,14 @@ export const ptBR: MessageCatalog = {
   "popupSources.definitions": "Dicionários de termos",
   "popupSources.frequency": "Dicionários de frequência",
   "popupSources.pitch": "Dicionários de acento",
+  "popupSources.pronunciation": "Dicionários de pronúncia",
   "popupSources.selectDefinitions": "Selecionar dicionários de termos",
   "popupSources.selectFrequency": "Selecionar dicionários de frequência",
   "popupSources.selectPitch": "Selecionar dicionários de acento",
+  "popupSources.selectPronunciation": "Selecionar dicionários de pronúncia",
   "popupSources.title": "Dicionários na consulta",
   "popupSources.description":
-    "Escolha as fontes de Termos, Frequência e Acento separadamente. A ordem de consulta é definida nas configurações do dicionário.",
+    "Escolha as fontes de Termos, Frequência, Acento e Pronúncia separadamente. A ordem de consulta é definida nas configurações do dicionário.",
   "popupSources.loading": "Carregando as fontes de dicionário…",
   "popupSources.loadFailed": "Não foi possível carregar as fontes de dicionário.",
   "popupSources.retry": "Tentar novamente",
@@ -934,6 +936,8 @@ export const ptBR: MessageCatalog = {
   "dictionarySources.thisDictionary": "Este dicionário",
   "dictionarySources.resultInvalid":
     "Este não é um arquivo de dicionário que o Komori consiga ler. Nada foi adicionado.",
+  "dictionarySources.resultTooLarge":
+    "Este dicionário é maior do que o Komori consegue importar. Nada foi adicionado.",
   "dictionarySources.resultUnreadable":
     "O Komori não conseguiu ler este arquivo. Nada foi adicionado.",
   "dictionarySources.resultFailed":

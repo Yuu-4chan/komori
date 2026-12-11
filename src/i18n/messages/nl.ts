@@ -849,12 +849,14 @@ export const nl: MessageCatalog = {
   "popupSources.definitions": "Termwoordenboeken",
   "popupSources.frequency": "Frequentiewoordenboeken",
   "popupSources.pitch": "Toonhoogtewoordenboeken",
+  "popupSources.pronunciation": "Uitspraakwoordenboeken",
   "popupSources.selectDefinitions": "Termwoordenboeken selecteren",
   "popupSources.selectFrequency": "Frequentiewoordenboeken selecteren",
   "popupSources.selectPitch": "Toonhoogtewoordenboeken selecteren",
+  "popupSources.selectPronunciation": "Uitspraakwoordenboeken selecteren",
   "popupSources.title": "Woordenboekkaarten",
   "popupSources.description":
-    "Kies bronnen los voor Term, Frequentie en Toonhoogte. De opzoekvolgorde stel je in bij de woordenboekinstellingen.",
+    "Kies bronnen los voor Term, Frequentie, Toonhoogte en Uitspraak. De opzoekvolgorde stel je in bij de woordenboekinstellingen.",
   "popupSources.loading": "Woordenboekbronnen laden…",
   "popupSources.loadFailed": "Woordenboekbronnen konden niet worden geladen.",
   "popupSources.retry": "Opnieuw proberen",
@@ -951,6 +953,8 @@ export const nl: MessageCatalog = {
   "dictionarySources.thisDictionary": "Dit woordenboek",
   "dictionarySources.resultInvalid":
     "Dit is geen woordenboekarchief dat Komori kan lezen. Er is niets toegevoegd.",
+  "dictionarySources.resultTooLarge":
+    "Dit woordenboek is groter dan Komori kan importeren. Er is niets toegevoegd.",
   "dictionarySources.resultUnreadable":
     "Komori kan dit bestand niet lezen. Er is niets toegevoegd.",
   "dictionarySources.resultFailed":

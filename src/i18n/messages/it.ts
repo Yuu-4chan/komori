@@ -867,12 +867,14 @@ export const it: MessageCatalog = {
   "popupSources.definitions": "Dizionari di termini",
   "popupSources.frequency": "Dizionari di frequenza",
   "popupSources.pitch": "Dizionari di accento",
+  "popupSources.pronunciation": "Dizionari di pronuncia",
   "popupSources.selectDefinitions": "Seleziona i dizionari di termini",
   "popupSources.selectFrequency": "Seleziona i dizionari di frequenza",
   "popupSources.selectPitch": "Seleziona i dizionari di accento",
+  "popupSources.selectPronunciation": "Seleziona i dizionari di pronuncia",
   "popupSources.title": "Schede del dizionario",
   "popupSources.description":
-    "Scegli le fonti separatamente per Termini, Frequenza e Accento. L’ordine di ricerca si imposta nelle impostazioni del dizionario.",
+    "Scegli le fonti separatamente per Termini, Frequenza, Accento e Pronuncia. L’ordine di ricerca si imposta nelle impostazioni del dizionario.",
   "popupSources.loading": "Caricamento delle fonti del dizionario…",
   "popupSources.loadFailed": "Impossibile caricare le fonti del dizionario.",
   "popupSources.retry": "Riprova",
@@ -981,6 +983,8 @@ export const it: MessageCatalog = {
   "dictionarySources.thisDictionary": "Questo dizionario",
   "dictionarySources.resultInvalid":
     "Questo non è un archivio di dizionario che Komori può leggere. Non è stato aggiunto nulla.",
+  "dictionarySources.resultTooLarge":
+    "Questo dizionario è più grande di quanto Komori possa importare. Non è stato aggiunto nulla.",
   "dictionarySources.resultUnreadable":
     "Komori non ha potuto leggere questo file. Non è stato aggiunto nulla.",
   "dictionarySources.resultFailed":

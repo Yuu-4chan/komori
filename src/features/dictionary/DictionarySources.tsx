@@ -881,6 +881,8 @@ function resultMessage(result: DictionaryImportResult): string {
       });
     case "invalid":
       return t("dictionarySources.resultInvalid");
+    case "tooLarge":
+      return t("dictionarySources.resultTooLarge");
     case "unreadable":
       return t("dictionarySources.resultUnreadable");
     case "failed":

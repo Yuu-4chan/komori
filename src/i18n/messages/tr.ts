@@ -822,12 +822,14 @@ export const tr: MessageCatalog = {
   "popupSources.definitions": "Terim sözlükleri",
   "popupSources.frequency": "Sıklık sözlükleri",
   "popupSources.pitch": "Perde sözlükleri",
+  "popupSources.pronunciation": "Telaffuz sözlükleri",
   "popupSources.selectDefinitions": "Terim sözlüklerini seç",
   "popupSources.selectFrequency": "Sıklık sözlüklerini seç",
   "popupSources.selectPitch": "Perde sözlüklerini seç",
+  "popupSources.selectPronunciation": "Telaffuz sözlüklerini seç",
   "popupSources.title": "Sözlük kartları",
   "popupSources.description":
-    "Terim, Sıklık ve Perde için kaynakları ayrı ayrı seçin. Arama sırası sözlük ayarlarında belirlenir.",
+    "Terim, Sıklık, Perde ve Telaffuz için kaynakları ayrı ayrı seçin. Arama sırası sözlük ayarlarında belirlenir.",
   "popupSources.loading": "Sözlük kaynakları yükleniyor…",
   "popupSources.loadFailed": "Sözlük kaynakları yüklenemedi.",
   "popupSources.retry": "Yeniden dene",
@@ -918,6 +920,8 @@ export const tr: MessageCatalog = {
   "dictionarySources.thisDictionary": "Bu sözlük",
   "dictionarySources.resultInvalid":
     "Bu, Komori’nin okuyabileceği bir sözlük arşivi değil. Hiçbir şey eklenmedi.",
+  "dictionarySources.resultTooLarge":
+    "Bu sözlük Komori'nin içe aktarabileceğinden büyük. Hiçbir şey eklenmedi.",
   "dictionarySources.resultUnreadable": "Komori bu dosyayı okuyamadı. Hiçbir şey eklenmedi.",
   "dictionarySources.resultFailed": "Komori bu sözlüğü kaydedemedi. Hiçbir şey eklenmedi.",
   "starter.jitendexDescription": "Örnekler ve kullanım notlarıyla Japonca–İngilizce tanımlar.",

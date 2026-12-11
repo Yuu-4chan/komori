@@ -268,7 +268,7 @@ Nine categories in three groups (Application: General, Storage, Shortcuts; Readi
   Anki and voice actions, pitch and frequency; the Dictionary style disables the last
   four), Lookup appearance (Reader theme, the default, Application, Classic, Paper, Night and Custom palettes,
   width, height, font size, font, line height, corners, reading position), the real
-  preview of the lookup language's word for "read" (読む in Japanese), Dictionary cards (Term, Frequency, Pitch sources), Lookup triggers (keyboard shortcut,
+  preview of the lookup language's word for "read" (読む in Japanese), Dictionary cards (Term, Frequency, Pitch, Pronunciation sources), Lookup triggers (keyboard shortcut,
   mouse selection, click, hover and Shift lookup, Shortcut preset, Scan delay, Mouse trigger
   and Popup close behavior) and Scanning and results (Only look up Japanese/CJK text for
   Japanese, Chinese and Korean, Scan length, Maximum results and Child popup levels).

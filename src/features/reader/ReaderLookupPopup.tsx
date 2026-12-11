@@ -115,6 +115,7 @@ export function ReaderLookupPopup({
     readerPopupDefinitionSources,
     readerPopupFrequencySources,
     readerPopupPitchSources,
+    readerPopupPronunciationSources,
     readerPopupShowDictionaryNames,
     readerPopupShowPitch,
     readerPopupShowFrequency,
@@ -144,6 +145,7 @@ export function ReaderLookupPopup({
     definitions: readerPopupDefinitionSources,
     frequency: readerPopupFrequencySources,
     pitch: readerPopupPitchSources,
+    pronunciation: readerPopupPronunciationSources,
   });
 
   useEffect(() => {

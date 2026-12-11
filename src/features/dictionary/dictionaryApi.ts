@@ -19,6 +19,8 @@ export interface DictionarySummary {
   hasDefinitions: boolean;
   hasFrequency: boolean;
   hasPitch: boolean;
+  /** It has `ipa` metadata, the pronunciations an entry shows after its reading. */
+  hasPronunciation: boolean;
   /** The lookup language whose lookups use it. */
   language: LookupLanguage;
 }
@@ -26,7 +28,7 @@ export interface DictionarySummary {
 export interface DictionaryImportResult {
   /** The archive's file name only, never its path. */
   fileName: string;
-  status: "imported" | "alreadyImported" | "invalid" | "unreadable" | "failed";
+  status: "imported" | "alreadyImported" | "invalid" | "tooLarge" | "unreadable" | "failed";
   /** The dictionary's title once its index was read. */
   title: string | null;
 }
@@ -99,12 +101,12 @@ export interface TermGroup {
   terms: TermMatch[];
   frequencies: FrequencyMatch[];
   pitches: PitchMatch[];
-  /** The word's pronunciations, from its language's enabled `ipa` metadata. */
+  /** The word's pronunciations, from its language's `ipa` metadata in the pronunciation sources. */
   transcriptions: string[];
 }
 
 /**
- * The groups for a query, or for its longest start that an enabled dictionary matches, exactly or
+ * The groups for a query, or for its longest start that a selected dictionary matches, exactly or
  * as inflected forms: the exact groups first, then each dictionary form's groups. Unless the whole
  * query matched exactly, each shorter matching start's groups follow, longest start first. `text`
  * is the text the first groups match: the trimmed query, or that start; with no groups, the

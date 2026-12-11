@@ -869,12 +869,14 @@ export const pl: MessageCatalog = {
   "popupSources.definitions": "Słowniki haseł",
   "popupSources.frequency": "Słowniki frekwencyjne",
   "popupSources.pitch": "Słowniki akcentu",
+  "popupSources.pronunciation": "Słowniki wymowy",
   "popupSources.selectDefinitions": "Wybierz słowniki haseł",
   "popupSources.selectFrequency": "Wybierz słowniki frekwencyjne",
   "popupSources.selectPitch": "Wybierz słowniki akcentu",
+  "popupSources.selectPronunciation": "Wybierz słowniki wymowy",
   "popupSources.title": "Karty słowników",
   "popupSources.description":
-    "Wybierz źródła osobno dla haseł, frekwencji i akcentu. Kolejność wyszukiwania ustawisz w ustawieniach słownika.",
+    "Wybierz źródła osobno dla haseł, frekwencji, akcentu i wymowy. Kolejność wyszukiwania ustawisz w ustawieniach słownika.",
   "popupSources.loading": "Wczytywanie źródeł słownika…",
   "popupSources.loadFailed": "Nie udało się wczytać źródeł słownika.",
   "popupSources.retry": "Ponów",
@@ -994,6 +996,8 @@ export const pl: MessageCatalog = {
   "dictionarySources.thisDictionary": "Ten słownik",
   "dictionarySources.resultInvalid":
     "To nie jest archiwum słownika, które Komori potrafi odczytać. Nic nie dodano.",
+  "dictionarySources.resultTooLarge":
+    "Ten słownik jest większy, niż Komori może zaimportować. Nic nie dodano.",
   "dictionarySources.resultUnreadable": "Komori nie może odczytać tego pliku. Nic nie dodano.",
   "dictionarySources.resultFailed": "Komori nie może zapisać tego słownika. Nic nie dodano.",
   "starter.jitendexDescription": "Definicje japońsko-angielskie z przykładami i uwagami o użyciu.",

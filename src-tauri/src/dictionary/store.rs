@@ -2,7 +2,7 @@
 //! dictionaries, one table per row kind, indexed for exact lookup, with each glossary stored as a
 //! deflate blob. Archives are only read, through `dictionary::archive`; each is written in one
 //! transaction, so a failed import leaves nothing behind, and a dictionary is removed with all
-//! its rows in one transaction. A turned-off dictionary keeps its rows but matches no lookup.
+//! its rows in one transaction. A dictionary the lookup's source policy leaves out keeps its rows but matches nothing.
 //! Dictionaries keep the reader's order, which lookups follow. Compaction gives the space that
 //! removals freed back to the disk. Paths never reach the frontend.
 
@@ -37,7 +37,7 @@ use super::deinflect::ja::{self, VS};
 use super::language::{without_arabic_marks, without_turkish_circumflex, Language};
 use super::sources::SourcePolicy;
 
-const SCHEMA_VERSION: i64 = 10;
+const SCHEMA_VERSION: i64 = 11;
 pub(crate) const DATABASE_FILE_NAME: &str = "dictionaries.sqlite3";
 /// The most pronunciations an entry shows.
 const MAX_TRANSCRIPTIONS: usize = 4;
@@ -158,11 +158,11 @@ pub struct TermGroup {
     terms: Vec<TermMatch>,
     frequencies: Vec<FrequencyMatch>,
     pitches: Vec<PitchMatch>,
-    /// The word's pronunciations from the language's enabled `ipa` metadata, each once.
+    /// The word's pronunciations from the language's `ipa` metadata in the pronunciation sources, each once.
     transcriptions: Vec<String>,
 }
 
-/// The groups for a query, or for its longest start that an enabled dictionary matches, exactly
+/// The groups for a query, or for its longest start that a selected dictionary matches, exactly
 /// or as an inflection of a dictionary form: the exact groups first, then each matching
 /// dictionary form's groups. Unless the whole query matched exactly, each shorter matching
 /// start's groups follow, longest start first, in the same order.
@@ -238,6 +238,8 @@ pub struct DictionarySummary {
     has_definitions: bool,
     has_frequency: bool,
     has_pitch: bool,
+    /// Whether it has `ipa` metadata, the pronunciations an entry shows after its reading.
+    has_pronunciation: bool,
     /// The lookup language whose lookups use it.
     language: Language,
 }
@@ -259,8 +261,10 @@ pub enum ImportStatus {
     /// A dictionary with the same title and revision is already imported.
     AlreadyImported,
     /// Not a dictionary archive Komori reads: not a ZIP, no or a bad index, format 1, or a
-    /// malformed or oversized bank.
+    /// malformed bank.
     Invalid,
+    /// Past an archive limit: a bank over its rows or bytes, or too many banks or bytes in all.
+    TooLarge,
     /// The file or one of its entries could not be read.
     Unreadable,
     /// The dictionary database could not be written.
@@ -285,16 +289,14 @@ pub enum RemovalStatus {
     Failed,
 }
 
+/// Test-only: what `set_chosen` did.
 #[cfg(test)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum EnabledStatus {
-    /// The dictionary now has the requested state (including when it already had it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChoiceStatus {
+    /// The dictionary now has the requested choice (including when it already had it).
     Updated,
     /// No dictionary has this ID (removed, or never imported).
     NotFound,
-    /// The dictionary database could not be written; nothing changed.
-    Failed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -321,6 +323,12 @@ pub enum CompactionResult {
     NotNeeded,
     /// The store could not be compacted; every dictionary and row is unchanged.
     Failed,
+}
+
+/// Holds the store's write lock. A write that panicked while holding it was one transaction, rolled
+/// back as it unwound, so the lock is taken back rather than refusing every later write.
+pub(crate) fn hold_writes(lock: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl DictionaryStoreState {
@@ -369,13 +377,7 @@ pub async fn lookup_terms(
     store: State<'_, DictionaryStoreState>,
 ) -> Result<TermLookup, String> {
     let sources = sources.unwrap_or_default();
-    if !sources.is_valid() {
-        return Err("Invalid dictionary sources.".into());
-    }
-    if max_results.is_some_and(|limit| !MAX_RESULTS.contains(&limit)) {
-        return Err("Invalid result limit.".into());
-    }
-    let query = checked_query(&query)?;
+    let query = checked_term_lookup(&query, &sources, max_results)?;
     if query.is_empty() {
         return Ok(TermLookup {
             text: query,
@@ -400,7 +402,7 @@ pub async fn lookup_terms(
     .map_err(|error| format!("Dictionary lookup task failed: {error}"))?
 }
 
-/// Looks up one kanji in the enabled kanji dictionaries that serve Japanese. Any other query
+/// Looks up one kanji in the selected kanji dictionaries that serve Japanese. Any other query
 /// (empty, several characters, or a character that is not a kanji), or another lookup language,
 /// matches nothing.
 #[tauri::command]
@@ -411,14 +413,10 @@ pub async fn lookup_kanji(
     store: State<'_, DictionaryStoreState>,
 ) -> Result<KanjiLookup, String> {
     let sources = sources.unwrap_or_default();
-    if !sources.is_valid() {
-        return Err("Invalid dictionary sources.".into());
-    }
-    let query = checked_query(&query)?;
     let language = language.unwrap_or_default();
-    if !language.is_japanese() || kanji_query(&query).is_none() {
+    let Some(query) = checked_kanji_lookup(&query, &sources, language)? else {
         return Ok(KanjiLookup::default());
-    }
+    };
     let database = store.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let connection = open_store(&database)?;
@@ -457,6 +455,37 @@ fn language_sources(
         sources.restrict_to(&allowed, &others);
     }
     Ok(sources)
+}
+
+/// The trimmed query `lookup_terms` looks up, after refusing invalid sources, a result limit
+/// outside `MAX_RESULTS`, and a query past the length bounds.
+fn checked_term_lookup(
+    query: &str,
+    sources: &SourcePolicy,
+    max_results: Option<usize>,
+) -> Result<String, String> {
+    if !sources.is_valid() {
+        return Err("Invalid dictionary sources.".into());
+    }
+    if max_results.is_some_and(|limit| !MAX_RESULTS.contains(&limit)) {
+        return Err("Invalid result limit.".into());
+    }
+    checked_query(query)
+}
+
+/// The kanji `lookup_kanji` looks up, after refusing invalid sources and a query past the length
+/// bounds; none, without reading the store, for a query that is not one kanji or a lookup
+/// language other than Japanese.
+fn checked_kanji_lookup(
+    query: &str,
+    sources: &SourcePolicy,
+    language: Language,
+) -> Result<Option<String>, String> {
+    if !sources.is_valid() {
+        return Err("Invalid dictionary sources.".into());
+    }
+    let query = checked_query(query)?;
+    Ok((language.is_japanese() && kanji_query(&query).is_some()).then_some(query))
 }
 
 fn checked_query(query: &str) -> Result<String, String> {
@@ -645,7 +674,7 @@ fn lookup_classes_from_store(
         classes.map_or(TermFilter::All, |classes| {
             TermFilter::Classes(Language::Japanese, classes)
         }),
-        &SourcePolicy::default(),
+        &chosen_sources(connection),
     )
 }
 
@@ -659,7 +688,7 @@ fn lookup_filtered_with_sources(
 ) -> Result<Vec<TermGroup>, String> {
     let mut groups = exact_groups(connection, query, filter, sources, GLOSSARY_LIMITS)?;
     read_glossaries(&mut groups, GLOSSARY_LIMITS)?;
-    add_transcriptions(connection, &mut groups, Language::Japanese)?;
+    add_transcriptions(connection, &mut groups, sources, Language::Japanese)?;
     Ok(groups)
 }
 
@@ -726,12 +755,12 @@ fn exact_groups(
     let mut statement = connection
         .prepare(
             "SELECT d.id, d.title, t.expression, t.reading, t.definition_tags, t.rules,
-                    t.score, t.glossary, t.sequence, t.term_tags
+                    t.score, t.glossary, t.sequence, t.term_tags, t.written_reading
                FROM terms t JOIN dictionaries d ON d.id = t.dictionary
               WHERE (t.expression = ?1 OR t.reading = ?1 OR
                      (t.reading = t.expression AND t.expression IN
                        (SELECT expression FROM terms WHERE reading = ?1)))
-                AND d.enabled AND d.has_definitions AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
+                AND d.has_definitions AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
               ORDER BY d.position, d.id, t.score DESC, t.rowid",
         )
         .map_err(storage_error)?;
@@ -749,14 +778,13 @@ fn exact_groups(
         }
         let expression: String = row.get(2).map_err(storage_error)?;
         let reading: String = row.get(3).map_err(storage_error)?;
-        // A Turkish reading kept bare for lookups (daimi) matches the query, but shows as its
-        // expression's own spelling.
+        // A Turkish reading kept bare for lookups (daimi) matches the query, but shows as the
+        // archive spelled it (daimî).
         let bare_match = reading == query;
-        let reading = if without_turkish_circumflex(&expression).as_deref() == Some(&reading) {
-            expression.clone()
-        } else {
-            reading
-        };
+        let reading = row
+            .get::<_, Option<String>>(10)
+            .map_err(storage_error)?
+            .unwrap_or(reading);
         if reading != expression {
             explicit_readings
                 .entry(expression.clone())
@@ -817,7 +845,7 @@ fn exact_groups(
         .prepare(
             "SELECT d.id, d.title, m.data, d.frequency_mode FROM term_meta m
                JOIN dictionaries d ON d.id = m.dictionary
-              WHERE m.expression = ?1 AND m.mode = 'freq' AND d.enabled AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
+              WHERE m.expression = ?1 AND m.mode = 'freq' AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
               ORDER BY d.position, d.id, m.rowid",
         )
         .map_err(storage_error)?;
@@ -860,7 +888,7 @@ fn exact_groups(
                 item.data
                     .get("reading")
                     .and_then(Value::as_str)
-                    .is_none_or(|reading| reading == group.reading)
+                    .is_none_or(|reading| reading_key(reading) == reading_key(&group.reading))
             })
             .cloned()
             .collect();
@@ -869,7 +897,7 @@ fn exact_groups(
         .prepare(
             "SELECT d.id, d.title, m.data FROM term_meta m
                JOIN dictionaries d ON d.id = m.dictionary
-              WHERE m.expression = ?1 AND m.mode = 'pitch' AND d.enabled AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
+              WHERE m.expression = ?1 AND m.mode = 'pitch' AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
               ORDER BY d.position, d.id, m.rowid",
         )
         .map_err(storage_error)?;
@@ -888,21 +916,24 @@ fn exact_groups(
             let mut matches = Vec::new();
             for row in rows {
                 let (dictionary_id, dictionary_title, data) = row.map_err(storage_error)?;
-                if let Ok(data) = serde_json::from_str::<Value>(&data) {
-                    if valid_pitch_data(&data) {
-                        matches.push(PitchMatch {
-                            dictionary_id,
-                            dictionary_title,
-                            data,
-                        });
-                    }
+                if let Some(data) = serde_json::from_str::<Value>(&data)
+                    .ok()
+                    .and_then(pitch_data)
+                {
+                    matches.push(PitchMatch {
+                        dictionary_id,
+                        dictionary_title,
+                        data,
+                    });
                 }
             }
             pitch_cache.insert(group.expression.clone(), matches);
         }
         group.pitches = pitch_cache[&group.expression]
             .iter()
-            .filter(|item| item.data["reading"].as_str() == Some(group.reading.as_str()))
+            .filter(|item| {
+                item.data["reading"].as_str().map(reading_key) == Some(reading_key(&group.reading))
+            })
             .cloned()
             .collect();
     }
@@ -1026,7 +1057,7 @@ fn best_rank(group: &TermGroup) -> Option<f64> {
         .min_by(f64::total_cmp)
 }
 
-/// Looks up the trimmed query exactly, or, when no enabled dictionary has a term whose
+/// Looks up the trimmed query exactly, or, when no selected dictionary has a term whose
 /// expression or reading equals it, its starts (by Unicode character, at most
 /// `MAX_SCANNED_START_CHARS` long) that one has. Each start, longest
 /// first, is tried exactly and as an inflection of each dictionary form it may be (see
@@ -1099,14 +1130,14 @@ fn lookup_longest_start_in(
     let mut probe = connection
         .prepare(
             "SELECT 1 FROM terms t JOIN dictionaries d ON d.id = t.dictionary
-              WHERE (t.expression = ?1 OR t.reading = ?1) AND d.enabled AND d.has_definitions AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
+              WHERE (t.expression = ?1 OR t.reading = ?1) AND d.has_definitions AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
               LIMIT 1",
         )
         .map_err(storage_error)?;
     let mut rules_probe = connection
         .prepare(
             "SELECT t.rules, t.definition_tags FROM terms t JOIN dictionaries d ON d.id = t.dictionary
-              WHERE (t.expression = ?1 OR t.reading = ?1) AND d.enabled AND d.has_definitions AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))",
+              WHERE (t.expression = ?1 OR t.reading = ?1) AND d.has_definitions AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))",
         )
         .map_err(storage_error)?;
     // Byte ends of the starts shorter than the query, longest first.
@@ -1191,28 +1222,30 @@ fn lookup_longest_start_in(
         groups.truncate(limit);
     }
     read_glossaries(&mut groups, limits)?;
-    add_transcriptions(connection, &mut groups, language)?;
+    add_transcriptions(connection, &mut groups, sources, language)?;
     Ok(TermLookup { text, groups })
 }
 
-/// Sets each group's transcriptions from the `ipa` metadata of the language's enabled
-/// dictionaries, in dictionary order. These dictionaries have no source role, so turning one off
-/// is how a reader hides it.
+/// Sets each group's transcriptions from the `ipa` metadata of the language's dictionaries that
+/// the pronunciation role selects, in dictionary order.
 fn add_transcriptions(
     connection: &Connection,
     groups: &mut [TermGroup],
+    sources: &SourcePolicy,
     language: Language,
 ) -> Result<(), String> {
     let mut statement = connection
         .prepare(
             "SELECT m.data FROM term_meta m JOIN dictionaries d ON d.id = m.dictionary
-              WHERE m.expression = ?1 AND m.mode = 'ipa' AND d.enabled AND d.language = ?2
+              WHERE m.expression = ?1 AND m.mode = 'ipa' AND d.language = ?2
+                AND (?3 IS NULL OR d.id IN (SELECT value FROM json_each(?3)))
               ORDER BY d.position, d.id, m.rowid",
         )
         .map_err(storage_error)?;
+    let chosen = sources.pronunciation.sql_ids();
     for group in groups {
         let rows = statement
-            .query_map(params![&group.expression, language.code()], |row| {
+            .query_map(params![&group.expression, language.code(), chosen], |row| {
                 row.get::<_, String>(0)
             })
             .map_err(storage_error)?;
@@ -1521,7 +1554,7 @@ fn lookup_kanji_bounded(
             "SELECT d.id, d.title, k.character, k.onyomi, k.kunyomi, k.tags,
                     length(CAST(k.meanings AS BLOB)), k.stats, k.meanings
                FROM kanji k JOIN dictionaries d ON d.id = k.dictionary
-              WHERE k.character = ?1 AND d.enabled AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
+              WHERE k.character = ?1 AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
               ORDER BY d.position, d.id, k.rowid",
         )
         .map_err(storage_error)?;
@@ -1573,7 +1606,7 @@ fn lookup_kanji_bounded(
         .prepare(
             "SELECT d.id, d.title, m.data, d.frequency_mode FROM kanji_meta m
                JOIN dictionaries d ON d.id = m.dictionary
-              WHERE m.character = ?1 AND d.enabled AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
+              WHERE m.character = ?1 AND (?2 IS NULL OR d.id IN (SELECT value FROM json_each(?2)))
               ORDER BY d.position, d.id, m.rowid",
         )
         .map_err(storage_error)?;
@@ -1682,19 +1715,51 @@ impl<'a> TagResolver<'a> {
     }
 }
 
-fn valid_pitch_data(data: &Value) -> bool {
-    data.get("reading")
+/// A pitch row as lookups return it: a nonempty reading and the pitches with a position, each a
+/// nonnegative integer or, as the format also allows, a pattern of H and L morae, given as the
+/// position its accent falls after (LHHL: 3, LHH: 0, HLL: 1). An entry with neither is left out;
+/// a row left without any is not shown.
+fn pitch_data(mut data: Value) -> Option<Value> {
+    if !data
+        .get("reading")
         .and_then(Value::as_str)
         .is_some_and(|reading| !reading.is_empty())
-        && data
-            .get("pitches")
-            .and_then(Value::as_array)
-            .is_some_and(|pitches| {
-                !pitches.is_empty()
-                    && pitches
-                        .iter()
-                        .all(|pitch| pitch.get("position").and_then(Value::as_u64).is_some())
-            })
+    {
+        return None;
+    }
+    let pitches = data.get_mut("pitches")?.as_array_mut()?;
+    pitches.retain_mut(|pitch| {
+        let position = match pitch.get("position") {
+            Some(Value::String(pattern)) => pattern_position(pattern),
+            Some(position) => position.as_u64(),
+            None => None,
+        };
+        match (position, pitch.as_object_mut()) {
+            (Some(position), Some(entry)) => {
+                entry.insert("position".into(), position.into());
+                true
+            }
+            _ => false,
+        }
+    });
+    (!pitches.is_empty()).then_some(data)
+}
+
+/// The accent position an H/L pattern draws: high on the first mora and low after (atamadaka, 1),
+/// or low, then high to a fall (its mora) or to the end (heiban, 0). Other patterns have none.
+fn pattern_position(pattern: &str) -> Option<u64> {
+    let morae: Vec<char> = pattern.chars().collect();
+    let highs = morae.iter().take_while(|&&mora| mora == 'H').count();
+    if highs == 1 && morae[1..].iter().all(|&mora| mora == 'L') {
+        return Some(1);
+    }
+    let rest = morae.strip_prefix(&['L'])?;
+    let highs = rest.iter().take_while(|&&mora| mora == 'H').count();
+    let lows = &rest[highs..];
+    if highs == 0 || lows.iter().any(|&mora| mora != 'L') {
+        return None;
+    }
+    Some(if lows.is_empty() { 0 } else { highs as u64 + 1 })
 }
 
 /// The archives the reader picks to import; `None` when they closed the picker.
@@ -1749,9 +1814,7 @@ pub async fn import_dictionaries(
     let database = store.database.clone();
     let write_lock = Arc::clone(&store.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let _importing = write_lock
-            .lock()
-            .map_err(|_| "A previous dictionary import failed.".to_string())?;
+        let _importing = hold_writes(&write_lock);
         let mut connection = open_store(&database)?;
         Ok(DictionaryImportBatch {
             canceled: false,
@@ -1775,9 +1838,7 @@ pub async fn remove_dictionary(
     let database = store.database.clone();
     let write_lock = Arc::clone(&store.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let _removing = write_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _removing = hold_writes(&write_lock);
         let batch = remove_at_path(&database, &[id], &mut progress, COMPACTION_MINIMUM_FREE);
         Ok(RemovalBatch {
             results: batch.results[0].status,
@@ -1810,9 +1871,7 @@ pub async fn remove_dictionaries(
     let database = store.database.clone();
     let write_lock = Arc::clone(&store.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let _removing = write_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _removing = hold_writes(&write_lock);
         Ok(remove_at_path(
             &database,
             &ids,
@@ -1925,22 +1984,61 @@ fn remove_from_store(
     Ok(RemovalStatus::Removed)
 }
 
-// Test-only legacy setup for migration and filtering regressions.
 #[cfg(test)]
-fn set_enabled_in_store(
+thread_local! {
+    /// The dictionaries a test left out of its lookups' sources (see `set_chosen`).
+    static LEFT_OUT: std::cell::RefCell<Vec<i64>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Test-only: leaves a dictionary out of, or back in, every role of the sources the test lookups
+/// use (`chosen_sources`), as a reader's popup source choices do.
+#[cfg(test)]
+fn set_chosen(
     connection: &Connection,
     id: i64,
-    enabled: bool,
-) -> Result<EnabledStatus, rusqlite::Error> {
-    let changed = connection.execute(
-        "UPDATE dictionaries SET enabled = ?2 WHERE id = ?1",
-        params![id, enabled],
+    chosen: bool,
+) -> Result<ChoiceStatus, rusqlite::Error> {
+    let exists: bool = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM dictionaries WHERE id = ?1)",
+        [id],
+        |row| row.get(0),
     )?;
-    Ok(if changed == 0 {
-        EnabledStatus::NotFound
-    } else {
-        EnabledStatus::Updated
-    })
+    if !exists {
+        return Ok(ChoiceStatus::NotFound);
+    }
+    LEFT_OUT.with(|left_out| {
+        let mut left_out = left_out.borrow_mut();
+        left_out.retain(|other| *other != id);
+        if !chosen {
+            left_out.push(id);
+        }
+    });
+    Ok(ChoiceStatus::Updated)
+}
+
+/// Test-only: every dictionary but those `set_chosen` left out, in every role.
+#[cfg(test)]
+fn chosen_sources(connection: &Connection) -> SourcePolicy {
+    let left_out = LEFT_OUT.with(|left_out| left_out.borrow().clone());
+    if left_out.is_empty() {
+        return SourcePolicy::default();
+    }
+    let ids: Vec<i64> = connection
+        .prepare("SELECT id FROM dictionaries ORDER BY position, id")
+        .and_then(|mut statement| statement.query_map([], |row| row.get(0))?.collect())
+        .unwrap();
+    let selection = super::sources::SourceSelection::Selected {
+        ids: ids
+            .into_iter()
+            .filter(|id| !left_out.contains(id))
+            .collect(),
+    };
+    SourcePolicy {
+        definitions: selection.clone(),
+        frequency: selection.clone(),
+        pitch: selection.clone(),
+        pronunciation: selection,
+    }
 }
 
 /// Moves one imported dictionary to `position` (zero-based; past the end means last) in the order
@@ -1954,9 +2052,7 @@ pub async fn move_dictionary(
     let database = store.database.clone();
     let write_lock = Arc::clone(&store.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let Ok(_moving) = write_lock.lock() else {
-            return MoveStatus::Failed;
-        };
+        let _moving = hold_writes(&write_lock);
         open_store(&database)
             .and_then(|mut connection| {
                 move_in_store(&mut connection, id, position as usize).map_err(storage_error)
@@ -2010,9 +2106,7 @@ pub async fn set_dictionary_language(
     let database = store.database.clone();
     let write_lock = Arc::clone(&store.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let _writing = write_lock
-            .lock()
-            .map_err(|_| "A previous dictionary change failed.".to_string())?;
+        let _writing = hold_writes(&write_lock);
         let connection = open_store(&database)?;
         set_language_in_store(&connection, &ids, language).map_err(storage_error)
     })
@@ -2104,6 +2198,13 @@ fn compact_store(connection: &Connection, database: &Path) -> Result<CompactionR
 
 pub(crate) fn open_store(path: &Path) -> Result<Connection, String> {
     let connection = Connection::open(path).map_err(storage_error)?;
+    // Read first, so a store from a newer Komori is refused before anything in it changes.
+    let version: i64 = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(storage_error)?;
+    if version > SCHEMA_VERSION {
+        return Err(crate::failure::DICTIONARY_NEWER.into());
+    }
     // WAL keeps the store readable (the list now, lookups later) while an import writes.
     connection
         .execute_batch(
@@ -2111,12 +2212,6 @@ pub(crate) fn open_store(path: &Path) -> Result<Connection, String> {
              PRAGMA journal_size_limit = 67108864;",
         )
         .map_err(storage_error)?;
-    let version: i64 = connection
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .map_err(storage_error)?;
-    if version > SCHEMA_VERSION {
-        return Err(crate::failure::DICTIONARY_NEWER.into());
-    }
     if version < 1 {
         connection
             .execute_batch(
@@ -2331,8 +2426,9 @@ pub(crate) fn open_store(path: &Path) -> Result<Connection, String> {
     }
     if version < 10 {
         // Turkish dictionaries keep the bare spelling of a reading with a circumflex, as imports
-        // into Turkish do from now on.
+        // into Turkish do from now on, and the archive's beside it (version 11).
         let transaction = connection.unchecked_transaction().map_err(storage_error)?;
+        add_column(&transaction, "terms", "written_reading", "TEXT")?;
         let turkish = transaction
             .prepare("SELECT id FROM dictionaries WHERE language = 'tr'")
             .map_err(storage_error)?
@@ -2345,6 +2441,40 @@ pub(crate) fn open_store(path: &Path) -> Result<Connection, String> {
         }
         transaction
             .execute_batch("PRAGMA user_version = 10;")
+            .map_err(storage_error)?;
+        transaction.commit().map_err(storage_error)?;
+    }
+    if version < 11 {
+        // Pronunciation dictionaries get a source role of their own, derived once from stored
+        // rows. A Turkish reading keeps the archive's spelling beside its bare one; a version 10
+        // store kept none, so a reading that is only its expression's bare spelling had the
+        // expression, as moving out of Turkish then assumed.
+        let transaction = connection.unchecked_transaction().map_err(storage_error)?;
+        add_column(
+            &transaction,
+            "dictionaries",
+            "has_pronunciation",
+            "INTEGER NOT NULL DEFAULT 0",
+        )?;
+        add_column(&transaction, "terms", "written_reading", "TEXT")?;
+        transaction
+            .execute_batch(
+                "UPDATE dictionaries SET has_pronunciation =
+                   EXISTS(SELECT 1 FROM term_meta WHERE dictionary = dictionaries.id AND mode = 'ipa');",
+            )
+            .map_err(storage_error)?;
+        if version == 10 {
+            let bare = sql_without_circumflex("expression");
+            transaction
+                .execute_batch(&format!(
+                    "UPDATE terms SET written_reading = expression
+                      WHERE written_reading IS NULL AND reading <> expression AND reading = {bare}
+                        AND dictionary IN (SELECT id FROM dictionaries WHERE language = 'tr');"
+                ))
+                .map_err(storage_error)?;
+        }
+        transaction
+            .execute_batch("PRAGMA user_version = 11;")
             .map_err(storage_error)?;
         transaction.commit().map_err(storage_error)?;
     }
@@ -2361,8 +2491,8 @@ fn sql_without_circumflex(column: &str) -> String {
 }
 
 /// Into Turkish, a dictionary's readings with a circumflex take their bare spelling (daimî:
-/// daimi), which Turkish lookups match; out of it, a reading that is only its expression's bare
-/// spelling is the expression again.
+/// daimi), which Turkish lookups match, and keep the one they had as `written_reading`; out of it,
+/// each such reading is the one it had again.
 fn turkish_readings(
     transaction: &Transaction<'_>,
     dictionary: i64,
@@ -2370,15 +2500,40 @@ fn turkish_readings(
 ) -> Result<usize, rusqlite::Error> {
     let sql = if turkish {
         let bare = sql_without_circumflex("reading");
-        format!("UPDATE terms SET reading = {bare} WHERE dictionary = ?1 AND reading <> {bare}")
-    } else {
-        let bare = sql_without_circumflex("expression");
         format!(
-            "UPDATE terms SET reading = expression
-              WHERE dictionary = ?1 AND reading <> expression AND reading = {bare}"
+            "UPDATE terms SET written_reading = coalesce(written_reading, reading), reading = {bare}
+              WHERE dictionary = ?1 AND reading <> {bare}"
         )
+    } else {
+        "UPDATE terms SET reading = written_reading, written_reading = NULL
+          WHERE dictionary = ?1 AND written_reading IS NOT NULL"
+            .to_owned()
     };
     transaction.execute(&sql, params![dictionary])
+}
+
+/// Adds `column` to `table` unless it is there (a store rolled back to an earlier version by hand
+/// keeps it).
+fn add_column(
+    transaction: &Transaction<'_>,
+    table: &str,
+    column: &str,
+    definition: &str,
+) -> Result<(), String> {
+    let present = transaction
+        .prepare(&format!(
+            "SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"
+        ))
+        .and_then(|mut statement| statement.exists([column]))
+        .map_err(storage_error)?;
+    if !present {
+        transaction
+            .execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN {column} {definition};"
+            ))
+            .map_err(storage_error)?;
+    }
+    Ok(())
 }
 
 /// Whether a term row has anything to show. A glossary longer than `MAX_GLOSSARY_BYTES` is not
@@ -2429,7 +2584,8 @@ fn list_from_store(connection: &Connection) -> Result<Vec<DictionarySummary>, St
     let mut statement = connection
         .prepare(
             "SELECT id, title, revision, enabled, term_count, term_meta_count, kanji_count,
-                    kanji_meta_count, has_frequency, has_pitch, has_definitions, language
+                    kanji_meta_count, has_frequency, has_pitch, has_definitions, language,
+                    has_pronunciation
                FROM dictionaries ORDER BY position, id",
         )
         .map_err(storage_error)?;
@@ -2448,6 +2604,7 @@ fn list_from_store(connection: &Connection) -> Result<Vec<DictionarySummary>, St
                 has_pitch: row.get(9)?,
                 has_definitions: row.get(10)?,
                 language: Language::from_code(&row.get::<_, String>(11)?).unwrap_or_default(),
+                has_pronunciation: row.get(12)?,
             })
         })
         .map_err(storage_error)?;
@@ -2515,19 +2672,21 @@ fn import_picked_with_progress(
     progress: &mut BatchProgress,
 ) -> Vec<DictionaryImportResult> {
     progress.start(picked.len());
-    picked
-        .iter()
-        .map(|archive| {
-            let (status, title) = import_archive_into(connection, (archive.open)(), language);
-            let result = DictionaryImportResult {
-                file_name: archive.file_name.clone(),
-                status,
-                title,
-            };
-            progress.completed_one();
-            result
-        })
-        .collect()
+    let mut results = Vec::with_capacity(picked.len());
+    for archive in picked {
+        // Asked to stop: the archives imported so far stay, and the rest are not read.
+        if progress.stopped() {
+            break;
+        }
+        let (status, title) = import_archive_into(connection, (archive.open)(), language);
+        results.push(DictionaryImportResult {
+            file_name: archive.file_name.clone(),
+            status,
+            title,
+        });
+        progress.completed_one();
+    }
+    results
 }
 
 enum ImportError {
@@ -2616,9 +2775,10 @@ fn archive_status(error: &DictionaryArchiveError) -> ImportStatus {
         | DictionaryArchiveError::MissingIndex
         | DictionaryArchiveError::InvalidIndex
         | DictionaryArchiveError::UnsupportedFormat(_)
-        | DictionaryArchiveError::EntryTooLarge { .. }
-        | DictionaryArchiveError::TooLarge
         | DictionaryArchiveError::InvalidBank { .. } => ImportStatus::Invalid,
+        DictionaryArchiveError::EntryTooLarge { .. } | DictionaryArchiveError::TooLarge => {
+            ImportStatus::TooLarge
+        }
     }
 }
 
@@ -2666,7 +2826,8 @@ fn write_dictionary(
 
     let mut statement = transaction.prepare(
         "INSERT INTO terms (dictionary, expression, reading, definition_tags, rules, score,
-             glossary, sequence, term_tags) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             glossary, sequence, term_tags, written_reading)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
     )?;
     for bank in 0..archive.bank_count(BankKind::Term) {
         let terms = archive.read_term_bank(bank)?;
@@ -2680,28 +2841,36 @@ fn write_dictionary(
                     &term.term_tags,
                 );
             }
+            // A Turkish reading is stored bare for lookups, keeping the archive's own spelling
+            // for a move to another language.
+            let (reading, written) = if language == Language::Turkish {
+                match without_turkish_circumflex(&term.reading) {
+                    Some(bare) => (bare, Some(term.reading.as_str())),
+                    None => (term.reading.clone(), None),
+                }
+            } else {
+                (
+                    without_arabic_marks(&term.reading).unwrap_or_else(|| term.reading.clone()),
+                    None,
+                )
+            };
             statement.execute(params![
                 dictionary,
                 term.expression,
-                if language == Language::Turkish {
-                    without_turkish_circumflex(&term.reading)
-                } else {
-                    without_arabic_marks(&term.reading)
-                }
-                .as_deref()
-                .unwrap_or(&term.reading),
+                reading,
                 term.definition_tags,
                 term.rules,
                 term.score,
                 glossary,
                 term.sequence,
                 term.term_tags,
+                written,
             ])?;
         }
         counts[0] += terms.len();
     }
 
-    let (mut has_frequency, mut has_pitch) = (false, false);
+    let (mut has_frequency, mut has_pitch, mut has_pronunciation) = (false, false, false);
     let mut statement = transaction.prepare(
         "INSERT INTO term_meta (dictionary, expression, mode, data) VALUES (?1, ?2, ?3, ?4)",
     )?;
@@ -2710,6 +2879,7 @@ fn write_dictionary(
         for entry in &meta {
             has_frequency |= entry.mode == TermMetaMode::Frequency;
             has_pitch |= entry.mode == TermMetaMode::Pitch;
+            has_pronunciation |= entry.mode == TermMetaMode::Ipa;
             statement.execute(params![
                 dictionary,
                 entry.expression,
@@ -2782,7 +2952,7 @@ fn write_dictionary(
     transaction.execute(
         "UPDATE dictionaries
             SET term_count = ?2, term_meta_count = ?3, kanji_count = ?4, kanji_meta_count = ?5, has_definitions = ?6,
-                has_frequency = ?7, has_pitch = ?8
+                has_frequency = ?7, has_pitch = ?8, has_pronunciation = ?9
           WHERE id = ?1",
         params![
             dictionary,
@@ -2792,7 +2962,8 @@ fn write_dictionary(
             counts[3],
             has_definitions || counts[2] > 0,
             has_frequency || counts[3] > 0,
-            has_pitch
+            has_pitch,
+            has_pronunciation
         ],
     )?;
     Ok(ImportStatus::Imported)
@@ -2842,11 +3013,11 @@ fn lookup_longest_start_from_store(
     connection: &Connection,
     query: &str,
 ) -> Result<TermLookup, String> {
-    lookup_longest_start_with_sources(connection, query, &SourcePolicy::default())
+    lookup_longest_start_with_sources(connection, query, &chosen_sources(connection))
 }
 #[cfg(test)]
 fn lookup_kanji_from_store(connection: &Connection, query: &str) -> Result<KanjiLookup, String> {
-    lookup_kanji_with_sources(connection, query, &SourcePolicy::default())
+    lookup_kanji_with_sources(connection, query, &chosen_sources(connection))
 }
 
 #[cfg(test)]
@@ -2855,7 +3026,7 @@ fn lookup_filtered_from_store(
     query: &str,
     filter: TermFilter,
 ) -> Result<Vec<TermGroup>, String> {
-    lookup_filtered_with_sources(connection, query, filter, &SourcePolicy::default())
+    lookup_filtered_with_sources(connection, query, filter, &chosen_sources(connection))
 }
 
 #[cfg(test)]
@@ -3085,6 +3256,7 @@ mod tests {
             has_frequency: true,
             has_pitch: true,
             has_definitions: true,
+            has_pronunciation: true,
             language: Language::Japanese,
         }
     }
@@ -3120,11 +3292,10 @@ mod tests {
             })
         };
         let rows = data(&connection);
-        set_enabled_in_store(&connection, 1, false).unwrap();
-        set_enabled_in_store(&connection, 2, false).unwrap();
         connection
             .execute_batch(
-                "ALTER TABLE dictionaries DROP COLUMN has_frequency;
+                "UPDATE dictionaries SET enabled = 0;
+                 ALTER TABLE dictionaries DROP COLUMN has_frequency;
                  ALTER TABLE dictionaries DROP COLUMN has_pitch;
                  ALTER TABLE dictionaries DROP COLUMN language;
                  PRAGMA user_version = 6;",
@@ -3143,6 +3314,7 @@ mod tests {
             definitions: Selected { ids: vec![1, 99] },
             frequency: None,
             pitch: All,
+            pronunciation: All,
         };
         let lookup = lookup_longest_start_with_sources(&connection, "読む", &policy).unwrap();
         assert!(lookup.groups[0]
@@ -3156,6 +3328,7 @@ mod tests {
                 definitions: selection,
                 frequency: All,
                 pitch: All,
+                pronunciation: All,
             };
             assert!(
                 lookup_longest_start_with_sources(&connection, "読む", &policy)
@@ -3203,6 +3376,7 @@ mod tests {
             definitions: selected(vec![2]),
             frequency: selected(vec![1]),
             pitch: selected(vec![2]),
+            pronunciation: selected(vec![]),
         };
         let lookup = lookup_longest_start_with_sources(&connection, "本語", &policy).unwrap();
         assert_eq!(lookup.text, "本");
@@ -3214,6 +3388,7 @@ mod tests {
         let lookup = lookup_longest_start_with_sources(&connection, "読んだ", &policy).unwrap();
         assert_eq!(lookup.groups[0].expression, "読む");
         assert!(lookup.groups[0].deinflection.is_some());
+        assert!(!lookup.groups[0].frequencies.is_empty());
         assert!(lookup.groups[0]
             .frequencies
             .iter()
@@ -3263,9 +3438,9 @@ mod tests {
         assert_eq!(ids(&connection, &policy), [2, 1]);
         policy.definitions = selected(vec![1, 2]);
         assert_eq!(ids(&connection, &policy), [2, 1]);
-        set_enabled_in_store(&connection, 2, false).unwrap();
+        policy.definitions = selected(vec![1]);
         assert_eq!(ids(&connection, &policy), [1]);
-        set_enabled_in_store(&connection, 2, true).unwrap();
+        policy.definitions = selected(vec![1, 2]);
         assert_eq!(ids(&connection, &policy), [2, 1]);
         drop(connection);
         let mut connection = open_store(&database).unwrap();
@@ -3790,7 +3965,7 @@ mod tests {
                 (
                     "term_bank_1.json",
                     r#"[
-                ["状態","","n","",10,["condition"],1,""],
+                ["状態","","n","vs",10,["condition"],1,""],
                 ["状態","","n","",1,["state"],2,""],
                 ["生","","n","",0,["life or raw"],3,""],
                 ["よむ","","","",0,["read"],4,""],
@@ -3886,16 +4061,28 @@ mod tests {
         )
         .unwrap()
         .is_empty());
+        // The plain `vs` row matches its class by its expression, but by the supplied reading only
+        // through a supplied row, which has no class: a rejected word class supplies nothing.
+        let by_class = lookup_classes_from_store(&connection, "状態", Some(VS)).unwrap();
+        assert_eq!(by_class.len(), 1);
+        assert_eq!(
+            by_class[0]
+                .terms
+                .iter()
+                .map(|term| (term.dictionary_id, term.rules.as_str()))
+                .collect::<Vec<_>>(),
+            [(1, "vs")]
+        );
         assert!(
             lookup_classes_from_store(&connection, "じょうたい", Some(VS))
                 .unwrap()
                 .is_empty()
         );
-        set_enabled_in_store(&connection, 2, false).unwrap();
+        set_chosen(&connection, 2, false).unwrap();
         assert!(lookup_from_store(&connection, "じょうたい")
             .unwrap()
             .is_empty());
-        set_enabled_in_store(&connection, 2, true).unwrap();
+        set_chosen(&connection, 2, true).unwrap();
         assert_eq!(store_contents(&connection), before);
         assert_eq!(
             [&plain, &supplied].map(|path| Sha256::digest(std::fs::read(path).unwrap())),
@@ -4054,8 +4241,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 3, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 3, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -4079,7 +4266,7 @@ mod tests {
         assert_eq!(lookup("読むのが好き"), matched("読む"));
         assert_eq!(lookup("よむよむ"), matched("よむ"));
         assert_eq!(lookup("読の"), matched("読"));
-        // A start matched only by a turned-off dictionary is skipped.
+        // A start matched only by a left-out dictionary is skipped.
         assert_eq!(lookup("本棚です"), matched("本"));
         // Starts end on character boundaries, supplementary-plane characters included.
         assert_eq!(lookup("𠮟の"), matched("𠮟"));
@@ -4123,8 +4310,8 @@ mod tests {
         );
         // Turning the dictionary back on makes its longer start the longest match.
         assert_eq!(
-            set_enabled_in_store(&connection, 3, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 3, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             winning_start(lookup_longest_start_from_store(&connection, "本棚です").unwrap()).text,
@@ -4201,8 +4388,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 3, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 3, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -4315,7 +4502,7 @@ mod tests {
             longer_exact.groups,
             lookup_from_store(&connection, "書いた本").unwrap()
         );
-        // A form matched only by a turned-off dictionary is skipped until it is turned back on.
+        // A form matched only by a left-out dictionary is skipped until it is chosen again.
         assert_eq!(lookup("泳いだ"), nothing("泳いだ"));
         // Chains are bounded: six steps are followed, seven are not, so the longest start
         // within six steps matches (here as the adverbial く).
@@ -4357,8 +4544,8 @@ mod tests {
             })
         );
         assert_eq!(
-            set_enabled_in_store(&connection, 3, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 3, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             winning_start(lookup_longest_start_from_store(&connection, "泳いだ").unwrap()),
@@ -4409,8 +4596,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -4515,7 +4702,7 @@ mod tests {
         assert!(walk.groups.iter().all(|group| group.deinflection.is_none()));
         // する itself has no stem to look up.
         assert_eq!(lookup("して"), as_noun("して", "する", &["-te"]));
-        // A turned-off dictionary is skipped: its 勉強 term is left out, and 料理 is not found.
+        // A left-out dictionary is skipped: its 勉強 term is left out, and 料理 is not found.
         assert!(shite.groups[0]
             .terms
             .iter()
@@ -4527,8 +4714,8 @@ mod tests {
         );
         // Turned back on, its terms join the same group, which is still listed once.
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         let both = lookup("勉強して");
         assert_eq!(both, as_noun("勉強して", "勉強", &["-te"]));
@@ -4589,8 +4776,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -4742,7 +4929,7 @@ mod tests {
                 "{query}"
             );
         }
-        // A form matched only by a turned-off dictionary is skipped until it is turned back on.
+        // A form matched only by a left-out dictionary is skipped until it is chosen again.
         assert_eq!(
             lookup("泳いでいる"),
             TermLookup {
@@ -4751,8 +4938,8 @@ mod tests {
             }
         );
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             winning_start(lookup_longest_start_from_store(&connection, "泳いでいる").unwrap()),
@@ -4805,8 +4992,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -4959,7 +5146,7 @@ mod tests {
             lookup("読んでいる"),
             deinflected("読んでいる", "読む", V5, &["-te", "progressive"])
         );
-        // A form matched only by a turned-off dictionary is skipped until it is turned back on.
+        // A form matched only by a left-out dictionary is skipped until it is chosen again.
         for query in ["泳いでしまった", "泳いじゃった"] {
             assert_eq!(
                 lookup(query),
@@ -4970,8 +5157,8 @@ mod tests {
             );
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             winning_start(lookup_longest_start_from_store(&connection, "泳いでしまった").unwrap()),
@@ -5045,9 +5232,13 @@ mod tests {
         // The rule set's own name replaces the dictionary's, and it stays one group.
         assert_eq!(look("cats"), [group("cat", "cats", &["plural"])]);
         // Each form keeps its first names, once; names that say nothing leave none.
-        let leaves = look("leaves");
-        assert_eq!(leaves[0], group("leaf", "leaves", &["plural"]));
-        assert_eq!(leaves[1].0, "leave");
+        assert_eq!(
+            look("leaves"),
+            [
+                group("leaf", "leaves", &["plural"]),
+                group("leave", "leaves", &["third person singular"])
+            ]
+        );
         assert_eq!(look("left"), [group("leave", "left", &["a", "b", "c"])]);
         assert_eq!(look("ran"), [group("leave", "ran", &[])]);
         // A target no entry has stays as the entry's own text.
@@ -5115,7 +5306,7 @@ mod tests {
     }
 
     #[test]
-    fn entries_carry_their_languages_enabled_transcriptions() {
+    fn entries_carry_their_languages_selected_transcriptions() {
         let directory = tempdir().unwrap();
         let archive = |name: &str, bank: &str, data: &str| {
             fixture_with(
@@ -5140,7 +5331,8 @@ mod tests {
                 ["собака","собака","","",0,["dog"],6,""],
                 ["먹다","","","",0,["to eat"],7,""],
                 ["你好","nǐhǎo","","",0,["hello"],8,""],
-                ["一心一意","yīxīn","","",0,["wholeheartedly"],4,""]]"#,
+                ["一心一意","yīxīn","","",0,["wholeheartedly"],4,""],
+                ["Haus","Haus","n","n",0,["house"],9,""]]"#,
         );
         let sounds = archive(
             "sounds.zip",
@@ -5151,6 +5343,8 @@ mod tests {
                 ["Kind","ipa",{"reading":"Kind","transcriptions":[{"ipa":"kɪnd | kɪndɐ, kɪ-","tags":[]}]}],
                 ["Kind","ipa",{"reading":"other","transcriptions":[{"ipa":"nope","tags":[]}]}],
                 ["pass","ipa",{"reading":"pass","transcriptions":[{"ipa":"pass","tags":[]}]}],
+                ["Haus","ipa",{"reading":"Haus","transcriptions":[{"ipa":"haʊs","tags":[]},{"ipa":"haʊ̯s","tags":[]},{"ipa":"hɑʊs","tags":[]}]}],
+                ["Haus","ipa",{"reading":"Haus","transcriptions":[{"ipa":"haos","tags":[]},{"ipa":"hɔʏs","tags":[]}]}],
                 ["falar","ipa",{"reading":"falar","transcriptions":[{"ipa":"/faˈlaʁ/","tags":[]},{"ipa":"[faˈlah]","tags":[]},{"ipa":"/faˈlaɾ/","tags":[]}]}],
                 ["собака","ipa",{"reading":"соба́ка","transcriptions":[{"ipa":"sɐˈbakə","tags":[]}]}],
                 ["먹다","ipa",{"reading":"먹다","transcriptions":[{"ipa":"먹다, 먹따","tags":[]}]}],
@@ -5189,6 +5383,11 @@ mod tests {
         assert_eq!(
             transcriptions(&connection, "Kinder", Language::German),
             some(&["kɪnt", "kɪnd", "kɪndɐ"])
+        );
+        // At most four, the first ones, across rows.
+        assert_eq!(
+            transcriptions(&connection, "Haus", Language::German),
+            some(&["haʊs", "haʊ̯s", "hɑʊs", "haos"])
         );
         // A pronunciation spelled as its word is still one.
         assert_eq!(
@@ -5230,7 +5429,7 @@ mod tests {
             transcriptions(&connection, "一心一意", Language::Chinese),
             some(&["yīxīn, yīyì"])
         );
-        // Only the lookup language's dictionaries count, and only enabled ones.
+        // Only the lookup language's dictionaries count.
         connection
             .execute(
                 "UPDATE dictionaries SET language = 'de' WHERE title = 'words.zip'",
@@ -5241,16 +5440,90 @@ mod tests {
             transcriptions(&connection, "Kind", Language::German),
             some(&[])
         );
-        connection
-            .execute(
-                "UPDATE dictionaries SET language = 'de', enabled = 0 WHERE title = 'sounds.zip'",
-                [],
-            )
-            .unwrap();
-        assert_eq!(
-            transcriptions(&connection, "Kind", Language::German),
-            some(&[])
+    }
+
+    #[test]
+    fn the_pronunciation_role_chooses_which_dictionaries_give_pronunciations() {
+        use super::super::sources::SourceSelection::{None, Selected};
+        let directory = tempdir().unwrap();
+        let words = fixture_with(
+            directory.path(),
+            "words.zip",
+            &[
+                (
+                    "index.json",
+                    r#"{"title":"Words","revision":"1","format":3}"#,
+                ),
+                (
+                    "term_bank_1.json",
+                    r#"[["Kind","Kind","n","n",0,["child"],1,""]]"#,
+                ),
+            ],
         );
+        let sounds = |name: &str, ipa: &str| {
+            fixture_with(
+                directory.path(),
+                &format!("{name}.zip"),
+                &[
+                    (
+                        "index.json",
+                        &format!(r#"{{"title":"{name}","revision":"1","format":3}}"#),
+                    ),
+                    (
+                        "term_meta_bank_1.json",
+                        &format!(
+                            r#"[["Kind","ipa",{{"reading":"Kind","transcriptions":[{{"ipa":"{ipa}","tags":[]}}]}}]]"#
+                        ),
+                    ),
+                ],
+            )
+        };
+        let (first, second) = (sounds("First", "kɪnt"), sounds("Second", "kɪnd"));
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        for path in [&words, &first, &second] {
+            let (status, _) = import_one_into(&mut connection, path, Language::German);
+            assert_eq!(status, ImportStatus::Imported);
+        }
+        let listed = list_from_store(&connection).unwrap();
+        assert_eq!(
+            listed
+                .iter()
+                .map(|source| source.has_pronunciation)
+                .collect::<Vec<_>>(),
+            [false, true, true]
+        );
+        let transcriptions = |pronunciation| {
+            let policy = SourcePolicy {
+                pronunciation,
+                ..SourcePolicy::default()
+            };
+            let sources = language_sources(&connection, &policy, Language::German).unwrap();
+            lookup_longest_start_in(
+                &connection,
+                "Kind",
+                &sources,
+                Language::German,
+                Option::None,
+                GLOSSARY_LIMITS,
+            )
+            .unwrap()
+            .groups[0]
+                .transcriptions
+                .clone()
+        };
+        // All gives both, in the dictionaries' order.
+        assert_eq!(
+            transcriptions(SourcePolicy::default().pronunciation),
+            ["kɪnt", "kɪnd"]
+        );
+        assert_eq!(
+            transcriptions(Selected {
+                ids: vec![listed[2].id]
+            }),
+            ["kɪnd"]
+        );
+        assert!(transcriptions(None).is_empty());
+        assert!(transcriptions(Selected { ids: vec![] }).is_empty());
     }
 
     #[test]
@@ -5271,6 +5544,13 @@ mod tests {
                         ["好","hǎo","","",0,["good"],3,""],
                         ["好","hào","","",0,["to like"],4,""]]"#,
                 ),
+                // Metadata spelling the group's reading another way still belongs to it.
+                (
+                    "term_meta_bank_1.json",
+                    r#"[["你好","freq",{"reading":"nǐ hǎo","frequency":12}],
+                        ["你好","pitch",{"reading":"nǐ hǎo","pitches":[{"position":0}]}],
+                        ["你好","freq",{"reading":"nǐ hào","frequency":99}]]"#,
+                ),
             ],
         );
         let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
@@ -5282,6 +5562,9 @@ mod tests {
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].reading, "nǐhǎo");
         assert_eq!(groups[0].terms.len(), 2);
+        assert_eq!(groups[0].frequencies.len(), 1);
+        assert_eq!(groups[0].frequencies[0].data["frequency"], 12);
+        assert_eq!(groups[0].pitches.len(), 1);
         assert_eq!(lookup_from_store(&connection, "好").unwrap().len(), 2);
     }
 
@@ -5336,8 +5619,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -5498,11 +5781,11 @@ mod tests {
                 "{query}"
             );
         }
-        // A form matched only by a turned-off dictionary is skipped until it is turned back on.
+        // A form matched only by a left-out dictionary is skipped until it is chosen again.
         assert_eq!(lookup("泳げば").groups, Vec::new());
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         let swim = lookup("泳げば");
         assert_eq!(swim, deinflected("泳げば", "泳ぐ", V5, &["conditional"]));
@@ -5557,8 +5840,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -5716,7 +5999,7 @@ mod tests {
             lookup("読んでしまった"),
             deinflected("読んでしまった", "読む", V5, &["-te", "completive", "past"])
         );
-        // A form matched only by a turned-off dictionary is skipped until it is turned back on.
+        // A form matched only by a left-out dictionary is skipped until it is chosen again.
         for query in ["泳いでおいた", "泳いどいた"] {
             assert_eq!(
                 lookup(query),
@@ -5727,8 +6010,8 @@ mod tests {
             );
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         for query in ["泳いでおいた", "泳いどいた"] {
             assert_eq!(
@@ -5800,8 +6083,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 3, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 3, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| {
             winning_start(lookup_longest_start_from_store(&connection, query).unwrap())
@@ -5859,7 +6142,7 @@ mod tests {
             ]
         );
         // Several dictionary forms, without an exact match, each with its own metadata; 居る
-        // (v1) is not the godan いる, and 逝く is in a turned-off dictionary.
+        // (v1) is not the godan いる, and 逝く is in a left-out dictionary.
         let itta = lookup("いった");
         assert_eq!(
             listed(&itta),
@@ -5933,8 +6216,8 @@ mod tests {
         );
         // Turning the dictionary back on lists its form's terms with the others of that form.
         assert_eq!(
-            set_enabled_in_store(&connection, 3, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 3, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             listed(&winning_start(
@@ -5971,7 +6254,9 @@ mod tests {
                         ["嗅ぐ","かぐ","v5","v5",0,["to smell"],7,""],
                         ["会","かい","n","",0,["meeting"],8,""],
                         ["何","なに","pn","",0,["what"],9,""],
-                        ["何も","なにも","adv","",0,["nothing"],10,""]]"#,
+                        ["何も","なにも","adv","",0,["nothing"],10,""],
+                        ["彼","かれ","pn","",0,["he"],11,""],
+                        ["彼は","かれは","exp","",0,["as for him"],12,""]]"#,
                 ),
             ],
         );
@@ -5993,7 +6278,10 @@ mod tests {
                         ["会","freq",50],
                         ["嗅ぐ","freq",20000],
                         ["何","freq",100],
-                        ["何も","freq",1000]]"#,
+                        ["何も","freq",1000],
+                        ["彼","freq",0],
+                        ["彼","freq",{"value":-5}],
+                        ["彼は","freq",5000]]"#,
                 ),
             ],
         );
@@ -6037,6 +6325,11 @@ mod tests {
             order("誰がやった"),
             ("誰".into(), pairs(&[("誰", "だれ"), ("誰が", "たが")]))
         );
+        // A rank of 0 or below is no rank: 彼 has none, so the ranked 彼は stays first.
+        assert_eq!(
+            order("彼はいい"),
+            ("彼は".into(), pairs(&[("彼は", "かれは"), ("彼", "かれ")]))
+        );
         // 特に is more common than 特, and 今日は has no rank: the longest start stays first
         // for the first, the word moves up for the second.
         assert_eq!(
@@ -6077,12 +6370,14 @@ mod tests {
         assert_eq!(modes[0]["frequencyMode"], "rank-based");
         assert!(modes[1].get("frequencyMode").is_none());
         // Without a rank-based dictionary (occurrence counts only) the longest start leads.
-        connection
-            .execute(
-                "UPDATE dictionaries SET enabled = 0 WHERE title = 'Ranks'",
+        let ranks: i64 = connection
+            .query_row(
+                "SELECT id FROM dictionaries WHERE title = 'Ranks'",
                 [],
+                |row| row.get(0),
             )
             .unwrap();
+        set_chosen(&connection, ranks, false).unwrap();
         assert_eq!(
             order("誰がやった"),
             ("誰が".into(), pairs(&[("誰が", "たが"), ("誰", "だれ")]))
@@ -6186,12 +6481,14 @@ mod tests {
             )
         );
         // Without a rank-based dictionary nothing moves.
-        connection
-            .execute(
-                "UPDATE dictionaries SET enabled = 0 WHERE title = 'Ranks'",
+        let ranks: i64 = connection
+            .query_row(
+                "SELECT id FROM dictionaries WHERE title = 'Ranks'",
                 [],
+                |row| row.get(0),
             )
             .unwrap();
+        set_chosen(&connection, ranks, false).unwrap();
         assert_eq!(
             order("書いた。"),
             ("書いた".into(), vec!["書いた".into(), "書く".into()])
@@ -6774,9 +7071,30 @@ mod tests {
         )
         .unwrap();
         // 눈 with the object particle takes one step; 누다, through its form 눈다, takes two.
+        let found: Vec<_> = lookup
+            .groups
+            .iter()
+            .map(|group| {
+                let deinflection = group.deinflection.as_ref().unwrap();
+                (
+                    group.text.as_str(),
+                    group.expression.as_str(),
+                    deinflection.form.as_str(),
+                    deinflection.inflections.join(", "),
+                )
+            })
+            .collect();
         assert_eq!(
-            lookup.groups.first().map(|group| group.expression.as_str()),
-            Some("눈")
+            found,
+            [
+                ("눈을", "눈", "눈", "-을".to_owned()),
+                (
+                    "눈을",
+                    "누다",
+                    "누다",
+                    "formal non-past indicative, -(으)ㄹ".to_owned()
+                ),
+            ]
         );
     }
 
@@ -6796,7 +7114,9 @@ mod tests {
                     "term_bank_1.json",
                     r#"[["daimî","","adj","",0,["permanent"],1,""],
                         ["kağıt","","n","n",0,["paper"],2,""],
-                        ["da","","conj","",0,["too"],3,""]]"#,
+                        ["da","","conj","",0,["too"],3,""],
+                        ["Hâlâ","hâlâ","adv","",0,["still"],4,""],
+                        ["kâr","kar","n","n",0,["profit"],5,""]]"#,
                 ),
             ],
         )
@@ -6882,8 +7202,14 @@ mod tests {
             );
             assert_eq!(stored_reading(&connection, "daimî"), "daimi");
             assert_eq!(stored_reading(&connection, "kağıt"), "kağıt");
+            assert_eq!(stored_reading(&connection, "Hâlâ"), "hala");
+            assert_eq!(stored_reading(&connection, "kâr"), "kar");
             set_language_in_store(&connection, &[id], Language::English).unwrap();
+            // Each reading is the archive's again: one that differs from its headword, and a bare
+            // one the archive gave.
             assert_eq!(stored_reading(&connection, "daimî"), "daimî");
+            assert_eq!(stored_reading(&connection, "Hâlâ"), "hâlâ");
+            assert_eq!(stored_reading(&connection, "kâr"), "kar");
             // A store from before version 10 with a Turkish dictionary.
             connection
                 .execute_batch("UPDATE dictionaries SET language = 'tr'; PRAGMA user_version = 9;")
@@ -6909,6 +7235,56 @@ mod tests {
         let connection = open_store(&database).unwrap();
         assert_eq!(pragma(&connection, "user_version"), SCHEMA_VERSION);
         assert_eq!(stored_reading(&connection, "daimî"), "daimi");
+        let id: i64 = connection
+            .query_row("SELECT id FROM dictionaries", [], |row| row.get(0))
+            .unwrap();
+        // Version 10 now keeps the archive's readings too.
+        set_language_in_store(&connection, &[id], Language::English).unwrap();
+        assert_eq!(stored_reading(&connection, "Hâlâ"), "hâlâ");
+        assert_eq!(stored_reading(&connection, "kâr"), "kar");
+        set_language_in_store(&connection, &[id], Language::Turkish).unwrap();
+        // A version 10 store kept no spelling beside a bare reading; moving out gives a reading
+        // that is only its expression's bare spelling the expression, as it did then.
+        connection
+            .execute_batch(
+                "ALTER TABLE terms DROP COLUMN written_reading;
+                 ALTER TABLE dictionaries DROP COLUMN has_pronunciation;
+                 PRAGMA user_version = 10;",
+            )
+            .unwrap();
+        drop(connection);
+        let connection = open_store(&database).unwrap();
+        assert_eq!(pragma(&connection, "user_version"), SCHEMA_VERSION);
+        set_language_in_store(&connection, &[id], Language::English).unwrap();
+        assert_eq!(stored_reading(&connection, "daimî"), "daimî");
+        assert_eq!(stored_reading(&connection, "Hâlâ"), "hala");
+        assert_eq!(stored_reading(&connection, "kâr"), "kâr");
+    }
+
+    #[test]
+    fn a_turkish_lookup_shows_the_archives_reading() {
+        let directory = tempdir().unwrap();
+        let turkish = turkish_fixture(directory.path(), true);
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        import_one_into(&mut connection, &turkish, Language::Turkish);
+        let lookup = |text: &str| {
+            let sources =
+                language_sources(&connection, &SourcePolicy::default(), Language::Turkish).unwrap();
+            let group = lookup_longest_start_in(
+                &connection,
+                text,
+                &sources,
+                Language::Turkish,
+                None,
+                GLOSSARY_LIMITS,
+            )
+            .unwrap()
+            .groups
+            .remove(0);
+            (group.expression, group.reading)
+        };
+        assert_eq!(lookup("hala"), ("Hâlâ".to_owned(), "hâlâ".to_owned()));
+        assert_eq!(lookup("kar"), ("kâr".to_owned(), "kar".to_owned()));
     }
 
     #[test]
@@ -7029,7 +7405,17 @@ mod tests {
                     GLOSSARY_LIMITS,
                 )
                 .unwrap();
+                // The article and the short vowels are spelling variants, not inflections.
+                assert_eq!(found.text, query);
                 assert_eq!(found.groups.len(), 1, "{query}");
+                let group = &found.groups[0];
+                assert_eq!(
+                    (group.text.as_str(), group.expression.as_str()),
+                    (query, "كِتَابٌ")
+                );
+                assert_eq!(group.reading, "كتاب");
+                assert!(group.deinflection.is_none());
+                assert_eq!(group.terms[0].glossary, serde_json::json!(["book"]));
             }
         }
     }
@@ -7099,8 +7485,8 @@ mod tests {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let lookup = |query: &str| lookup_longest_start_from_store(&connection, query).unwrap();
         // Each group as (start, expression, reading, inflections), in order.
@@ -7204,12 +7590,12 @@ mod tests {
                 row("読み", "読む", "よむ", "continuative"),
             ]
         );
-        // A start matched only by a turned-off dictionary is skipped until it is turned on,
+        // A start matched only by a left-out dictionary is skipped until it is chosen,
         // then listed after that start's other groups.
         assert!(!listed(&lookup("読書する")).contains(&row("読", "読", "どく", "")));
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             listed(&lookup("読書する"))[1..],
@@ -7288,7 +7674,7 @@ mod tests {
     }
 
     #[test]
-    fn kanji_lookup_returns_enabled_rows_in_the_readers_order() {
+    fn kanji_lookup_returns_selected_rows_in_the_readers_order() {
         let directory = tempdir().unwrap();
         let first = fixture_with(directory.path(), "first.zip", &fixture_entries());
         let second = fixture_with(
@@ -7445,20 +7831,20 @@ mod tests {
             ]
         );
 
-        // A turned-off dictionary contributes nothing until it is turned back on.
-        set_enabled_in_store(&connection, 1, false).unwrap();
+        // A left-out dictionary contributes nothing until it is chosen again.
+        set_chosen(&connection, 1, false).unwrap();
         assert_eq!(
             kanji_sources(&lookup_kanji_from_store(&connection, "本").unwrap()),
             (vec![(2, "ホン2"), (2, "ホン3")], vec![2, 3])
         );
-        set_enabled_in_store(&connection, 2, false).unwrap();
-        set_enabled_in_store(&connection, 3, false).unwrap();
+        set_chosen(&connection, 2, false).unwrap();
+        set_chosen(&connection, 3, false).unwrap();
         assert_eq!(
             lookup_kanji_from_store(&connection, "本").unwrap(),
             KanjiLookup::default()
         );
         for id in [1, 2, 3] {
-            set_enabled_in_store(&connection, id, true).unwrap();
+            set_chosen(&connection, id, true).unwrap();
         }
         assert_eq!(lookup_kanji_from_store(&connection, "本").unwrap(), book);
 
@@ -7734,6 +8120,27 @@ mod tests {
             ("本", "pitch", r#"{"reading":4,"pitches":[{"position":1}]}"#),
             ("本", "pitch", r#"{"reading":"ほん","pitches":[{}]}"#),
             ("本", "pitch", "not json"),
+            // H/L patterns are positions too; an entry that draws none is left out alone.
+            (
+                "本",
+                "pitch",
+                r#"{"reading":"ほん","pitches":[{"position":"HL"}]}"#,
+            ),
+            (
+                "本",
+                "pitch",
+                r#"{"reading":"ほん","pitches":[{"position":"LHH"}]}"#,
+            ),
+            (
+                "本",
+                "pitch",
+                r#"{"reading":"ほん","pitches":[{"position":"HLH"},{"position":"LHL","tags":["y"]}]}"#,
+            ),
+            (
+                "本",
+                "pitch",
+                r#"{"reading":"ほん","pitches":[{"position":"HH"}]}"#,
+            ),
         ] {
             connection
                 .execute(
@@ -7753,7 +8160,11 @@ mod tests {
                 .iter()
                 .map(|pitch| pitch.data["pitches"][0]["position"].as_u64().unwrap())
                 .collect::<Vec<_>>(),
-            vec![0, 1]
+            vec![0, 1, 1, 0, 2]
+        );
+        assert_eq!(
+            groups[0].pitches[4].data["pitches"],
+            serde_json::json!([{"position": 2, "tags": ["y"]}])
         );
         assert_eq!(groups[1].pitches.len(), 1);
         assert_eq!(groups[1].pitches[0].data["pitches"][0]["position"], 2);
@@ -7767,7 +8178,21 @@ mod tests {
         let connection =
             Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         let query = std::env::var("KOMORI_KANJI_QUERY").unwrap_or_else(|_| "本".into());
-        let result = lookup_kanji_from_store(&connection, &query).unwrap();
+        let japanese_kanji: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM dictionaries
+                 WHERE language = 'ja' AND (kanji_count > 0 OR kanji_meta_count > 0)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(
+            japanese_kanji > 0,
+            "the store has no Japanese kanji dictionary (lookups ignore other languages' ones)"
+        );
+        let result =
+            lookup_kanji_with_sources(&connection, &query, &real_japanese_sources(&connection))
+                .unwrap();
         let described = |tag: &TermTag| match &tag.definition {
             Some(definition) => format!(
                 "{} ({}, {}: {:?})",
@@ -7801,13 +8226,32 @@ mod tests {
         }
         assert!(
             !result.entries.is_empty() || !result.frequencies.is_empty(),
-            "no enabled kanji rows matched {query:?}"
+            "no selected kanji rows matched {query:?}"
+        );
+        assert!(
+            result
+                .entries
+                .iter()
+                .all(|entry| entry.character == query && !entry.meanings.is_empty()),
+            "a kanji row for another character, or without meanings, was returned"
         );
     }
 
-    /// Looks up each `|`-separated query in `KOMORI_TERM_QUERY` (読書する by default), printing
-    /// the matched text, the median time of five lookups after a first one, and each group with
-    /// the start it matched and the form and inflections it was reached as.
+    /// The sources the app's Japanese lookups use on a real store: every dictionary, narrowed to
+    /// the Japanese ones as `lookup_terms` and `lookup_kanji` narrow them.
+    fn real_japanese_sources(connection: &Connection) -> SourcePolicy {
+        language_sources(connection, &SourcePolicy::default(), Language::Japanese).unwrap()
+    }
+
+    /// The slowest median a real lookup may take: the store's indexed queries take a few
+    /// milliseconds at most on the 55-dictionary test store, in a debug build too.
+    const REAL_LOOKUP_BOUND: std::time::Duration = std::time::Duration::from_millis(250);
+
+    /// Looks up each `|`-separated query in `KOMORI_TERM_QUERY` (読書する by default) in the
+    /// Japanese dictionaries, printing the matched text, the median time of five lookups after a
+    /// first one, and each group with the start it matched and the form and inflections it was
+    /// reached as. Each query must match a start of itself, with groups, within
+    /// `REAL_LOOKUP_BOUND`; `query=form` also requires `form` as the first group's expression.
     #[test]
     #[ignore = "requires an imported dictionary database; read-only real-data check"]
     fn real_dictionary_longest_start_lookup() {
@@ -7819,18 +8263,31 @@ mod tests {
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI,
         )
         .unwrap();
-        let queries = std::env::var("KOMORI_TERM_QUERY").unwrap_or_else(|_| "読書する".into());
+        let queries = std::env::var("KOMORI_TERM_QUERY").unwrap_or_else(|_| "読書する=読書".into());
+        let sources = real_japanese_sources(&connection);
         let mut evidence = std::collections::BTreeMap::new();
-        for query in queries.split('|') {
-            let result = lookup_longest_start_from_store(&connection, query).unwrap();
+        let mut failures = Vec::new();
+        for item in queries.split('|') {
+            let (query, form) = item
+                .split_once('=')
+                .map_or((item, None), |(query, form)| (query, Some(form)));
+            let result = lookup_longest_start_with_sources(&connection, query, &sources).unwrap();
             let mut times: Vec<_> = (0..5)
                 .map(|_| {
                     let started = Instant::now();
-                    lookup_longest_start_from_store(&connection, query).unwrap();
+                    lookup_longest_start_with_sources(&connection, query, &sources).unwrap();
                     started.elapsed()
                 })
                 .collect();
             times.sort();
+            let first = result.groups.first().map(|group| group.expression.as_str());
+            if result.groups.is_empty()
+                || !query.starts_with(&result.text)
+                || form.is_some_and(|form| first != Some(form))
+                || times[2] > REAL_LOOKUP_BOUND
+            {
+                failures.push(format!("{query:?}: first {first:?} in {:?}", times[2]));
+            }
             println!(
                 "{query:?} ({} characters) matched {:?} in {:?}",
                 query.chars().count(),
@@ -7866,32 +8323,40 @@ mod tests {
         if let Some(output) = std::env::var_os("KOMORI_TERM_LOOKUP_OUTPUT") {
             std::fs::write(output, serde_json::to_vec(&evidence).unwrap()).unwrap();
         }
+        assert!(failures.is_empty(), "lookups that missed: {failures:#?}");
     }
 
     #[test]
-    #[ignore = "Requires a read-only imported dictionary database; emits popup card fixtures"]
+    #[ignore = "requires an imported dictionary database; read-only real-data check"]
     fn real_popup_anki_lookup_evidence() {
         let path =
             std::env::var_os("KOMORI_DICTIONARY_DATABASE").expect("set KOMORI_DICTIONARY_DATABASE");
         let connection =
             Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let sources = real_japanese_sources(&connection);
         let lookups: std::collections::BTreeMap<_, _> = ["記憶", "白髪の", "読む"]
             .into_iter()
             .map(|query| {
                 (
                     query,
-                    lookup_longest_start_from_store(&connection, query).unwrap(),
+                    lookup_longest_start_with_sources(&connection, query, &sources).unwrap(),
                 )
             })
             .collect();
-        std::fs::write(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../artifacts/validation/0132-real-lookups.json"),
-            serde_json::to_vec(&lookups).unwrap(),
-        )
-        .unwrap();
-        for (term, result) in lookups {
+        // Popup card fixtures go only where asked, never into the repository's evidence folders.
+        if let Some(output) = std::env::var_os("KOMORI_POPUP_LOOKUP_OUTPUT") {
+            std::fs::write(output, serde_json::to_vec(&lookups).unwrap()).unwrap();
+        }
+        for (term, result) in &lookups {
             println!("{term}: {} result groups", result.groups.len());
+        }
+        for (term, form) in [("記憶", "記憶"), ("白髪の", "白髪"), ("読む", "読む")] {
+            let first = lookups[term].groups.first();
+            assert_eq!(first.map(|group| group.expression.as_str()), Some(form));
+            assert!(
+                first.is_some_and(|group| !group.terms.is_empty()),
+                "{term} has no definitions"
+            );
         }
     }
 
@@ -7902,8 +8367,13 @@ mod tests {
             .expect("set KOMORI_DICTIONARY_DATABASE to an imported dictionary database");
         let connection =
             Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let sources = real_japanese_sources(&connection);
         let mut expressions: Vec<String> = connection
-            .prepare("SELECT DISTINCT expression FROM term_meta WHERE mode = 'pitch' LIMIT 100")
+            .prepare(
+                "SELECT DISTINCT m.expression FROM term_meta m
+                 JOIN dictionaries d ON d.id = m.dictionary
+                 WHERE m.mode = 'pitch' AND d.language = 'ja' LIMIT 100",
+            )
             .unwrap()
             .query_map([], |row| row.get(0))
             .unwrap()
@@ -7912,14 +8382,21 @@ mod tests {
         let has_pitch_rows = !expressions.is_empty();
         if !has_pitch_rows {
             expressions = connection
-                .prepare("SELECT DISTINCT expression FROM terms LIMIT 10")
+                .prepare(
+                    "SELECT DISTINCT t.expression FROM terms t
+                     JOIN dictionaries d ON d.id = t.dictionary
+                     WHERE d.language = 'ja' LIMIT 10",
+                )
                 .unwrap()
                 .query_map([], |row| row.get(0))
                 .unwrap()
                 .collect::<Result<_, _>>()
                 .unwrap();
         }
-        assert!(!expressions.is_empty(), "no imported terms to look up");
+        assert!(
+            !expressions.is_empty(),
+            "the store has no Japanese terms to look up"
+        );
         let mut matched = 0;
         let mut groups = 0;
         let (mut tag_names, mut defined_tags) = (0, 0);
@@ -7927,7 +8404,9 @@ mod tests {
             if expression.chars().count() > MAX_QUERY_CHARS || expression.len() > MAX_QUERY_BYTES {
                 continue;
             }
-            let result = lookup_from_store(&connection, expression).unwrap();
+            let result = lookup_longest_start_with_sources(&connection, expression, &sources)
+                .unwrap()
+                .groups;
             groups += result.len();
             for tag in result
                 .iter()
@@ -8554,12 +9033,12 @@ mod tests {
         assert_eq!(lookup_from_store(&connection, "詠む").unwrap().len(), 1);
     }
 
-    /// Each dictionary's ID, stored position, and enabled state, by ID.
-    fn stored_states(connection: &Connection) -> Vec<(i64, i64, bool)> {
+    /// Each dictionary's ID and stored position, by ID.
+    fn stored_states(connection: &Connection) -> Vec<(i64, i64)> {
         connection
-            .prepare("SELECT id, position, enabled FROM dictionaries ORDER BY id")
+            .prepare("SELECT id, position FROM dictionaries ORDER BY id")
             .unwrap()
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap()
@@ -8581,24 +9060,21 @@ mod tests {
         for path in [&first, &second, &third] {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
-        // The dictionary that stays is moved first and turned off.
+        // The dictionary that stays is moved first and left out of the sources.
         assert_eq!(
             move_in_store(&mut connection, 2, 0).unwrap(),
             MoveStatus::Moved
         );
         let kept = only_from(&lookup_from_store(&connection, "読む").unwrap(), 2);
         assert_eq!(
-            set_enabled_in_store(&connection, 2, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, false).unwrap(),
+            ChoiceStatus::Updated
         );
         let kept_tags: Vec<TagRow> = stored_tags(&connection)
             .into_iter()
             .filter(|tag| tag.0 == 2)
             .collect();
-        assert_eq!(
-            stored_states(&connection),
-            [(1, 2, true), (2, 1, false), (3, 3, true)]
-        );
+        assert_eq!(stored_states(&connection), [(1, 2), (2, 1), (3, 3)]);
 
         // Found, unknown, and repeated IDs each get a result, in request order.
         let results = remove_many_from_store(&mut connection, &[1, 99, 1, 3, 0, -1]);
@@ -8620,15 +9096,15 @@ mod tests {
         for id in [1, 3] {
             assert_eq!(rows_of(&connection, id), [0; 5]);
         }
-        // The remaining dictionary keeps its rows, tags, position, and enabled state.
+        // The remaining dictionary keeps its rows, tags, and position.
         assert_eq!(rows_of(&connection, 2), [1, 2, 1, 1, 1]);
         assert_eq!(row_counts(&connection), [1, 1, 2, 1, 1, 1]);
         assert_eq!(stored_tags(&connection), kept_tags);
-        assert_eq!(stored_states(&connection), [(2, 1, false)]);
+        assert_eq!(stored_states(&connection), [(2, 1)]);
         assert!(lookup_from_store(&connection, "読む").unwrap().is_empty());
         assert_eq!(
-            set_enabled_in_store(&connection, 2, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 2, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(
             only_from(&lookup_from_store(&connection, "読む").unwrap(), 2),
@@ -8675,7 +9151,7 @@ mod tests {
         assert_eq!(listed_ids(&connection), [2]);
         assert_eq!(rows_of(&connection, 1), [0; 5]);
         assert_eq!(rows_of(&connection, 2), second_rows);
-        assert_eq!(stored_states(&connection), [(2, 2, true)]);
+        assert_eq!(stored_states(&connection), [(2, 2)]);
     }
 
     #[test]
@@ -9034,13 +9510,13 @@ mod tests {
         );
 
         // Turning one off and on keeps its place.
-        set_enabled_in_store(&connection, 2, false).unwrap();
+        set_chosen(&connection, 2, false).unwrap();
         assert_eq!(listed_ids(&connection), [3, 2, 4]);
         assert_eq!(
             lookup_sources(&lookup_from_store(&connection, "読む").unwrap()),
             [vec![4], vec![4, 4], vec![4]]
         );
-        set_enabled_in_store(&connection, 2, true).unwrap();
+        set_chosen(&connection, 2, true).unwrap();
         assert_eq!(listed_ids(&connection), [3, 2, 4]);
         assert_eq!(
             lookup_sources(&lookup_from_store(&connection, "読む").unwrap()),
@@ -9170,9 +9646,9 @@ mod tests {
         ] {
             assert_eq!(import_one(&mut connection, path).0, ImportStatus::Imported);
         }
-        // Reordered, one turned off, and the first-imported (lowest rows) removed.
+        // Reordered, one left out of the sources, and the first-imported (lowest rows) removed.
         move_in_store(&mut connection, 3, 0).unwrap();
-        set_enabled_in_store(&connection, 4, false).unwrap();
+        set_chosen(&connection, 4, false).unwrap();
         assert_eq!(
             remove_from_store(&mut connection, 1).unwrap(),
             RemovalStatus::Removed
@@ -9295,22 +9771,57 @@ mod tests {
         connection.busy_timeout(std::time::Duration::ZERO).unwrap();
         let other = Connection::open(&database).unwrap();
 
-        // Another writer keeps VACUUM from starting; a reader keeps the log from being copied
-        // back. Either way the store is unchanged and stays usable.
-        for hold in ["BEGIN IMMEDIATE", "BEGIN; SELECT COUNT(*) FROM terms;"] {
+        // Another writer keeps VACUUM from starting; a reader past the busy timeout keeps the
+        // log from being copied back after VACUUM finished. Either way the store is unchanged
+        // and stays usable.
+        let blocked = "The compacted dictionary store could not be checkpointed yet.";
+        for (hold, checkpoint) in [
+            ("BEGIN IMMEDIATE", false),
+            ("BEGIN; SELECT COUNT(*) FROM terms;", true),
+        ] {
             other.execute_batch(hold).unwrap();
-            assert!(compact_store(&connection, &database).is_err(), "{hold}");
+            let error = compact_store(&connection, &database).unwrap_err();
+            assert_eq!(error == blocked, checkpoint, "{hold}: {error}");
             assert_eq!(store_contents(&connection), contents);
             other.execute_batch("ROLLBACK").unwrap();
             assert_eq!(store_contents(&other), contents);
         }
+        // A reader that finishes within the busy timeout only delays the checkpoint.
+        connection
+            .busy_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+        remove_from_store(&mut connection, 2).unwrap();
+        import_one(
+            &mut connection,
+            &fixture_with(directory.path(), "again.zip", &fixture_entries()),
+        );
+        let contents = store_contents(&connection);
+        let reader = std::thread::spawn({
+            let database = database.clone();
+            move || {
+                let other = Connection::open(&database).unwrap();
+                other
+                    .execute_batch("BEGIN; SELECT COUNT(*) FROM terms;")
+                    .unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                other.execute_batch("ROLLBACK").unwrap();
+            }
+        });
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(matches!(
+            compact_store(&connection, &database).unwrap(),
+            CompactionResult::Compacted { .. }
+        ));
+        reader.join().unwrap();
+        assert_eq!(store_contents(&connection), contents);
+        connection.busy_timeout(std::time::Duration::ZERO).unwrap();
         let second = second_dictionary(directory.path());
         assert_eq!(
             import_one(&mut connection, &second).0,
             ImportStatus::Imported
         );
-        assert_eq!(listed_ids(&connection), [2, 3]);
-        remove_from_store(&mut connection, 3).unwrap();
+        assert_eq!(listed_ids(&connection), [3, 4]);
+        remove_from_store(&mut connection, 4).unwrap();
         assert!(matches!(
             compact_store(&connection, &database).unwrap(),
             CompactionResult::Compacted { .. }
@@ -9320,7 +9831,7 @@ mod tests {
     }
 
     #[test]
-    fn a_turned_off_dictionary_matches_nothing_until_turned_back_on() {
+    fn a_dictionary_left_out_of_the_sources_matches_nothing_until_chosen_again() {
         let directory = tempdir().unwrap();
         let database = directory.path().join(DATABASE_FILE_NAME);
         let first = fixture_with(directory.path(), "first.zip", &fixture_entries());
@@ -9345,31 +9856,22 @@ mod tests {
         let counts = row_counts(&connection);
 
         assert_eq!(
-            set_enabled_in_store(&connection, 1, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 1, false).unwrap(),
+            ChoiceStatus::Updated
         );
-        let enabled = |connection: &Connection| -> Vec<(i64, bool)> {
-            list_from_store(connection)
-                .unwrap()
-                .into_iter()
-                .map(|dictionary| (dictionary.id, dictionary.enabled))
-                .collect()
-        };
-        assert_eq!(enabled(&connection), [(1, false), (2, true)]);
         // Its terms, frequencies, pitches, and tags leave the lookup; its rows stay.
         assert_eq!(lookup_from_store(&connection, "読む").unwrap(), second_only);
         assert!(lookup_from_store(&connection, "詠む").unwrap().is_empty());
         assert_eq!(row_counts(&connection), counts);
-        // Turning it off again is not an error.
+        // Leaving it out again is not an error.
         assert_eq!(
-            set_enabled_in_store(&connection, 1, false).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 1, false).unwrap(),
+            ChoiceStatus::Updated
         );
 
-        // The state survives a restart, another import, and another removal.
+        // The choice survives a restart, another import, and another removal.
         drop(connection);
         let mut connection = open_store(&database).unwrap();
-        assert_eq!(enabled(&connection), [(1, false), (2, true)]);
         let third = fixture_with(
             directory.path(),
             "third.zip",
@@ -9382,72 +9884,173 @@ mod tests {
             import_one(&mut connection, &third).0,
             ImportStatus::Imported
         );
-        assert_eq!(enabled(&connection), [(1, false), (2, true), (3, true)]);
         assert_eq!(
             remove_from_store(&mut connection, 3).unwrap(),
             RemovalStatus::Removed
         );
-        assert_eq!(enabled(&connection), [(1, false), (2, true)]);
         assert!(lookup_from_store(&connection, "詠む").unwrap().is_empty());
 
-        // Turning it back on restores the same lookup.
+        // Choosing it again restores the same lookup.
         assert_eq!(
-            set_enabled_in_store(&connection, 1, true).unwrap(),
-            EnabledStatus::Updated
+            set_chosen(&connection, 1, true).unwrap(),
+            ChoiceStatus::Updated
         );
         assert_eq!(lookup_from_store(&connection, "読む").unwrap(), both);
         assert_eq!(lookup_from_store(&connection, "詠む").unwrap(), only_first);
 
-        // Turning both off leaves no match at all.
+        // Leaving both out leaves no match at all.
         for id in [1, 2] {
-            set_enabled_in_store(&connection, id, false).unwrap();
+            set_chosen(&connection, id, false).unwrap();
         }
         assert!(lookup_from_store(&connection, "読む").unwrap().is_empty());
 
         // An ID that is gone, or never existed, changes nothing.
         for id in [3, 0, -1, i64::MAX] {
             assert_eq!(
-                set_enabled_in_store(&connection, id, true).unwrap(),
-                EnabledStatus::NotFound
+                set_chosen(&connection, id, true).unwrap(),
+                ChoiceStatus::NotFound
             );
         }
-        assert_eq!(enabled(&connection), [(1, false), (2, false)]);
+    }
+
+    #[test]
+    fn lookup_commands_refuse_bad_input_before_reading_the_store() {
+        use super::super::sources::SourceSelection::Selected;
+        let all = SourcePolicy::default();
+        let invalid = SourcePolicy {
+            pitch: Selected { ids: vec![0] },
+            ..Default::default()
+        };
+        // Terms: sources, the result limit (1 to 64), then the query's bounds, trimmed.
+        assert_eq!(checked_term_lookup(" 読む ", &all, None), Ok("読む".into()));
+        for limit in [1, 64] {
+            assert!(checked_term_lookup("読む", &all, Some(limit)).is_ok());
+        }
+        for limit in [0, 65] {
+            assert_eq!(
+                checked_term_lookup("読む", &all, Some(limit)),
+                Err("Invalid result limit.".into())
+            );
+        }
         assert_eq!(
-            serde_json::to_string(&[
-                EnabledStatus::Updated,
-                EnabledStatus::NotFound,
-                EnabledStatus::Failed
-            ])
-            .unwrap(),
-            r#"["updated","notFound","failed"]"#
+            checked_term_lookup("読む", &invalid, None),
+            Err("Invalid dictionary sources.".into())
         );
+        assert!(checked_term_lookup(&"あ".repeat(MAX_QUERY_CHARS), &all, None).is_ok());
+        assert!(checked_term_lookup(&"あ".repeat(MAX_QUERY_CHARS + 1), &all, None).is_err());
+        assert_eq!(checked_term_lookup("  ", &all, None), Ok(String::new()));
+        // Kanji: one kanji in a Japanese lookup, else nothing to read.
         assert_eq!(
-            serde_json::to_value(&list_from_store(&connection).unwrap()[0]).unwrap()["enabled"],
-            serde_json::json!(false)
+            checked_kanji_lookup(" 本 ", &all, Language::Japanese),
+            Ok(Some("本".into()))
+        );
+        for (query, language) in [
+            ("本", Language::English),
+            ("本日", Language::Japanese),
+            ("ほ", Language::Japanese),
+            ("々", Language::Japanese),
+            ("", Language::Japanese),
+        ] {
+            assert_eq!(
+                checked_kanji_lookup(query, &all, language),
+                Ok(None),
+                "{query}"
+            );
+        }
+        assert_eq!(
+            checked_kanji_lookup("本", &invalid, Language::Japanese),
+            Err("Invalid dictionary sources.".into())
+        );
+        assert!(
+            checked_kanji_lookup(&"本".repeat(MAX_QUERY_CHARS + 1), &all, Language::Japanese)
+                .is_err()
         );
     }
 
     #[test]
-    fn a_failing_enabled_change_keeps_the_state() {
+    fn a_dictionary_with_an_unknown_language_code_serves_japanese() {
+        use super::super::sources::SourceSelection::Selected;
         let directory = tempdir().unwrap();
+        let first = fixture_with(directory.path(), "first.zip", &fixture_entries());
+        let second = second_dictionary(directory.path());
         let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
-        let archive = fixture_with(directory.path(), "fixture.zip", &fixture_entries());
-        assert_eq!(
-            import_one(&mut connection, &archive).0,
-            ImportStatus::Imported
-        );
+        import_paths(&mut connection, &[first, second]);
         connection
             .execute_batch(
-                "CREATE TRIGGER refuse BEFORE UPDATE ON dictionaries BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+                "UPDATE dictionaries SET language = 'xx' WHERE id = 1;
+                 UPDATE dictionaries SET language = 'en' WHERE id = 2;",
             )
             .unwrap();
+        let japanese =
+            language_sources(&connection, &SourcePolicy::default(), Language::Japanese).unwrap();
+        assert_eq!(japanese.definitions, Selected { ids: vec![1] });
+        let english =
+            language_sources(&connection, &SourcePolicy::default(), Language::English).unwrap();
+        assert_eq!(english.definitions, Selected { ids: vec![2] });
+    }
 
-        assert!(set_enabled_in_store(&connection, 1, false).is_err());
-        assert_eq!(
-            list_from_store(&connection).unwrap(),
-            vec![summary(1, "fixture-1")]
+    #[test]
+    fn an_omitted_reading_joins_the_first_supplied_reading_in_the_readers_order() {
+        let directory = tempdir().unwrap();
+        let bank = |name: &str, rows: &str| {
+            fixture_with(
+                directory.path(),
+                &format!("{name}.zip"),
+                &[
+                    (
+                        "index.json",
+                        &format!(r#"{{"title":"{name}","revision":"1","format":3}}"#),
+                    ),
+                    ("term_bank_1.json", rows),
+                ],
+            )
+        };
+        let plain = bank("Plain", r#"[["状態","","n","",0,["condition"],1,""]]"#);
+        let historical = bank(
+            "Historical",
+            r#"[["状態","じゃうたい","n","",0,["historical reading"],1,""]]"#,
         );
-        assert_eq!(lookup_from_store(&connection, "詠む").unwrap().len(), 1);
+        let modern = bank(
+            "Modern",
+            r#"[["状態","じょうたい","n","",0,["situation"],1,""]]"#,
+        );
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        import_paths(&mut connection, &[plain, historical, modern]);
+        let joined = |connection: &Connection| {
+            lookup_from_store(connection, "状態")
+                .unwrap()
+                .into_iter()
+                .map(|group| {
+                    (
+                        group.reading,
+                        group
+                            .terms
+                            .iter()
+                            .map(|term| term.dictionary_id)
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            joined(&connection),
+            [
+                ("じゃうたい".to_owned(), vec![1, 2]),
+                ("じょうたい".to_owned(), vec![3])
+            ]
+        );
+        // Moving the modern dictionary before the historical one moves the plain row with it.
+        assert_eq!(
+            move_in_store(&mut connection, 3, 1).unwrap(),
+            MoveStatus::Moved
+        );
+        assert_eq!(
+            joined(&connection),
+            [
+                ("じょうたい".to_owned(), vec![1, 3]),
+                ("じゃうたい".to_owned(), vec![2])
+            ]
+        );
     }
 
     #[test]
@@ -9510,6 +10113,140 @@ mod tests {
             ImportStatus::Imported
         );
         assert_eq!(row_counts(&connection), [1, 5, 4, 1, 1, 3]);
+    }
+
+    #[test]
+    fn a_stopped_import_keeps_the_archives_done_and_reads_no_more() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        let first = fixture_with(directory.path(), "first.zip", &fixture_entries());
+        let second = second_dictionary(directory.path());
+        let id = "6a1f0c52-58d4-4a45-9b0e-2f2d4c1e8a17";
+        // Stop is pressed while the first archive is imported.
+        let mut progress = crate::bulk_progress::BatchProgress::new(id.into(), move |event| {
+            if event.completed == 1 {
+                crate::bulk_progress::stop_bulk_operation(id.into());
+            }
+        });
+        let results = import_paths_with_progress(
+            &mut connection,
+            &[first, second],
+            Language::Japanese,
+            &mut progress,
+        );
+        assert_eq!(
+            results
+                .iter()
+                .map(|result| (result.file_name.as_str(), result.status))
+                .collect::<Vec<_>>(),
+            [("first.zip", ImportStatus::Imported)]
+        );
+        assert_eq!(listed_ids(&connection), [1]);
+    }
+
+    #[test]
+    fn an_archive_past_a_limit_is_refused_as_too_large() {
+        assert_eq!(
+            archive_status(&DictionaryArchiveError::TooLarge),
+            ImportStatus::TooLarge
+        );
+        assert_eq!(
+            archive_status(&DictionaryArchiveError::EntryTooLarge {
+                entry: "term_bank_1.json".into()
+            }),
+            ImportStatus::TooLarge
+        );
+        assert_eq!(
+            serde_json::to_value(ImportStatus::TooLarge).unwrap(),
+            "tooLarge"
+        );
+        assert_eq!(
+            archive_status(&DictionaryArchiveError::InvalidIndex),
+            ImportStatus::Invalid
+        );
+    }
+
+    #[test]
+    fn a_storage_failure_fails_the_import_and_keeps_nothing() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        let archive = fixture_with(directory.path(), "fixture.zip", &fixture_entries());
+        // The kanji bank is written after the term and term-meta banks, in the same transaction.
+        connection
+            .execute_batch(
+                "CREATE TRIGGER refuse BEFORE INSERT ON kanji BEGIN SELECT RAISE(ABORT, 'full'); END;",
+            )
+            .unwrap();
+        assert_eq!(
+            import_one(&mut connection, &archive),
+            (ImportStatus::Failed, Some("Fixture".into()))
+        );
+        assert_eq!(row_counts(&connection), [0; 6]);
+        connection.execute_batch("DROP TRIGGER refuse;").unwrap();
+        assert_eq!(
+            import_one(&mut connection, &archive).0,
+            ImportStatus::Imported
+        );
+    }
+
+    #[test]
+    fn a_crash_during_a_write_leaves_the_store_as_it_was_before_it() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join(DATABASE_FILE_NAME);
+        let mut connection = open_store(&database).unwrap();
+        // A crash loses nothing committed and needs no repair: full syncs in WAL mode.
+        assert_eq!(
+            connection
+                .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))
+                .unwrap(),
+            "wal"
+        );
+        assert_eq!(pragma(&connection, "synchronous"), 2);
+        let first = fixture_with(directory.path(), "first.zip", &fixture_entries());
+        assert_eq!(
+            import_one(&mut connection, &first).0,
+            ImportStatus::Imported
+        );
+        let before = store_contents(&connection);
+        // An import part way through, its pages spilled into the log, when the power goes.
+        connection.execute_batch("PRAGMA cache_size = 1;").unwrap();
+        let log = directory.path().join(format!("{DATABASE_FILE_NAME}-wal"));
+        let logged = std::fs::metadata(&log).unwrap().len();
+        let transaction = connection.transaction().unwrap();
+        transaction
+            .execute(
+                "INSERT INTO dictionaries (title, revision, format, sequenced) VALUES ('Half', '1', 3, 0)",
+                [],
+            )
+            .unwrap();
+        for row in 0..2000 {
+            transaction
+                .execute(
+                    "INSERT INTO terms (dictionary, expression, reading, definition_tags, rules,
+                         score, glossary, sequence, term_tags)
+                     VALUES (last_insert_rowid(), ?1, '', '', '', 0, x'00', 0, '')",
+                    [format!("half {row}")],
+                )
+                .unwrap();
+        }
+        let crashed = directory.path().join("crashed");
+        std::fs::create_dir(&crashed).unwrap();
+        // The shared-memory index is rebuilt from the log on the next open, as after a crash
+        // (and Windows will not copy it while SQLite holds its locks).
+        for suffix in ["", "-wal"] {
+            let name = format!("{DATABASE_FILE_NAME}{suffix}");
+            std::fs::copy(directory.path().join(&name), crashed.join(&name)).unwrap();
+        }
+        assert!(std::fs::metadata(&log).unwrap().len() > logged);
+        drop(transaction);
+        let reopened = open_store(&crashed.join(DATABASE_FILE_NAME)).unwrap();
+        assert_eq!(
+            reopened
+                .query_row("PRAGMA integrity_check", [], |row| row.get::<_, String>(0))
+                .unwrap(),
+            "ok"
+        );
+        assert_eq!(store_contents(&reopened), before);
     }
 
     #[test]
@@ -9597,7 +10334,7 @@ mod tests {
         let list = serde_json::to_string(&list_from_store(&connection).unwrap()).unwrap();
         assert_eq!(
             list,
-            r#"[{"id":1,"title":"Fixture","revision":"fixture-1","enabled":true,"termCount":5,"termMetaCount":4,"kanjiCount":1,"kanjiMetaCount":1,"hasDefinitions":true,"hasFrequency":true,"hasPitch":true,"language":"ja"}]"#
+            r#"[{"id":1,"title":"Fixture","revision":"fixture-1","enabled":true,"termCount":5,"termMetaCount":4,"kanjiCount":1,"kanjiMetaCount":1,"hasDefinitions":true,"hasFrequency":true,"hasPitch":true,"hasPronunciation":true,"language":"ja"}]"#
         );
     }
 
@@ -9685,11 +10422,32 @@ mod tests {
         drop(connection);
 
         assert!(open_store(&database).is_ok());
-        Connection::open(&database)
-            .unwrap()
-            .execute_batch(&format!("PRAGMA user_version = {}", SCHEMA_VERSION + 1))
+        // A newer Komori's store, in another journal mode: refused for its version, untouched.
+        let newer = Connection::open(&database).unwrap();
+        newer
+            .execute_batch(&format!(
+                "PRAGMA journal_mode = DELETE; PRAGMA user_version = {}",
+                SCHEMA_VERSION + 1
+            ))
             .unwrap();
-        assert!(open_store(&database).is_err());
+        drop(newer);
+        let bytes = std::fs::read(&database).unwrap();
+        assert_eq!(
+            open_store(&database).unwrap_err(),
+            crate::failure::DICTIONARY_NEWER
+        );
+        assert_eq!(std::fs::read(&database).unwrap(), bytes);
+        assert!(!directory
+            .path()
+            .join(format!("{DATABASE_FILE_NAME}-wal"))
+            .exists());
+        assert_eq!(
+            Connection::open(&database)
+                .unwrap()
+                .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))
+                .unwrap(),
+            "delete"
+        );
     }
 
     /// Exercises maintenance with real archives in a temporary store only. Unlike the import
@@ -9735,6 +10493,7 @@ mod tests {
             },
             frequency: Selected { ids: frequency_ids },
             pitch: Selected { ids: pitch_ids },
+            pronunciation: super::super::sources::SourceSelection::All,
         };
         for query in ["読む", "読んだ", "日本語です", "本"] {
             let all = lookup_longest_start_from_store(&connection, query).unwrap();
@@ -9799,8 +10558,8 @@ mod tests {
         for dictionary in &original_list {
             let id = dictionary.id;
             assert_eq!(
-                set_enabled_in_store(&connection, id, false).unwrap(),
-                EnabledStatus::Updated
+                set_chosen(&connection, id, false).unwrap(),
+                ChoiceStatus::Updated
             );
             for result in terms(&connection) {
                 for group in result.groups {
@@ -9813,8 +10572,8 @@ mod tests {
             assert!(kanji.entries.iter().all(|row| row.dictionary_id != id));
             assert!(kanji.frequencies.iter().all(|row| row.dictionary_id != id));
             assert_eq!(
-                set_enabled_in_store(&connection, id, true).unwrap(),
-                EnabledStatus::Updated
+                set_chosen(&connection, id, true).unwrap(),
+                ChoiceStatus::Updated
             );
             assert_eq!(terms(&connection), original_terms);
             assert_eq!(
@@ -9931,7 +10690,8 @@ mod tests {
     /// Follows the plan file `KOMORI_LANGUAGE_PLAN` against the store `KOMORI_DICTIONARY_DATABASE`:
     /// a line `import<TAB>code<TAB>path` imports an archive into a language and `look<TAB>code<TAB>
     /// query<TAB>form` looks up a query, printing `ok` or `MISS` for whether its first group is
-    /// `form`, then what it found. Every archive's bytes must stay unchanged.
+    /// `form`, then what it found. Any miss fails the run, after every line has been tried. Every
+    /// archive's bytes must stay unchanged.
     #[test]
     #[ignore = "requires explicit real dictionary archives; run with --release"]
     fn real_language_lookups() {
@@ -9939,6 +10699,7 @@ mod tests {
             std::fs::read_to_string(std::env::var_os("KOMORI_LANGUAGE_PLAN").unwrap()).unwrap();
         let database = std::env::var_os("KOMORI_DICTIONARY_DATABASE").unwrap();
         let mut connection = open_store(Path::new(&database)).unwrap();
+        let mut misses = Vec::new();
         for line in plan.lines() {
             let fields: Vec<&str> = line.split('\t').collect();
             match fields.as_slice() {
@@ -9992,7 +10753,12 @@ mod tests {
                         })
                         .collect::<Vec<_>>()
                         .join(" ");
-                    let verdict = if first == Some(*form) { "ok  " } else { "MISS" };
+                    let verdict = if first == Some(*form) {
+                        "ok  "
+                    } else {
+                        misses.push(format!("{code} {query} -> {form} (first {first:?})"));
+                        "MISS"
+                    };
                     println!(
                         "{verdict} {code} {query} -> {form} : text={} {found}",
                         lookup.text
@@ -10001,6 +10767,7 @@ mod tests {
                 _ => panic!("bad plan line: {line}"),
             }
         }
+        assert!(misses.is_empty(), "lookups that missed: {misses:#?}");
     }
 
     /// Imports `KOMORI_DICTIONARY_SAMPLES` (`|`-separated archive paths) into a temporary store,

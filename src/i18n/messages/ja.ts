@@ -795,12 +795,14 @@ export const ja: MessageCatalog = {
   "popupSources.definitions": "語釈の辞書",
   "popupSources.frequency": "頻度辞書",
   "popupSources.pitch": "アクセント辞書",
+  "popupSources.pronunciation": "発音辞書",
   "popupSources.selectDefinitions": "語釈の辞書を選択",
   "popupSources.selectFrequency": "頻度辞書を選択",
   "popupSources.selectPitch": "アクセント辞書を選択",
+  "popupSources.selectPronunciation": "発音辞書を選択",
   "popupSources.title": "辞書カード",
   "popupSources.description":
-    "語釈、頻度、アクセントの辞書を個別に選びます。辞書を引く順序は辞書の設定で決めます。",
+    "語釈、頻度、アクセント、発音の辞書を個別に選びます。辞書を引く順序は辞書の設定で決めます。",
   "popupSources.loading": "辞書を読み込んでいます…",
   "popupSources.loadFailed": "辞書を読み込めませんでした。",
   "popupSources.retry": "再試行",
@@ -879,6 +881,8 @@ export const ja: MessageCatalog = {
   "dictionarySources.thisDictionary": "この辞書",
   "dictionarySources.resultInvalid":
     "Komoriが読める辞書アーカイブではありません。何も追加していません。",
+  "dictionarySources.resultTooLarge":
+    "この辞書はKomoriが取り込める大きさを超えています。何も追加されていません。",
   "dictionarySources.resultUnreadable":
     "このファイルを読み込めませんでした。何も追加していません。",
   "dictionarySources.resultFailed": "この辞書を保存できませんでした。何も追加していません。",

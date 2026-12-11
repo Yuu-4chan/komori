@@ -779,12 +779,14 @@ export const th: MessageCatalog = {
   "popupSources.definitions": "พจนานุกรมคำศัพท์",
   "popupSources.frequency": "พจนานุกรมความถี่",
   "popupSources.pitch": "พจนานุกรมระดับเสียง",
+  "popupSources.pronunciation": "พจนานุกรมการออกเสียง",
   "popupSources.selectDefinitions": "เลือกพจนานุกรมคำศัพท์",
   "popupSources.selectFrequency": "เลือกพจนานุกรมความถี่",
   "popupSources.selectPitch": "เลือกพจนานุกรมระดับเสียง",
+  "popupSources.selectPronunciation": "เลือกพจนานุกรมการออกเสียง",
   "popupSources.title": "การ์ดพจนานุกรม",
   "popupSources.description":
-    "เลือกแหล่งข้อมูลแยกกันสำหรับคำศัพท์ ความถี่ และระดับเสียง ลำดับการค้นคำตั้งได้ในการตั้งค่าพจนานุกรม",
+    "เลือกแหล่งข้อมูลแยกกันสำหรับคำศัพท์ ความถี่ ระดับเสียง และการออกเสียง ลำดับการค้นคำตั้งได้ในการตั้งค่าพจนานุกรม",
   "popupSources.loading": "กำลังโหลดแหล่งพจนานุกรม…",
   "popupSources.loadFailed": "โหลดแหล่งพจนานุกรมไม่ได้",
   "popupSources.retry": "ลองอีกครั้ง",
@@ -862,6 +864,8 @@ export const th: MessageCatalog = {
   "dictionarySources.thisDictionary": "พจนานุกรมนี้",
   "dictionarySources.resultInvalid":
     "ไฟล์นี้ไม่ใช่ไฟล์พจนานุกรมที่ Komori อ่านได้ ไม่มีสิ่งใดถูกเพิ่ม",
+  "dictionarySources.resultTooLarge":
+    "พจนานุกรมนี้ใหญ่เกินกว่าที่ Komori จะนำเข้าได้ ไม่มีสิ่งใดถูกเพิ่ม",
   "dictionarySources.resultUnreadable": "Komori อ่านไฟล์นี้ไม่ได้ ไม่มีสิ่งใดถูกเพิ่ม",
   "dictionarySources.resultFailed": "Komori บันทึกพจนานุกรมนี้ไม่ได้ ไม่มีสิ่งใดถูกเพิ่ม",
   "starter.jitendexDescription": "คำจำกัดความญี่ปุ่น–อังกฤษ พร้อมตัวอย่างและหมายเหตุการใช้",
