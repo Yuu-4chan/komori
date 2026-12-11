@@ -1750,13 +1750,19 @@ describe("Reader lookup popup", () => {
 
     lookupMock.mockResolvedValue(dokusho);
     reader.select(horizontal("読書"));
-    fireEvent.click(await screen.findByRole("button", { name: "Search kanji 書" }));
+    const opener = await screen.findByRole("button", { name: "Search kanji 書" });
+    opener.focus();
+    fireEvent.click(opener);
     // The child opens over the book; the parent stays, and Escape closes the child first.
-    expect(await screen.findByRole("dialog", { name: "Lookup: 書" })).toBeInTheDocument();
+    const child = await screen.findByRole("dialog", { name: "Lookup: 書" });
     expect(screen.getByRole("dialog", { name: "Lookup: 読書" })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Lookup: 書" }), { key: "Escape" });
+    const inChild = (await within(child).findAllByRole("button"))[0];
+    inChild.focus();
+    fireEvent.keyDown(inChild, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Lookup: 書" })).not.toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Lookup: 読書" })).toBeInTheDocument();
+    // Focus goes back to what opened the child, not to the page.
+    expect(opener).toHaveFocus();
   });
 
   it("opens a headword kanji on the Dictionary page once child popups are off or at their last level", async () => {
