@@ -472,6 +472,10 @@ export const ko: MessageCatalog = {
     "이전 요청의 결과가 아직 불확실합니다. 이 카드를 다시 만들기 전에 설정 → Anki에서 중단된 요청을 확인하세요.",
   "ankiError.changed":
     "Anki 덱, 노트 유형 또는 필드가 바뀌었습니다. 설정 → Anki에서 확인하고 저장하세요.",
+  "ankiError.otherPort":
+    "이 요청은 다른 포트의 Anki로 보내졌습니다. 확인하려면 설정 → Anki에서 그 포트를 지정하세요.",
+  "ankiError.otherProfile":
+    "이 요청은 다른 Anki 프로필로 보내졌습니다. 확인하려면 Anki에서 그 프로필을 여세요.",
   "ankiError.notSetUp": "카드를 추가하려면 설정 → Anki에서 덱과 노트 유형을 선택하세요.",
   "ankiError.invalid":
     "포트, 필드 템플릿, 필드 길이를 확인하세요. 첫 필드에는 글자가 있어야 합니다.",

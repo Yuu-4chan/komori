@@ -64,6 +64,10 @@ pub enum AnkiError {
     Protocol,
     Rejected,
     Changed,
+    /// An interrupted request went to Anki on another port: Check and Forget ask nothing there.
+    OtherPort,
+    /// An interrupted request went to another Anki profile: Check and Forget ask nothing there.
+    OtherProfile,
     Incompatible,
     Duplicate,
     Pending,
@@ -257,11 +261,17 @@ struct DefinitionContent {
 struct WriteIntent {
     target: Option<i64>,
     fields: BTreeMap<String, String>,
+    /// The Anki profile the write went to; none from AnkiDroid, an AnkiConnect without
+    /// `getActiveProfile`, or a request journaled before profiles were recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile: Option<String>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingRequest {
     request_id: String,
+    port: u16,
+    profile: Option<String>,
     model: String,
     expression: String,
 }
@@ -1522,22 +1532,39 @@ fn prune_journal(connection: &Connection, cutoff: i64) -> Result<usize> {
         )
         .map_err(|_| AnkiError::Storage)
 }
+fn parse_intent(intent: Option<String>) -> Result<Option<WriteIntent>> {
+    intent
+        .map(|value| serde_json::from_str(&value).map_err(|_| AnkiError::Storage))
+        .transpose()
+}
+/// The Anki profile open in AnkiConnect. AnkiDroid has one collection and no profiles.
+fn active_profile(prefs: &Preferences) -> Result<Option<String>> {
+    if cfg!(target_os = "android") {
+        return Ok(None);
+    }
+    match call(prefs, "getActiveProfile", json!({}))? {
+        Value::String(name) if valid_text(&name, 256) => Ok(Some(name)),
+        _ => Err(AnkiError::Protocol),
+    }
+}
 fn pending_requests(path: &Path) -> Result<Vec<PendingRequest>> {
     let connection = connection(path)?;
     journal(&connection)?;
     let mut statement = connection
-        .prepare("SELECT payload FROM anki_requests WHERE outcome=?1 LIMIT 128")
+        .prepare("SELECT payload,intent FROM anki_requests WHERE outcome=?1 LIMIT 128")
         .map_err(|_| AnkiError::Storage)?;
     let rows = statement
         .query_map(
             [serde_json::to_string(&NoteOutcome::Uncertain).unwrap()],
-            |r| r.get::<_, String>(0),
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
         )
         .map_err(|_| AnkiError::Storage)?;
     let mut requests = vec![];
     for row in rows {
-        let request: NoteRequest = serde_json::from_str(&row.map_err(|_| AnkiError::Storage)?)
-            .map_err(|_| AnkiError::Storage)?;
+        let (payload, intent) = row.map_err(|_| AnkiError::Storage)?;
+        let request: NoteRequest =
+            serde_json::from_str(&payload).map_err(|_| AnkiError::Storage)?;
+        let profile = parse_intent(intent)?.and_then(|intent| intent.profile);
         let first = request
             .preferences
             .mappings
@@ -1549,6 +1576,8 @@ fn pending_requests(path: &Path) -> Result<Vec<PendingRequest>> {
             .unwrap_or_default();
         requests.push(PendingRequest {
             request_id: request.request_id,
+            port: request.preferences.port,
+            profile,
             model: request.preferences.model,
             expression,
         });
@@ -1965,9 +1994,11 @@ fn write_note(path: &Path, request: &NoteRequest, audio: WordAudio) -> Result<Pr
     if stored != named {
         (fields, note) = draft(stored.0.as_deref(), stored.1.as_deref())?;
     }
+    // An AnkiConnect without the action records no profile, and Check then compares none.
     let intent = WriteIntent {
         target,
         fields: fields.clone(),
+        profile: active_profile(&prefs).ok().flatten(),
     };
     // Commit before note mutation. Overwrites additionally keep exact expected HTML for recovery.
     connection
@@ -2163,11 +2194,25 @@ fn check_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
         return Ok(outcome);
     }
     let request: NoteRequest = serde_json::from_str(&payload).map_err(|_| AnkiError::Storage)?;
+    let intent: Option<String> = connection
+        .query_row(
+            "SELECT intent FROM anki_requests WHERE id=?1",
+            [request_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AnkiError::Storage)?;
+    let intent = parse_intent(intent)?;
     let prefs = load(path)?;
     // The port names the Anki that received the request, as it does for the words a request
     // blocks; the API key only lets Komori in, so a changed key is searched with the current one.
     if prefs.port != request.preferences.port {
-        return Err(AnkiError::Changed);
+        return Err(AnkiError::OtherPort);
+    }
+    // Another profile is another collection: its notes are never searched or untagged.
+    if let Some(profile) = intent.as_ref().and_then(|intent| intent.profile.as_ref()) {
+        if active_profile(&prefs)?.as_ref() != Some(profile) {
+            return Err(AnkiError::OtherProfile);
+        }
     }
     let found: Vec<i64> = serde_json::from_value(call(
         &prefs,
@@ -2176,16 +2221,6 @@ fn check_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
     )?)
     .map_err(|_| AnkiError::Protocol)?;
     if found.len() == 1 && valid_id(found[0]) {
-        let intent: Option<String> = connection
-            .query_row(
-                "SELECT intent FROM anki_requests WHERE id=?1",
-                [request_id],
-                |r| r.get(0),
-            )
-            .map_err(|_| AnkiError::Storage)?;
-        let intent: Option<WriteIntent> = intent
-            .map(|value| serde_json::from_str(&value).map_err(|_| AnkiError::Storage))
-            .transpose()?;
         let outcome = if let Some(intent) = intent.filter(|i| i.target.is_some()) {
             if intent.target != Some(found[0]) || !fields_match(&prefs, found[0], &intent.fields)? {
                 return Ok(NoteOutcome::Uncertain);

@@ -514,6 +514,10 @@ export const ptBR: MessageCatalog = {
     "Uma solicitação anterior ainda está incerta. Confira as solicitações interrompidas em Configurações → Anki antes de criar este cartão de novo.",
   "ankiError.changed":
     "Seu baralho, tipo de nota ou campos do Anki mudaram. Revise e salve em Configurações → Anki.",
+  "ankiError.otherPort":
+    "Esta solicitação foi para o Anki em outra porta. Defina essa porta em Configurações → Anki para verificá-la.",
+  "ankiError.otherProfile":
+    "Esta solicitação foi para outro perfil do Anki. Abra esse perfil no Anki para verificá-la.",
   "ankiError.notSetUp":
     "Escolha um baralho e um tipo de nota em Configurações → Anki para adicionar cartões.",
   "ankiError.invalid":

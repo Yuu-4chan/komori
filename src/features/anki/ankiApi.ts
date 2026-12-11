@@ -242,6 +242,10 @@ export const forgetRequest = (requestId: string) =>
   command<NoteOutcome>("forget_anki_request", { requestId });
 export interface PendingRequest {
   requestId: string;
+  /** The AnkiConnect port the request went to. */
+  port: number;
+  /** The Anki profile it went to, when AnkiConnect named one. */
+  profile: string | null;
   model: string;
   expression: string;
 }
@@ -255,6 +259,10 @@ export function ankiError(error: unknown): string {
       return t("ankiError.pending");
     case "changed":
       return t("ankiError.changed");
+    case "otherPort":
+      return t("ankiError.otherPort");
+    case "otherProfile":
+      return t("ankiError.otherProfile");
     case "notSetUp":
       return t("ankiError.notSetUp");
     case "invalid":

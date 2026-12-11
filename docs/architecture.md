@@ -2383,9 +2383,12 @@ lookup or Browser handoff; the note stays confirmed and no content write is retr
 These paths also clean earlier confirmed records for the encountered note (up to 128
 markers at a time), preserving user/dictionary tags and scheduling. Uncertain markers
 stay until recovery confirms the write. Cleanup and checks require the saved original port
-(with the current API key); Komori does not record or compare the Anki profile, so they run
-against whichever profile Anki has open, and a request's UUID marker is what keeps them to
-its own note. Completed records persist for replay protection.
+(with the current API key). Before a write is journaled, the intent records the Anki profile
+AnkiConnect has open (`getActiveProfile`; none from AnkiDroid or an AnkiConnect without the
+action). Check and Forget ask nothing of another port (`otherPort`) or, for a request with a
+recorded profile, of another open profile (`otherProfile`), and each refusal says which; the
+request stays listed. Tag cleanup of confirmed requests compares only the port, and a request's
+UUID marker is what keeps it to its own note. Completed records persist for replay protection.
 
 Lapis remains pinned at donkuri/lapis f4eb29bd4129ae1dde068c64cf6557b7603462dc,
 with upstream GPL-3.0 source/license bundled separately. Fresh discovery must

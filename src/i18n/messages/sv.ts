@@ -509,6 +509,10 @@ export const sv: MessageCatalog = {
     "En tidigare begäran är fortfarande osäker. Kontrollera avbrutna begäranden i Inställningar → Anki innan du skapar kortet igen.",
   "ankiError.changed":
     "Din kortlek, anteckningstyp eller dina fält i Anki har ändrats. Granska och spara dem i Inställningar → Anki.",
+  "ankiError.otherPort":
+    "Den här begäran gick till Anki på en annan port. Ange den porten i Inställningar → Anki för att kontrollera den.",
+  "ankiError.otherProfile":
+    "Den här begäran gick till en annan Anki-profil. Öppna den profilen i Anki för att kontrollera den.",
   "ankiError.notSetUp":
     "Välj en kortlek och anteckningstyp i Inställningar → Anki för att lägga till kort.",
   "ankiError.invalid":

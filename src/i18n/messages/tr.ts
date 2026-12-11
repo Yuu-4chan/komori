@@ -505,6 +505,10 @@ export const tr: MessageCatalog = {
     "Önceki bir isteğin sonucu hâlâ belirsiz. Bu kartı yeniden oluşturmadan önce Ayarlar → Anki’de yarıda kalan istekleri denetleyin.",
   "ankiError.changed":
     "Anki destesi, not türü veya alanlarınız değişti. Ayarlar → Anki’de gözden geçirip kaydedin.",
+  "ankiError.otherPort":
+    "Bu istek başka bir bağlantı noktasındaki Anki’ye gitti. Denetlemek için Ayarlar → Anki’de o bağlantı noktasını ayarlayın.",
+  "ankiError.otherProfile":
+    "Bu istek başka bir Anki profiline gitti. Denetlemek için Anki’de o profili açın.",
   "ankiError.notSetUp": "Kart eklemek için Ayarlar → Anki’de bir deste ve not türü seçin.",
   "ankiError.invalid":
     "Bağlantı noktasını, alan şablonlarını ve alan uzunluklarını denetleyin. İlk alan metin içermelidir.",

@@ -520,6 +520,10 @@ export const de: MessageCatalog = {
     "Eine frühere Anfrage ist noch ungeklärt. Prüfe unterbrochene Anfragen unter Einstellungen → Anki, bevor du diese Karte erneut erstellst.",
   "ankiError.changed":
     "Dein Anki-Stapel, Notiztyp oder deine Felder haben sich geändert. Prüfe und speichere sie unter Einstellungen → Anki.",
+  "ankiError.otherPort":
+    "Diese Anfrage ging an Anki auf einem anderen Port. Stelle diesen Port unter Einstellungen → Anki ein, um sie zu prüfen.",
+  "ankiError.otherProfile":
+    "Diese Anfrage ging an ein anderes Anki-Profil. Öffne dieses Profil in Anki, um sie zu prüfen.",
   "ankiError.notSetUp":
     "Wähle unter Einstellungen → Anki einen Stapel und Notiztyp, um Karten hinzuzufügen.",
   "ankiError.invalid":

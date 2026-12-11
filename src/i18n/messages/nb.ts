@@ -507,6 +507,10 @@ export const nb: MessageCatalog = {
     "En tidligere forespørsel er fortsatt usikker. Sjekk avbrutte forespørsler i Innstillinger → Anki før du lager dette kortet igjen.",
   "ankiError.changed":
     "Kortstokken, notattypen eller feltene i Anki er endret. Se over og lagre dem i Innstillinger → Anki.",
+  "ankiError.otherPort":
+    "Denne forespørselen gikk til Anki på en annen port. Angi den porten i Innstillinger → Anki for å sjekke den.",
+  "ankiError.otherProfile":
+    "Denne forespørselen gikk til en annen Anki-profil. Åpne den profilen i Anki for å sjekke den.",
   "ankiError.notSetUp":
     "Velg en kortstokk og en notattype i Innstillinger → Anki for å legge til kort.",
   "ankiError.invalid":

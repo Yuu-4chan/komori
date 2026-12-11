@@ -483,6 +483,10 @@ export const id: MessageCatalog = {
     "Permintaan sebelumnya masih belum pasti. Periksa permintaan terputus di Pengaturan → Anki sebelum membuat kartu ini lagi.",
   "ankiError.changed":
     "Dek, jenis catatan, atau bidang Anki Anda berubah. Tinjau dan simpan di Pengaturan → Anki.",
+  "ankiError.otherPort":
+    "Permintaan ini dikirim ke Anki di port lain. Atur port itu di Pengaturan → Anki untuk memeriksanya.",
+  "ankiError.otherProfile":
+    "Permintaan ini dikirim ke profil Anki lain. Buka profil itu di Anki untuk memeriksanya.",
   "ankiError.notSetUp": "Pilih dek dan jenis catatan di Pengaturan → Anki untuk menambah kartu.",
   "ankiError.invalid":
     "Periksa port, templat bidang, dan panjang bidang. Bidang pertama harus berisi teks.",

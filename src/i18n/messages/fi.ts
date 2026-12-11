@@ -514,6 +514,10 @@ export const fi: MessageCatalog = {
     "Aiemman pyynnön tila on yhä epävarma. Tarkista keskeytyneet pyynnöt kohdassa Asetukset → Anki ennen kuin luot tämän kortin uudelleen.",
   "ankiError.changed":
     "Anki-pakkasi, muistiinpanotyyppisi tai kenttäsi muuttuivat. Tarkista ja tallenna ne kohdassa Asetukset → Anki.",
+  "ankiError.otherPort":
+    "Tämä pyyntö lähti Ankille toisessa portissa. Aseta se portti kohdassa Asetukset → Anki tarkistaaksesi sen.",
+  "ankiError.otherProfile":
+    "Tämä pyyntö lähti toiseen Anki-profiiliin. Avaa se profiili Ankissa tarkistaaksesi sen.",
   "ankiError.notSetUp":
     "Valitse pakka ja muistiinpanotyyppi kohdassa Asetukset → Anki, jotta voit lisätä kortteja.",
   "ankiError.invalid":

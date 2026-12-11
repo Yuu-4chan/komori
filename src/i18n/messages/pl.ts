@@ -554,6 +554,10 @@ export const pl: MessageCatalog = {
     "Wynik wcześniejszego żądania jest niepewny. Sprawdź przerwane żądania w Ustawienia → Anki, zanim ponownie utworzysz tę kartę.",
   "ankiError.changed":
     "Talia, typ notatki lub pola Anki uległy zmianie. Sprawdź je i zapisz w Ustawienia → Anki.",
+  "ankiError.otherPort":
+    "To żądanie trafiło do Anki na innym porcie. Ustaw ten port w Ustawienia → Anki, aby je sprawdzić.",
+  "ankiError.otherProfile":
+    "To żądanie trafiło do innego profilu Anki. Otwórz ten profil w Anki, aby je sprawdzić.",
   "ankiError.notSetUp": "Wybierz talię i typ notatki w Ustawienia → Anki, aby dodawać karty.",
   "ankiError.invalid":
     "Sprawdź port, szablony pól i długości pól. Pierwsze pole musi zawierać tekst.",

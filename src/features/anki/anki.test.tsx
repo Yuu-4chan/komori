@@ -812,8 +812,8 @@ describe("Anki setup", () => {
 
   it("lists interrupted requests, confirms a checked one and forgets one Anki never wrote", async () => {
     vi.mocked(api.pendingRequests).mockResolvedValue([
-      { requestId: "a", model: "Basic", expression: "読む" },
-      { requestId: "b", model: "Basic", expression: "書く" },
+      { requestId: "a", port: 8765, profile: "User 1", model: "Basic", expression: "読む" },
+      { requestId: "b", port: 8765, profile: "User 1", model: "Basic", expression: "書く" },
     ]);
     vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "uncertain" });
     vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "created", id: 77 });
@@ -835,6 +835,25 @@ describe("Anki setup", () => {
     expect(screen.queryByText("Basic · 書く")).toBeNull();
     expect(api.checkNote).toHaveBeenCalledWith("a");
     expect(api.forgetRequest).toHaveBeenCalledWith("b");
+  });
+
+  it.each([
+    ["otherPort", /went to Anki on another port/],
+    ["otherProfile", /went to another Anki profile/],
+  ] as const)("says why Check refuses a request sent to %s", async (error, text) => {
+    vi.mocked(api.pendingRequests).mockResolvedValue([
+      { requestId: "a", port: 8765, profile: "User 1", model: "Basic", expression: "読む" },
+    ]);
+    vi.mocked(api.checkNote).mockRejectedValueOnce(error);
+    vi.mocked(api.forgetRequest).mockRejectedValueOnce(error);
+    view(<AnkiSettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check outcome for 読む" }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Basic · 読む")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Forget 読む" }));
+    await waitFor(() => expect(api.forgetRequest).toHaveBeenCalledWith("a"));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Basic · 読む")).toBeInTheDocument();
   });
 
   it.each([undefined, "deck"] as const)(

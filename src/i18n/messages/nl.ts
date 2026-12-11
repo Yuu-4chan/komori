@@ -523,6 +523,10 @@ export const nl: MessageCatalog = {
     "Een eerder verzoek is nog onzeker. Controleer onderbroken verzoeken in Instellingen → Anki voordat je deze kaart opnieuw maakt.",
   "ankiError.changed":
     "Je Anki-stapel, notitietype of velden zijn gewijzigd. Controleer en sla ze op in Instellingen → Anki.",
+  "ankiError.otherPort":
+    "Dit verzoek ging naar Anki op een andere poort. Stel die poort in bij Instellingen → Anki om het te controleren.",
+  "ankiError.otherProfile":
+    "Dit verzoek ging naar een ander Anki-profiel. Open dat profiel in Anki om het te controleren.",
   "ankiError.notSetUp":
     "Kies een stapel en notitietype in Instellingen → Anki om kaarten toe te voegen.",
   "ankiError.invalid":

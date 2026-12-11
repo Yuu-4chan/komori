@@ -542,6 +542,10 @@ export const it: MessageCatalog = {
     "Una richiesta precedente è ancora incerta. Controlla le richieste interrotte in Impostazioni → Anki prima di creare di nuovo questa carta.",
   "ankiError.changed":
     "Il mazzo, il tipo di nota o i campi di Anki sono cambiati. Controllali e salvali in Impostazioni → Anki.",
+  "ankiError.otherPort":
+    "Questa richiesta è andata ad Anki su un'altra porta. Imposta quella porta in Impostazioni → Anki per controllarla.",
+  "ankiError.otherProfile":
+    "Questa richiesta è andata a un altro profilo di Anki. Apri quel profilo in Anki per controllarla.",
   "ankiError.notSetUp":
     "Scegli un mazzo e un tipo di nota in Impostazioni → Anki per aggiungere carte.",
   "ankiError.invalid":

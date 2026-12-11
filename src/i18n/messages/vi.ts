@@ -482,6 +482,10 @@ export const vi: MessageCatalog = {
     "Một yêu cầu trước đó vẫn chưa rõ kết quả. Hãy kiểm tra yêu cầu bị gián đoạn trong Cài đặt → Anki trước khi tạo lại thẻ này.",
   "ankiError.changed":
     "Bộ thẻ, loại ghi chú hoặc trường Anki của bạn đã thay đổi. Hãy xem lại và lưu trong Cài đặt → Anki.",
+  "ankiError.otherPort":
+    "Yêu cầu này đã gửi tới Anki ở cổng khác. Hãy đặt cổng đó trong Cài đặt → Anki để kiểm tra.",
+  "ankiError.otherProfile":
+    "Yêu cầu này đã gửi tới hồ sơ Anki khác. Hãy mở hồ sơ đó trong Anki để kiểm tra.",
   "ankiError.notSetUp": "Chọn bộ thẻ và loại ghi chú trong Cài đặt → Anki để thêm thẻ.",
   "ankiError.invalid":
     "Hãy kiểm tra cổng, mẫu trường và độ dài trường. Trường đầu tiên phải có văn bản.",

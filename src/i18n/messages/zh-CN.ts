@@ -454,6 +454,8 @@ export const zhCN: MessageCatalog = {
   "ankiError.timeout": "Anki没有及时响应。请关闭所有打开的Anki对话框。",
   "ankiError.pending": "之前的请求结果仍不确定。再次创建此卡片前，请在设置→ Anki中检查中断的请求。",
   "ankiError.changed": "你的Anki牌组、笔记类型或字段已更改。请在设置→ Anki中检查并保存。",
+  "ankiError.otherPort": "此请求发送到了另一个端口上的Anki。请在设置→ Anki中设置该端口后再检查。",
+  "ankiError.otherProfile": "此请求发送到了另一个Anki配置文件。请在Anki中打开该配置文件后再检查。",
   "ankiError.notSetUp": "请在设置→ Anki中选择牌组和笔记类型以添加卡片。",
   "ankiError.invalid": "请检查端口、字段模板和字段长度。第一个字段必须包含文字。",
   "ankiError.contentTooLarge":

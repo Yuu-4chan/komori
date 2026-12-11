@@ -117,6 +117,7 @@ fn basic(request: &Value) -> Value {
         "deckNamesAndIds" => json!({"Study":1,"Other":3}),
         "modelNamesAndIds" => json!({"Basic":2}),
         "modelFieldNames" => json!(["Front", "Back"]),
+        "getActiveProfile" => json!("User 1"),
         "addNote" => json!(1234),
         "findCards" => json!([]),
         "removeTags" => Value::Null,
@@ -2296,12 +2297,81 @@ fn check_and_forget_use_the_current_api_key_but_not_another_port() {
     save(&path, &prefs).unwrap();
     assert_eq!(
         check_note(&path, &again.request_id),
-        Err(AnkiError::Changed)
+        Err(AnkiError::OtherPort)
     );
     assert_eq!(
         forget_note(&path, &again.request_id),
-        Err(AnkiError::Changed)
+        Err(AnkiError::OtherPort)
     );
     assert_eq!(service.log.lock().unwrap().len(), calls);
     assert_eq!(pending_requests(&path).unwrap().len(), 1);
+}
+
+/// A request journaled in one Anki profile is never checked or forgotten in another.
+#[test]
+fn interrupted_requests_are_checked_only_in_their_anki_profile() {
+    let profile = Arc::new(Mutex::new(json!("A")));
+    let open = profile.clone();
+    let service = Service::new(multi_aware(move |request| {
+        match request["action"].as_str().unwrap() {
+            "getActiveProfile" => response(open.lock().unwrap().clone()),
+            "addNote" => response(json!("saved")),
+            "findNotes"
+                if request["params"]["query"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("tag:") =>
+            {
+                response(json!([]))
+            }
+            _ => basic(request),
+        }
+    }));
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    let req = request(prefs.clone());
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Uncertain);
+    let listed = pending_requests(&path).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].profile.as_deref(), Some("A"));
+    assert_eq!(listed[0].port, prefs.port);
+
+    // Anki switches to profile B on the same port and key.
+    *profile.lock().unwrap() = json!("B");
+    let searches = service.calls("findNotes");
+    assert_eq!(
+        check_note(&path, &req.request_id),
+        Err(AnkiError::OtherProfile)
+    );
+    assert_eq!(
+        forget_note(&path, &req.request_id),
+        Err(AnkiError::OtherProfile)
+    );
+    assert_eq!(service.calls("findNotes"), searches);
+    assert_eq!(service.calls("removeTags"), 0);
+    assert_eq!(pending_requests(&path).unwrap().len(), 1);
+
+    // Back in profile A, the request is checked and forgotten as before.
+    *profile.lock().unwrap() = json!("A");
+    assert_eq!(
+        check_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    assert_eq!(
+        forget_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    assert!(pending_requests(&path).unwrap().is_empty());
+
+    // An AnkiConnect without getActiveProfile records none, and Check compares none.
+    *profile.lock().unwrap() = Value::Null;
+    let older = request(prefs.clone());
+    assert_eq!(create_note(&path, &older).unwrap(), NoteOutcome::Uncertain);
+    assert_eq!(pending_requests(&path).unwrap()[0].profile, None);
+    assert_eq!(
+        forget_note(&path, &older.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
 }

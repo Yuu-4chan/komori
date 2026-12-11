@@ -506,6 +506,10 @@ export const da: MessageCatalog = {
     "En tidligere anmodning er stadig uafklaret. Tjek afbrudte anmodninger under Indstillinger → Anki, før du opretter dette kort igen.",
   "ankiError.changed":
     "Dit Anki-kortsæt, din notetype eller dine felter er ændret. Gennemgå og gem dem under Indstillinger → Anki.",
+  "ankiError.otherPort":
+    "Denne anmodning gik til Anki på en anden port. Indstil den port under Indstillinger → Anki for at kontrollere den.",
+  "ankiError.otherProfile":
+    "Denne anmodning gik til en anden Anki-profil. Åbn den profil i Anki for at kontrollere den.",
   "ankiError.notSetUp":
     "Vælg et kortsæt og en notetype under Indstillinger → Anki for at tilføje kort.",
   "ankiError.invalid":
