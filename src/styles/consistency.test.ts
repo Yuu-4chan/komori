@@ -53,6 +53,24 @@ describe("shared control finish", () => {
     );
   });
 
+  it("rings every focused text field, or shows focus on the box that hides its input's ring", () => {
+    const ring = rules(globals).find(({ body }) => /outline:\s*var\(--focus-ring\)/.test(body));
+    expect(ring?.selector).toMatch(/^:where\([^)]*\btextarea\b[^)]*\):focus-visible$/);
+    // A box drops its input's outline only when the box itself shows focus: a halo or the ring.
+    for (const [name, css] of Object.entries(sheets)) {
+      const all = rules(css);
+      for (const { selector } of all.filter(
+        ({ selector, body }) => /\binput$/.test(selector) && /outline:\s*(0|none)\b/.test(body),
+      )) {
+        const box = selector.replace(/\s+input$/, "");
+        const focused = all.find((rule) => rule.selector === `${box}:focus-within`);
+        expect(focused?.body, `${name}: ${box}`).toMatch(
+          /box-shadow:\s*0 0 0 [\d.]+(px|rem)\b|outline:\s*var\(--focus-ring\)/,
+        );
+      }
+    }
+  });
+
   it("keeps every scrolling surface on the application's thumb instead of system scrollbars", () => {
     // Standard scrollbar-width/-color switch Chromium back to its arrowed system scrollbar and
     // disable the shared ::-webkit-scrollbar styles; only hidden carousels may opt out.
@@ -283,7 +301,7 @@ describe("typed text", () => {
       muted.some((container) => selector === `${container} input`),
     );
     expect(fields.map(({ selector }) => selector)).toEqual(
-      expect.arrayContaining([".search-field input", ".dictionary-search input"]),
+      expect.arrayContaining([".dictionary-search input", ".book-search input"]),
     );
     expect(
       fields
