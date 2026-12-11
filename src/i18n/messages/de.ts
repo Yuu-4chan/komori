@@ -846,12 +846,14 @@ export const de: MessageCatalog = {
   "popupSources.definitions": "Begriffswörterbücher",
   "popupSources.frequency": "Häufigkeitswörterbücher",
   "popupSources.pitch": "Akzentwörterbücher",
+  "popupSources.pronunciation": "Aussprachewörterbücher",
   "popupSources.selectDefinitions": "Begriffswörterbücher auswählen",
   "popupSources.selectFrequency": "Häufigkeitswörterbücher auswählen",
   "popupSources.selectPitch": "Akzentwörterbücher auswählen",
+  "popupSources.selectPronunciation": "Aussprachewörterbücher auswählen",
   "popupSources.title": "Wörterbuchkarten",
   "popupSources.description":
-    "Wähle Quellen getrennt für Begriffe, Häufigkeit und Akzent. Die Suchreihenfolge wird in den Wörterbucheinstellungen festgelegt.",
+    "Wähle Quellen getrennt für Begriffe, Häufigkeit, Akzent und Aussprache. Die Suchreihenfolge wird in den Wörterbucheinstellungen festgelegt.",
   "popupSources.loading": "Wörterbuchquellen werden geladen…",
   "popupSources.loadFailed": "Wörterbuchquellen konnten nicht geladen werden.",
   "popupSources.retry": "Erneut versuchen",
@@ -947,6 +949,8 @@ export const de: MessageCatalog = {
   "dictionarySources.thisDictionary": "Dieses Wörterbuch",
   "dictionarySources.resultInvalid":
     "Das ist kein Wörterbucharchiv, das Komori lesen kann. Es wurde nichts hinzugefügt.",
+  "dictionarySources.resultTooLarge":
+    "Dieses Wörterbuch ist größer, als Komori importieren kann. Es wurde nichts hinzugefügt.",
   "dictionarySources.resultUnreadable":
     "Komori konnte diese Datei nicht lesen. Es wurde nichts hinzugefügt.",
   "dictionarySources.resultFailed":

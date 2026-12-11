@@ -34,6 +34,7 @@ const source = (id: number): DictionarySummary => ({
   hasDefinitions: true,
   hasFrequency: false,
   hasPitch: false,
+  hasPronunciation: false,
   language: "ja",
 });
 

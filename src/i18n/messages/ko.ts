@@ -782,12 +782,14 @@ export const ko: MessageCatalog = {
   "popupSources.definitions": "뜻풀이 사전",
   "popupSources.frequency": "빈도 사전",
   "popupSources.pitch": "악센트 사전",
+  "popupSources.pronunciation": "발음 사전",
   "popupSources.selectDefinitions": "뜻풀이 사전 선택",
   "popupSources.selectFrequency": "빈도 사전 선택",
   "popupSources.selectPitch": "악센트 사전 선택",
+  "popupSources.selectPronunciation": "발음 사전 선택",
   "popupSources.title": "사전 카드",
   "popupSources.description":
-    "뜻풀이, 빈도, 악센트 사전을 따로 고릅니다. 찾는 순서는 사전 설정에서 정합니다.",
+    "뜻풀이, 빈도, 악센트, 발음 사전을 따로 고릅니다. 찾는 순서는 사전 설정에서 정합니다.",
   "popupSources.loading": "사전을 불러오는 중…",
   "popupSources.loadFailed": "사전을 불러오지 못했습니다.",
   "popupSources.retry": "다시 시도",
@@ -869,6 +871,8 @@ export const ko: MessageCatalog = {
   "dictionarySources.thisDictionary": "이 사전",
   "dictionarySources.resultInvalid":
     "Komori가 읽을 수 있는 사전 압축 파일이 아닙니다. 아무것도 추가하지 않았습니다.",
+  "dictionarySources.resultTooLarge":
+    "이 사전은 Komori가 가져올 수 있는 크기보다 큽니다. 아무것도 추가되지 않았습니다.",
   "dictionarySources.resultUnreadable":
     "Komori가 이 파일을 읽지 못했습니다. 아무것도 추가하지 않았습니다.",
   "dictionarySources.resultFailed":

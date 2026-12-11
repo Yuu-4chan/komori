@@ -827,12 +827,14 @@ export const sv: MessageCatalog = {
   "popupSources.definitions": "Termordböcker",
   "popupSources.frequency": "Frekvensordböcker",
   "popupSources.pitch": "Tonhöjdsordböcker",
+  "popupSources.pronunciation": "Uttalsordböcker",
   "popupSources.selectDefinitions": "Välj termordböcker",
   "popupSources.selectFrequency": "Välj frekvensordböcker",
   "popupSources.selectPitch": "Välj tonhöjdsordböcker",
+  "popupSources.selectPronunciation": "Välj uttalsordböcker",
   "popupSources.title": "Ordbokskort",
   "popupSources.description":
-    "Välj källor separat för Term, Frekvens och Tonhöjd. Uppslagsordningen ställs in i ordboksinställningarna.",
+    "Välj källor separat för Term, Frekvens, Tonhöjd och Uttal. Uppslagsordningen ställs in i ordboksinställningarna.",
   "popupSources.loading": "Läser in ordbokskällor…",
   "popupSources.loadFailed": "Ordbokskällorna kunde inte läsas in.",
   "popupSources.retry": "Försök igen",
@@ -925,6 +927,8 @@ export const sv: MessageCatalog = {
   "dictionarySources.thisDictionary": "Den här ordboken",
   "dictionarySources.resultInvalid":
     "Det här är inget ordboksarkiv som Komori kan läsa. Inget lades till.",
+  "dictionarySources.resultTooLarge":
+    "Den här ordboken är större än vad Komori kan importera. Inget lades till.",
   "dictionarySources.resultUnreadable": "Komori kunde inte läsa filen. Inget lades till.",
   "dictionarySources.resultFailed": "Komori kunde inte spara ordboken. Inget lades till.",
   "starter.jitendexDescription":

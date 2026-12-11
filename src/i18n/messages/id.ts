@@ -800,12 +800,14 @@ export const id: MessageCatalog = {
   "popupSources.definitions": "Kamus istilah",
   "popupSources.frequency": "Kamus frekuensi",
   "popupSources.pitch": "Kamus aksen nada",
+  "popupSources.pronunciation": "Kamus pelafalan",
   "popupSources.selectDefinitions": "Pilih kamus istilah",
   "popupSources.selectFrequency": "Pilih kamus frekuensi",
   "popupSources.selectPitch": "Pilih kamus aksen nada",
+  "popupSources.selectPronunciation": "Pilih kamus pelafalan",
   "popupSources.title": "Kartu kamus",
   "popupSources.description":
-    "Pilih sumber secara terpisah untuk Istilah, Frekuensi, dan Aksen nada. Urutan pencarian diatur di pengaturan kamus.",
+    "Pilih sumber secara terpisah untuk Istilah, Frekuensi, Aksen nada, dan Pelafalan. Urutan pencarian diatur di pengaturan kamus.",
   "popupSources.loading": "Memuat sumber kamus…",
   "popupSources.loadFailed": "Sumber kamus tidak dapat dimuat.",
   "popupSources.retry": "Coba lagi",
@@ -888,6 +890,8 @@ export const id: MessageCatalog = {
   "dictionarySources.thisDictionary": "Kamus ini",
   "dictionarySources.resultInvalid":
     "Ini bukan arsip kamus yang dapat dibaca Komori. Tidak ada yang ditambahkan.",
+  "dictionarySources.resultTooLarge":
+    "Kamus ini lebih besar daripada yang dapat diimpor Komori. Tidak ada yang ditambahkan.",
   "dictionarySources.resultUnreadable":
     "Komori tidak dapat membaca file ini. Tidak ada yang ditambahkan.",
   "dictionarySources.resultFailed":

@@ -864,12 +864,14 @@ export const el: MessageCatalog = {
   "popupSources.definitions": "Λεξικά όρων",
   "popupSources.frequency": "Λεξικά συχνότητας",
   "popupSources.pitch": "Λεξικά τονισμού",
+  "popupSources.pronunciation": "Λεξικά προφοράς",
   "popupSources.selectDefinitions": "Επιλογή λεξικών όρων",
   "popupSources.selectFrequency": "Επιλογή λεξικών συχνότητας",
   "popupSources.selectPitch": "Επιλογή λεξικών τονισμού",
+  "popupSources.selectPronunciation": "Επιλογή λεξικών προφοράς",
   "popupSources.title": "Κάρτες λεξικού",
   "popupSources.description":
-    "Επιλέξτε πηγές ξεχωριστά για Όρους, Συχνότητα και Τονισμό. Η σειρά αναζήτησης ορίζεται στις ρυθμίσεις λεξικού.",
+    "Επιλέξτε πηγές ξεχωριστά για Όρους, Συχνότητα, Τονισμό και Προφορά. Η σειρά αναζήτησης ορίζεται στις ρυθμίσεις λεξικού.",
   "popupSources.loading": "Φόρτωση πηγών λεξικού…",
   "popupSources.loadFailed": "Δεν ήταν δυνατή η φόρτωση των πηγών λεξικού.",
   "popupSources.retry": "Επανάληψη",
@@ -966,6 +968,8 @@ export const el: MessageCatalog = {
   "dictionarySources.thisDictionary": "Αυτό το λεξικό",
   "dictionarySources.resultInvalid":
     "Αυτό δεν είναι αρχείο λεξικού που μπορεί να διαβάσει το Komori. Δεν προστέθηκε τίποτα.",
+  "dictionarySources.resultTooLarge":
+    "Αυτό το λεξικό είναι μεγαλύτερο από όσο μπορεί να εισαγάγει το Komori. Δεν προστέθηκε τίποτα.",
   "dictionarySources.resultUnreadable":
     "Το Komori δεν μπόρεσε να διαβάσει αυτό το αρχείο. Δεν προστέθηκε τίποτα.",
   "dictionarySources.resultFailed":

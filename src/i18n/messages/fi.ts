@@ -838,12 +838,14 @@ export const fi: MessageCatalog = {
   "popupSources.definitions": "Termisanakirjat",
   "popupSources.frequency": "Yleisyyssanakirjat",
   "popupSources.pitch": "Sävelkorkosanakirjat",
+  "popupSources.pronunciation": "Ääntämissanakirjat",
   "popupSources.selectDefinitions": "Valitse termisanakirjat",
   "popupSources.selectFrequency": "Valitse yleisyyssanakirjat",
   "popupSources.selectPitch": "Valitse sävelkorkosanakirjat",
+  "popupSources.selectPronunciation": "Valitse ääntämissanakirjat",
   "popupSources.title": "Sanakirjakortit",
   "popupSources.description":
-    "Valitse lähteet erikseen termeille, yleisyydelle ja sävelkorolle. Hakujärjestys asetetaan sanakirja-asetuksissa.",
+    "Valitse lähteet erikseen termeille, yleisyydelle, sävelkorolle ja ääntämykselle. Hakujärjestys asetetaan sanakirja-asetuksissa.",
   "popupSources.loading": "Ladataan sanakirjalähteitä…",
   "popupSources.loadFailed": "Sanakirjalähteitä ei voitu ladata.",
   "popupSources.retry": "Yritä uudelleen",
@@ -939,6 +941,8 @@ export const fi: MessageCatalog = {
   "dictionarySources.thisDictionary": "Tämä sanakirja",
   "dictionarySources.resultInvalid":
     "Tämä ei ole sanakirja-arkisto, jota Komori osaa lukea. Mitään ei lisätty.",
+  "dictionarySources.resultTooLarge":
+    "Tämä sanakirja on suurempi kuin Komori voi tuoda. Mitään ei lisätty.",
   "dictionarySources.resultUnreadable": "Komori ei voinut lukea tätä tiedostoa. Mitään ei lisätty.",
   "dictionarySources.resultFailed":
     "Komori ei voinut tallentaa tätä sanakirjaa. Mitään ei lisätty.",

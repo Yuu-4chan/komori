@@ -163,6 +163,7 @@ import {
 export interface AppearancePreferences
   extends LookupTriggerPreferences, ReaderFooterPreferences, StatisticsPreferences {
   readerPopupPitchSources: SourceSelection;
+  readerPopupPronunciationSources: SourceSelection;
   readerPopupFrequencySources: SourceSelection;
   readerPopupDefinitionSources: SourceSelection;
   readerPopupEnabled: boolean;
@@ -301,6 +302,7 @@ export const defaultAppearance: AppearancePreferences = {
   ...defaultStatistics,
   ...defaultLookupTriggers,
   readerPopupPitchSources: allSources,
+  readerPopupPronunciationSources: allSources,
   readerPopupFrequencySources: allSources,
   readerPopupDefinitionSources: allSources,
   readerPopupEnabled: true,
@@ -507,6 +509,13 @@ export function normalizeAppearancePreferences(value: unknown): Partial<Appearan
     ...(normalizeSourceSelection((value as Record<string, unknown>).readerPopupPitchSources) && {
       readerPopupPitchSources: normalizeSourceSelection(
         (value as Record<string, unknown>).readerPopupPitchSources,
+      ),
+    }),
+    ...(normalizeSourceSelection(
+      (value as Record<string, unknown>).readerPopupPronunciationSources,
+    ) && {
+      readerPopupPronunciationSources: normalizeSourceSelection(
+        (value as Record<string, unknown>).readerPopupPronunciationSources,
       ),
     }),
     ...(normalizeSourceSelection(

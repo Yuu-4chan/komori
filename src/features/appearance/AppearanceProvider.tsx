@@ -166,6 +166,7 @@ interface AppearanceContextValue
   readerPopupDefinitionSources: SourceSelection;
   readerPopupFrequencySources: SourceSelection;
   readerPopupPitchSources: SourceSelection;
+  readerPopupPronunciationSources: SourceSelection;
   setReaderPopupSources: (role: SourceRole, selection: SourceSelection) => void;
   setReaderPopupTriggers: (patch: Partial<LookupTriggerPreferences>) => void;
   readerPopupShowFrequency: boolean;
@@ -590,12 +591,14 @@ export function AppearanceProvider({
       readerPopupDefinitionSources: preferences.readerPopupDefinitionSources,
       readerPopupFrequencySources: preferences.readerPopupFrequencySources,
       readerPopupPitchSources: preferences.readerPopupPitchSources,
+      readerPopupPronunciationSources: preferences.readerPopupPronunciationSources,
       setReaderPopupSources: (role: SourceRole, selection: SourceSelection) => {
         const valid = normalizeSourceSelection(selection);
         const fields = {
           definitions: "readerPopupDefinitionSources",
           frequency: "readerPopupFrequencySources",
           pitch: "readerPopupPitchSources",
+          pronunciation: "readerPopupPronunciationSources",
         } as const;
         if (valid && fields[role]) update({ [fields[role]]: valid });
       },
@@ -936,6 +939,7 @@ export function AppearanceProvider({
       preferences.readerPopupDefinitionSources,
       preferences.readerPopupFrequencySources,
       preferences.readerPopupPitchSources,
+      preferences.readerPopupPronunciationSources,
       readerPopupShowDictionaryNames,
       readerPopupShowPitch,
       readerPopupAnkiAction,

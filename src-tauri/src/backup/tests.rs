@@ -1218,6 +1218,7 @@ fn dictionary_selections_follow_title_and_revision_into_a_different_import_order
         "readerPopupDefinitionSources": {"mode": "selected", "ids": [terms]},
         "readerPopupFrequencySources": {"mode": "selected", "ids": [frequency, terms]},
         "readerPopupPitchSources": {"mode": "selected", "ids": [gone]},
+        "readerPopupPronunciationSources": {"mode": "selected", "ids": [frequency]},
     });
     write_record(&connection, "appearance", Some(&appearance.to_string())).unwrap();
     let mapping = anki::Mapping {
@@ -1263,6 +1264,10 @@ fn dictionary_selections_follow_title_and_revision_into_a_different_import_order
     assert_eq!(
         appearance["readerPopupFrequencySources"],
         serde_json::json!({"mode": "selected", "ids": [frequency_here, terms_here]})
+    );
+    assert_eq!(
+        appearance["readerPopupPronunciationSources"],
+        serde_json::json!({"mode": "selected", "ids": [frequency_here]})
     );
     // A dictionary this computer lacks selects nothing rather than another or All.
     assert_eq!(

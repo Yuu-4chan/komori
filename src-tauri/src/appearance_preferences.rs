@@ -347,6 +347,8 @@ pub struct AppearancePreferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_popup_pitch_sources: Option<SourceSelection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    reader_popup_pronunciation_sources: Option<SourceSelection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_popup_frequency_sources: Option<SourceSelection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_popup_definition_sources: Option<SourceSelection>,
@@ -627,6 +629,7 @@ impl AppearancePreferences {
             &mut self.reader_popup_definition_sources,
             &mut self.reader_popup_frequency_sources,
             &mut self.reader_popup_pitch_sources,
+            &mut self.reader_popup_pronunciation_sources,
         ]
         .into_iter()
         .flatten()
@@ -640,6 +643,7 @@ impl AppearancePreferences {
             &self.reader_popup_definition_sources,
             &self.reader_popup_frequency_sources,
             &self.reader_popup_pitch_sources,
+            &self.reader_popup_pronunciation_sources,
         ]
         .iter()
         .any(|role| role.as_ref().is_some_and(|value| !value.is_valid()))
@@ -913,6 +917,10 @@ impl AppearancePreferences {
             reader_popup_show_frequency: flag("readerPopupShowFrequency"),
             reader_popup_pitch_sources: value
                 .get("readerPopupPitchSources")
+                .and_then(|v| serde_json::from_value::<SourceSelection>(v.clone()).ok())
+                .filter(SourceSelection::is_valid),
+            reader_popup_pronunciation_sources: value
+                .get("readerPopupPronunciationSources")
                 .and_then(|v| serde_json::from_value::<SourceSelection>(v.clone()).ok())
                 .filter(SourceSelection::is_valid),
             reader_popup_frequency_sources: value
@@ -1716,6 +1724,7 @@ mod tests {
             reader_popup_show_pitch: None,
             reader_popup_show_frequency: None,
             reader_popup_pitch_sources: None,
+            reader_popup_pronunciation_sources: None,
             reader_popup_frequency_sources: None,
             reader_popup_definition_sources: None,
             reader_popup_custom_palette: None,
@@ -2062,6 +2071,7 @@ mod tests {
             "readerPopupDefinitionSources",
             "readerPopupFrequencySources",
             "readerPopupPitchSources",
+            "readerPopupPronunciationSources",
         ];
         for field in fields {
             for choice in [

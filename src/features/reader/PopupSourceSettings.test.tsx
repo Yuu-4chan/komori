@@ -36,6 +36,7 @@ const dictionaries: DictionarySummary[] = [
     kanjiMetaCount: 0,
     hasFrequency: false,
     hasPitch: false,
+    hasPronunciation: false,
     language: "ja",
     hasDefinitions: true,
   },
@@ -50,6 +51,7 @@ const dictionaries: DictionarySummary[] = [
     kanjiMetaCount: 1,
     hasFrequency: true,
     hasPitch: false,
+    hasPronunciation: false,
     language: "ja",
     hasDefinitions: false,
   },
@@ -64,6 +66,22 @@ const dictionaries: DictionarySummary[] = [
     kanjiMetaCount: 0,
     hasFrequency: false,
     hasPitch: true,
+    hasPronunciation: false,
+    language: "ja",
+    hasDefinitions: false,
+  },
+  {
+    id: 5,
+    title: "Sounds",
+    revision: "1",
+    enabled: true,
+    termCount: 0,
+    termMetaCount: 1,
+    kanjiCount: 0,
+    kanjiMetaCount: 0,
+    hasFrequency: false,
+    hasPitch: false,
+    hasPronunciation: true,
     language: "ja",
     hasDefinitions: false,
   },
@@ -144,10 +162,19 @@ describe("popup source policies", () => {
     expect(await within(screen.getByRole("dialog")).findByText("TMW")).toBeInTheDocument();
   });
 
+  it("passes the saved pronunciation role to the lookup", async () => {
+    open({ readerPopupPronunciationSources: { mode: "selected", ids: [5] } });
+    await screen.findByText("to read");
+    expect(vi.mocked(lookupTerms).mock.lastCall?.[1]).toMatchObject({
+      pronunciation: { mode: "selected", ids: [5] },
+    });
+  });
+
   it("validates each role independently with bounded stable IDs and legacy defaults", () => {
     expect(defaultAppearance.readerPopupDefinitionSources).toEqual({ mode: "all" });
     expect(defaultAppearance.readerPopupFrequencySources).toEqual({ mode: "all" });
     expect(defaultAppearance.readerPopupPitchSources).toEqual({ mode: "all" });
+    expect(defaultAppearance.readerPopupPronunciationSources).toEqual({ mode: "all" });
     for (const invalid of [
       { mode: "selected", ids: [0] },
       { mode: "selected", ids: [1.5] },
@@ -162,10 +189,12 @@ describe("popup source policies", () => {
         readerPopupDefinitionSources: invalid,
         readerPopupFrequencySources: { mode: "none" },
         readerPopupPitchSources: { mode: "selected", ids: [1] },
+        readerPopupPronunciationSources: { mode: "selected", ids: [5] },
       });
       expect(kept.readerPopupDefinitionSources).toBeUndefined();
       expect(kept.readerPopupFrequencySources).toEqual({ mode: "none" });
       expect(kept.readerPopupPitchSources).toEqual({ mode: "selected", ids: [1] });
+      expect(kept.readerPopupPronunciationSources).toEqual({ mode: "selected", ids: [5] });
     }
   });
 
@@ -180,6 +209,7 @@ describe("popup source policies", () => {
       ["term", "readerPopupDefinitionSources", 1],
       ["frequency", "readerPopupFrequencySources", 2],
       ["pitch", "readerPopupPitchSources", 3],
+      ["pronunciation", "readerPopupPronunciationSources", 5],
     ] as const) {
       for (const mode of ["selected", "none", "all"] as const) {
         const opener = screen.getByRole("button", { name: `Select ${label} dictionaries` });
@@ -221,7 +251,7 @@ describe("popup source policies", () => {
     view.unmount();
     open(before);
     await screen.findByRole("button", { name: "Select term dictionaries" });
-    expect(await screen.findAllByText(/^All imported sources · /)).toHaveLength(3);
+    expect(await screen.findAllByText(/^All imported sources · /)).toHaveLength(4);
   });
 
   it("retains explicit unavailable IDs and ignores the retired global flag after maintenance", async () => {
@@ -337,13 +367,19 @@ describe("popup source rows", () => {
     const role = choose.closest(".settings-row")!;
     expect(role).not.toBeNull();
     expect(role.parentElement).toHaveClass("settings-list");
-    expect(role.parentElement!.children).toHaveLength(3);
+    expect(role.parentElement!.children).toHaveLength(4);
     expect(within(role as HTMLElement).getAllByRole("button")).toEqual([choose]);
     expect(choose).toHaveTextContent("Choose…");
     expect(role).toHaveTextContent("Term dictionaries");
     await waitFor(() => expect(role).toHaveTextContent("All imported sources · Definitions"));
     const frequency = screen.getByRole("button", { name: "Select frequency dictionaries" });
     expect(frequency.closest(".settings-row")).toHaveTextContent("Frequency dictionariesNone");
+    // Pronunciations have a role of their own, listing only dictionaries with them.
+    expect(
+      screen
+        .getByRole("button", { name: "Select pronunciation dictionaries" })
+        .closest(".settings-row"),
+    ).toHaveTextContent("Pronunciation dictionariesAll imported sources · Sounds");
     expect(screen.queryByText("Active sources")).toBeNull();
   });
 });

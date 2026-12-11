@@ -602,12 +602,62 @@ struct Job {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(from = "StoredJournal", into = "StoredJournal")]
 struct Journal {
     started: bool,
     dismissed: bool,
-    /// One per source, by position; a status saved before a source was added has fewer.
+    /// One per source, in `SOURCES` order; a status saved before a source was added has fewer.
     jobs: Vec<Job>,
+}
+
+/// The journal as saved: each status under its source's ID, so a source removed or moved in the
+/// list never hands its status to another. Older journals saved them by position.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct StoredJournal {
+    started: bool,
+    dismissed: bool,
+    jobs: StoredJobs,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum StoredJobs {
+    ById(std::collections::BTreeMap<String, Job>),
+    ByPosition(Vec<Job>),
+}
+
+impl From<StoredJournal> for Journal {
+    fn from(stored: StoredJournal) -> Self {
+        let jobs = match stored.jobs {
+            StoredJobs::ById(mut jobs) => SOURCES
+                .iter()
+                .map(|source| jobs.remove(source.id).unwrap_or_default())
+                .collect(),
+            StoredJobs::ByPosition(jobs) => jobs,
+        };
+        Self {
+            started: stored.started,
+            dismissed: stored.dismissed,
+            jobs,
+        }
+    }
+}
+
+impl From<Journal> for StoredJournal {
+    fn from(journal: Journal) -> Self {
+        Self {
+            started: journal.started,
+            dismissed: journal.dismissed,
+            jobs: StoredJobs::ById(
+                SOURCES
+                    .iter()
+                    .zip(journal.jobs)
+                    .map(|(source, job)| (source.id.to_owned(), job))
+                    .collect(),
+            ),
+        }
+    }
 }
 impl Default for Journal {
     fn default() -> Self {
@@ -870,21 +920,30 @@ pub(crate) fn download_starter_dictionary(
     let database = store.database.clone();
     let write_lock = Arc::clone(&store.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
-        let result = install(
-            &worker.root,
-            s,
-            &database,
-            &write_lock,
-            &|phase, received, total| {
-                update(&worker, &app, index, phase, received, total, None);
-            },
-            fetch,
-        );
-        let (phase, title) =
-            result.map_or((Phase::Failed, None), |(phase, title)| (phase, Some(title)));
+        let (phase, title) = settle(|| {
+            install(
+                &worker.root,
+                s,
+                &database,
+                &write_lock,
+                &|phase, received, total| {
+                    update(&worker, &app, index, phase, received, total, None);
+                },
+                fetch,
+            )
+        });
         update(&worker, &app, index, phase, 0, None, title);
     });
     Ok(initial)
+}
+
+/// The outcome an attempt ends in. One that panicked failed: its staging file was removed and its
+/// import rolled back as it unwound, so it must not stay Importing and block the others.
+fn settle(attempt: impl FnOnce() -> Result<(Phase, String), String>) -> (Phase, Option<String>) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(attempt)) {
+        Ok(Ok((phase, title))) => (phase, Some(title)),
+        Ok(Err(_)) | Err(_) => (Phase::Failed, None),
+    }
 }
 
 struct Stage(PathBuf);
@@ -918,7 +977,7 @@ fn install(
     progress(Phase::Verifying, 0, None);
     verify(&stage.0, s, LIMITS)?;
     progress(Phase::Importing, 0, None);
-    let _writing = lock.lock().map_err(|_| "Could not save this dictionary.")?;
+    let _writing = store::hold_writes(lock);
     let mut connection =
         store::open_store(database).map_err(|_| "Could not save this dictionary.")?;
     match store::import_one(&mut connection, &stage.0) {
@@ -1426,6 +1485,41 @@ mod tests {
     }
 
     #[test]
+    fn a_write_that_panicked_neither_blocks_later_imports_nor_stays_importing() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = initialize_at(dir.path().join("stage")).unwrap();
+        let database = dir.path().join("dictionary.sqlite3");
+        let s = fixture();
+        let bytes = archive("Jitendex fixture", false, false);
+        let progress = |_, _, _| {};
+        let lock = std::sync::Arc::new(Mutex::new(()));
+        let held = std::sync::Arc::clone(&lock);
+        // Another write panicked while holding the store's lock.
+        assert!(std::thread::spawn(move || {
+            let _writing = held.lock().unwrap();
+            panic!("a write failed");
+        })
+        .join()
+        .is_err());
+        assert!(lock.is_poisoned());
+        let panicking = |_: &Source, _: &mut File, _: Progress<'_>| -> Result<(), String> {
+            panic!("a download failed")
+        };
+        assert_eq!(
+            settle(|| install(&state.root, &s, &database, &lock, &progress, panicking)),
+            (Phase::Failed, None)
+        );
+        assert!(!state.root.join("jitendex.part").exists());
+        let get = |_: &Source, file: &mut File, _: Progress<'_>| {
+            file.write_all(&bytes).map_err(|_| FAILURE.into())
+        };
+        assert_eq!(
+            settle(|| install(&state.root, &s, &database, &lock, &progress, get)),
+            (Phase::Imported, Some("Jitendex fixture".into()))
+        );
+    }
+
+    #[test]
     fn verified_import_duplicate_and_restart_use_the_existing_transactional_store() {
         let dir = tempfile::tempdir().unwrap();
         let state = initialize_at(dir.path().join("stage")).unwrap();
@@ -1765,6 +1859,38 @@ mod tests {
                 ("jmnedict", Phase::Ready),
             ]
         );
+    }
+
+    #[test]
+    fn statuses_are_saved_by_source_and_never_move_to_another() {
+        let dir = tempfile::tempdir().unwrap();
+        let imported = r#"{"phase":"imported","received":0,"total":null,"title":"JMdict"}"#;
+        let failed = r#"{"phase":"failed","received":0,"total":null}"#;
+        // A source no longer offered, listed before the others, keeps nothing of theirs.
+        fs::write(
+            dir.path().join("state.json"),
+            format!(
+                r#"{{"started":true,"dismissed":false,"jobs":{{"retired":{failed},"jmdict":{imported}}}}}"#
+            ),
+        )
+        .unwrap();
+        let state = initialize_at(dir.path().to_path_buf()).unwrap();
+        let entries = snapshot(&state.inner.lock().unwrap()).entries;
+        let phases: Vec<_> = entries.iter().map(|e| (e.id, e.job.phase)).collect();
+        assert_eq!(
+            phases[..3],
+            [
+                ("jitendex", Phase::Ready),
+                ("jmdict", Phase::Imported),
+                ("jiten", Phase::Ready),
+            ]
+        );
+        assert!(entries.iter().all(|e| e.job.phase != Phase::Failed));
+        let saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.path().join("state.json")).unwrap()).unwrap();
+        assert_eq!(saved["jobs"]["jmdict"]["title"], "JMdict");
+        assert_eq!(saved["jobs"]["jitendex"]["phase"], "ready");
+        assert!(saved["jobs"].get("retired").is_none());
     }
 
     #[test]

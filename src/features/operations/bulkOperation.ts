@@ -90,7 +90,9 @@ export const libraryImportCommands = [
   "scan_library_folders",
   "add_library_folder",
 ];
-/** Stops adding books after the current one; the ones added so far stay. */
+/** The commands that can stop between two items: adding books, and adding dictionaries. */
+export const stoppableCommands = [...libraryImportCommands, "import_dictionaries"];
+/** Stops adding books or dictionaries after the current one; the ones added so far stay. */
 export function stopBulkOperation(operation: BulkOperation): void {
   publishOperation(operation.operationId, (current) => ({ ...current, stopping: true }));
   void invoke("stop_bulk_operation", { operationId: operation.operationId }).catch(() => {});

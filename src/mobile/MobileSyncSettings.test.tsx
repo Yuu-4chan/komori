@@ -200,6 +200,8 @@ describe("Sync on the phone", () => {
     sync();
 
     const code = await screen.findByLabelText("Pairing code");
+    // The form shows before the saved link loads; pairing needs it.
+    await screen.findByDisplayValue("192.168.0.10");
     await userEvent.type(code, "4829{Enter}");
     expect(api.pairPc).not.toHaveBeenCalled();
     await userEvent.type(code, "13{Enter}");

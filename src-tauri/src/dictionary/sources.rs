@@ -73,20 +73,32 @@ pub struct SourcePolicy {
     pub definitions: SourceSelection,
     pub frequency: SourceSelection,
     pub pitch: SourceSelection,
+    /// The dictionaries whose `ipa` metadata gives an entry its pronunciations.
+    pub pronunciation: SourceSelection,
 }
 
 impl SourcePolicy {
     pub fn is_valid(&self) -> bool {
-        [&self.definitions, &self.frequency, &self.pitch]
-            .iter()
-            .all(|role| role.is_valid())
+        [
+            &self.definitions,
+            &self.frequency,
+            &self.pitch,
+            &self.pronunciation,
+        ]
+        .iter()
+        .all(|role| role.is_valid())
     }
 
     /// Narrows every role to the dictionaries in `allowed`: All selects them, a selection keeps
     /// only those, and None stays. A selection naming some of `others` but none of `allowed`
     /// selects all of `allowed`.
     pub(super) fn restrict_to(&mut self, allowed: &[i64], others: &[i64]) {
-        for role in [&mut self.definitions, &mut self.frequency, &mut self.pitch] {
+        for role in [
+            &mut self.definitions,
+            &mut self.frequency,
+            &mut self.pitch,
+            &mut self.pronunciation,
+        ] {
             match role {
                 SourceSelection::All => {
                     *role = SourceSelection::Selected {
@@ -116,6 +128,7 @@ mod tests {
             definitions: SourceSelection::All,
             frequency: SourceSelection::None,
             pitch: SourceSelection::Selected { ids: vec![3, 1, 2] },
+            pronunciation: SourceSelection::All,
         };
         policy.restrict_to(&[2, 3], &[1]);
         assert_eq!(
@@ -124,6 +137,10 @@ mod tests {
         );
         assert_eq!(policy.frequency, SourceSelection::None);
         assert_eq!(policy.pitch, SourceSelection::Selected { ids: vec![3, 2] });
+        assert_eq!(
+            policy.pronunciation,
+            SourceSelection::Selected { ids: vec![2, 3] }
+        );
         policy.restrict_to(&[], &[2, 3]);
         assert_eq!(policy.definitions.sql_ids().as_deref(), Some("[]"));
     }
@@ -135,6 +152,7 @@ mod tests {
             // Removed dictionaries, or none chosen, still select nothing.
             frequency: SourceSelection::Selected { ids: vec![9] },
             pitch: SourceSelection::Selected { ids: vec![] },
+            pronunciation: SourceSelection::Selected { ids: vec![2] },
         };
         policy.restrict_to(&[3, 4], &[1, 2]);
         assert_eq!(
@@ -143,5 +161,9 @@ mod tests {
         );
         assert_eq!(policy.frequency, SourceSelection::Selected { ids: vec![] });
         assert_eq!(policy.pitch, SourceSelection::Selected { ids: vec![] });
+        assert_eq!(
+            policy.pronunciation,
+            SourceSelection::Selected { ids: vec![3, 4] }
+        );
     }
 }

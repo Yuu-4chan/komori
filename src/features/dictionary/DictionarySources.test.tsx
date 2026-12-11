@@ -74,6 +74,7 @@ const jitendex: DictionarySummary = {
   kanjiMetaCount: 0,
   hasFrequency: true,
   hasPitch: false,
+  hasPronunciation: false,
   language: "ja",
   hasDefinitions: true,
 };
@@ -89,6 +90,7 @@ const kanjidic: DictionarySummary = {
   kanjiMetaCount: 1,
   hasFrequency: true,
   hasPitch: false,
+  hasPronunciation: false,
   language: "ja",
   hasDefinitions: true,
 };
@@ -104,6 +106,7 @@ const jpdb: DictionarySummary = {
   kanjiMetaCount: 0,
   hasFrequency: true,
   hasPitch: false,
+  hasPronunciation: false,
   language: "ja",
   hasDefinitions: false,
 };
@@ -226,19 +229,21 @@ describe("Dictionary sources", () => {
         { fileName: "jitendex.zip", status: "imported", title: "Jitendex" },
         { fileName: "jitendex copy.zip", status: "alreadyImported", title: "Jitendex" },
         { fileName: "notes.zip", status: "invalid", title: null },
+        { fileName: "huge.zip", status: "tooLarge", title: "Huge" },
         { fileName: "locked.zip", status: "unreadable", title: null },
         { fileName: "large.zip", status: "failed", title: "Large" },
       ],
     });
 
     const notice = await screen.findByRole("status");
-    expect(notice).toHaveTextContent("1 added · 1 already installed · 3 not added");
+    expect(notice).toHaveTextContent("1 added · 1 already installed · 4 not added");
     const reasons = within(notice)
       .getAllByRole("listitem")
       .map((item) => item.textContent);
     expect(reasons).toEqual([
       "jitendex copy.zip: Jitendex is already installed at this revision.",
       "notes.zip: This is not a dictionary archive Komori can read. Nothing was added.",
+      "huge.zip: This dictionary is larger than Komori can import. Nothing was added.",
       "locked.zip: Komori could not read this file. Nothing was added.",
       "large.zip: Komori could not save this dictionary. Nothing was added.",
     ]);

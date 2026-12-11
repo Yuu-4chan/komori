@@ -823,12 +823,14 @@ export const nb: MessageCatalog = {
   "popupSources.definitions": "Termordbøker",
   "popupSources.frequency": "Frekvensordbøker",
   "popupSources.pitch": "Tonehøydeordbøker",
+  "popupSources.pronunciation": "Uttaleordbøker",
   "popupSources.selectDefinitions": "Velg termordbøker",
   "popupSources.selectFrequency": "Velg frekvensordbøker",
   "popupSources.selectPitch": "Velg tonehøydeordbøker",
+  "popupSources.selectPronunciation": "Velg uttaleordbøker",
   "popupSources.title": "Ordbokkort",
   "popupSources.description":
-    "Velg kilder separat for term, frekvens og tonehøyde. Oppslagsrekkefølgen angis i ordbokinnstillingene.",
+    "Velg kilder separat for term, frekvens, tonehøyde og uttale. Oppslagsrekkefølgen angis i ordbokinnstillingene.",
   "popupSources.loading": "Laster inn ordbokkilder…",
   "popupSources.loadFailed": "Ordbokkildene kunne ikke lastes inn.",
   "popupSources.retry": "Prøv igjen",
@@ -923,6 +925,8 @@ export const nb: MessageCatalog = {
   "dictionarySources.thisDictionary": "Denne ordboken",
   "dictionarySources.resultInvalid":
     "Dette er ikke et ordbokarkiv Komori kan lese. Ingenting ble lagt til.",
+  "dictionarySources.resultTooLarge":
+    "Denne ordboken er større enn Komori kan importere. Ingenting ble lagt til.",
   "dictionarySources.resultUnreadable":
     "Komori kunne ikke lese denne filen. Ingenting ble lagt til.",
   "dictionarySources.resultFailed":

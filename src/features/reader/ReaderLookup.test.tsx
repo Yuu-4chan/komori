@@ -107,6 +107,7 @@ function summary(id: number, title: string, hasDefinitions: boolean): Dictionary
     hasDefinitions,
     hasFrequency: !hasDefinitions,
     hasPitch: false,
+    hasPronunciation: false,
     language: "ja",
   };
 }

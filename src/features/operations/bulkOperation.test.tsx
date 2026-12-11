@@ -190,6 +190,33 @@ it("hides what comes before any progress, and stops adding books from the notice
   });
 });
 
+it("stops adding dictionaries from the notice, between two archives", async () => {
+  const reply = deferred<unknown>();
+  vi.mocked(invoke).mockImplementation((command) =>
+    command === "import_dictionaries" ? reply.promise : Promise.resolve(undefined),
+  );
+  render(<OperationNoticeFor store="dictionaries" />);
+  let running!: Promise<unknown>;
+  act(() => {
+    running = runBulkOperation("dictionaries", "import_dictionaries");
+  });
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+  const operationId = (vi.mocked(invoke).mock.calls[0][1] as Record<string, unknown>)
+    .operationId as string;
+  progress(operationId, 1, 3);
+  act(() => screen.getByRole("button", { name: "Stop" }).click());
+  expect(invoke).toHaveBeenCalledWith("stop_bulk_operation", { operationId });
+  expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+  await act(async () => {
+    reply.resolve({ canceled: false, results: [] });
+    await running;
+  });
+});
+
+function OperationNoticeFor({ store }: { store: "dictionaries" }) {
+  return <OperationNotice operation={useBulkOperation(store)} />;
+}
+
 it("leaves a single removal's outcome to its dialog, and says nothing of kept removals when none was", async () => {
   const view = render(<Observer />);
   for (const [command, results] of [

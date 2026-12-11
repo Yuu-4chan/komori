@@ -878,12 +878,14 @@ export const ru: MessageCatalog = {
   "popupSources.definitions": "Словари терминов",
   "popupSources.frequency": "Частотные словари",
   "popupSources.pitch": "Словари ударений",
+  "popupSources.pronunciation": "Словари произношения",
   "popupSources.selectDefinitions": "Выбрать словари терминов",
   "popupSources.selectFrequency": "Выбрать частотные словари",
   "popupSources.selectPitch": "Выбрать словари ударений",
+  "popupSources.selectPronunciation": "Выбрать словари произношения",
   "popupSources.title": "Карточки словарей",
   "popupSources.description":
-    "Выберите источники отдельно для терминов, частотности и ударения. Порядок поиска задаётся в настройках словаря.",
+    "Выберите источники отдельно для терминов, частотности, ударения и произношения. Порядок поиска задаётся в настройках словаря.",
   "popupSources.loading": "Загрузка источников словаря…",
   "popupSources.loadFailed": "Не удалось загрузить источники словаря.",
   "popupSources.retry": "Повторить",
@@ -1003,6 +1005,8 @@ export const ru: MessageCatalog = {
   "dictionarySources.thisDictionary": "Этот словарь",
   "dictionarySources.resultInvalid":
     "Это не архив словаря, который может прочитать Komori. Ничего не добавлено.",
+  "dictionarySources.resultTooLarge":
+    "Этот словарь больше, чем может импортировать Komori. Ничего не добавлено.",
   "dictionarySources.resultUnreadable":
     "Komori не удалось прочитать этот файл. Ничего не добавлено.",
   "dictionarySources.resultFailed":

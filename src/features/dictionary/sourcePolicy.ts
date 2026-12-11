@@ -5,11 +5,12 @@ export interface SourcePolicy {
   definitions: SourceSelection;
   frequency: SourceSelection;
   pitch: SourceSelection;
+  pronunciation: SourceSelection;
 }
 
 export const allSources: SourceSelection = { mode: "all" };
 export const dictionariesChanged = "komori:dictionaries-changed";
-export const sourceRoles = ["definitions", "frequency", "pitch"] as const;
+export const sourceRoles = ["definitions", "frequency", "pitch", "pronunciation"] as const;
 export type SourceRole = (typeof sourceRoles)[number];
 
 /** Validate a whole role independently. Never salvage invalid IDs into a broader choice. */
