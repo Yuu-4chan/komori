@@ -287,8 +287,9 @@ export function DictionaryPage({ initialQuery = "" }: DictionaryPageProps) {
                 />
               ))}
             </div>
+            {/* Without definitions the offer above the search is the one empty message. */}
             {sources.status === "ready" &&
-              sources.dictionaries.some((dictionary) => dictionary.language === lookupLanguage) &&
+              suppliesDefinitions(sources.dictionaries, lookupLanguage) &&
               matchingSources.length === 0 && (
                 <p className="dictionary-sources__message">
                   {search.status === "ready"
@@ -337,19 +338,14 @@ export function DictionaryPage({ initialQuery = "" }: DictionaryPageProps) {
               <DictionaryResultsHeader entryCount={entryCount} lookup={search} />
               {entryCount === 0 ? (
                 <div className="dictionary-results__empty">
+                  {/* A chosen source always has a match, so no results means none anywhere. */}
                   <EmptyState
                     icon={TranslateIcon}
-                    title={t(
-                      shownSource === null
-                        ? "dictionaryPage.noMatches"
-                        : "dictionaryPage.noMatchesInSource",
-                    )}
+                    title={t("dictionaryPage.noMatches")}
                     description={t(
-                      shownSource === null
-                        ? japanese
-                          ? "dictionaryPage.noMatchesHint"
-                          : "dictionaryPage.noMatchesHintOther"
-                        : "dictionaryPage.noMatchesInSourceHint",
+                      japanese
+                        ? "dictionaryPage.noMatchesHint"
+                        : "dictionaryPage.noMatchesHintOther",
                     )}
                   />
                 </div>

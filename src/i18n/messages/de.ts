@@ -1408,11 +1408,8 @@ export const de: MessageCatalog = {
   "dictionaryPage.searching": "Wird gesucht…",
   "dictionaryPage.searchFailed": "Die Suche konnte nicht abgeschlossen werden. Versuche es erneut.",
   "dictionaryPage.noMatches": "Keine Treffer",
-  "dictionaryPage.noMatchesInSource": "Keine Treffer in dieser Quelle",
   "dictionaryPage.noMatchesHint":
     "Versuche das Wort in Kanji oder Kana oder füge in den Einstellungen ein weiteres Wörterbuch hinzu.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Wähle Alle Quellen, um Treffer aus deinen anderen Wörterbüchern zu sehen.",
   "dictionaryPage.matchingRows_one": "{count} passende Zeile",
   "dictionaryPage.matchingRows_other": "{count} passende Zeilen",
   "dictionaryResults.showingFor": "Ergebnisse für",

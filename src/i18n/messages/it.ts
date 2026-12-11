@@ -1448,11 +1448,8 @@ export const it: MessageCatalog = {
   "dictionaryPage.searching": "Ricerca…",
   "dictionaryPage.searchFailed": "Impossibile completare la ricerca. Riprova.",
   "dictionaryPage.noMatches": "Nessun risultato",
-  "dictionaryPage.noMatchesInSource": "Nessun risultato in questa fonte",
   "dictionaryPage.noMatchesHint":
     "Prova la parola in kanji o in kana, oppure aggiungi un altro dizionario nelle impostazioni.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Scegli Tutte le fonti per vedere i risultati degli altri dizionari.",
   "dictionaryPage.matchingRows_one": "{count} riga corrispondente",
   "dictionaryPage.matchingRows_other": "{count} righe corrispondenti",
   "dictionaryPage.matchingRows_many": "{count} righe corrispondenti",

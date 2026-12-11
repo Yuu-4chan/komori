@@ -1899,7 +1899,11 @@ matches nothing in a book whose language is another lookup language (its primary
 or three-letter code, as for a dictionary) with no definition dictionary says No dictionary for that
 language is imported, with the same link in place of Open in dictionary; otherwise it says No
 imported dictionary matches this text or the words it starts with. The Reader reads the dictionary
-list once for the lookup language and once for such a book's language.
+list once for the lookup language and once for such a book's language. On the Dictionary page the
+same offer stands above the search, and the source list then adds no message of its own; with a
+definition dictionary it says Dictionaries with matches appear here, or No dictionary matches this
+search after one. A source is listed only when it has matches, so a search with no results says No
+matches for every source.
 
 ## Reader lookup
 

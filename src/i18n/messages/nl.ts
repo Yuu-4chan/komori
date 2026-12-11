@@ -1416,11 +1416,8 @@ export const nl: MessageCatalog = {
   "dictionaryPage.searching": "Zoeken…",
   "dictionaryPage.searchFailed": "Zoeken kan niet worden voltooid. Probeer het opnieuw.",
   "dictionaryPage.noMatches": "Geen resultaten",
-  "dictionaryPage.noMatchesInSource": "Geen resultaten in deze bron",
   "dictionaryPage.noMatchesHint":
     "Probeer het woord in kanji of kana, of voeg een ander woordenboek toe in Instellingen.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Kies Alle bronnen om resultaten uit je andere woordenboeken te zien.",
   "dictionaryPage.matchingRows_one": "{count} overeenkomende rij",
   "dictionaryPage.matchingRows_other": "{count} overeenkomende rijen",
 

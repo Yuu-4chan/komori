@@ -1313,11 +1313,8 @@ export const vi: MessageCatalog = {
   "dictionaryPage.searching": "Đang tìm…",
   "dictionaryPage.searchFailed": "Không thể hoàn tất tìm kiếm. Hãy thử lại.",
   "dictionaryPage.noMatches": "Không có kết quả",
-  "dictionaryPage.noMatchesInSource": "Không có kết quả trong nguồn này",
   "dictionaryPage.noMatchesHint":
     "Hãy thử viết từ bằng kanji hoặc kana, hoặc thêm từ điển khác trong Cài đặt.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Chọn Tất cả nguồn để xem kết quả từ các từ điển khác của bạn.",
   "dictionaryPage.matchingRows_other": "{count} hàng khớp",
   "dictionaryResults.showingFor": "Đang hiện kết quả cho",
   "dictionaryResults.noExact": "Không có kết quả khớp chính xác cho {query}",

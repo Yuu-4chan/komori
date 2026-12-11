@@ -1371,11 +1371,8 @@ export const da: MessageCatalog = {
   "dictionaryPage.searching": "Søger…",
   "dictionaryPage.searchFailed": "Søgningen kunne ikke fuldføres. Prøv igen.",
   "dictionaryPage.noMatches": "Ingen resultater",
-  "dictionaryPage.noMatchesInSource": "Ingen resultater i denne kilde",
   "dictionaryPage.noMatchesHint":
     "Prøv ordet med kanji eller kana, eller tilføj en anden ordbog i Indstillinger.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Vælg Alle kilder for at se resultater fra dine andre ordbøger.",
   "dictionaryPage.matchingRows_one": "{count} matchende række",
   "dictionaryPage.matchingRows_other": "{count} matchende rækker",
   "dictionaryResults.showingFor": "Viser resultater for",

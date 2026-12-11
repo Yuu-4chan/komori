@@ -1392,11 +1392,8 @@ export const ptBR: MessageCatalog = {
   "dictionaryPage.searching": "Pesquisando…",
   "dictionaryPage.searchFailed": "Não foi possível concluir a pesquisa. Tente novamente.",
   "dictionaryPage.noMatches": "Nenhum resultado",
-  "dictionaryPage.noMatchesInSource": "Nenhum resultado nesta fonte",
   "dictionaryPage.noMatchesHint":
     "Tente a palavra em kanji ou kana, ou adicione outro dicionário nas Configurações.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Escolha Todas as fontes para ver os resultados dos outros dicionários.",
   "dictionaryPage.matchingRows_one": "{count} linha correspondente",
   "dictionaryPage.matchingRows_other": "{count} linhas correspondentes",
   "dictionaryResults.showingFor": "Mostrando resultados para",

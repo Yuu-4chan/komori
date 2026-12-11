@@ -1516,10 +1516,8 @@ export const ar: MessageCatalog = {
   "dictionaryPage.searching": "جارٍ البحث…",
   "dictionaryPage.searchFailed": "تعذّر إكمال البحث. أعد المحاولة.",
   "dictionaryPage.noMatches": "لا نتائج",
-  "dictionaryPage.noMatchesInSource": "لا نتائج في هذا المصدر",
   "dictionaryPage.noMatchesHint":
     "جرّب الكلمة بالكانجي أو الكانا، أو أضف قاموسًا آخر في الإعدادات.",
-  "dictionaryPage.noMatchesInSourceHint": "اختر «كل المصادر» لرؤية النتائج من قواميسك الأخرى.",
   "dictionaryPage.matchingRows_zero": "الصفوف المطابقة: {count}",
   "dictionaryPage.matchingRows_one": "الصفوف المطابقة: {count}",
   "dictionaryPage.matchingRows_two": "الصفوف المطابقة: {count}",

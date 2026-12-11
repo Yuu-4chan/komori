@@ -1458,11 +1458,8 @@ export const fr: MessageCatalog = {
   "dictionaryPage.searching": "Recherche…",
   "dictionaryPage.searchFailed": "La recherche n’a pas pu aboutir. Réessayez.",
   "dictionaryPage.noMatches": "Aucun résultat",
-  "dictionaryPage.noMatchesInSource": "Aucun résultat dans cette source",
   "dictionaryPage.noMatchesHint":
     "Essayez le mot en kanji ou en kana, ou ajoutez un autre dictionnaire dans les réglages.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Choisissez Toutes les sources pour voir les résultats de vos autres dictionnaires.",
   "dictionaryPage.matchingRows_one": "{count} ligne correspondante",
   "dictionaryPage.matchingRows_other": "{count} lignes correspondantes",
   "dictionaryPage.matchingRows_many": "{count} lignes correspondantes",

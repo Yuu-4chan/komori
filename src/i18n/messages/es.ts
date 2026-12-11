@@ -1450,11 +1450,8 @@ export const es: MessageCatalog = {
   "dictionaryPage.searching": "Buscando…",
   "dictionaryPage.searchFailed": "No se pudo completar la búsqueda. Inténtalo de nuevo.",
   "dictionaryPage.noMatches": "Sin coincidencias",
-  "dictionaryPage.noMatchesInSource": "Sin coincidencias en esta fuente",
   "dictionaryPage.noMatchesHint":
     "Prueba la palabra en kanji o kana, o añade otro diccionario en Ajustes.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Elige Todas las fuentes para ver coincidencias de tus otros diccionarios.",
   "dictionaryPage.matchingRows_one": "{count} fila coincidente",
   "dictionaryPage.matchingRows_other": "{count} filas coincidentes",
   "dictionaryPage.matchingRows_many": "{count} filas coincidentes",

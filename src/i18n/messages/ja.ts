@@ -1313,10 +1313,7 @@ export const ja: MessageCatalog = {
   "dictionaryPage.searching": "検索中…",
   "dictionaryPage.searchFailed": "検索を完了できませんでした。もう一度お試しください。",
   "dictionaryPage.noMatches": "一致なし",
-  "dictionaryPage.noMatchesInSource": "この辞書には一致なし",
   "dictionaryPage.noMatchesHint": "漢字やかなで試すか、設定で別の辞書を追加してください。",
-  "dictionaryPage.noMatchesInSourceHint":
-    "「すべての辞書」を選ぶと、ほかの辞書の一致を表示します。",
   "dictionaryPage.matchingRows_other": "一致{count}件",
   "dictionaryResults.showingFor": "次の結果を表示：",
   "dictionaryResults.noExact": "{query}との完全一致はありません",

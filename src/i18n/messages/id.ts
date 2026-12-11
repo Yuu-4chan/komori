@@ -1328,11 +1328,8 @@ export const id: MessageCatalog = {
   "dictionaryPage.searching": "Mencari…",
   "dictionaryPage.searchFailed": "Pencarian tidak dapat diselesaikan. Coba lagi.",
   "dictionaryPage.noMatches": "Tidak ada hasil",
-  "dictionaryPage.noMatchesInSource": "Tidak ada hasil di sumber ini",
   "dictionaryPage.noMatchesHint":
     "Coba kata dalam kanji atau kana, atau tambahkan kamus lain di Pengaturan.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Pilih Semua sumber untuk melihat hasil dari kamus Anda yang lain.",
   "dictionaryPage.matchingRows_other": "{count} baris cocok",
   "dictionaryResults.showingFor": "Menampilkan hasil untuk",
   "dictionaryResults.noExact": "Tidak ada yang sama persis untuk {query}",

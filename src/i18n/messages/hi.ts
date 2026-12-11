@@ -1382,11 +1382,8 @@ export const hi: MessageCatalog = {
   "dictionaryPage.searching": "खोजा जा रहा है…",
   "dictionaryPage.searchFailed": "खोज पूरी नहीं हो सकी। फिर से कोशिश करें।",
   "dictionaryPage.noMatches": "कोई मेल नहीं",
-  "dictionaryPage.noMatchesInSource": "इस स्रोत में कोई मेल नहीं",
   "dictionaryPage.noMatchesHint":
     "शब्द को कांजी या काना में आज़माएँ, या सेटिंग्स में कोई दूसरा शब्दकोश जोड़ें।",
-  "dictionaryPage.noMatchesInSourceHint":
-    "अपने दूसरे शब्दकोशों के मेल देखने के लिए “सभी स्रोत” चुनें।",
   "dictionaryPage.matchingRows_one": "{count} मेल खाती पंक्ति",
   "dictionaryPage.matchingRows_other": "{count} मेल खाती पंक्तियाँ",
 

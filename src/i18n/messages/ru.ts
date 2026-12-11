@@ -1479,11 +1479,8 @@ export const ru: MessageCatalog = {
   "dictionaryPage.searching": "Поиск…",
   "dictionaryPage.searchFailed": "Не удалось выполнить поиск. Попробуйте ещё раз.",
   "dictionaryPage.noMatches": "Совпадений нет",
-  "dictionaryPage.noMatchesInSource": "В этом источнике совпадений нет",
   "dictionaryPage.noMatchesHint":
     "Попробуйте слово кандзи или каной либо добавьте другой словарь в настройках.",
-  "dictionaryPage.noMatchesInSourceHint":
-    "Выберите «Все источники», чтобы увидеть совпадения из других словарей.",
   "dictionaryPage.matchingRows_one": "{count} подходящая строка",
   "dictionaryPage.matchingRows_few": "{count} подходящие строки",
   "dictionaryPage.matchingRows_many": "{count} подходящих строк",
