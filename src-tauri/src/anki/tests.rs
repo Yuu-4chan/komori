@@ -1845,6 +1845,37 @@ fn checks_batch_configuration_and_bound_the_whole_network_operation() {
     assert_eq!(CHECK_DEADLINE.with(Cell::get), None);
 }
 
+/// The 5 s deadline covers the whole check, not each request: two answers of 3 s, each within
+/// a request's own 5 s, still run past it.
+#[test]
+fn the_check_deadline_spans_every_request_of_the_check() {
+    let mut answer = multi_aware(|r| match r["action"].as_str().unwrap() {
+        "findCards" => response(json!([11])),
+        "getDecks" => response(json!({"Study":[11]})),
+        "cardsToNotes" => response(json!([1234])),
+        _ => basic(r),
+    });
+    let service = Service::new(move |r| {
+        if r["action"] == "multi" || r["action"] == "getDecks" {
+            thread::sleep(Duration::from_millis(3000));
+        }
+        answer(r)
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    assert_eq!(prefs.duplicate_scope, DuplicateScope::Deck);
+    save(&path, &prefs).unwrap();
+    let start = Instant::now();
+    assert_eq!(
+        note_status(&path, &request(prefs)),
+        Err(AnkiError::Unavailable)
+    );
+    assert!(start.elapsed() < Duration::from_millis(5400));
+    assert_eq!(service.calls("multi"), 1);
+    assert_eq!(service.calls("getDecks"), 1);
+}
+
 #[test]
 fn length_delimited_http_does_not_wait_for_connection_close() {
     let service = Service::with_hold(basic, Duration::from_secs(1));
