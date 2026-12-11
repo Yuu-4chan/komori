@@ -1204,6 +1204,67 @@ fn word_audio_is_stored_as_media_only_for_written_cards_and_missing_audio_leaves
     assert_eq!(service.calls("storeMediaFile"), 2);
 }
 #[test]
+fn word_audio_is_looked_up_without_the_anki_lock_and_the_card_is_checked_again() {
+    static LOCK: Mutex<()> = Mutex::new(());
+    let service = Service::new(|request| {
+        if request["action"] == "addNote" {
+            // The note is written under the lock.
+            assert!(matches!(LOCK.try_lock(), Err(TryLockError::WouldBlock)));
+        }
+        basic(request)
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.mappings.get_mut("Basic").unwrap().templates = BTreeMap::from([
+        ("Front".into(), "{{expression}}".into()),
+        ("Back".into(), "{{audio}}".into()),
+    ]);
+    save(&path, &prefs).unwrap();
+    let mut req = request(prefs.clone());
+    req.fields = BTreeMap::from([
+        ("Front".into(), "読む".into()),
+        ("Back".into(), String::new()),
+    ]);
+    req.field_parts = BTreeMap::from([
+        (
+            "Front".into(),
+            vec![FieldPart::Text {
+                text: "読む".into(),
+            }],
+        ),
+        (
+            "Back".into(),
+            vec![FieldPart::Audio {
+                term: "読む".into(),
+                reading: "よむ".into(),
+            }],
+        ),
+    ]);
+    let checks_before_lookup = Mutex::new(None);
+    let found = |_: &[word_audio::AudioSource], _: &str, _: &str| {
+        // Another Anki command can take the lock while the recording is looked up.
+        let (sent, received) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            drop(LOCK.lock().unwrap_or_else(PoisonError::into_inner));
+            let _ = sent.send(());
+        });
+        assert!(received.recv_timeout(Duration::from_secs(10)).is_ok());
+        *checks_before_lookup.lock().unwrap() = Some(service.calls("modelFieldNames"));
+        assert_eq!(service.calls("addNote"), 0);
+        None
+    };
+    assert_eq!(
+        create_note_locked(&path, &req, &LOCK, &found).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    // The card was checked against Anki before the lookup, and again after it.
+    let before = checks_before_lookup.lock().unwrap().unwrap();
+    assert!(before > 0);
+    assert!(service.calls("modelFieldNames") > before);
+    assert_eq!(service.calls("addNote"), 1);
+}
+#[test]
 fn lapis_creation_uses_pinned_definition_and_never_overwrites_or_imports_notes() {
     let mut exists = false;
     let service = Service::new(move |request| match request["action"].as_str().unwrap() {
@@ -1966,7 +2027,8 @@ fn refused_or_unsent_adds_fail_and_never_block_the_word() {
     );
     assert_eq!(service.calls("addNote"), 2);
 
-    // Anki closes while the word's recording is looked up, before addNote is sent.
+    // Anki closes while the word's recording is looked up: the card is checked again before
+    // anything is written, so nothing is journaled.
     let service = std::cell::RefCell::new(Some(Service::new(basic)));
     let port = service.borrow().as_ref().unwrap().port;
     let path = directory.path().join("closed.sqlite3");
@@ -2000,7 +2062,7 @@ fn refused_or_unsent_adds_fail_and_never_block_the_word() {
         drop(service.borrow_mut().take());
         None
     });
-    assert_eq!(outcome.unwrap(), NoteOutcome::Failed);
+    assert_eq!(outcome, Err(AnkiError::Unavailable));
     assert!(pending_requests(&path).unwrap().is_empty());
 }
 

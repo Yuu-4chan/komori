@@ -1775,14 +1775,67 @@ fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatu
 fn create_note(path: &Path, request: &NoteRequest) -> Result<NoteOutcome> {
     create_note_with(path, request, &|_, _, _| None)
 }
-/// The recording an `Audio` part asks for, from the given sources.
-type AudioFinder<'a> =
-    &'a dyn Fn(&[word_audio::AudioSource], &str, &str) -> Option<Arc<word_audio::Audio>>;
+/// Tests write each catalog under a lock of its own, so they never wait on one another.
+#[cfg(test)]
 fn create_note_with(
     path: &Path,
     request: &NoteRequest,
     find_audio: AudioFinder<'_>,
 ) -> Result<NoteOutcome> {
+    create_note_locked(path, request, &Mutex::new(()), find_audio)
+}
+/// The recording an `Audio` part asks for, from the given sources.
+type AudioFinder<'a> =
+    &'a dyn Fn(&[word_audio::AudioSource], &str, &str) -> Option<Arc<word_audio::Audio>>;
+/// The word an `Audio` part of the card asks a recording of.
+fn audio_word(request: &NoteRequest) -> Option<(&str, &str)> {
+    request
+        .field_parts
+        .values()
+        .flatten()
+        .find_map(|part| match part {
+            FieldPart::Audio { term, reading } => Some((term.as_str(), reading.as_str())),
+            _ => None,
+        })
+}
+/// A card's word audio while its write is prepared.
+enum WordAudio {
+    /// Not looked up yet: a card that will be written and has an `Audio` part stops for it.
+    Unasked,
+    Found(Option<Arc<word_audio::Audio>>),
+}
+enum Prepared {
+    Done(NoteOutcome),
+    /// The card will be written and needs its word audio first; nothing was written yet.
+    NeedsAudio,
+}
+/// Adds or overwrites a card under the Anki lock. The word audio lookup can take seconds on the
+/// network, so it runs with the lock released: the card is checked first, then checked again
+/// with the recording before anything is written.
+fn create_note_locked(
+    path: &Path,
+    request: &NoteRequest,
+    lock: &Mutex<()>,
+    find_audio: AudioFinder<'_>,
+) -> Result<NoteOutcome> {
+    // A panic in an earlier operation leaves nothing held: the lock stays usable.
+    let locked = || lock.lock().unwrap_or_else(PoisonError::into_inner);
+    let first = {
+        let _guard = locked();
+        write_note(path, request, WordAudio::Unasked)?
+    };
+    if let Prepared::Done(outcome) = first {
+        return Ok(outcome);
+    }
+    let audio = audio_word(request)
+        .and_then(|(term, reading)| find_audio(&word_audio::saved_sources(path), term, reading));
+    let _guard = locked();
+    match write_note(path, request, WordAudio::Found(audio))? {
+        Prepared::Done(outcome) => Ok(outcome),
+        Prepared::NeedsAudio => Err(AnkiError::Invalid),
+    }
+}
+fn write_note(path: &Path, request: &NoteRequest, audio: WordAudio) -> Result<Prepared> {
     let connection = connection(path)?;
     journal(&connection)?;
     let payload = serde_json::to_string(request).map_err(|_| AnkiError::Invalid)?;
@@ -1806,7 +1859,7 @@ fn create_note_with(
                     let _ = cleanup_note_tags(&connection, &prefs, *id);
                 }
             }
-            Ok(outcome)
+            Ok(Prepared::Done(outcome))
         } else {
             Err(AnkiError::Invalid)
         };
@@ -1857,20 +1910,16 @@ fn create_note_with(
                 ],
             )
             .map_err(|_| AnkiError::Storage)?;
-        return Ok(outcome);
+        return Ok(Prepared::Done(outcome));
     }
     let target = matches.first().copied();
-    let media = cover_media(&connection, request)?;
     // Only a card that is written asks the word audio sources; none having it leaves the field empty.
-    let audio = request
-        .field_parts
-        .values()
-        .flatten()
-        .find_map(|part| match part {
-            FieldPart::Audio { term, reading } => Some((term, reading)),
-            _ => None,
-        })
-        .and_then(|(term, reading)| find_audio(&word_audio::saved_sources(path), term, reading));
+    let audio = match audio {
+        WordAudio::Unasked if audio_word(request).is_some() => return Ok(Prepared::NeedsAudio),
+        WordAudio::Unasked => None,
+        WordAudio::Found(audio) => audio,
+    };
+    let media = cover_media(&connection, request)?;
     let audio = audio.map(|audio| (audio.file_name(), STANDARD.encode(&audio.bytes)));
     let tag = format!("komori_request_{}", request.request_id);
     let mut tags = card_tags(request, &prefs.mappings[&prefs.model]);
@@ -1990,7 +2039,7 @@ fn create_note_with(
     if let NoteOutcome::Created { id } | NoteOutcome::Updated { id } = &outcome {
         let _ = cleanup_note_tags(&connection, &prefs, *id);
     }
-    Ok(outcome)
+    Ok(Prepared::Done(outcome))
 }
 /// Stores a cover or recording in Anki; the name its fields show it by. AnkiConnect keeps the
 /// given name. AnkiDroid renames every file it stores, so the phone remembers the name it gave
@@ -2252,10 +2301,8 @@ pub async fn create_anki_note(
 ) -> Result<NoteOutcome> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        // A panic in an earlier operation leaves nothing held: the lock stays usable.
-        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         let language = crate::appearance_preferences::lookup_language(&path);
-        create_note_with(&path, &request, &|sources, term, reading| {
+        create_note_locked(&path, &request, &OPERATIONS, &|sources, term, reading| {
             tauri::async_runtime::block_on(word_audio::find(sources, term, reading, language))
         })
     })

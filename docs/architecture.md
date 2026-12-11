@@ -2328,7 +2328,10 @@ at most 8 MiB, use a native-generated SHA-256 filename and are sent as base64 to
 storeMediaFile before the note mutation; native inserts the local img reference.
 Word audio (`{{audio}}`, a structured `audio` part carrying the result's expression and
 reading) is found natively from the saved word audio sources only when a card is written,
-after the duplicate checks, stored as `komori_audio_<SHA-256>.<ext>` through
+after the duplicate checks. The lookup runs outside the Anki lock, so other Anki commands go on
+while it waits on the network; the card is then checked again (configuration, journal and
+duplicates) before anything is written, and an Anki closed meanwhile writes and journals
+nothing. The recording is stored as `komori_audio_<SHA-256>.<ext>` through
 storeMediaFile, and inserted as `[sound:…]`; when no source has the word the part is empty.
 No frontend-supplied URL or dictionary media is permitted. Media filenames are
 content-addressed and reused. Failed note creation can leave an unused derived cover in Anki media;
