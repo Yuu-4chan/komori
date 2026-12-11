@@ -152,4 +152,29 @@ describe("headword furigana", () => {
       { text: "可笑しい", reading: "おかしかった" },
     ]);
   });
+
+  it("reads ヶ and ヵ with their kanji, skips a middle dot, and repeats a kana for ゝ and ゞ", () => {
+    // ヶ is read か, が or こ, so it belongs to its kanji run and the kana after it stay plain.
+    expect(furiganaSegments("一ヶ月ぶり", "いっかげつぶり")).toEqual([
+      { text: "一ヶ月", reading: "いっかげつ" },
+      { text: "ぶり" },
+    ]);
+    expect(furiganaSegments("霞ヶ関", "かすみがせき")).toEqual([
+      { text: "霞ヶ関", reading: "かすみがせき" },
+    ]);
+    expect(furiganaSegments("ヵ所の", "かしょの")).toEqual([
+      { text: "ヵ所", reading: "かしょ" },
+      { text: "の" },
+    ]);
+    // A dot the reading leaves out takes no sound, and a kana-only headword needs no reading.
+    expect(furiganaSegments("ボーイ・スカウト", "ボーイスカウト")).toEqual([
+      { text: "ボーイ・スカウト" },
+    ]);
+    expect(furiganaSegments("いすゞ", "いすず")).toEqual([{ text: "いすゞ" }]);
+    expect(furiganaSegments("こゝろ", "こころ")).toEqual([{ text: "こゝろ" }]);
+    expect(furiganaSegments("学ぶゝ", "まなぶぶ")).toEqual([
+      { text: "学", reading: "まな" },
+      { text: "ぶゝ" },
+    ]);
+  });
 });
