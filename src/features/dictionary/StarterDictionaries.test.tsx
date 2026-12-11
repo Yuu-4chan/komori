@@ -240,9 +240,11 @@ it("retries a failed status load", async () => {
   render(<DictionarySources />);
   await screen.findByText(/Starter dictionaries could not be loaded/);
   vi.mocked(invoke).mockImplementation(normal);
+  // The first card's unmount already stopped its listener; Try again stops the failed load's.
+  stop.mockClear();
   await user.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByRole("button", { name: "Download JMdict" });
-  await waitFor(() => expect(stop).toHaveBeenCalled());
+  expect(stop).toHaveBeenCalledOnce();
 });
 
 it("keeps a newer native event when an initial snapshot arrives late", async () => {
