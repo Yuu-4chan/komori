@@ -73,6 +73,21 @@ const palettes = {
 
 export const defaultPopupPalette: ReaderPopupPalette = { ...palettes.classic };
 
+/** The frequency stars' gold, as Application's popup mixes it with the text. */
+const STAR_GOLD = "#d49b00";
+/** Marks, not text: the stars need the contrast a graphic does. */
+const STAR_CONTRAST = 3;
+
+/** The stars' gold over the popup's text, moved toward the page's anchor only as far as needed. */
+function starColor(text: string, background: string): string {
+  return readable(
+    mixColor(STAR_GOLD, text, 0.28),
+    anchorFor(background),
+    [background],
+    STAR_CONTRAST,
+  );
+}
+
 /** The sheet's shadow for its own background: soft navy on a light one, deep black on a dark one. */
 const popupScheme = (scheme: "light" | "dark") => ({
   "--popup-shadow": `var(--popup-shadow-${scheme})`,
@@ -110,6 +125,7 @@ function customPaletteStyle(palette: ReaderPopupPalette): CSSProperties {
     "--border-medium": border,
     "--border-accent": mixColor(border, accent, 0.38),
     "--popup-tag": tag,
+    "--popup-star": starColor(text, background),
   };
   const scheme = anchor === "#ffffff" ? "dark" : "light";
   return { ...tokens, ...popupScheme(scheme), colorScheme: scheme } as CSSProperties;
@@ -174,5 +190,6 @@ export function popupThemeStyle(
     "--border-medium": border,
     "--border-accent": `color-mix(in srgb, ${accent} 38%, ${border})`,
     "--popup-tag": tag,
+    "--popup-star": starColor(text, background),
   } as CSSProperties;
 }

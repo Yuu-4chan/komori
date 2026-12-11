@@ -53,6 +53,9 @@ describe("popup preset readability", () => {
         expect(
           contrast(tokens["--text-on-accent"], tokens["--accent-action"]),
         ).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(tokens["--popup-star"], tokens["--surface-card"])).toBeGreaterThanOrEqual(
+          3,
+        );
       }
     }
   });
@@ -101,8 +104,17 @@ describe("popup preset readability", () => {
       for (const foreground of ["--text-primary", "--text-secondary", "--accent-ink"])
         for (const surface of ["--surface-card", "--popup-tag"])
           expect(contrast(tokens[foreground], tokens[surface])).toBeGreaterThanOrEqual(4.5);
+      // The frequency stars stand out from the page as marks do.
+      expect(contrast(tokens["--popup-star"], tokens["--surface-card"])).toBeGreaterThanOrEqual(3);
     },
   );
+
+  it.each(["classic", "paper", "night"] as const)("keeps %s's frequency stars visible", (theme) => {
+    const tokens = popupThemeStyle(theme) as Record<string, string>;
+    expect(contrast(tokens["--popup-star"], tokens["--surface-card"])).toBeGreaterThanOrEqual(3);
+    // Gold where the page lets it be.
+    expect(tokens["--popup-star"]).toMatch(/^#[\da-f]{6}$/);
+  });
 
   it("inherits the application palette while no reader theme is known", () => {
     expect(popupThemeStyle("reader")).toEqual({});

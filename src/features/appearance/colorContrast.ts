@@ -41,18 +41,27 @@ export const anchorFor = (color: string) =>
   contrast("#000000", color) >= contrast("#ffffff", color) ? "#000000" : "#ffffff";
 
 /** How far (0-1) `color` must move toward `anchor` to read on every surface; 1 when it never does. */
-export function readableShare(color: string, anchor: string, surfaces: string[]): number {
+export function readableShare(
+  color: string,
+  anchor: string,
+  surfaces: string[],
+  minimum = readableContrast,
+): number {
   for (let step = 0; step <= 100; step++) {
     const candidate = mixColor(color, anchor, step / 100);
-    if (surfaces.every((surface) => contrast(candidate, surface) >= readableContrast))
-      return step / 100;
+    if (surfaces.every((surface) => contrast(candidate, surface) >= minimum)) return step / 100;
   }
   return 1;
 }
 
 /** Keep the chosen color when readable, otherwise mix only as far as needed. */
-export function readable(color: string, anchor: string, surfaces: string[]): string {
-  return mixColor(color, anchor, readableShare(color, anchor, surfaces));
+export function readable(
+  color: string,
+  anchor: string,
+  surfaces: string[],
+  minimum = readableContrast,
+): string {
+  return mixColor(color, anchor, readableShare(color, anchor, surfaces, minimum));
 }
 
 /** A surface moved toward `background` only as far as `ink` needs to read on it. */
