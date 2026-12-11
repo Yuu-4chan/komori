@@ -675,15 +675,11 @@ export const nl: MessageCatalog = {
   "ankiSettings.tagName": "{title} (woordenboeknaam)",
   "ankiSettings.unavailableDictionaryId": "Niet-beschikbaar woordenboek #{id}",
   "ankiSettings.removeTag": "Tag {title} verwijderen",
-  "ankiSettings.dictionaryTagsHint":
-    "Frequentiewoordenboeken voegen hun waarden (zoals woordenschatniveaus) als tags toe. Definitiewoordenboeken voegen hun naam toe. Spaties worden underscores; bronnen die niet in de opzoeking voorkomen voegen niets toe.",
   "ankiSettings.requestsFailed": "Onderbroken verzoeken konden niet worden geladen.",
   "ankiSettings.confirmed": "Notitie {id} bevestigd in Anki.",
   "ankiSettings.stillUncertain":
     "Nog steeds onzeker. Bekijk de verzoektag in het oorspronkelijke Anki-profiel. Komori dient deze notitie niet opnieuw in.",
   "ankiSettings.requestsTitle": "Onderbroken verzoeken",
-  "ankiSettings.requestsDescription":
-    "Houd het oorspronkelijke Anki-profiel open tijdens het controleren. Een ontbrekende notitie blijft onzeker; er wordt geen verzoek opnieuw ingediend.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Resultaat controleren voor {expression}",
   "ankiSettings.forgetRequest": "{expression} vergeten",

@@ -580,15 +580,11 @@ export const zhTW: MessageCatalog = {
   "ankiSettings.tagName": "{title}（詞典名稱）",
   "ankiSettings.unavailableDictionaryId": "不可用的詞典#{id}",
   "ankiSettings.removeTag": "移除{title}標籤",
-  "ankiSettings.dictionaryTagsHint":
-    "頻率詞典會將返回的值（如詞彙等級）新增為標籤，釋義詞典會新增其名稱。空格會變為下劃線；查詞結果中沒有的詞典不會新增任何內容。",
   "ankiSettings.requestsFailed": "無法載入中斷的請求。",
   "ankiSettings.confirmed": "已在Anki中確認筆記{id}。",
   "ankiSettings.stillUncertain":
     "仍不確定。請在原來的Anki配置檔案中檢查請求標籤。Komori不會重新提交此筆記。",
   "ankiSettings.requestsTitle": "中斷的請求",
-  "ankiSettings.requestsDescription":
-    "檢查時請保持原來的Anki配置檔案處於開啟狀態。找不到的筆記仍為不確定；不會重新提交任何請求。",
   "ankiSettings.requestTag": "標籤：{tag}",
   "ankiSettings.checkOutcome": "檢查{expression}的結果",
   "ankiSettings.forgetRequest": "忘記{expression}",

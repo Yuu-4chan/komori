@@ -670,15 +670,11 @@ export const de: MessageCatalog = {
   "ankiSettings.tagName": "{title} (Wörterbuchname)",
   "ankiSettings.unavailableDictionaryId": "Nicht verfügbares Wörterbuch Nr. {id}",
   "ankiSettings.removeTag": "Tag {title} entfernen",
-  "ankiSettings.dictionaryTagsHint":
-    "Häufigkeitswörterbücher fügen ihre zurückgegebenen Werte (etwa Wortschatzstufen) als Tags hinzu. Definitionswörterbücher fügen ihren Namen hinzu. Leerzeichen werden zu Unterstrichen; Quellen, die in der Suche fehlen, fügen nichts hinzu.",
   "ankiSettings.requestsFailed": "Unterbrochene Anfragen konnten nicht geladen werden.",
   "ankiSettings.confirmed": "Notiz {id} in Anki bestätigt.",
   "ankiSettings.stillUncertain":
     "Weiterhin unklar. Prüfe das Anfrage-Tag im ursprünglichen Anki-Profil. Komori sendet diese Notiz nicht erneut.",
   "ankiSettings.requestsTitle": "Unterbrochene Anfragen",
-  "ankiSettings.requestsDescription":
-    "Halte beim Prüfen das ursprüngliche Anki-Profil geöffnet. Eine fehlende Notiz bleibt unklar; es wird keine Anfrage erneut gesendet.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Ergebnis für {expression} prüfen",
   "ankiSettings.forgetRequest": "{expression} vergessen",

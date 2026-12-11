@@ -686,15 +686,11 @@ export const el: MessageCatalog = {
   "ankiSettings.tagName": "{title} (όνομα λεξικού)",
   "ankiSettings.unavailableDictionaryId": "Μη διαθέσιμο λεξικό #{id}",
   "ankiSettings.removeTag": "Κατάργηση ετικέτας {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Τα λεξικά συχνότητας προσθέτουν ως ετικέτες τις τιμές που επιστρέφουν (π.χ. επίπεδα λεξιλογίου). Τα λεξικά ορισμών προσθέτουν τα ονόματά τους. Τα κενά γίνονται κάτω παύλες· πηγές που απουσιάζουν από την αναζήτηση δεν προσθέτουν τίποτα.",
   "ankiSettings.requestsFailed": "Δεν ήταν δυνατή η φόρτωση των διακοπέντων αιτημάτων.",
   "ankiSettings.confirmed": "Επιβεβαιώθηκε η σημείωση {id} στο Anki.",
   "ankiSettings.stillUncertain":
     "Ακόμη αβέβαιο. Ελέγξτε την ετικέτα αιτήματος στο αρχικό προφίλ Anki. Το Komori δεν θα υποβάλει ξανά αυτή τη σημείωση.",
   "ankiSettings.requestsTitle": "Διακοπέντα αιτήματα",
-  "ankiSettings.requestsDescription":
-    "Κρατήστε ανοιχτό το αρχικό προφίλ Anki κατά τον έλεγχο. Μια σημείωση που λείπει παραμένει αβέβαιη· κανένα αίτημα δεν υποβάλλεται ξανά.",
   "ankiSettings.requestTag": "Ετικέτα: {tag}",
   "ankiSettings.checkOutcome": "Έλεγχος αποτελέσματος για {expression}",
   "ankiSettings.forgetRequest": "Παράβλεψη {expression}",

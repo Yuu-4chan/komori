@@ -579,15 +579,11 @@ export const zhCN: MessageCatalog = {
   "ankiSettings.tagName": "{title}（词典名称）",
   "ankiSettings.unavailableDictionaryId": "不可用的词典#{id}",
   "ankiSettings.removeTag": "移除{title}标签",
-  "ankiSettings.dictionaryTagsHint":
-    "频率词典会将返回的值（如词汇等级）添加为标签，释义词典会添加其名称。空格会变为下划线；查词结果中没有的词典不会添加任何内容。",
   "ankiSettings.requestsFailed": "无法加载中断的请求。",
   "ankiSettings.confirmed": "已在Anki中确认笔记{id}。",
   "ankiSettings.stillUncertain":
     "仍不确定。请在原来的Anki配置文件中检查请求标签。Komori不会重新提交此笔记。",
   "ankiSettings.requestsTitle": "中断的请求",
-  "ankiSettings.requestsDescription":
-    "检查时请保持原来的Anki配置文件处于打开状态。找不到的笔记仍为不确定；不会重新提交任何请求。",
   "ankiSettings.requestTag": "标签：{tag}",
   "ankiSettings.checkOutcome": "检查{expression}的结果",
   "ankiSettings.forgetRequest": "忘记{expression}",

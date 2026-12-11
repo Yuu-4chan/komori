@@ -628,15 +628,11 @@ export const vi: MessageCatalog = {
   "ankiSettings.tagName": "{title} (tên từ điển)",
   "ankiSettings.unavailableDictionaryId": "Từ điển không khả dụng #{id}",
   "ankiSettings.removeTag": "Gỡ nhãn {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Từ điển tần suất thêm các giá trị trả về (như cấp độ từ vựng) làm nhãn. Từ điển định nghĩa thêm tên của chúng. Dấu cách được đổi thành dấu gạch dưới; nguồn không có trong kết quả tra cứu sẽ không thêm gì.",
   "ankiSettings.requestsFailed": "Không thể tải các yêu cầu bị gián đoạn.",
   "ankiSettings.confirmed": "Đã xác nhận ghi chú {id} trong Anki.",
   "ankiSettings.stillUncertain":
     "Vẫn chưa rõ. Hãy xem nhãn yêu cầu trong hồ sơ Anki ban đầu. Komori sẽ không gửi lại ghi chú này.",
   "ankiSettings.requestsTitle": "Yêu cầu bị gián đoạn",
-  "ankiSettings.requestsDescription":
-    "Hãy giữ hồ sơ Anki ban đầu mở khi kiểm tra. Ghi chú bị thiếu vẫn ở trạng thái chưa rõ; không yêu cầu nào được gửi lại.",
   "ankiSettings.requestTag": "Nhãn: {tag}",
   "ankiSettings.checkOutcome": "Kiểm tra kết quả cho {expression}",
   "ankiSettings.forgetRequest": "Bỏ qua {expression}",

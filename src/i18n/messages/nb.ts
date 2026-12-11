@@ -654,15 +654,11 @@ export const nb: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ordboknavn)",
   "ankiSettings.unavailableDictionaryId": "Ordbok ikke tilgjengelig #{id}",
   "ankiSettings.removeTag": "Fjern merket {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Frekvensordbøker legger til verdiene de returnerer (som ordforrådsnivåer) som merker. Definisjonsordbøker legger til navnet sitt. Mellomrom blir understreker; kilder som mangler i oppslaget, legger ikke til noe.",
   "ankiSettings.requestsFailed": "Avbrutte forespørsler kunne ikke lastes inn.",
   "ankiSettings.confirmed": "Bekreftet notat {id} i Anki.",
   "ankiSettings.stillUncertain":
     "Fortsatt usikker. Undersøk forespørselsmerket i den opprinnelige Anki-profilen. Komori sender ikke dette notatet på nytt.",
   "ankiSettings.requestsTitle": "Avbrutte forespørsler",
-  "ankiSettings.requestsDescription":
-    "Hold den opprinnelige Anki-profilen åpen når du sjekker. Et notat som mangler, forblir usikkert; ingen forespørsel sendes på nytt.",
   "ankiSettings.requestTag": "Merke: {tag}",
   "ankiSettings.checkOutcome": "Sjekk resultatet for {expression}",
   "ankiSettings.forgetRequest": "Glem {expression}",

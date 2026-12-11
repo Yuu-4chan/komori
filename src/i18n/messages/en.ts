@@ -673,15 +673,11 @@ export const en = {
   "ankiSettings.tagName": "{title} (dictionary name)",
   "ankiSettings.unavailableDictionaryId": "Unavailable dictionary #{id}",
   "ankiSettings.removeTag": "Remove {title} tag",
-  "ankiSettings.dictionaryTagsHint":
-    "Frequency dictionaries add their returned values (such as vocabulary tiers) as tags. Definition dictionaries add their names. Spaces become underscores; sources absent from the lookup add nothing.",
   "ankiSettings.requestsFailed": "Interrupted requests could not be loaded.",
   "ankiSettings.confirmed": "Confirmed note {id} in Anki.",
   "ankiSettings.stillUncertain":
     "Still uncertain. Inspect the request tag in the original Anki profile. Komori will not resubmit this note.",
   "ankiSettings.requestsTitle": "Interrupted requests",
-  "ankiSettings.requestsDescription":
-    "Keep the original Anki profile open when checking. A missing note stays uncertain; no request is resubmitted.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Check outcome for {expression}",
   "ankiSettings.forgetRequest": "Forget {expression}",

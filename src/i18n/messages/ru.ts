@@ -704,15 +704,11 @@ export const ru: MessageCatalog = {
   "ankiSettings.tagName": "{title} (название словаря)",
   "ankiSettings.unavailableDictionaryId": "Недоступный словарь № {id}",
   "ankiSettings.removeTag": "Удалить метку {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Частотные словари добавляют возвращённые значения (например, уровни лексики) как метки. Толковые словари добавляют своё название. Пробелы заменяются подчёркиваниями; источники, которых нет в результатах поиска, ничего не добавляют.",
   "ankiSettings.requestsFailed": "Не удалось загрузить прерванные запросы.",
   "ankiSettings.confirmed": "Запись {id} подтверждена в Anki.",
   "ankiSettings.stillUncertain":
     "Всё ещё не подтверждено. Проверьте метку запроса в исходном профиле Anki. Komori не будет отправлять эту запись повторно.",
   "ankiSettings.requestsTitle": "Прерванные запросы",
-  "ankiSettings.requestsDescription":
-    "Во время проверки держите исходный профиль Anki открытым. Отсутствующая запись остаётся неподтверждённой; запросы повторно не отправляются.",
   "ankiSettings.requestTag": "Метка: {tag}",
   "ankiSettings.checkOutcome": "Проверить результат для {expression}",
   "ankiSettings.forgetRequest": "Забыть {expression}",

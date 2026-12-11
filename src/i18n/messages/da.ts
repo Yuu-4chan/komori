@@ -654,15 +654,11 @@ export const da: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ordbogens navn)",
   "ankiSettings.unavailableDictionaryId": "Utilgængelig ordbog nr. {id}",
   "ankiSettings.removeTag": "Fjern mærket {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Frekvensordbøger tilføjer deres returnerede værdier (som ordforrådsniveauer) som mærker. Definitionsordbøger tilføjer deres navne. Mellemrum bliver til understregninger; kilder, der ikke indgår i opslaget, tilføjer intet.",
   "ankiSettings.requestsFailed": "Afbrudte anmodninger kunne ikke indlæses.",
   "ankiSettings.confirmed": "Note {id} er bekræftet i Anki.",
   "ankiSettings.stillUncertain":
     "Stadig uafklaret. Undersøg anmodningsmærket i den oprindelige Anki-profil. Komori sender ikke denne note igen.",
   "ankiSettings.requestsTitle": "Afbrudte anmodninger",
-  "ankiSettings.requestsDescription":
-    "Hold den oprindelige Anki-profil åben, når du tjekker. En manglende note forbliver uafklaret; ingen anmodning sendes igen.",
   "ankiSettings.requestTag": "Mærke: {tag}",
   "ankiSettings.checkOutcome": "Tjek resultatet for {expression}",
   "ankiSettings.forgetRequest": "Glem {expression}",

@@ -663,15 +663,11 @@ export const fi: MessageCatalog = {
   "ankiSettings.tagName": "{title} (sanakirjan nimi)",
   "ankiSettings.unavailableDictionaryId": "Sanakirja ei saatavilla #{id}",
   "ankiSettings.removeTag": "Poista tunniste {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Yleisyyssanakirjat lisäävät palauttamansa arvot (kuten sanastotasot) tunnisteiksi. Määritelmäsanakirjat lisäävät nimensä. Välilyönneistä tulee alaviivoja; haussa puuttuvat lähteet eivät lisää mitään.",
   "ankiSettings.requestsFailed": "Keskeytyneitä pyyntöjä ei voitu ladata.",
   "ankiSettings.confirmed": "Muistiinpano {id} vahvistettu Ankissa.",
   "ankiSettings.stillUncertain":
     "Yhä epävarma. Tarkista pyynnön tunniste alkuperäisessä Anki-profiilissa. Komori ei lähetä tätä muistiinpanoa uudelleen.",
   "ankiSettings.requestsTitle": "Keskeytyneet pyynnöt",
-  "ankiSettings.requestsDescription":
-    "Pidä alkuperäinen Anki-profiili auki tarkistaessasi. Puuttuva muistiinpano jää epävarmaksi; pyyntöjä ei lähetetä uudelleen.",
   "ankiSettings.requestTag": "Tunniste: {tag}",
   "ankiSettings.checkOutcome": "Tarkista tulos: {expression}",
   "ankiSettings.forgetRequest": "Unohda {expression}",

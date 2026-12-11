@@ -630,15 +630,11 @@ export const id: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nama kamus)",
   "ankiSettings.unavailableDictionaryId": "Kamus tidak tersedia #{id}",
   "ankiSettings.removeTag": "Hapus tag {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Kamus frekuensi menambahkan nilai yang dikembalikannya (seperti tingkat kosakata) sebagai tag. Kamus definisi menambahkan namanya. Spasi menjadi garis bawah; sumber yang tidak ada di pencarian tidak menambahkan apa pun.",
   "ankiSettings.requestsFailed": "Permintaan terputus tidak dapat dimuat.",
   "ankiSettings.confirmed": "Catatan {id} terkonfirmasi di Anki.",
   "ankiSettings.stillUncertain":
     "Masih belum pasti. Periksa tag permintaan di profil Anki asli. Komori tidak akan mengirim ulang catatan ini.",
   "ankiSettings.requestsTitle": "Permintaan terputus",
-  "ankiSettings.requestsDescription":
-    "Biarkan profil Anki asli terbuka saat memeriksa. Catatan yang hilang tetap belum pasti; tidak ada permintaan yang dikirim ulang.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Periksa hasil untuk {expression}",
   "ankiSettings.forgetRequest": "Lupakan {expression}",

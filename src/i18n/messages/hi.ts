@@ -659,15 +659,11 @@ export const hi: MessageCatalog = {
   "ankiSettings.tagName": "{title} (शब्दकोश का नाम)",
   "ankiSettings.unavailableDictionaryId": "अनुपलब्ध शब्दकोश #{id}",
   "ankiSettings.removeTag": "{title} टैग निकालें",
-  "ankiSettings.dictionaryTagsHint":
-    "आवृत्ति शब्दकोश अपने लौटाए मान (जैसे शब्दावली स्तर) टैग के रूप में जोड़ते हैं। परिभाषा शब्दकोश अपने नाम जोड़ते हैं। स्पेस अंडरस्कोर बन जाते हैं; लुकअप में न आए स्रोत कुछ नहीं जोड़ते।",
   "ankiSettings.requestsFailed": "बाधित अनुरोध लोड नहीं हो सके।",
   "ankiSettings.confirmed": "Anki में नोट {id} की पुष्टि हुई।",
   "ankiSettings.stillUncertain":
     "अभी भी अनिश्चित। मूल Anki प्रोफ़ाइल में अनुरोध टैग देखें। Komori यह नोट दोबारा नहीं भेजेगा।",
   "ankiSettings.requestsTitle": "बाधित अनुरोध",
-  "ankiSettings.requestsDescription":
-    "जाँचते समय मूल Anki प्रोफ़ाइल खुली रखें। गायब नोट अनिश्चित रहता है; कोई अनुरोध दोबारा नहीं भेजा जाता।",
   "ankiSettings.requestTag": "टैग: {tag}",
   "ankiSettings.checkOutcome": "{expression} का नतीजा जाँचें",
   "ankiSettings.forgetRequest": "{expression} भूलें",

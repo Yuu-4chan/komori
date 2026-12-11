@@ -614,15 +614,11 @@ export const th: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ชื่อพจนานุกรม)",
   "ankiSettings.unavailableDictionaryId": "พจนานุกรม #{id} ที่ไม่พร้อมใช้งาน",
   "ankiSettings.removeTag": "นำแท็ก {title} ออก",
-  "ankiSettings.dictionaryTagsHint":
-    "พจนานุกรมความถี่จะเพิ่มค่าที่ได้ (เช่น ระดับคำศัพท์) เป็นแท็ก พจนานุกรมคำจำกัดความจะเพิ่มชื่อของตน ช่องว่างจะกลายเป็นขีดล่าง แหล่งที่ไม่มีในผลการค้นคำจะไม่เพิ่มอะไร",
   "ankiSettings.requestsFailed": "โหลดคำขอที่ถูกขัดจังหวะไม่ได้",
   "ankiSettings.confirmed": "ยืนยันโน้ต {id} ใน Anki แล้ว",
   "ankiSettings.stillUncertain":
     "ยังไม่ทราบผล ตรวจสอบแท็กคำขอในโปรไฟล์ Anki เดิม Komori จะไม่ส่งโน้ตนี้ซ้ำ",
   "ankiSettings.requestsTitle": "คำขอที่ถูกขัดจังหวะ",
-  "ankiSettings.requestsDescription":
-    "เปิดโปรไฟล์ Anki เดิมไว้ขณะตรวจสอบ โน้ตที่หายไปจะยังคงไม่ทราบผล และจะไม่มีการส่งคำขอซ้ำ",
   "ankiSettings.requestTag": "แท็ก: {tag}",
   "ankiSettings.checkOutcome": "ตรวจสอบผลของ {expression}",
   "ankiSettings.forgetRequest": "ลืม {expression}",

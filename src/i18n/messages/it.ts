@@ -692,15 +692,11 @@ export const it: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nome del dizionario)",
   "ankiSettings.unavailableDictionaryId": "Dizionario non disponibile n. {id}",
   "ankiSettings.removeTag": "Rimuovi l’etichetta {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "I dizionari di frequenza aggiungono come etichette i valori restituiti (come i livelli di vocabolario). I dizionari di definizioni aggiungono il loro nome. Gli spazi diventano trattini bassi; le fonti assenti dalla ricerca non aggiungono nulla.",
   "ankiSettings.requestsFailed": "Impossibile caricare le richieste interrotte.",
   "ankiSettings.confirmed": "Nota {id} confermata in Anki.",
   "ankiSettings.stillUncertain":
     "Ancora incerto. Controlla l’etichetta della richiesta nel profilo Anki originale. Komori non invierà di nuovo questa nota.",
   "ankiSettings.requestsTitle": "Richieste interrotte",
-  "ankiSettings.requestsDescription":
-    "Tieni aperto il profilo Anki originale durante il controllo. Una nota mancante resta incerta; nessuna richiesta viene inviata di nuovo.",
   "ankiSettings.requestTag": "Etichetta: {tag}",
   "ankiSettings.checkOutcome": "Controlla l’esito per {expression}",
   "ankiSettings.forgetRequest": "Dimentica {expression}",

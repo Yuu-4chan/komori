@@ -722,15 +722,11 @@ export const ar: MessageCatalog = {
   "ankiSettings.tagName": "{title} (اسم القاموس)",
   "ankiSettings.unavailableDictionaryId": "قاموس غير متاح #{id}",
   "ankiSettings.removeTag": "إزالة وسم {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "تضيف قواميس التكرار القيم التي تعيدها (مثل مستويات المفردات) كوسوم. وتضيف قواميس التعريفات أسماءها. تصبح المسافات شرطات سفلية؛ ولا تضيف المصادر الغائبة عن البحث شيئًا.",
   "ankiSettings.requestsFailed": "تعذّر تحميل الطلبات المنقطعة.",
   "ankiSettings.confirmed": "تأكدت الملاحظة {id} في Anki.",
   "ankiSettings.stillUncertain":
     "لا يزال غير مؤكد. افحص وسم الطلب في ملف Anki الشخصي الأصلي. لن يعيد Komori إرسال هذه الملاحظة.",
   "ankiSettings.requestsTitle": "الطلبات المنقطعة",
-  "ankiSettings.requestsDescription":
-    "أبقِ ملف Anki الشخصي الأصلي مفتوحًا عند التحقق. تبقى الملاحظة المفقودة غير مؤكدة؛ لا يُعاد إرسال أي طلب.",
   "ankiSettings.requestTag": "الوسم: {tag}",
   "ankiSettings.checkOutcome": "التحقق من نتيجة {expression}",
   "ankiSettings.forgetRequest": "نسيان {expression}",

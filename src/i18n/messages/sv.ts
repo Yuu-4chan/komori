@@ -657,15 +657,11 @@ export const sv: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ordbokens namn)",
   "ankiSettings.unavailableDictionaryId": "Otillgänglig ordbok #{id}",
   "ankiSettings.removeTag": "Ta bort taggen {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Frekvensordböcker lägger till sina returnerade värden (som ordförrådsnivåer) som taggar. Definitionsordböcker lägger till sina namn. Mellanslag blir understreck; källor som saknas i uppslaget lägger inte till något.",
   "ankiSettings.requestsFailed": "Avbrutna begäranden kunde inte läsas in.",
   "ankiSettings.confirmed": "Bekräftade anteckning {id} i Anki.",
   "ankiSettings.stillUncertain":
     "Fortfarande osäkert. Granska begärandetaggen i den ursprungliga Anki-profilen. Komori skickar inte anteckningen igen.",
   "ankiSettings.requestsTitle": "Avbrutna begäranden",
-  "ankiSettings.requestsDescription":
-    "Håll den ursprungliga Anki-profilen öppen vid kontrollen. En saknad anteckning förblir osäker; ingen begäran skickas igen.",
   "ankiSettings.requestTag": "Tagg: {tag}",
   "ankiSettings.checkOutcome": "Kontrollera resultatet för {expression}",
   "ankiSettings.forgetRequest": "Glöm {expression}",

@@ -699,15 +699,11 @@ export const pl: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nazwa słownika)",
   "ankiSettings.unavailableDictionaryId": "Niedostępny słownik #{id}",
   "ankiSettings.removeTag": "Usuń etykietę {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Słowniki frekwencyjne dodają jako etykiety zwrócone wartości (np. poziomy słownictwa). Słowniki definicji dodają swoje nazwy. Spacje stają się podkreśleniami; źródła nieobecne w wyszukiwaniu nic nie dodają.",
   "ankiSettings.requestsFailed": "Nie udało się wczytać przerwanych żądań.",
   "ankiSettings.confirmed": "Potwierdzono notatkę {id} w Anki.",
   "ankiSettings.stillUncertain":
     "Nadal niepewne. Sprawdź etykietę żądania w oryginalnym profilu Anki. Komori nie wyśle tej notatki ponownie.",
   "ankiSettings.requestsTitle": "Przerwane żądania",
-  "ankiSettings.requestsDescription":
-    "Podczas sprawdzania miej otwarty oryginalny profil Anki. Brakująca notatka pozostaje niepewna; żadne żądanie nie jest wysyłane ponownie.",
   "ankiSettings.requestTag": "Etykieta: {tag}",
   "ankiSettings.checkOutcome": "Sprawdź wynik dla {expression}",
   "ankiSettings.forgetRequest": "Zapomnij {expression}",

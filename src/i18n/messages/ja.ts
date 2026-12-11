@@ -630,15 +630,11 @@ export const ja: MessageCatalog = {
   "ankiSettings.tagName": "{title}（辞書名）",
   "ankiSettings.unavailableDictionaryId": "使用できない辞書#{id}",
   "ankiSettings.removeTag": "{title}のタグを削除",
-  "ankiSettings.dictionaryTagsHint":
-    "頻度辞書は返された値（語彙レベルなど）をタグとして追加し、語釈の辞書は辞書名を追加します。空白はアンダースコアになり、辞書引きにない辞書は何も追加しません。",
   "ankiSettings.requestsFailed": "中断されたリクエストを読み込めませんでした。",
   "ankiSettings.confirmed": "Ankiでノート{id}を確認しました。",
   "ankiSettings.stillUncertain":
     "まだ不明です。元のAnkiプロファイルでリクエストのタグを確認してください。Komoriはこのノートを再送信しません。",
   "ankiSettings.requestsTitle": "中断されたリクエスト",
-  "ankiSettings.requestsDescription":
-    "確認するときは元のAnkiプロファイルを開いておいてください。見つからないノートは不明のまま残り、リクエストは再送信されません。",
   "ankiSettings.requestTag": "タグ：{tag}",
   "ankiSettings.checkOutcome": "{expression}の結果を確認",
   "ankiSettings.forgetRequest": "{expression}を破棄",

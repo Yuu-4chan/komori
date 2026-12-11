@@ -7,7 +7,6 @@ import {
   CircleNotchIcon,
   PencilSimpleIcon,
   PlugsConnectedIcon,
-  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { registerWindowFlush } from "../../app/windowLifecycle";
@@ -401,8 +400,6 @@ export function AnkiSettings({
   };
   return (
     <div className="settings-popup anki-settings">
-      <InterruptedRequests />
-
       {isAndroid ? (
         <Card className="settings-card settings-card--wide">
           <div className="anki-heading">
@@ -437,6 +434,7 @@ export function AnkiSettings({
           <p className={message() ? "anki-status" : "visually-hidden"} role="status">
             {message()}
           </p>
+          <InterruptedRequests />
           {lapisSource}
         </Card>
       ) : (
@@ -523,6 +521,7 @@ export function AnkiSettings({
           <p className={message() ? "anki-status" : "visually-hidden"} role="status">
             {message()}
           </p>
+          <InterruptedRequests />
           {lapisSource}
         </Card>
       )}
@@ -981,7 +980,6 @@ function TagsField({
             })}
           </ul>
         )}
-        <small>{t("ankiSettings.dictionaryTagsHint")}</small>
       </div>
     </div>
   );
@@ -1027,20 +1025,14 @@ function InterruptedRequests() {
       if (active.current) setBusy(false);
     }
   }
-  if (!requests.length && !message()) return null;
   return (
-    <Card className="settings-card settings-card--wide">
-      <div className="settings-card__heading">
-        <span className="settings-card__icon">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
-        </span>
-        <div>
-          <h2>{t("ankiSettings.requestsTitle")}</h2>
-          <p>{t("ankiSettings.requestsDescription")}</p>
-        </div>
-      </div>
+    <>
       {requests.length > 0 && (
-        <div className="settings-list">
+        <div
+          className="settings-list anki-requests"
+          role="group"
+          aria-label={t("ankiSettings.requestsTitle")}
+        >
           {requests.map((request) => (
             <div className="settings-row" key={request.requestId}>
               <div>
@@ -1063,9 +1055,9 @@ function InterruptedRequests() {
           ))}
         </div>
       )}
-      <p className="settings-note" role="status">
+      <p className={message() ? "anki-status" : "visually-hidden"} role="status">
         {message()}
       </p>
-    </Card>
+    </>
   );
 }

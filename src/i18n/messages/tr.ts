@@ -651,15 +651,11 @@ export const tr: MessageCatalog = {
   "ankiSettings.tagName": "{title} (sözlük adı)",
   "ankiSettings.unavailableDictionaryId": "Kullanılamayan sözlük #{id}",
   "ankiSettings.removeTag": "Etiketi kaldır: {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Sıklık sözlükleri döndürdükleri değerleri (kelime seviyeleri gibi) etiket olarak ekler. Tanım sözlükleri adlarını ekler. Boşluklar alt çizgiye dönüşür; aramada bulunmayan kaynaklar hiçbir şey eklemez.",
   "ankiSettings.requestsFailed": "Yarıda kalan istekler yüklenemedi.",
   "ankiSettings.confirmed": "Not {id} Anki’de onaylandı.",
   "ankiSettings.stillUncertain":
     "Hâlâ belirsiz. İstek etiketini özgün Anki profilinde inceleyin. Komori bu notu yeniden göndermeyecek.",
   "ankiSettings.requestsTitle": "Yarıda kalan istekler",
-  "ankiSettings.requestsDescription":
-    "Denetlerken özgün Anki profilini açık tutun. Eksik bir not belirsiz kalır; hiçbir istek yeniden gönderilmez.",
   "ankiSettings.requestTag": "Etiket: {tag}",
   "ankiSettings.checkOutcome": "Sonucu denetle: {expression}",
   "ankiSettings.forgetRequest": "{expression} isteğini unut",

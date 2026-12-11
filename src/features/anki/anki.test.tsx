@@ -836,6 +836,14 @@ describe("Anki setup", () => {
     view(<AnkiSettings />);
     expect(await screen.findByText("Basic · 読む")).toBeInTheDocument();
     expect(screen.getByText("Tag: komori_request_a")).toBeInTheDocument();
+    // Rows of the connection card's list, not a card of their own with a heading and a note.
+    const group = screen.getByRole("group", { name: "Interrupted requests" });
+    expect(group).toHaveClass("settings-list");
+    expect(group.closest(".settings-card")).toBe(
+      screen.getByText("Connected to Anki").closest(".settings-card"),
+    );
+    expect(screen.queryByRole("heading", { name: "Interrupted requests" })).toBeNull();
+    expect(screen.queryByText(/Keep the original Anki profile open/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
     expect(await screen.findByText(/^Still uncertain/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
@@ -948,6 +956,7 @@ describe("Anki setup", () => {
     await user.type(screen.getByLabelText("Card tags"), "Japanese book");
     await user.selectOptions(screen.getByLabelText("Add dictionary tag"), "7");
     expect(screen.getByRole("button", { name: "Remove Imported dictionary tag" })).toBeVisible();
+    expect(screen.queryByText(/Frequency dictionaries add/)).toBeNull();
     await user.selectOptions(screen.getByLabelText("When the card already exists"), "overwrite");
     await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     await waitFor(() =>

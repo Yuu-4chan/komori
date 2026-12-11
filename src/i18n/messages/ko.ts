@@ -617,15 +617,11 @@ export const ko: MessageCatalog = {
   "ankiSettings.tagName": "{title} (사전 이름)",
   "ankiSettings.unavailableDictionaryId": "사용할 수 없는 사전 #{id}",
   "ankiSettings.removeTag": "{title} 태그 제거",
-  "ankiSettings.dictionaryTagsHint":
-    "빈도 사전은 반환된 값(어휘 등급 등)을 태그로 추가하고, 뜻풀이 사전은 이름을 추가합니다. 공백은 밑줄이 되며, 사전 찾기에 없는 사전은 아무것도 추가하지 않습니다.",
   "ankiSettings.requestsFailed": "중단된 요청을 불러오지 못했습니다.",
   "ankiSettings.confirmed": "Anki에서 노트 {id}을(를) 확인했습니다.",
   "ankiSettings.stillUncertain":
     "아직 불확실합니다. 원래 Anki 프로필에서 요청 태그를 확인하세요. Komori는 이 노트를 다시 보내지 않습니다.",
   "ankiSettings.requestsTitle": "중단된 요청",
-  "ankiSettings.requestsDescription":
-    "확인할 때는 원래 Anki 프로필을 열어 두세요. 찾지 못한 노트는 불확실한 상태로 남으며, 요청을 다시 보내지 않습니다.",
   "ankiSettings.requestTag": "태그: {tag}",
   "ankiSettings.checkOutcome": "{expression} 결과 확인",
   "ankiSettings.forgetRequest": "{expression} 삭제",

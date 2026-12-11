@@ -696,15 +696,11 @@ export const es: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nombre del diccionario)",
   "ankiSettings.unavailableDictionaryId": "Diccionario no disponible n.º {id}",
   "ankiSettings.removeTag": "Quitar la etiqueta {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Los diccionarios de frecuencia añaden como etiquetas los valores que devuelven (como niveles de vocabulario). Los diccionarios de definiciones añaden su nombre. Los espacios se convierten en guiones bajos; las fuentes ausentes de la búsqueda no añaden nada.",
   "ankiSettings.requestsFailed": "No se pudieron cargar las solicitudes interrumpidas.",
   "ankiSettings.confirmed": "Nota {id} confirmada en Anki.",
   "ankiSettings.stillUncertain":
     "Sigue sin confirmarse. Revisa la etiqueta de la solicitud en el perfil de Anki original. Komori no volverá a enviar esta nota.",
   "ankiSettings.requestsTitle": "Solicitudes interrumpidas",
-  "ankiSettings.requestsDescription":
-    "Mantén abierto el perfil de Anki original al comprobar. Una nota que falta sigue sin confirmarse; no se vuelve a enviar ninguna solicitud.",
   "ankiSettings.requestTag": "Etiqueta: {tag}",
   "ankiSettings.checkOutcome": "Comprobar el resultado de {expression}",
   "ankiSettings.forgetRequest": "Olvidar {expression}",
