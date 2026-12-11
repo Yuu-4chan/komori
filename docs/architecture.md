@@ -1192,7 +1192,9 @@ backups and restores include the style with appearance, and older backups use Hi
 Hide removes `rt`/`rp` from layout with `display: none`. Partial keeps readings at
 35% opacity, revealing them on hover, keyboard focus or click. Toggle reserves
 their space but hides them until clicking or pressing Enter/Space on their ruby
-base, with another activation hiding them again. Full reserves their space and
+base, with another activation hiding them again; a ruby inside a link or button,
+whose click follows it, shows instead on hover or while the link has keyboard
+focus. Full reserves their space and
 reveals on hover/focus or activation; an activated Partial/Full reading stays
 revealed for that book session. Enabled styles hide fallback parentheses. Off
 restores the authored presentation. Fixed-layout books ignore every style.

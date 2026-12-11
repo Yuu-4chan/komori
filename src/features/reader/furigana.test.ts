@@ -86,7 +86,15 @@ describe("furigana styles and session reveals", () => {
 
   it("Toggle has no hover reveal and accepts Enter/Space once per press", () => {
     const { ruby, doc, session } = fixture();
-    expect(rules(doc)).not.toContain(":hover");
+    // Only a ruby a click cannot toggle, inside a link or button, shows on hover or focus.
+    expect(
+      rules(doc).replace(
+        /@media \(hover: hover\) \{ :root body :is\(a\[href\], button\) ruby:hover rt, :root body :is\(a\[href\], button\):focus-visible ruby rt \{ visibility: visible !important; \} \}/,
+        "",
+      ),
+    ).not.toContain(":hover");
+    expect(rules(doc)).toContain(":root body :is(a[href], button) ruby:hover rt");
+    expect(rules(doc)).toContain(":root body :is(a[href], button):focus-visible ruby rt");
     ruby.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(ruby?.hasAttribute(revealed)).toBe(true);
     ruby.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, repeat: true }));
