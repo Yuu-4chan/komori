@@ -852,7 +852,10 @@ function TemplateField({
   ];
   if (/^\{\{dictionary:\d+\}\}$/.test(value) && !choices.some((c) => c.value === value))
     choices.push({ value, label: t("ankiSettings.unavailableDictionary") });
-  const selected = writing ? "custom" : choices.some((c) => c.value === value) ? value : "custom";
+  // A custom template is only shown in its editor, which stays open while the field holds one.
+  const custom = !choices.some((c) => c.value === value);
+  const open = writing || custom;
+  const selected = open ? "custom" : value;
   return (
     <div className={`anki-mapping-row${value ? "" : " anki-mapping-row--empty"}`}>
       <span aria-hidden="true" className="anki-mapping-row__field" title={field}>
@@ -879,15 +882,13 @@ function TemplateField({
       <IconButton
         className="anki-mapping-row__edit"
         label={t("ankiSettings.editTemplate", { field })}
-        aria-expanded={writing}
+        aria-expanded={open}
+        disabled={custom}
         onClick={() => setWriting(!writing)}
       >
         <PencilSimpleIcon aria-hidden="true" size={16} />
       </IconButton>
-      <div
-        className="anki-field anki-template-editor"
-        hidden={!writing && choices.some((c) => c.value === value)}
-      >
+      <div className="anki-field anki-template-editor" hidden={!open}>
         <label htmlFor={id}>{t("ankiSettings.template", { field })}</label>
         <textarea
           id={id}

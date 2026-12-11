@@ -1066,6 +1066,24 @@ describe("Anki setup", () => {
       "{{expression}}",
     );
   });
+  it("keeps the template edit button true to the editor it opens", async () => {
+    const user = userEvent.setup();
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    const edit = screen.getByRole("button", { name: "Edit Front template" });
+    const editor = () => screen.getByLabelText("Front template").closest(".anki-template-editor")!;
+    await user.selectOptions(screen.getByLabelText("Content for Front"), "{{expression}}");
+    expect(edit).toHaveAttribute("aria-expanded", "false");
+    expect(editor()).not.toBeVisible();
+    await user.click(edit);
+    expect(edit).toHaveAttribute("aria-expanded", "true");
+    expect(editor()).toBeVisible();
+    // A saved custom template lives in its editor: it stays open, and the button says so.
+    const back = screen.getByRole("button", { name: "Edit Back template" });
+    expect(back).toHaveAttribute("aria-expanded", "true");
+    expect(back).toBeDisabled();
+    expect(screen.getByLabelText("Back template")).toBeVisible();
+  });
   it("normalizes independent text tags while keeping dictionary choices when switching note types", async () => {
     const saved = structuredClone(prefs);
     saved.mappings.Basic.tags = ["BasicTag"];
