@@ -1680,7 +1680,18 @@ fn note_status(path: &Path, request: &NoteRequest) -> Result<NoteStatus> {
     };
     Ok(note_statuses(path, &batch)?.remove(0))
 }
+/// Tests check statuses under a lock of their own, so a parallel test never skips their cleanup.
+#[cfg(test)]
 fn note_statuses(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatus>> {
+    note_statuses_locked(path, batch, &Mutex::new(()))
+}
+/// Statuses, cleaning a confirmed note's request tag only while `lock` (the Anki operations
+/// lock) is free.
+fn note_statuses_locked(
+    path: &Path,
+    batch: &StatusBatch,
+    lock: &Mutex<()>,
+) -> Result<Vec<NoteStatus>> {
     struct Reset(Option<Instant>);
     impl Drop for Reset {
         fn drop(&mut self) {
@@ -1689,9 +1700,13 @@ fn note_statuses(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatus>> {
     }
     let _reset =
         Reset(CHECK_DEADLINE.with(|d| d.replace(Some(Instant::now() + Duration::from_secs(5)))));
-    note_statuses_inner(path, batch)
+    note_statuses_inner(path, batch, lock)
 }
-fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatus>> {
+fn note_statuses_inner(
+    path: &Path,
+    batch: &StatusBatch,
+    lock: &Mutex<()>,
+) -> Result<Vec<NoteStatus>> {
     if serde_json::to_vec(batch)
         .map_err(|_| AnkiError::Invalid)?
         .len()
@@ -1783,7 +1798,7 @@ fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatu
         if let Some(request_id) = pending_for_first(&connection, &prefs, Some(text))? {
             statuses.push(NoteStatus::Pending { request_id });
         } else if let Some(id) = ids.first() {
-            if let Some(_guard) = match OPERATIONS.try_lock() {
+            if let Some(_guard) = match lock.try_lock() {
                 Ok(guard) => Some(guard),
                 Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
                 Err(TryLockError::WouldBlock) => None,
@@ -2397,7 +2412,7 @@ pub async fn get_anki_note_statuses(
     batch: StatusBatch,
 ) -> Result<Vec<NoteStatus>> {
     let path = catalog.database.clone();
-    tauri::async_runtime::spawn_blocking(move || note_statuses(&path, &batch))
+    tauri::async_runtime::spawn_blocking(move || note_statuses_locked(&path, &batch, &OPERATIONS))
         .await
         .map_err(|_| AnkiError::Storage)?
 }

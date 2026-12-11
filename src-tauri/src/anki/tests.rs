@@ -9,6 +9,29 @@ use std::{
 };
 use tempfile::tempdir;
 
+/// The JSON body of one HTTP request, or None for anything else.
+fn read_request(stream: &mut std::net::TcpStream) -> Option<Value> {
+    let mut data = vec![];
+    let mut buffer = [0; 8192];
+    loop {
+        let count = stream.read(&mut buffer).ok()?;
+        if count == 0 {
+            return None;
+        }
+        data.extend_from_slice(&buffer[..count]);
+        if let Some(split) = data.windows(4).position(|s| s == b"\r\n\r\n") {
+            let headers = std::str::from_utf8(&data[..split]).ok()?;
+            let length = headers
+                .lines()
+                .find_map(|s| s.strip_prefix("Content-Length: "))?
+                .parse::<usize>()
+                .ok()?;
+            if data.len() >= split + 4 + length {
+                return serde_json::from_slice(&data[split + 4..split + 4 + length]).ok();
+            }
+        }
+    }
+}
 struct Service {
     port: u16,
     log: Arc<Mutex<Vec<Value>>>,
@@ -41,29 +64,11 @@ impl Service {
                 stream
                     .set_read_timeout(Some(Duration::from_secs(5)))
                     .unwrap();
-                let mut data = vec![];
-                let mut buffer = [0; 8192];
-                loop {
-                    let count = stream.read(&mut buffer).unwrap();
-                    if count == 0 {
-                        break;
-                    }
-                    data.extend_from_slice(&buffer[..count]);
-                    if let Some(split) = data.windows(4).position(|s| s == b"\r\n\r\n") {
-                        let headers = std::str::from_utf8(&data[..split]).unwrap();
-                        let length = headers
-                            .lines()
-                            .find_map(|s| s.strip_prefix("Content-Length: "))
-                            .unwrap()
-                            .parse::<usize>()
-                            .unwrap();
-                        if data.len() >= split + 4 + length {
-                            break;
-                        }
-                    }
-                }
-                let split = data.windows(4).position(|s| s == b"\r\n\r\n").unwrap();
-                let request: Value = serde_json::from_slice(&data[split + 4..]).unwrap();
+                // Anything but a whole JSON request is a stray connection from another test
+                // (one that freed a port this fake then took): drop it and go on listening.
+                let Some(request) = read_request(&mut stream) else {
+                    continue;
+                };
                 recorded.lock().unwrap().push(request.clone());
                 let response = handler(&request).to_string();
                 // A timeout test deliberately disconnects before this response.
@@ -621,6 +626,9 @@ fn existing_note_status_uses_saved_scope_and_cleans_legacy_confirmed_tags_only()
         "cardsToNotes" => response(json!([1234])),
         _ => basic(r),
     }));
+    // A stray connection from another test (one that freed a port this fake then took) sends
+    // nothing; the fake must go on answering this test's requests.
+    drop(std::net::TcpStream::connect(("127.0.0.1", service.port)).unwrap());
     let directory = tempdir().unwrap();
     let path = directory.path().join("catalog.sqlite3");
     let prefs = prefs(service.port);
