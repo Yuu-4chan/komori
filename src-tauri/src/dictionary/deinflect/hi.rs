@@ -80,16 +80,18 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     endings(&mut rules, FEMININE, &["ई", "यी", "ईं"], "या", ADJ, ADJ);
     endings(&mut rules, DECLENSION, &["ए", "ये"], "या", ADJ, ADJ);
     // Verb forms give the stem.
-    endings(&mut rules, PRESENT, &["ता", "ती", "ते", "तीं"], "", V, STEM);
+    // Verb endings take only the scanned text, never the infinitive they give (पढ़ना is no
+    // form of पढ़नना).
+    endings(&mut rules, PRESENT, &["ता", "ती", "ते", "तीं"], "", 0, STEM);
     endings(
         &mut rules,
         PAST,
         &["ा", "ी", "े", "ीं", "या", "यी", "ये", "यीं", "ई", "ए", "ईं"],
         "",
-        V,
+        0,
         STEM,
     );
-    endings(&mut rules, PAST, &["ुआ", "ुई", "ुए", "ुईं"], "ो", V, STEM);
+    endings(&mut rules, PAST, &["ुआ", "ुई", "ुए", "ुईं"], "ो", 0, STEM);
     endings(
         &mut rules,
         FUTURE,
@@ -116,7 +118,7 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
             "येंगी",
         ],
         "",
-        V,
+        0,
         STEM,
     );
     // A stem ending in a vowel sign takes the future's -गा bare: होगा, देगा, लेंगे.
@@ -125,22 +127,22 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         FUTURE,
         &["गा", "गी", "गे", "ँगे", "ँगी"],
         "",
-        V,
+        0,
         STEM,
     );
-    endings(&mut rules, "", &["ूँ", "ऊँ", "ें", "एँ"], "", V, STEM);
+    endings(&mut rules, "", &["ूँ", "ऊँ", "ें", "एँ"], "", 0, STEM);
     endings(
         &mut rules,
         IMPERATIVE,
         &["ो", "ओ", "िए", "िये", "इए", "इये", "िएगा", "इएगा"],
         "",
-        V,
+        0,
         STEM,
     );
-    endings(&mut rules, GERUND, &["कर", "के"], "", V, STEM);
+    endings(&mut rules, GERUND, &["कर", "के"], "", 0, STEM);
     // The infinitive's oblique and feminine forms: पढ़ने, पढ़नी.
-    endings(&mut rules, DECLENSION, &["ने"], "ना", V, V);
-    endings(&mut rules, FEMININE, &["नी"], "ना", V, V);
+    endings(&mut rules, DECLENSION, &["ने"], "ना", 0, V);
+    endings(&mut rules, FEMININE, &["नी"], "ना", 0, V);
     // Perfects not built on their stem.
     for (form, infinitive) in [
         ("किया", "करना"),
@@ -163,7 +165,7 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         ("लिए", "लेना"),
         ("लिये", "लेना"),
     ] {
-        rules.push(whole_word(PAST, form, infinitive, V, V));
+        rules.push(whole_word(PAST, form, infinitive, 0, V));
     }
     // Imperatives not built on their stem.
     for (form, infinitive) in [
@@ -174,7 +176,7 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         ("दो", "देना"),
         ("लो", "लेना"),
     ] {
-        rules.push(whole_word(IMPERATIVE, form, infinitive, V, V));
+        rules.push(whole_word(IMPERATIVE, form, infinitive, 0, V));
     }
     // The stem takes the infinitive's -ना.
     rules.push(rule("", "", "ना", STEM, V));
@@ -237,5 +239,21 @@ mod tests {
         ] {
             assert!(finds(text, base, class), "{text}: {:?}", deinflect(text));
         }
+    }
+
+    #[test]
+    fn verb_endings_never_apply_to_the_infinitive_they_give() {
+        // The scanned text may itself be a perfect (बना: बनना), but no ending applies twice.
+        for (text, chained) in [("पढ़ना", "ननना"), ("पढ़ता", "नना"), ("किया", "नना")]
+        {
+            let forms = deinflect(text);
+            assert!(
+                !forms
+                    .iter()
+                    .any(|candidate| candidate.text.contains(chained)),
+                "{text}: {forms:?}"
+            );
+        }
+        assert!(finds("बना", "बनना", V));
     }
 }

@@ -1394,6 +1394,7 @@ export const id: MessageCatalog = {
   "inflection.pronoun": "pronomina",
   "inflection.diminutive": "diminutif",
   "inflection.gerund": "gerund",
+  "inflection.stem": "bentuk dasar",
   "inflection.pluperfect": "pluskuamperfek",
   "inflection.futureSubjunctive": "subjungtif futur",
   "inflection.case": "kasus",

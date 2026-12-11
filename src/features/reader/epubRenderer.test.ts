@@ -13155,10 +13155,10 @@ describe("EPUB.js renderer adapter", () => {
         [...(layer()?.children ?? [])].map(
           (mark) => measured[Math.round(parseFloat((mark as HTMLElement).style.top) / 100)],
         );
-      const match = (scanId: number | null, length?: number) => {
+      const match = (scanId: number | null, length?: number, offset?: number) => {
         painting = true;
         try {
-          view.renderer.highlightPointerMatch!(scanId, length);
+          view.renderer.highlightPointerMatch!(scanId, length, offset);
         } finally {
           painting = false;
         }
@@ -13188,6 +13188,13 @@ describe("EPUB.js renderer adapter", () => {
         expect(layer()!.getAttribute("aria-hidden")).toBe("true");
         expect(view.contentDocument.getSelection()!.getRangeAt(0)).toBe(original);
         expect(paragraph.outerHTML).toBe(html);
+        // A match starting later in the scan (a hyphenated word's part) skips what comes before.
+        match(firstId, 1, 1);
+        expect(paint()).toEqual(["読"]);
+        match(firstId, 1, 2);
+        expect(paint()).toEqual(["む"]);
+        match(firstId, 2, 2);
+        expect(paint()).toEqual([]);
         hit.caret.setStart(paragraph.querySelector("span")!.firstChild!, 1);
         hit.move();
         expect(paint()).toEqual([]);

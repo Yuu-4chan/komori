@@ -270,8 +270,10 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     };
     stem(&mut rules, NEGATIVE, &["mA"]);
     stem(&mut rules, POTENTIAL, &["Abil", "yAbil", "AmA", "yAmA"]);
-    stem(&mut rules, PASSIVE, &["Il"]);
-    stem(&mut rules, CAUSATIVE, &["DIr"]);
+    // The passive is -Il after a consonant, -In after l (bilinir) and -n after a vowel (okunur,
+    // söylendi); the causative -DIr, or -t after a vowel, l or r (okuttu).
+    stem(&mut rules, PASSIVE, &["Il", "In", "n"]);
+    stem(&mut rules, CAUSATIVE, &["DIr", "t"]);
     // gidiyor: git.
     rules.push(rule("", "d", "t", VV, VS));
     for infinitive in ["mak", "mek"] {
@@ -332,6 +334,10 @@ mod tests {
             ("gelmiyor", "gelmek"),
             ("gelecekler", "gelmek"),
             ("gideceğim", "gitmek"),
+            ("okunur", "okumak"),
+            ("bilinir", "bilmek"),
+            ("söylendi", "söylemek"),
+            ("okuttu", "okumak"),
             ("gidiyor", "gitmek"),
             ("bekliyor", "beklemek"),
             ("okuyor", "okumak"),

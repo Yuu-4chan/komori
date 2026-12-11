@@ -14,15 +14,23 @@ describe("inflection names", () => {
   });
 
   it("are translated for every name the native rules give, except endings and affixes", () => {
-    const names = readdirSync(rules).flatMap((file) =>
-      [...readFileSync(join(rules, file), "utf8").matchAll(/const \w+: &str = "([^"]+)";/g)].map(
-        ([, name]) => name,
-      ),
-    );
+    // Names given as constants, and names written inline as a rule's first argument (Arabic's
+    // `prefixed` takes a prefix, which it names with a hyphen).
+    const names = readdirSync(rules).flatMap((file) => {
+      const source = readFileSync(join(rules, file), "utf8");
+      return [
+        ...[...source.matchAll(/const \w+: &str = "([^"]+)";/g)].map(([, name]) => name),
+        ...[
+          ...source.matchAll(
+            /\b(?:rule|whole_word|prefix|affix|suffixed|stem_change|first_word_before)\(\s*"([^"]+)"/g,
+          ),
+        ].map(([, name]) => name),
+      ];
+    });
     expect(names).toContain("past participle");
-    const untranslated = names.filter(
-      (name) => !name.startsWith("-") && !name.endsWith("-") && !inflectionKeys[name],
-    );
+    expect(names).toContain("stem");
+    // Endings and affixes keep their spelling: -ing, meN-, ke-an.
+    const untranslated = names.filter((name) => !name.includes("-") && !inflectionKeys[name]);
     expect(untranslated).toEqual([]);
   });
 

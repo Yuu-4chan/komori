@@ -1435,6 +1435,7 @@ export const tr: MessageCatalog = {
   "inflection.pronoun": "zamir",
   "inflection.diminutive": "küçültme",
   "inflection.gerund": "ulaç",
+  "inflection.stem": "gövde",
   "inflection.pluperfect": "geçmişin geçmişi",
   "inflection.futureSubjunctive": "dilek kipi gelecek zaman",
   "inflection.case": "hâl",

@@ -1528,6 +1528,7 @@ export const fr: MessageCatalog = {
   "inflection.pronoun": "pronom",
   "inflection.diminutive": "diminutif",
   "inflection.gerund": "gérondif",
+  "inflection.stem": "radical",
   "inflection.pluperfect": "plus-que-parfait",
   "inflection.futureSubjunctive": "subjonctif futur",
   "inflection.case": "cas",

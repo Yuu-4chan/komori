@@ -244,14 +244,17 @@ export async function lookupTerms(
   sources?: SourcePolicy,
   maxResults?: number,
   language?: LookupLanguage,
+  reach?: number,
 ): Promise<TermLookup> {
   requireDesktop();
-  // The native lookup is Japanese unless told otherwise.
+  // The native lookup is Japanese unless told otherwise. With `reach`, only starts longer than
+  // that many characters are tried.
   return invoke<TermLookup>("lookup_terms", {
     query,
     ...(sources ? { sources } : {}),
     ...(maxResults === undefined ? {} : { maxResults }),
     ...(language && language !== defaultLookupLanguage ? { language } : {}),
+    ...(reach ? { reach } : {}),
   });
 }
 

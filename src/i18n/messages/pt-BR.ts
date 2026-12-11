@@ -1460,6 +1460,7 @@ export const ptBR: MessageCatalog = {
   "inflection.pronoun": "pronome",
   "inflection.diminutive": "diminutivo",
   "inflection.gerund": "gerúndio",
+  "inflection.stem": "radical",
   "inflection.pluperfect": "mais-que-perfeito",
   "inflection.futureSubjunctive": "futuro do subjuntivo",
   "inflection.case": "caso",

@@ -1443,6 +1443,7 @@ export const sv: MessageCatalog = {
   "inflection.pronoun": "pronomen",
   "inflection.diminutive": "diminutiv",
   "inflection.gerund": "gerundium",
+  "inflection.stem": "stam",
   "inflection.pluperfect": "pluskvamperfekt",
   "inflection.futureSubjunctive": "futurum konjunktiv",
   "inflection.case": "kasus",

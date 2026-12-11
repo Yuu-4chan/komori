@@ -1518,6 +1518,7 @@ export const it: MessageCatalog = {
   "inflection.pronoun": "pronome",
   "inflection.diminutive": "diminutivo",
   "inflection.gerund": "gerundio",
+  "inflection.stem": "radice",
   "inflection.pluperfect": "trapassato",
   "inflection.futureSubjunctive": "congiuntivo futuro",
   "inflection.case": "caso",

@@ -103,6 +103,10 @@ static RULES_LIST: LazyLock<Vec<Rule>> = LazyLock::new(|| {
     }
     for ending in ["t", "d"] {
         rules.push(affix(PAST_PARTICIPLE, "ge", "", ending, "", V, STEM));
+        // A verb with an unstressed prefix takes no ge- (verteld, betaald, gebeurd).
+        for prefix in ["be", "ver", "ont", "her", "er", "ge"] {
+            rules.push(affix(PAST_PARTICIPLE, prefix, prefix, ending, "", V, STEM));
+        }
     }
     // The stem takes -en, its spelling restored: zit: zitten, loop: lopen, leef: leven.
     rules.push(rule("", "", "en", STEM, V));
@@ -174,6 +178,11 @@ mod tests {
             ("leeft", "leven", V),
             ("leest", "lezen", V),
             ("zit", "zitten", V),
+            ("verteld", "vertellen", V),
+            ("betaald", "betalen", V),
+            ("gebeurd", "gebeuren", V),
+            ("ontdekt", "ontdekken", V),
+            ("herkend", "herkennen", V),
         ] {
             assert!(finds(text, base, class), "{text}: {:?}", deinflect(text));
         }

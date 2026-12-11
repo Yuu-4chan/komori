@@ -1485,6 +1485,7 @@ export const en = {
   "inflection.pronoun": "pronoun",
   "inflection.diminutive": "diminutive",
   "inflection.gerund": "gerund",
+  "inflection.stem": "stem",
   "inflection.pluperfect": "pluperfect",
   "inflection.futureSubjunctive": "future subjunctive",
   "inflection.case": "case",

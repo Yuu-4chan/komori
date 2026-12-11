@@ -423,9 +423,122 @@ static RULES: LazyLock<RuleSet<'static>> = LazyLock::new(|| RuleSet::new(&RULES_
 /// candidates than the other languages.
 const MAX_CANDIDATES: usize = 256;
 
-/// The forms `text` may be an inflection of (see `deinflect_bounded`).
+/// The forms `text` may be an inflection of (see `deinflect_bounded`), each verb stem a rule
+/// reached followed by the dictionary forms of a weak root it may be (see `weak_roots`), and each
+/// noun stem by its ending as a word ends (see `noun_ending`), with the same inflections.
 pub(crate) fn deinflect(text: &str) -> Vec<Candidate> {
-    deinflect_bounded(text, &RULES, MAX_STEPS, MAX_CANDIDATES)
+    let candidates = deinflect_bounded(text, &RULES, MAX_STEPS, MAX_CANDIDATES);
+    let mut seen: std::collections::HashSet<(String, u32)> = candidates
+        .iter()
+        .map(|candidate| (candidate.text.clone(), candidate.classes))
+        .collect();
+    let mut result = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        let mut changed = Vec::new();
+        if !candidate.inflections.is_empty() {
+            if candidate.classes & V != 0 {
+                let classes = candidate.classes & V;
+                changed.extend(
+                    weak_roots(&candidate.text)
+                        .into_iter()
+                        .map(|t| (t, classes)),
+                );
+            }
+            if candidate.classes & N != 0 {
+                let classes = candidate.classes & N;
+                changed.extend(noun_ending(&candidate.text).map(|t| (t, classes)));
+            }
+        }
+        let inflections = candidate.inflections.clone();
+        result.push(candidate);
+        for (text, classes) in changed {
+            if seen.insert((text.clone(), classes)) {
+                result.push(Candidate {
+                    text,
+                    classes,
+                    inflections: inflections.clone(),
+                });
+            }
+        }
+    }
+    result
+}
+
+/// A noun stem a suffix was taken from, with its last letter as the word alone writes it: a final
+/// ى is ا before a pronoun (معناه → معنى) and ي before a plural or dual (مستشفيات → مستشفى), and a
+/// final ء sits on a seat before a suffix (شيئا → شيء, أبناؤه → أبناء, أصدقائي → أصدقاء). Only
+/// stems of three letters or more change.
+fn noun_ending(stem: &str) -> Option<String> {
+    let mut letters: Vec<char> = stem.chars().collect();
+    if letters.len() < 3 {
+        return None;
+    }
+    let last = letters.last_mut()?;
+    *last = match *last {
+        'ا' | 'ي' => 'ى',
+        'ؤ' | 'ئ' => 'ء',
+        _ => return None,
+    };
+    Some(letters.into_iter().collect())
+}
+
+/// The dictionary forms (the perfect's third person masculine) a verb stem left by the person
+/// affixes may come from when a root letter is و or ي, which conjugation lengthens, shortens or
+/// drops: hollow (يكون → كون → كان, كنت → كن → كان, أريد → أراد, استطيع → استطاع), defective
+/// (مشي → مشى, دعو → دعا, أعطا → أعطى), assimilated (يجد → جد → وجد), both (يرى → رى → رأى) and
+/// doubled (ردد → رد). Only stems of two or three root letters after nothing, أ (form IV) or است
+/// (form X) are changed, so few candidates are added; the dictionary decides which exist.
+fn weak_roots(stem: &str) -> Vec<String> {
+    let (prefix, root) = ["است", "أ", ""]
+        .iter()
+        .find_map(|prefix| {
+            stem.strip_prefix(prefix)
+                .filter(|root| matches!(root.chars().count(), 2 | 3))
+                .map(|root| (*prefix, root))
+        })
+        .unwrap_or(("", ""));
+    let letters: Vec<char> = root.chars().collect();
+    let mut forms = Vec::new();
+    let mut add = |letters: &[char]| {
+        let form: String = prefix.chars().chain(letters.iter().copied()).collect();
+        if form != stem && !forms.contains(&form) {
+            forms.push(form);
+        }
+    };
+    match letters[..] {
+        [first, second] => {
+            // A hollow verb's perfect before a consonant suffix, or its jussive: كن → كان.
+            add(&[first, 'ا', second]);
+            if prefix.is_empty() {
+                // An assimilated verb's imperfect drops its و: جد → وجد.
+                add(&['و', first, second]);
+                if matches!(second, 'ى' | 'ي') {
+                    // رأى drops its hamza in the imperfect (يرى); وقى its و (يقي).
+                    add(&[first, 'أ', 'ى']);
+                    add(&['و', first, 'ى']);
+                }
+            }
+        }
+        [first, middle, last] => {
+            if matches!(middle, 'و' | 'ي') {
+                // A hollow verb's imperfect: كون, ريد (after أ) → كان, أراد.
+                add(&[first, 'ا', last]);
+            }
+            match last {
+                // A defective verb's stem: مشي, رأي → مشى, رأى; دعو → دعا; أعطا → أعطى.
+                'ي' | 'ا' => add(&[first, middle, 'ى']),
+                'و' => add(&[first, middle, 'ا']),
+                'ى' => add(&[first, middle, 'ي']),
+                _ => {}
+            }
+            if middle == last && prefix.is_empty() {
+                // A doubled verb before a consonant suffix: ردد → رد.
+                add(&[first, middle]);
+            }
+        }
+        _ => {}
+    }
+    forms
 }
 
 #[cfg(test)]
@@ -487,6 +600,61 @@ mod tests {
         }
         // A stem ending in ن merges with the suffix نا: سكنا (we lived) is سكن.
         assert!(finds("سكنا", "سكن", PV));
+    }
+
+    #[test]
+    fn weak_verbs_reach_their_dictionary_forms() {
+        for (text, base) in [
+            ("يكون", "كان"),
+            ("تكون", "كان"),
+            ("كنت", "كان"),
+            ("يقول", "قال"),
+            ("قلت", "قال"),
+            ("يريد", "أراد"),
+            ("أريد", "أراد"),
+            ("أردت", "أراد"),
+            ("يستطيع", "استطاع"),
+            ("يرى", "رأى"),
+            ("رأيت", "رأى"),
+            ("يمشي", "مشى"),
+            ("مشيت", "مشى"),
+            ("يدعو", "دعا"),
+            ("أعطاني", "أعطى"),
+            ("يعطي", "أعطى"),
+            ("يجد", "وجد"),
+            ("يجب", "وجب"),
+            ("يصل", "وصل"),
+            ("رددت", "رد"),
+        ] {
+            assert!(finds(text, base, V), "{text}: {:?}", forms(text));
+        }
+        // A weak form keeps the inflections of the stem it came from.
+        let kana = deinflect("يكون")
+            .into_iter()
+            .find(|candidate| candidate.text == "كان")
+            .unwrap();
+        assert_eq!(kana.inflections, vec![PRESENT]);
+        // Nouns and the text as written get no weak forms.
+        assert!(!finds("قول", "قال", V));
+        assert!(!forms("كتابه").iter().any(|(form, _)| form == "كتاا"));
+    }
+
+    #[test]
+    fn a_noun_ending_written_otherwise_before_a_suffix_reaches_its_word() {
+        for (text, base) in [
+            ("معناه", "معنى"),
+            ("مستواه", "مستوى"),
+            ("مستشفيات", "مستشفى"),
+            ("المستويات", "مستوى"),
+            ("شيئا", "شيء"),
+            ("أبناؤه", "أبناء"),
+            ("سماؤها", "سماء"),
+            ("أصدقائي", "أصدقاء"),
+        ] {
+            assert!(finds(text, base, N), "{text}: {:?}", forms(text));
+        }
+        // A noun as written keeps its ending.
+        assert!(!finds("معنا", "معنى", N));
     }
 
     #[test]

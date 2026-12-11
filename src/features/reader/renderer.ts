@@ -123,10 +123,11 @@ export interface ReaderRenderer {
    * reading point. Like a turn, it is ignored while another navigation is pending.
    */
   setPresentation?(presentation: ReaderPresentation): Promise<void>;
-  /** Highlight a pointer scan's matched start by Unicode-character length. Null clears it.
+  /** Highlight a pointer scan's matched start by Unicode-character length, starting `offset`
+   * characters into the scan (a hyphenated word's part). Null clears it.
    * Scan IDs are session-local; obsolete IDs are ignored. No DOM range crosses this boundary.
    */
-  highlightPointerMatch?(scanId: number | null, length?: number): void;
+  highlightPointerMatch?(scanId: number | null, length?: number, offset?: number): void;
   /**
    * Look up the word at a tapped point, in the Reader window's CSS pixels, as a `tap` scan
    * reported like any other; false when no text of the book is there.
@@ -231,6 +232,12 @@ export interface ReaderSelection {
   scanId?: number;
   /** Selected or scanned text without ruby annotations, as it appears in the document. */
   text: string;
+  /**
+   * For a scan from a later part of a hyphenated word (the être of peut-être), how many Unicode
+   * characters of `text` come before that part: a lookup prefers a start reaching past them, and
+   * otherwise looks the part up alone.
+   */
+  part?: number;
   /** Bounded surrounding sentence/block text, without ruby or renderer internals. */
   sentence?: string;
   /**

@@ -425,6 +425,33 @@ describe("Reader lookup popup", () => {
     expect(popup.querySelector(".lookup-entry__reading, rt")).toBeNull();
   });
 
+  it("prefers a start reaching into a scanned hyphenated word's part, else looks the part up alone", async () => {
+    const entry = (text: string, gloss: string): TermLookup => ({
+      text,
+      groups: [group(text, text, text, gloss)],
+    });
+    const reader = await openReader(true, undefined, { lookupLanguage: "fr" });
+    // The ê of peut-être: the whole word reaches into être.
+    lookupMock.mockResolvedValueOnce(entry("peut-être", "maybe"));
+    reader.select({ ...horizontal("peut-être est"), scanId: 1, part: 5 });
+    await screen.findByText("maybe");
+    expect(lookupMock).toHaveBeenLastCalledWith("peut-être est", undefined, 5, "fr", 5);
+    expect(reader.highlightPointerMatch).toHaveBeenLastCalledWith(1, 9);
+    // The moi of dis-moi: no start reaching into it matches, so moi alone, painted where it is.
+    lookupMock.mockClear();
+    lookupMock
+      .mockResolvedValueOnce({ text: "dis-moi", groups: [] })
+      .mockResolvedValueOnce(entry("moi", "me"));
+    reader.select({ ...horizontal("dis-moi tout"), scanId: 2, part: 4 });
+    const popup = await screen.findByRole("dialog", { name: "Lookup: dis-moi tout" });
+    await within(popup).findByText("me");
+    expect(lookupMock.mock.calls).toEqual([
+      ["dis-moi tout", undefined, 5, "fr", 4],
+      ["moi tout", undefined, 5, "fr"],
+    ]);
+    expect(reader.highlightPointerMatch).toHaveBeenLastCalledWith(2, 3, 4);
+  });
+
   it("looks up selected book text from its text menu, with selection lookups off", async () => {
     lookupMock.mockResolvedValue(dokusho);
     const reader = await openReader(true, undefined, { readerPopupMouseSelection: false });

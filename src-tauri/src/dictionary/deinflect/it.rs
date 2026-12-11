@@ -179,6 +179,8 @@ static TABLE: LazyLock<Vec<Rule>> = LazyLock::new(|| {
             rule(PRONOUN, after("r"), "re", 0, V),
             rule(PRONOUN, after("ndo"), "ndo", 0, V | VF),
             rule(PRONOUN, after("a"), "a", 0, V | VF),
+            // The -ere and -ire imperative (prendilo, credimi, seguimi).
+            rule(PRONOUN, after("i"), "i", 0, V | VF),
             rule(PRONOUN, after("ate"), "ate", 0, V | VF),
             rule(PRONOUN, after("ite"), "ite", 0, V | VF),
             rule(PRONOUN, after("ete"), "ete", 0, V | VF),
@@ -271,6 +273,9 @@ mod tests {
             ("vederlo", "vedere", &[PRONOUN]),
             ("parlandogli", "parlare", &[GERUND, PRONOUN]),
             ("parlami", "parlare", &[PRESENT, PRONOUN]),
+            ("prendilo", "prendere", &[PRESENT, PRONOUN]),
+            ("credimi", "credere", &[PRESENT, PRONOUN]),
+            ("seguimi", "seguire", &[PRESENT, PRONOUN]),
             ("libri", "libro", &[PLURAL]),
             ("case", "casa", &[PLURAL]),
             ("amiche", "amica", &[PLURAL]),

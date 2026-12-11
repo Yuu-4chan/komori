@@ -210,10 +210,15 @@ export function useReaderRenderer(
     const active = activeRef.current;
     return active?.ready ? active.renderer.locatorOffset?.(locator) : undefined;
   }, []);
-  const highlightPointerMatch = useCallback((scanId: number | null, length?: number) => {
-    const active = activeRef.current;
-    if (active?.ready) active.renderer.highlightPointerMatch?.(scanId, length);
-  }, []);
+  const highlightPointerMatch = useCallback(
+    (scanId: number | null, length?: number, offset?: number) => {
+      const active = activeRef.current;
+      if (!active?.ready) return;
+      if (offset) active.renderer.highlightPointerMatch?.(scanId, length, offset);
+      else active.renderer.highlightPointerMatch?.(scanId, length);
+    },
+    [],
+  );
   const lookupAt = useCallback((x: number, y: number) => {
     const active = activeRef.current;
     return !!active?.ready && !!active.renderer.lookupAt?.(x, y);

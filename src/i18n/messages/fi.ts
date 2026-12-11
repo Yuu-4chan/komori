@@ -1462,6 +1462,7 @@ export const fi: MessageCatalog = {
   "inflection.pronoun": "pronomini",
   "inflection.diminutive": "diminutiivi",
   "inflection.gerund": "gerundi",
+  "inflection.stem": "vartalo",
   "inflection.pluperfect": "pluskvamperfekti",
   "inflection.futureSubjunctive": "subjunktiivin futuuri",
   "inflection.case": "sija",

@@ -224,12 +224,12 @@ function watchPointerScan(
   };
   const scan = (origin: "shift" | "click" | "hover" | "tap", deduplicate = true) => {
     if (!pointer || !triggerEnabled(settings, origin)) return false;
-    const range = wordStart(characterAtPoint(document, pointer.x, pointer.y), settings);
+    const { range, part } = wordAt(characterAtPoint(document, pointer.x, pointer.y), settings);
     if (!range) {
       scanned = null;
       return false;
     }
-    const bounds = rangeBounds(range);
+    const bounds = { ...rangeBounds(range), part };
     if (deduplicate && scanned && sameBounds(scanned, bounds)) return false;
     const { text, ranges } = textFromCharacter(range, settings.readerPopupScanLength);
     if (!text.trim() || !lookupTextAllowed(settings, text)) return false;
@@ -238,6 +238,8 @@ function watchPointerScan(
       origin,
       ...(onPointerScan ? { scanId: onPointerScan(ranges) } : {}),
       text,
+      // A part the scan reaches past; a part cut off by the scan length is looked up alone.
+      ...(part !== undefined && part < [...text].length ? { part } : {}),
       sentence: sentenceAt(range, settings.lookupLanguage),
       rect: readerRangeRect(range, document.defaultView?.frameElement, readingArea()),
       writingMode: writingModeAt(range.startContainer),
@@ -258,12 +260,12 @@ function watchPointerScan(
     }
     scanned = null;
     if (!triggerEnabled(settings, "hover")) return;
-    const range = wordStart(characterAtPoint(document, pointer.x, pointer.y), settings);
+    const { range, part } = wordAt(characterAtPoint(document, pointer.x, pointer.y), settings);
     if (!range) {
       cancelHover();
       return;
     }
-    const bounds = rangeBounds(range);
+    const bounds = { ...rangeBounds(range), part };
     if (hovering && sameBounds(hovering, bounds)) return;
     cancelHover();
     hovering = bounds;
@@ -493,20 +495,33 @@ function clusterStart(range: Range, data: string): Range {
 /**
  * In a language that spaces its words, the first character of the word holding a scanned
  * character, so a scan reads the whole word wherever the pointer is on it. A word is letters,
- * digits, marks, and apostrophes and soft hyphens between them (don't, cat’s), within one text
- * node.
+ * digits, marks, and apostrophes, soft hyphens and hyphens between them (don't, cat’s,
+ * peut-être), within one text node.
  */
 export function wordStart(
   range: Range | null,
   settings: Pick<LookupTriggerPreferences, "lookupLanguage">,
 ): Range | null {
+  return wordAt(range, settings).range;
+}
+
+/**
+ * The start of the word holding a scanned character (see `wordStart`), and when the character
+ * is on a later part of a hyphenated word, `part`: how many characters (code points) of the
+ * word come before that part (5 for the être of peut-être), so a lookup can prefer a start
+ * that reaches into it and fall back to the part alone.
+ */
+export function wordAt(
+  range: Range | null,
+  settings: Pick<LookupTriggerPreferences, "lookupLanguage">,
+): { range: Range | null; part?: number } {
   if (
     !range ||
     !settings.lookupLanguage ||
     !spacesWords(settings.lookupLanguage) ||
     range.startContainer.nodeType !== TEXT_NODE
   )
-    return range;
+    return { range };
   const data = (range.startContainer as Text).data;
   const word = /[\p{L}\p{N}\p{M}]/u;
   // The character ending at `index`, and where it starts.
@@ -515,22 +530,32 @@ export function wordStart(
     return { at, character: at < 0 ? "" : String.fromCodePoint(data.codePointAt(at)!) };
   };
   let start = range.startOffset;
+  // Where the part under the pointer starts: after the last hyphen walked over.
+  let partStart = start;
+  let hyphenated = false;
   while (start > 0) {
     const previous = before(start);
-    const apostrophe = before(previous.at);
+    const joined = before(previous.at);
     if (word.test(previous.character)) start = previous.at;
-    else if (/['\u2019\u00ad]/u.test(previous.character) && word.test(apostrophe.character))
-      start = apostrophe.at;
-    else break;
+    else if (/['\u2019\u00ad]/u.test(previous.character) && word.test(joined.character))
+      start = joined.at;
+    else if (/[-\u2010\u2011]/u.test(previous.character) && word.test(joined.character)) {
+      if (!hyphenated) partStart = start;
+      hyphenated = true;
+      start = joined.at;
+    } else break;
+    if (!hyphenated) partStart = start;
   }
-  if (start === range.startOffset) return range;
+  if (start === range.startOffset) return { range };
   const result = range.startContainer.ownerDocument!.createRange();
   result.setStart(range.startContainer, start);
   result.setEnd(
     range.startContainer,
     start + String.fromCodePoint(data.codePointAt(start)!).length,
   );
-  return result;
+  return hyphenated
+    ? { range: result, part: Array.from(data.slice(start, partStart)).length }
+    : { range: result };
 }
 
 function isLowSurrogate(code: number): boolean {
@@ -746,6 +771,8 @@ interface RangeBounds {
   startOffset: number;
   endContainer: Node;
   endOffset: number;
+  /** The part of a hyphenated word the pointer is on (see `wordAt`). */
+  part?: number;
 }
 
 function rangeBounds(range: Range): RangeBounds {
@@ -758,7 +785,8 @@ function sameBounds(a: RangeBounds, b: RangeBounds): boolean {
     a.startContainer === b.startContainer &&
     a.startOffset === b.startOffset &&
     a.endContainer === b.endContainer &&
-    a.endOffset === b.endOffset
+    a.endOffset === b.endOffset &&
+    a.part === b.part
   );
 }
 

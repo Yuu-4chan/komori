@@ -41,6 +41,12 @@ const PRESENTS: &[(&[&str], &str)] = &[
     (&["ię", "isz", "i", "imy", "icie", "ią"], "ić"),
     (&["ę", "ysz", "y", "ymy", "ycie", "ą"], "yć"),
     (&["uję", "ujesz", "uje", "ujemy", "ujecie", "ują"], "ować"),
+    // -awać keeps -aj- (daje: dawać), -ywać/-iwać drop it (pokazuje: pokazywać), and -nąć
+    // keeps -n- (zniknie: zniknąć).
+    (&["aję", "ajesz", "aje", "ajemy", "ajecie", "ają"], "awać"),
+    (&["uję", "ujesz", "uje", "ujemy", "ujecie", "ują"], "ywać"),
+    (&["uję", "ujesz", "uje", "ujemy", "ujecie", "ują"], "iwać"),
+    (&["nę", "niesz", "nie", "niemy", "niecie", "ną"], "nąć"),
 ];
 
 /// Adjective endings and the masculine nominative ending they come from.
@@ -116,6 +122,10 @@ mod tests {
             ("czytają", "czytać"),
             ("robię", "robić"),
             ("pracujemy", "pracować"),
+            ("daje", "dawać"),
+            ("zostaje", "zostawać"),
+            ("pokazuje", "pokazywać"),
+            ("zniknie", "zniknąć"),
         ] {
             assert!(finds(text, base, V), "{text}: {:?}", deinflect(text));
         }

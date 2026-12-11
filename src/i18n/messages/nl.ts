@@ -1485,6 +1485,7 @@ export const nl: MessageCatalog = {
   "inflection.pronoun": "voornaamwoord",
   "inflection.diminutive": "verkleinwoord",
   "inflection.gerund": "gerundium",
+  "inflection.stem": "stam",
   "inflection.pluperfect": "plusquamperfectum",
   "inflection.futureSubjunctive": "aanvoegende wijs, toekomende tijd",
   "inflection.case": "naamval",

@@ -1451,6 +1451,7 @@ export const hi: MessageCatalog = {
   "inflection.pronoun": "सर्वनाम",
   "inflection.diminutive": "लघुतावाचक",
   "inflection.gerund": "क्रियार्थक संज्ञा",
+  "inflection.stem": "धातु",
   "inflection.pluperfect": "पूर्ण भूत",
   "inflection.futureSubjunctive": "भविष्य संभावनार्थ",
   "inflection.case": "कारक",

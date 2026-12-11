@@ -1299,6 +1299,7 @@ export const zhCN: MessageCatalog = {
   "inflection.pronoun": "代词",
   "inflection.diminutive": "指小词",
   "inflection.gerund": "动名词",
+  "inflection.stem": "词干",
   "inflection.pluperfect": "过去完成时",
   "inflection.futureSubjunctive": "虚拟式将来时",
   "inflection.case": "格",

@@ -124,10 +124,12 @@ import { bookLinkOf } from "./bookLinks";
 interface Lookup {
   id: number;
   query: string;
+  /** A scan's hyphenated-word part (see `ReaderSelection.part`). */
+  part?: number;
   sentence?: string;
   trigger: LookupTrigger;
   /** The root lookup's highlight of its match in the book. */
-  onMatch?: (length: number) => void;
+  onMatch?: (length: number, offset?: number) => void;
   /** The root lookup's text in the book, which the phone's sheet keeps clear of. */
   rect?: ReaderRect;
   placement: { left: number; top: number; width: number; height: number; above?: boolean };
@@ -352,9 +354,9 @@ export function ReaderShell({
   // In VN, finishes the text reveal in progress, or reads on once all text shows (true
   // when it did either); undefined outside VN.
   const vnStep = useRef<((advance: boolean) => boolean) | undefined>(undefined);
-  const highlightPointerMatchRef = useRef<(scanId: number | null, length?: number) => void>(
-    () => {},
-  );
+  const highlightPointerMatchRef = useRef<
+    (scanId: number | null, length?: number, offset?: number) => void
+  >(() => {});
   const closeLookup = useCallback(() => {
     // Keys go back to the book when a popup held focus.
     if ((document.activeElement as Element | null)?.closest?.(".reader-lookup"))
@@ -387,6 +389,7 @@ export function ReaderShell({
           {
             id,
             query: request.query,
+            ...(request.part !== undefined ? { part: request.part } : {}),
             sentence: current[0].sentence,
             trigger: current[0].trigger,
             placement: {
@@ -434,16 +437,18 @@ export function ReaderShell({
         {
           id,
           query,
+          ...(selection.part !== undefined ? { part: selection.part } : {}),
           sentence: selection.sentence,
           trigger,
           rect: selection.rect,
-          onMatch: (length) => {
+          onMatch: (length, offset) => {
             if (
               triggerEnabled(triggersRef.current, trigger) &&
               lookupIds.current === id &&
               selection.scanId !== undefined
             )
-              highlightPointerMatchRef.current(selection.scanId, length);
+              if (offset) highlightPointerMatchRef.current(selection.scanId, length, offset);
+              else highlightPointerMatchRef.current(selection.scanId, length);
           },
           placement: {
             left: shown.left - origin.left,
@@ -1659,6 +1664,7 @@ export function ReaderShell({
       definitionSources={definitionSources}
       bookWithoutDictionary={bookWithoutDictionary}
       query={shown.query}
+      part={shown.part}
       readerContext={{
         sentence: lookup?.sentence,
         bookTitle: identity.status === "book" ? (identity.book.title ?? "") : "",

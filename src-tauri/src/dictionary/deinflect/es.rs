@@ -666,14 +666,86 @@ static KOMORI: LazyLock<Vec<Rule>> = LazyLock::new(|| {
         rule(SUPERLATIVE, "ísima", "a", ADJ, ADJ),
         rule(ADVERB, "mente", "", 0, ADJ),
     ]);
+    // Irregular participles after a prefix (devuelto, propuesto, descubierto).
+    for (participle, verb) in [
+        ("vuelto", "volver"),
+        ("puesto", "poner"),
+        ("abierto", "abrir"),
+        ("cubierto", "cubrir"),
+        ("dicho", "decir"),
+        ("hecho", "hacer"),
+        ("escrito", "escribir"),
+        ("visto", "ver"),
+    ] {
+        rules.push(rule(PARTICIPLE, participle, verb, ADJ, V));
+    }
     rules
 });
 
 static RULES: LazyLock<RuleSet<'static>> = LazyLock::new(|| RuleSet::new(YOMITAN, &KOMORI));
 
-/// The forms `text` may be an inflection of (see `deinflect_bounded`).
+/// The forms `text` may be an inflection of (see `deinflect_bounded`), then those of a verb form
+/// with pronouns joined after it (see `with_pronouns`).
 pub(crate) fn deinflect(text: &str) -> Vec<Candidate> {
-    deinflect_bounded(text, &RULES, MAX_STEPS, MAX_CANDIDATES)
+    let mut candidates = deinflect_bounded(text, &RULES, MAX_STEPS, MAX_CANDIDATES);
+    for candidate in with_pronouns(text) {
+        if !candidates
+            .iter()
+            .any(|seen| seen.text == candidate.text && seen.classes == candidate.classes)
+        {
+            candidates.push(candidate);
+        }
+    }
+    candidates
+}
+
+/// A verb form with one or two pronouns joined after it: an imperative (dime, cómelo,
+/// levántate, dámelo) or, in older books, any finite form (colocósela, díjole, veíanse), which
+/// the joined pronoun may have given a written accent. The verb before the pronouns, as written
+/// and without that accent, gives its candidates, each followed by `pronoun`.
+fn with_pronouns(text: &str) -> Vec<Candidate> {
+    let mut found: Vec<Candidate> = Vec::new();
+    for pronoun in PRONOUN_PAIRS.iter().chain(PRONOUNS) {
+        let Some(verb) = text.strip_suffix(pronoun) else {
+            continue;
+        };
+        if verb.chars().count() < 2
+            || !verb.ends_with(['a', 'e', 'i', 'o', 'á', 'é', 'í', 'ó', 'd', 'n', 'z'])
+        {
+            continue;
+        }
+        let plain: String = verb
+            .chars()
+            .map(|letter| match letter {
+                'á' => 'a',
+                'é' => 'e',
+                'í' => 'i',
+                'ó' => 'o',
+                'ú' => 'u',
+                other => other,
+            })
+            .collect();
+        let verbs = if plain == verb {
+            vec![verb.to_owned()]
+        } else {
+            vec![verb.to_owned(), plain]
+        };
+        for verb in verbs {
+            let forms = deinflect_bounded(&verb, &RULES, MAX_STEPS - 1, MAX_CANDIDATES)
+                .into_iter()
+                .filter(|form| !form.inflections.is_empty() && form.classes & V != 0);
+            for mut form in forms {
+                form.inflections.push(PRONOUN);
+                if !found
+                    .iter()
+                    .any(|seen| seen.text == form.text && seen.classes == form.classes)
+                {
+                    found.push(form);
+                }
+            }
+        }
+    }
+    found
 }
 
 #[cfg(test)]
@@ -728,7 +800,46 @@ mod tests {
             ("casita", "casa", &[DIMINUTIVE]),
             ("lindísimo", "lindo", &[SUPERLATIVE]),
             ("rápidamente", "rápido", &[FEMININE_ADJECTIVE, ADVERB]),
+            ("impide", "impedir", &[PRESENT_INDICATIVE]),
+            ("devuelto", "devolver", &[PARTICIPLE]),
+            ("propuesto", "proponer", &[PARTICIPLE]),
+            ("abierto", "abrir", &[PARTICIPLE]),
+            ("descubierto", "descubrir", &[PARTICIPLE]),
         ]);
+    }
+
+    #[test]
+    fn a_verb_with_pronouns_joined_after_it_reaches_its_dictionary_form() {
+        // The tense is the table's first name for the spelling (the tú imperative is spelled as
+        // the present); the pronoun comes last.
+        for (text, form) in [
+            // Imperatives.
+            ("cómelo", "comer"),
+            ("levántate", "levantar"),
+            ("escúchame", "escuchar"),
+            ("siéntese", "sentar"),
+            // Older books' finite forms.
+            ("colocósela", "colocar"),
+            ("díjole", "decir"),
+            ("componíase", "componer"),
+            ("diríase", "decir"),
+            ("veíanse", "ver"),
+        ] {
+            let candidates = deinflect(text);
+            assert!(
+                candidates.iter().any(|candidate| candidate.text == form
+                    && candidate.inflections.last() == Some(&PRONOUN)),
+                "{text} → {form}: {:?}",
+                candidates
+                    .into_iter()
+                    .map(|candidate| (candidate.text, candidate.inflections))
+                    .collect::<Vec<_>>()
+            );
+        }
+        // A word ending like a pronoun after s is not read as a verb and a pronoun.
+        assert!(!deinflect("este")
+            .iter()
+            .any(|candidate| candidate.text == "es"));
     }
 
     #[test]

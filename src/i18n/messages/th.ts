@@ -1360,6 +1360,7 @@ export const th: MessageCatalog = {
   "inflection.pronoun": "สรรพนาม",
   "inflection.diminutive": "รูปย่อส่วน",
   "inflection.gerund": "เจอรันด์",
+  "inflection.stem": "รากคำ",
   "inflection.pluperfect": "อดีตสมบูรณ์",
   "inflection.futureSubjunctive": "สมมติมาลาอนาคต",
   "inflection.case": "การก",

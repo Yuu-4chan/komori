@@ -496,6 +496,41 @@ describe("English scanning and sentences", () => {
     view.cleanup();
   });
 
+  it("starts a scan on a later part of a hyphenated word at the word's start, naming the part", () => {
+    const view = englishBook("<p>C’est peut-être là-bas, dis\u2011moi. Un livre - un seul.</p>", {
+      lookupLanguage: "fr",
+    });
+    // The ê of être: the scan reads peut-être whole, and its part starts after peut-.
+    view.at("être", 0);
+    view.shift();
+    expect(view.report).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: "peut-être là-bas, dis\u2011mo", part: 5 }),
+    );
+    // The first part needs no part: the scan starts where it always did.
+    view.at("peut", 2);
+    view.shift();
+    expect(view.report).toHaveBeenCalledTimes(2);
+    expect(view.report.mock.calls[1][0]).not.toHaveProperty("part");
+    // A non-breaking hyphen joins too, and each part is its own scan.
+    view.at("moi", 1);
+    view.shift();
+    expect(view.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: expect.stringMatching(/^dis\u2011moi\./), part: 4 }),
+    );
+    view.at("dis", 1);
+    view.shift();
+    expect(view.report).toHaveBeenCalledTimes(4);
+    expect(view.report.mock.calls[3][0]).not.toHaveProperty("part");
+    // A hyphen between spaces is a dash, not part of a word.
+    view.at("un seul", 1);
+    view.shift();
+    expect(view.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: expect.stringMatching(/^un seul/) }),
+    );
+    expect(view.report.mock.calls[4][0]).not.toHaveProperty("part");
+    view.cleanup();
+  });
+
   it("reads a source's line break and indentation as spaces, a run counting once toward the length", () => {
     const view = englishBook("<p>she looked\n      up at him, then hy\u00adphen\tsigns.</p>", {
       readerPopupScanLength: 12,

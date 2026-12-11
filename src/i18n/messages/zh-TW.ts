@@ -1299,6 +1299,7 @@ export const zhTW: MessageCatalog = {
   "inflection.pronoun": "代詞",
   "inflection.diminutive": "指小詞",
   "inflection.gerund": "動名詞",
+  "inflection.stem": "詞幹",
   "inflection.pluperfect": "過去完成式",
   "inflection.futureSubjunctive": "虛擬式未來式",
   "inflection.case": "格",

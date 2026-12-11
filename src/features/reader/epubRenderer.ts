@@ -6361,7 +6361,7 @@ class EpubRenderer implements ReaderRenderer {
     );
   }
 
-  highlightPointerMatch(scanId: number | null, length = 0): void {
+  highlightPointerMatch(scanId: number | null, length = 0, offset = 0): void {
     if (scanId !== null && this.pointerScan?.id !== scanId) return;
     this.clearPointerPaint?.();
     this.clearPointerPaint = undefined;
@@ -6370,15 +6370,21 @@ class EpubRenderer implements ReaderRenderer {
       return;
     }
     if (!Number.isInteger(length) || length <= 0 || length > 256) return;
+    if (!Number.isInteger(offset) || offset < 0 || offset + length > 256) return;
     const ranges = this.pointerScan!.ranges;
     const document = ranges[0]?.startContainer.ownerDocument;
     if (!document?.defaultView) return;
     const matched: Range[] = [];
+    let skip = offset;
     let remaining = length;
     for (const range of ranges) {
       const characters = [...range.toString()];
-      const taken = characters.slice(0, remaining);
+      const skipped = characters.slice(0, skip);
+      skip -= skipped.length;
+      if (skipped.length === characters.length) continue;
+      const taken = characters.slice(skipped.length, skipped.length + remaining);
       const part = range.cloneRange();
+      part.setStart(part.startContainer, part.startOffset + skipped.join("").length);
       part.setEnd(part.startContainer, part.startOffset + taken.join("").length);
       matched.push(part);
       remaining -= taken.length;
