@@ -803,11 +803,12 @@ describe("Anki setup", () => {
     let answer: (value: api.AnkiDiscovery) => void = () => {};
     vi.mocked(api.discoverAnki).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     fireEvent.change(select, { target: { value: "Other" } });
+    // The card stays while the note type is tested: the same select, the deck beside it.
+    expect(screen.getByRole("combobox", { name: "Note type" })).toBe(select);
+    expect(screen.getByRole("combobox", { name: "Deck" })).toBeInTheDocument();
     await act(async () => answer(structuredClone(discovery)));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Note type" })),
-    );
-    expect(screen.getByRole("combobox", { name: "Note type" })).toHaveValue("Other");
+    await waitFor(() => expect(document.activeElement).toBe(select));
+    expect(select).toHaveValue("Other");
   });
 
   it("lists interrupted requests, confirms a checked one and forgets one Anki never wrote", async () => {

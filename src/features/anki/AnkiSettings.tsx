@@ -71,6 +71,9 @@ export function AnkiSettings({
   const { t } = useI18n();
   const [prefs, setPrefs] = useState<AnkiPreferences | null>(null);
   const [discovery, setDiscovery] = useState<AnkiDiscovery | null>(null);
+  // A newly chosen note type is being tested: the card stays on the last discovery, and nothing
+  // is saved until the new one answers.
+  const [stale, setStale] = useState(false);
   const [connection, setConnection] = useState<
     "checking" | "connected" | "disconnected" | "unchecked" | AnkiDroidProblem
   >("checking");
@@ -135,7 +138,7 @@ export function AnkiSettings({
     };
   }, [writePending]);
   useEffect(() => {
-    if (!prefs || !discovery || configurationProblem(prefs, discovery)) {
+    if (!prefs || !discovery || stale || configurationProblem(prefs, discovery)) {
       pending.current = null;
       clearTimeout(pause.current);
       return;
@@ -144,7 +147,7 @@ export function AnkiSettings({
     pending.current = prefs;
     clearTimeout(pause.current);
     pause.current = setTimeout(() => void writePending(), AUTOSAVE_PAUSE_MS);
-  }, [prefs, discovery, writePending]);
+  }, [prefs, discovery, stale, writePending]);
   useEffect(() => {
     operation.current = false;
     const id = ++revision.current;
@@ -188,7 +191,7 @@ export function AnkiSettings({
       window.removeEventListener(dictionariesChanged, reload);
     };
   }, []);
-  // A new note type is tested, which rebuilds the card under the select: focus goes back to it.
+  // The fields are disabled while a new note type is tested, which takes focus: it goes back.
   const modelField = useRef<HTMLDivElement>(null);
   const refocusModel = useRef(false);
   useEffect(() => {
@@ -209,25 +212,29 @@ export function AnkiSettings({
       setDeclined(false);
     }
   }
-  async function test(next: AnkiPreferences) {
+  async function test(next: AnkiPreferences, keepCard = false) {
     if (operation.current) return;
     operation.current = true;
     const id = ++revision.current;
     setBusy(true);
     setConnection("checking");
-    setDiscovery(null);
+    if (keepCard) setStale(true);
+    else setDiscovery(null);
     // The connection pill says it is checking, then connected; only what it cannot say is shown.
     setMessage(() => () => "");
     try {
       const data = await discoverAnki(next);
       if (revision.current !== id) return;
       setDiscovery(data);
+      setStale(false);
       setConnection("connected");
       setMessage(() =>
         data.decks.length && data.models.length ? () => "" : say("ankiSettings.connectedEmpty"),
       );
     } catch (error) {
       if (revision.current === id) {
+        setDiscovery(null);
+        setStale(false);
         // The phone's status says what AnkiDroid lacks, and its button what to do.
         const problem = isAndroid && isAnkiDroidProblem(error) ? error : null;
         setConnection(problem ?? "disconnected");
@@ -363,7 +370,7 @@ export function AnkiSettings({
     : t("ankiSettings.testBeforeSaving");
   // A deck or note type not chosen yet only keeps Save disabled; the problem text is for a
   // saved one Anki no longer has, or for anything wrong once both are chosen.
-  const shownProblem = discovery && (!prefs.deck || !prefs.model) ? null : problem;
+  const shownProblem = stale || (discovery && (!prefs.deck || !prefs.model)) ? null : problem;
   const options = (items: string[], saved: string) => [
     { value: "", label: t("ankiSettings.choose") },
     ...(!items.includes(saved) && saved
@@ -577,9 +584,10 @@ export function AnkiSettings({
                   options={options(discovery.models, prefs.model)}
                   onChange={(model) => {
                     const next = { ...prefs, model };
-                    update(next, true);
+                    update(next);
+                    setDeclined(false);
                     refocusModel.current = true;
-                    void test(next);
+                    void test(next, true);
                   }}
                 />
                 <p className="settings-field__hint">{t("ankiSettings.modelHint")}</p>
