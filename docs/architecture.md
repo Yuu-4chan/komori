@@ -210,7 +210,9 @@ Single and bulk book/dictionary removals return `{results, maintenance}` nativel
 `results` keeps the single outcome or ordered item array, and `maintenance` is null
 without a successful deletion, otherwise the existing typed compaction result.
 The frontend APIs unwrap the item outcomes while the invocation snapshot retains
-maintenance feedback. Once any item is removed, the command compacts its store
+maintenance feedback. The Settings dictionary card reports the items of a removal it ran
+itself, so the shared notice beside it then tells only a failed reclaim; a removal run
+elsewhere keeps its item list there. Once any item is removed, the command compacts its store
 once under its write lock, but only when its free pages reach 256 MiB and a tenth
 of the database file, otherwise reporting `notNeeded` (the free pages are reused by
 later imports). Catalog removals delete in transactions of 200 books, each book

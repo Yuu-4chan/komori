@@ -31,6 +31,7 @@ import { useSelection } from "../selection/useSelection";
 import { selectAllKey, selectionKeyTarget } from "../selection/selectionKeyboard";
 import { SelectionCheckbox } from "../../components/ui/SelectionBox";
 import {
+  bulkOperationId,
   dismissFinishedOperation,
   operationLabel,
   useBulkOperation,
@@ -117,6 +118,9 @@ export function DictionarySources({
   const [bulkRemoving, setBulkRemoving] = useState(false);
   const [bulkRemoveError, setBulkRemoveError] = useState<string | null>(null);
   const [changeError, setChangeError] = useState<Message | null>(null);
+  // The removal this card ran: it reports that removal's items itself, so the shared notice
+  // tells only what the card does not (a failed reclaim). Removals run elsewhere keep theirs.
+  const [ownRemoval, setOwnRemoval] = useState<string | null>(null);
   const [language, setLanguage] = useState(lookupLanguage);
   useEffect(() => setLanguage(lookupLanguage), [lookupLanguage]);
   const moveHintId = useId();
@@ -283,15 +287,26 @@ export function DictionarySources({
     setBulkRemoveOpen(true);
   }
 
+  /** Runs `start`, noting the operation it starts as this card's own. */
+  function ownOperation<T>(start: () => Promise<T>): Promise<T> {
+    const before = bulkOperationId("dictionaries");
+    const running = start();
+    const started = bulkOperationId("dictionaries");
+    if (started !== before) setOwnRemoval(started ?? null);
+    return running;
+  }
+
   async function confirmBulkRemoval() {
     const targets = selected;
     if (targets.length === 0 || bulkRemoving) return;
     setBulkRemoving(true);
     setBulkRemoveError(null);
     try {
-      const results = await removeDictionaries(
-        targets.map((dictionary) => dictionary.id),
-        Object.fromEntries(targets.map((dictionary) => [dictionary.id, dictionary.title])),
+      const results = await ownOperation(() =>
+        removeDictionaries(
+          targets.map((dictionary) => dictionary.id),
+          Object.fromEntries(targets.map((dictionary) => [dictionary.id, dictionary.title])),
+        ),
       );
       const statuses = new Map(results.map((result) => [result.id, result.status]));
       const gone = targets.filter((dictionary) => statuses.get(dictionary.id) === "notFound");
@@ -329,7 +344,7 @@ export function DictionarySources({
     setRemoving(true);
     setRemoveError(null);
     try {
-      const status = await removeDictionary(removeTarget.id);
+      const status = await ownOperation(() => removeDictionary(removeTarget.id));
       if (status === "failed") {
         setRemoveError(() => () => i18n().t("dictionarySources.removeOneFailed"));
         return;
@@ -385,6 +400,7 @@ export function DictionarySources({
 
       <div className="settings-dictionary-sources">
         <OperationNotice
+          itemsReported={operation !== null && operation.operationId === ownRemoval}
           operation={operation}
           items={installed.map((dictionary) => ({ id: dictionary.id, title: dictionary.title }))}
         />

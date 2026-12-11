@@ -821,6 +821,9 @@ describe("Dictionary sources", () => {
         "Komori could not remove KANJIDIC. It is still installed.",
       );
       expect(screen.getByText("JPDB was already removed.")).toBeInTheDocument();
+      // The card reports its own removal; the shared notice does not repeat it.
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(screen.queryByText(/Already removed\.|Could not be removed\.|processed/)).toBeNull();
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC"]));
       expect(toolbar()).toHaveTextContent("1 dictionary selected");
