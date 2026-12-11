@@ -198,6 +198,18 @@ describe("Reader lookup gesture precedence and cancellation", () => {
     view.cleanup();
   });
 
+  it("reports the direction of right-to-left text", () => {
+    const view = book();
+    view.select();
+    view.key({ key: "Enter", shiftKey: true });
+    expect(view.report.mock.lastCall![0]).not.toHaveProperty("direction");
+    view.doc.querySelector("ruby")!.setAttribute("style", "direction: rtl");
+    view.select();
+    view.key({ key: "Enter", shiftKey: true });
+    expect(view.report.mock.lastCall![0]).toHaveProperty("direction", "rtl");
+    view.cleanup();
+  });
+
   it("leaves Shift+Enter to a focused app control or text field", () => {
     const view = book();
     view.select();

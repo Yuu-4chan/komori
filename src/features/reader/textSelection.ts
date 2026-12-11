@@ -184,6 +184,7 @@ function rangeReport(
       readingArea,
     ),
     writingMode: writingModeAt(range.startContainer),
+    ...directionAt(range.startContainer),
   };
 }
 
@@ -259,6 +260,7 @@ function watchPointerScan(
       // The popup shows by the part under the pointer, which may be on the next line.
       rect: readerRangeRect(partRange ?? range, document.defaultView?.frameElement, readingArea()),
       writingMode: writingModeAt(range.startContainer),
+      ...directionAt(range.startContainer),
     });
     return true;
   };
@@ -816,6 +818,15 @@ function sameBounds(a: RangeBounds, b: RangeBounds): boolean {
 
 function inRubyAnnotation(node: Node): boolean {
   return !!node.parentElement?.closest("rt, rp");
+}
+
+/** `{ direction: "rtl" }` where the text at `node` runs right to left, else nothing. */
+function directionAt(node: Node): Pick<ReaderSelection, "direction"> {
+  const element = node.nodeType === TEXT_NODE ? node.parentElement : (node as Element);
+  const view = element?.ownerDocument.defaultView;
+  return element && view && view.getComputedStyle(element).direction === "rtl"
+    ? { direction: "rtl" }
+    : {};
 }
 
 function writingModeAt(node: Node): ReaderSelection["writingMode"] {

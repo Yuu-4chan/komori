@@ -248,6 +248,8 @@ export interface ReaderSelection {
   rect: ReaderRect;
   /** The writing mode of the text where the selection starts. */
   writingMode: "horizontal" | "vertical-rl" | "vertical-lr";
+  /** The inline direction there; absent is left to right. */
+  direction?: "ltr" | "rtl";
 }
 
 export interface ReaderRect {

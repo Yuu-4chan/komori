@@ -442,10 +442,13 @@ export function ReaderShell({
       // On the phone the popup shows above or below the word, as across horizontal text: the
       // narrow screen leaves no room beside a vertical line.
       const flow = isAndroid ? "horizontal" : selection.writingMode;
-      const shown = placeLookupPopup(selection.rect, area, flow, {
-        width: readerPopupWidth,
-        height: readerPopupHeight,
-      });
+      const shown = placeLookupPopup(
+        selection.rect,
+        area,
+        flow,
+        { width: readerPopupWidth, height: readerPopupHeight },
+        selection.direction,
+      );
       // Browser selections keep their own highlighting. A new pointer scan has already
       // cleared the old paint inside the adapter while retaining its new detached ranges.
       if (selection.scanId === undefined) highlightPointerMatchRef.current(null);
