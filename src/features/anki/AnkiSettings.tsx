@@ -385,7 +385,7 @@ export function AnkiSettings({
         {t("ankiSettings.lapisSource")}
       </summary>
       <div className="settings-disclosure__body">
-        <p>{t("ankiSettings.lapisCredits")}</p>
+        <p>{t("ankiSettings.lapisCredits", { commit: lapisCommit })}</p>
         <pre>{lapisLicense}</pre>
       </div>
     </details>

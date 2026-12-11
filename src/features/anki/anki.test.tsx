@@ -1358,3 +1358,16 @@ it("persists the popup action independently with enabled legacy defaults", async
     "readerPopupAnkiAction",
   );
 });
+
+it("names the pinned Lapis commit in its credits from the code, in every language", async () => {
+  const { catalogs, translatorFor } = await import("../../i18n/i18n");
+  const { lapisCommit } = await import("./AnkiSettings");
+  for (const [language, catalog] of Object.entries(catalogs)) {
+    const credits = (catalog as Record<string, string>)["ankiSettings.lapisCredits"];
+    expect(credits, language).toContain("{commit}");
+    expect(credits, language).not.toMatch(/[0-9a-f]{40}/);
+  }
+  expect(translatorFor("en").t("ankiSettings.lapisCredits", { commit: lapisCommit })).toContain(
+    `Pinned at ${lapisCommit}.`,
+  );
+});

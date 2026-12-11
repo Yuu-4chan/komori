@@ -624,7 +624,7 @@ export const el: MessageCatalog = {
   "ankiSettings.testingButton": "Δοκιμή…",
   "ankiSettings.lapisSource": "Πηγαίος κώδικας και άδεια του ενσωματωμένου Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis από τους Ruri, itokatsu, kuri και τους συνεισφέροντες του upstream. GPL-3.0, χωρίς εγγύηση. Καρφιτσωμένο στο f4eb29bd4129ae1dde068c64cf6557b7603462dc. Τα αρχικά πρότυπα και η μορφοποίησή του ενσωματώνονται χωριστά από τη γλώσσα αντιστοίχισης του Komori.",
+    "Lapis από τους Ruri, itokatsu, kuri και τους συνεισφέροντες του upstream. GPL-3.0, χωρίς εγγύηση. Καρφιτσωμένο στο {commit}. Τα αρχικά πρότυπα και η μορφοποίησή του ενσωματώνονται χωριστά από τη γλώσσα αντιστοίχισης του Komori.",
   "ankiSettings.cardTitle": "Ρύθμιση κάρτας",
   "ankiSettings.cardDescription":
     "Το κουμπί + του αναδυόμενου παραθύρου δημιουργεί αμέσως κάρτα με αυτές τις επιλογές· επεξεργαστείτε τη αργότερα στην Περιήγηση του Anki.",

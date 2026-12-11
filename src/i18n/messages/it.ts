@@ -632,7 +632,7 @@ export const it: MessageCatalog = {
   "ankiSettings.testingButton": "Verifica…",
   "ankiSettings.lapisSource": "Sorgente e licenza di Lapis incluse",
   "ankiSettings.lapisCredits":
-    "Lapis di Ruri, itokatsu, kuri e dei contributori a monte. GPL-3.0, senza garanzia. Fissato a f4eb29bd4129ae1dde068c64cf6557b7603462dc. I suoi modelli e stili originali sono inclusi separatamente dal linguaggio di associazione di Komori.",
+    "Lapis di Ruri, itokatsu, kuri e dei contributori a monte. GPL-3.0, senza garanzia. Fissato a {commit}. I suoi modelli e stili originali sono inclusi separatamente dal linguaggio di associazione di Komori.",
   "ankiSettings.cardTitle": "Configurazione delle carte",
   "ankiSettings.cardDescription":
     "Il pulsante + del popup crea subito una carta con queste scelte; modificala poi nel browser di Anki.",

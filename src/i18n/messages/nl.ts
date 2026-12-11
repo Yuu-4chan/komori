@@ -615,7 +615,7 @@ export const nl: MessageCatalog = {
   "ankiSettings.testingButton": "Testen…",
   "ankiSettings.lapisSource": "Meegeleverde Lapis-bron en licentie",
   "ankiSettings.lapisCredits":
-    "Lapis door Ruri, itokatsu, kuri en upstream-bijdragers. GPL-3.0, zonder garantie. Vastgezet op f4eb29bd4129ae1dde068c64cf6557b7603462dc. De originele sjablonen en opmaak worden los van de koppeltaal van Komori meegeleverd.",
+    "Lapis door Ruri, itokatsu, kuri en upstream-bijdragers. GPL-3.0, zonder garantie. Vastgezet op {commit}. De originele sjablonen en opmaak worden los van de koppeltaal van Komori meegeleverd.",
   "ankiSettings.cardTitle": "Kaartconfiguratie",
   "ankiSettings.cardDescription":
     "De knop + in de pop-up maakt direct een kaart met deze keuzes; bewerk die later in de Anki-browser.",

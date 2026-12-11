@@ -524,7 +524,7 @@ export const zhCN: MessageCatalog = {
   "ankiSettings.testingButton": "正在测试…",
   "ankiSettings.lapisSource": "内置Lapis的源代码和许可证",
   "ankiSettings.lapisCredits":
-    "Lapis由Ruri、itokatsu、kuri及上游贡献者制作。GPL-3.0，无担保。固定于f4eb29bd4129ae1dde068c64cf6557b7603462dc。其原始模板和样式与Komori的映射语言分开打包。",
+    "Lapis由Ruri、itokatsu、kuri及上游贡献者制作。GPL-3.0，无担保。固定于{commit}。其原始模板和样式与Komori的映射语言分开打包。",
   "ankiSettings.cardTitle": "卡片设置",
   "ankiSettings.cardDescription":
     "弹窗中的+按钮会立即按这些设置制作卡片；之后可在Anki浏览器中编辑。",

@@ -595,7 +595,7 @@ export const da: MessageCatalog = {
   "ankiSettings.testingButton": "Tester…",
   "ankiSettings.lapisSource": "Medfølgende Lapis-kildekode og licens",
   "ankiSettings.lapisCredits":
-    "Lapis af Ruri, itokatsu, kuri og upstream-bidragydere. GPL-3.0, ingen garanti. Fastlåst ved f4eb29bd4129ae1dde068c64cf6557b7603462dc. De originale skabeloner og stilarter følger med adskilt fra Komoris tilknytningssprog.",
+    "Lapis af Ruri, itokatsu, kuri og upstream-bidragydere. GPL-3.0, ingen garanti. Fastlåst ved {commit}. De originale skabeloner og stilarter følger med adskilt fra Komoris tilknytningssprog.",
   "ankiSettings.cardTitle": "Kortopsætning",
   "ankiSettings.cardDescription":
     "Opslagsvinduets +-knap opretter straks et kort ud fra disse valg; rediger det senere i Ankis browser.",

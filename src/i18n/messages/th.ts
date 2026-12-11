@@ -558,7 +558,7 @@ export const th: MessageCatalog = {
   "ankiSettings.testingButton": "กำลังทดสอบ…",
   "ankiSettings.lapisSource": "ซอร์สและสัญญาอนุญาตของ Lapis ที่รวมมา",
   "ankiSettings.lapisCredits":
-    "Lapis โดย Ruri, itokatsu, kuri และผู้ร่วมพัฒนาต้นทาง GPL-3.0 ไม่มีการรับประกัน ตรึงไว้ที่ f4eb29bd4129ae1dde068c64cf6557b7603462dc เทมเพลตและสไตล์ต้นฉบับรวมมาแยกจากภาษาการจับคู่ของ Komori",
+    "Lapis โดย Ruri, itokatsu, kuri และผู้ร่วมพัฒนาต้นทาง GPL-3.0 ไม่มีการรับประกัน ตรึงไว้ที่ {commit} เทมเพลตและสไตล์ต้นฉบับรวมมาแยกจากภาษาการจับคู่ของ Komori",
   "ankiSettings.cardTitle": "การตั้งค่าการ์ด",
   "ankiSettings.cardDescription":
     "ปุ่ม + ในป๊อปอัปจะสร้างการ์ดจากตัวเลือกเหล่านี้ทันที แก้ไขภายหลังได้ในเบราว์เซอร์ของ Anki",

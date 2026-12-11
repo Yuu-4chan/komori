@@ -569,7 +569,7 @@ export const vi: MessageCatalog = {
   "ankiSettings.testingButton": "Đang kiểm tra…",
   "ankiSettings.lapisSource": "Mã nguồn và giấy phép Lapis đi kèm",
   "ankiSettings.lapisCredits":
-    "Lapis của Ruri, itokatsu, kuri và những người đóng góp thượng nguồn. GPL-3.0, không bảo hành. Cố định tại f4eb29bd4129ae1dde068c64cf6557b7603462dc. Mẫu và kiểu dáng gốc của nó được đóng gói riêng với ngôn ngữ gán trường của Komori.",
+    "Lapis của Ruri, itokatsu, kuri và những người đóng góp thượng nguồn. GPL-3.0, không bảo hành. Cố định tại {commit}. Mẫu và kiểu dáng gốc của nó được đóng gói riêng với ngôn ngữ gán trường của Komori.",
   "ankiSettings.cardTitle": "Cấu hình thẻ",
   "ankiSettings.cardDescription":
     "Nút + trong cửa sổ tra cứu tạo thẻ ngay từ các lựa chọn này; bạn có thể sửa sau trong Anki Browser.",

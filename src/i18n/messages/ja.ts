@@ -570,7 +570,7 @@ export const ja: MessageCatalog = {
   "ankiSettings.testingButton": "テスト中…",
   "ankiSettings.lapisSource": "同梱のLapisのソースとライセンス",
   "ankiSettings.lapisCredits":
-    "Lapis：Ruri、itokatsu、kuriおよびアップストリームの貢献者。GPL-3.0、無保証。f4eb29bd4129ae1dde068c64cf6557b7603462dcに固定。元のテンプレートとスタイルはKomoriの対応付けとは別に同梱されています。",
+    "Lapis：Ruri、itokatsu、kuriおよびアップストリームの貢献者。GPL-3.0、無保証。{commit}に固定。元のテンプレートとスタイルはKomoriの対応付けとは別に同梱されています。",
   "ankiSettings.cardTitle": "カードの設定",
   "ankiSettings.cardDescription":
     "ポップアップの+ボタンは、これらの設定でカードをすぐに作ります。後からAnkiのブラウザで編集できます。",

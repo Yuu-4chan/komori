@@ -609,7 +609,7 @@ export const de: MessageCatalog = {
   "ankiSettings.testingButton": "Wird getestet…",
   "ankiSettings.lapisSource": "Mitgelieferter Lapis-Quellcode und Lizenz",
   "ankiSettings.lapisCredits":
-    "Lapis von Ruri, itokatsu, kuri und den Upstream-Mitwirkenden. GPL-3.0, ohne Gewährleistung. Festgelegt auf f4eb29bd4129ae1dde068c64cf6557b7603462dc. Seine Originalvorlagen und -stile werden getrennt von Komoris Zuordnungssprache mitgeliefert.",
+    "Lapis von Ruri, itokatsu, kuri und den Upstream-Mitwirkenden. GPL-3.0, ohne Gewährleistung. Festgelegt auf {commit}. Seine Originalvorlagen und -stile werden getrennt von Komoris Zuordnungssprache mitgeliefert.",
   "ankiSettings.cardTitle": "Kartenkonfiguration",
   "ankiSettings.cardDescription":
     "Die Schaltfläche + im Popup erstellt sofort eine Karte mit diesen Einstellungen; bearbeite sie später im Anki-Browser.",

@@ -640,7 +640,7 @@ export const pl: MessageCatalog = {
   "ankiSettings.testingButton": "Testowanie…",
   "ankiSettings.lapisSource": "Źródło i licencja dołączonego Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis autorstwa Ruri, itokatsu, kuri i innych współtwórców. GPL-3.0, bez gwarancji. Przypięty w wersji f4eb29bd4129ae1dde068c64cf6557b7603462dc. Jego oryginalne szablony i style są dołączone osobno od języka przypisań Komori.",
+    "Lapis autorstwa Ruri, itokatsu, kuri i innych współtwórców. GPL-3.0, bez gwarancji. Przypięty w wersji {commit}. Jego oryginalne szablony i style są dołączone osobno od języka przypisań Komori.",
   "ankiSettings.cardTitle": "Konfiguracja karty",
   "ankiSettings.cardDescription":
     "Przycisk + w okienku od razu tworzy kartę z tych ustawień; edytujesz ją później w przeglądarce Anki.",

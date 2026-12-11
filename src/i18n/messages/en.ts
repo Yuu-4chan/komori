@@ -614,7 +614,7 @@ export const en = {
   "ankiSettings.testingButton": "Testing…",
   "ankiSettings.lapisSource": "Bundled Lapis source and license",
   "ankiSettings.lapisCredits":
-    "Lapis by Ruri, itokatsu, kuri and upstream contributors. GPL-3.0, no warranty. Pinned at f4eb29bd4129ae1dde068c64cf6557b7603462dc. Its original templates and styling are bundled separately from Komori's mapping language.",
+    "Lapis by Ruri, itokatsu, kuri and upstream contributors. GPL-3.0, no warranty. Pinned at {commit}. Its original templates and styling are bundled separately from Komori's mapping language.",
   "ankiSettings.cardTitle": "Card configuration",
   "ankiSettings.cardDescription":
     "The popup's + button creates a card from these choices at once; edit it later in the Anki Browser.",

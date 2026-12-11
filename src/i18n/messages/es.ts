@@ -636,7 +636,7 @@ export const es: MessageCatalog = {
   "ankiSettings.testingButton": "Probando…",
   "ankiSettings.lapisSource": "Código fuente y licencia de Lapis incluidos",
   "ankiSettings.lapisCredits":
-    "Lapis de Ruri, itokatsu, kuri y los colaboradores originales. GPL-3.0, sin garantía. Fijado en f4eb29bd4129ae1dde068c64cf6557b7603462dc. Sus plantillas y estilos originales se incluyen por separado del lenguaje de asignación de Komori.",
+    "Lapis de Ruri, itokatsu, kuri y los colaboradores originales. GPL-3.0, sin garantía. Fijado en {commit}. Sus plantillas y estilos originales se incluyen por separado del lenguaje de asignación de Komori.",
   "ankiSettings.cardTitle": "Configuración de tarjetas",
   "ankiSettings.cardDescription":
     "El botón + de la ventana emergente crea al instante una tarjeta con estas opciones; edítala después en el explorador de Anki.",

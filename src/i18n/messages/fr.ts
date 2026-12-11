@@ -635,7 +635,7 @@ export const fr: MessageCatalog = {
   "ankiSettings.testingButton": "Test…",
   "ankiSettings.lapisSource": "Source et licence de Lapis incluses",
   "ankiSettings.lapisCredits":
-    "Lapis par Ruri, itokatsu, kuri et les contributeurs en amont. GPL-3.0, sans garantie. Fixé à f4eb29bd4129ae1dde068c64cf6557b7603462dc. Ses modèles et styles d’origine sont inclus séparément du langage d’association de Komori.",
+    "Lapis par Ruri, itokatsu, kuri et les contributeurs en amont. GPL-3.0, sans garantie. Fixé à {commit}. Ses modèles et styles d’origine sont inclus séparément du langage d’association de Komori.",
   "ankiSettings.cardTitle": "Configuration des cartes",
   "ankiSettings.cardDescription":
     "Le bouton + du popup crée immédiatement une carte selon ces choix ; modifiez-la ensuite dans le navigateur d’Anki.",

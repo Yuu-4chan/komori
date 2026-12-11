@@ -558,7 +558,7 @@ export const ko: MessageCatalog = {
   "ankiSettings.testingButton": "테스트하는 중…",
   "ankiSettings.lapisSource": "포함된 Lapis 소스와 라이선스",
   "ankiSettings.lapisCredits":
-    "Lapis 제작: Ruri, itokatsu, kuri 및 업스트림 기여자. GPL-3.0, 보증 없음. f4eb29bd4129ae1dde068c64cf6557b7603462dc에 고정. 원래 템플릿과 스타일은 Komori의 연결 언어와 별도로 포함되어 있습니다.",
+    "Lapis 제작: Ruri, itokatsu, kuri 및 업스트림 기여자. GPL-3.0, 보증 없음. {commit}에 고정. 원래 템플릿과 스타일은 Komori의 연결 언어와 별도로 포함되어 있습니다.",
   "ankiSettings.cardTitle": "카드 설정",
   "ankiSettings.cardDescription":
     "팝업의 + 버튼은 이 설정으로 바로 카드를 만듭니다. 나중에 Anki 브라우저에서 편집하세요.",

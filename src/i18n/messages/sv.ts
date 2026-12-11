@@ -598,7 +598,7 @@ export const sv: MessageCatalog = {
   "ankiSettings.testingButton": "Testar…",
   "ankiSettings.lapisSource": "Medföljande Lapis-källkod och licens",
   "ankiSettings.lapisCredits":
-    "Lapis av Ruri, itokatsu, kuri och uppströmsbidragsgivare. GPL-3.0, ingen garanti. Fäst vid f4eb29bd4129ae1dde068c64cf6557b7603462dc. Dess ursprungliga mallar och formatering medföljer separat från Komoris kopplingsspråk.",
+    "Lapis av Ruri, itokatsu, kuri och uppströmsbidragsgivare. GPL-3.0, ingen garanti. Fäst vid {commit}. Dess ursprungliga mallar och formatering medföljer separat från Komoris kopplingsspråk.",
   "ankiSettings.cardTitle": "Kortkonfiguration",
   "ankiSettings.cardDescription":
     "Popupens +-knapp skapar direkt ett kort utifrån de här valen; redigera det senare i Ankis bläddrare.",

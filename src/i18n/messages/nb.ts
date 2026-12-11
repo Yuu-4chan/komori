@@ -594,7 +594,7 @@ export const nb: MessageCatalog = {
   "ankiSettings.testingButton": "Tester…",
   "ankiSettings.lapisSource": "Medfølgende Lapis-kildekode og lisens",
   "ankiSettings.lapisCredits":
-    "Lapis av Ruri, itokatsu, kuri og andre bidragsytere. GPL-3.0, ingen garanti. Låst til f4eb29bd4129ae1dde068c64cf6557b7603462dc. De opprinnelige malene og stilene følger med separat fra tilknytningsspråket til Komori.",
+    "Lapis av Ruri, itokatsu, kuri og andre bidragsytere. GPL-3.0, ingen garanti. Låst til {commit}. De opprinnelige malene og stilene følger med separat fra tilknytningsspråket til Komori.",
   "ankiSettings.cardTitle": "Kortoppsett",
   "ankiSettings.cardDescription":
     "+-knappen i popupen lager et kort fra disse valgene med en gang; rediger det senere i Anki-nettleseren.",

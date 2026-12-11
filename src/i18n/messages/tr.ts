@@ -593,7 +593,7 @@ export const tr: MessageCatalog = {
   "ankiSettings.testingButton": "Sınanıyor…",
   "ankiSettings.lapisSource": "Paketlenmiş Lapis kaynağı ve lisansı",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri ve kaynak projenin katkıda bulunanları. GPL-3.0, garanti yoktur. f4eb29bd4129ae1dde068c64cf6557b7603462dc sürümüne sabitlenmiştir. Özgün şablonları ve stili, Komori’nin eşleme dilinden ayrı olarak paketlenmiştir.",
+    "Lapis: Ruri, itokatsu, kuri ve kaynak projenin katkıda bulunanları. GPL-3.0, garanti yoktur. {commit} sürümüne sabitlenmiştir. Özgün şablonları ve stili, Komori’nin eşleme dilinden ayrı olarak paketlenmiştir.",
   "ankiSettings.cardTitle": "Kart yapılandırması",
   "ankiSettings.cardDescription":
     "Açılır penceredeki + düğmesi bu seçimlerle hemen bir kart oluşturur; kartı daha sonra Anki Tarayıcısı’nda düzenleyin.",

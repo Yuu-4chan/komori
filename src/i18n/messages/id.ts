@@ -570,7 +570,7 @@ export const id: MessageCatalog = {
   "ankiSettings.testingButton": "Menguji…",
   "ankiSettings.lapisSource": "Sumber dan lisensi Lapis bawaan",
   "ankiSettings.lapisCredits":
-    "Lapis oleh Ruri, itokatsu, kuri, dan kontributor upstream. GPL-3.0, tanpa jaminan. Disematkan pada f4eb29bd4129ae1dde068c64cf6557b7603462dc. Templat dan gaya aslinya dibundel terpisah dari bahasa pemetaan Komori.",
+    "Lapis oleh Ruri, itokatsu, kuri, dan kontributor upstream. GPL-3.0, tanpa jaminan. Disematkan pada {commit}. Templat dan gaya aslinya dibundel terpisah dari bahasa pemetaan Komori.",
   "ankiSettings.cardTitle": "Konfigurasi kartu",
   "ankiSettings.cardDescription":
     "Tombol + di popup langsung membuat kartu dari pilihan ini; edit nanti di Browser Anki.",

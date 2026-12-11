@@ -664,7 +664,7 @@ export const ar: MessageCatalog = {
   "ankiSettings.testingButton": "جارٍ الاختبار…",
   "ankiSettings.lapisSource": "مصدر Lapis المضمّن وترخيصه",
   "ankiSettings.lapisCredits":
-    "Lapis من تطوير Ruri وitokatsu وkuri والمساهمين في المشروع الأصلي. GPL-3.0، دون ضمان. مثبّت عند f4eb29bd4129ae1dde068c64cf6557b7603462dc. تُضمَّن قوالبه وتنسيقاته الأصلية بشكل منفصل عن لغة الربط في Komori.",
+    "Lapis من تطوير Ruri وitokatsu وkuri والمساهمين في المشروع الأصلي. GPL-3.0، دون ضمان. مثبّت عند {commit}. تُضمَّن قوالبه وتنسيقاته الأصلية بشكل منفصل عن لغة الربط في Komori.",
   "ankiSettings.cardTitle": "إعداد البطاقة",
   "ankiSettings.cardDescription":
     "ينشئ زر + في النافذة المنبثقة بطاقة من هذه الخيارات فورًا؛ عدّلها لاحقًا في متصفح Anki.",

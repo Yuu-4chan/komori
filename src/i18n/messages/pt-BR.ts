@@ -602,7 +602,7 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.testingButton": "Testando…",
   "ankiSettings.lapisSource": "Código-fonte e licença do Lapis incluído",
   "ankiSettings.lapisCredits":
-    "Lapis por Ruri, itokatsu, kuri e colaboradores do projeto original. GPL-3.0, sem garantia. Fixado em f4eb29bd4129ae1dde068c64cf6557b7603462dc. Os modelos e estilos originais são incluídos separadamente da linguagem de associação do Komori.",
+    "Lapis por Ruri, itokatsu, kuri e colaboradores do projeto original. GPL-3.0, sem garantia. Fixado em {commit}. Os modelos e estilos originais são incluídos separadamente da linguagem de associação do Komori.",
   "ankiSettings.cardTitle": "Configuração do cartão",
   "ankiSettings.cardDescription":
     "O botão + do pop-up cria um cartão com estas opções na hora; edite-o depois no Navegador do Anki.",

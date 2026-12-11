@@ -603,7 +603,7 @@ export const fi: MessageCatalog = {
   "ankiSettings.testingButton": "Testataan…",
   "ankiSettings.lapisSource": "Mukana tulevan Lapisin lähdekoodi ja lisenssi",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri ja alkuperäisprojektin muut tekijät. GPL-3.0, ei takuuta. Kiinnitetty versioon f4eb29bd4129ae1dde068c64cf6557b7603462dc. Sen alkuperäiset mallit ja tyylit ovat mukana erillään Komorin liitoskielestä.",
+    "Lapis: Ruri, itokatsu, kuri ja alkuperäisprojektin muut tekijät. GPL-3.0, ei takuuta. Kiinnitetty versioon {commit}. Sen alkuperäiset mallit ja tyylit ovat mukana erillään Komorin liitoskielestä.",
   "ankiSettings.cardTitle": "Korttiasetukset",
   "ankiSettings.cardDescription":
     "Hakuikkunan +-painike luo kortin heti näillä valinnoilla; muokkaa sitä myöhemmin Ankin selaimessa.",

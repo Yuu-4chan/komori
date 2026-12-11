@@ -601,7 +601,7 @@ export const hi: MessageCatalog = {
   "ankiSettings.testingButton": "जाँच हो रही है…",
   "ankiSettings.lapisSource": "शामिल Lapis का स्रोत और लाइसेंस",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri और अपस्ट्रीम योगदानकर्ता। GPL-3.0, कोई वारंटी नहीं। कमिट f4eb29bd4129ae1dde068c64cf6557b7603462dc पर स्थिर। इसके मूल टेम्पलेट और स्टाइलिंग Komori की मैपिंग भाषा से अलग शामिल हैं।",
+    "Lapis: Ruri, itokatsu, kuri और अपस्ट्रीम योगदानकर्ता। GPL-3.0, कोई वारंटी नहीं। कमिट {commit} पर स्थिर। इसके मूल टेम्पलेट और स्टाइलिंग Komori की मैपिंग भाषा से अलग शामिल हैं।",
   "ankiSettings.cardTitle": "कार्ड सेटिंग",
   "ankiSettings.cardDescription":
     "पॉपअप का + बटन इन विकल्पों से तुरंत कार्ड बनाता है; बाद में उसे Anki ब्राउज़र में संपादित करें।",
