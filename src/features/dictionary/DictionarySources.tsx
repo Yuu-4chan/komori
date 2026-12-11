@@ -150,15 +150,18 @@ export function DictionarySources({
   // Each row has its own selection box; choosing one shows the actions for the chosen ones.
   const selecting = selection.selectedCount > 0;
 
-  const refresh = useCallback(async () => {
-    if (!mounted.current) return;
+  /** Reads the list again; returns what it read, or null when it could not. */
+  const refresh = useCallback(async (): Promise<DictionarySummary[] | null> => {
+    if (!mounted.current) return null;
     const sequence = ++loadSequence.current;
     try {
       const dictionaries = await listDictionaries();
       if (sequence === loadSequence.current) setList({ kind: "loaded", dictionaries });
+      return dictionaries;
     } catch (error) {
       if (sequence === loadSequence.current)
         setList({ kind: "error", message: errorMessage(error) });
+      return null;
     }
   }, []);
 
@@ -206,7 +209,12 @@ export function DictionarySources({
   }, []);
 
   async function move(dictionary: DictionarySummary, position: number, keepFocus = false) {
-    if (busy || list.kind !== "loaded") return;
+    if (list.kind !== "loaded") return;
+    if (busy) {
+      // A drag dropped, or a key pressed, while another operation runs keeps the order.
+      setNotice(() => () => i18n().t("operation.busy"));
+      return;
+    }
     const order = dictionaries.map((item) => item.id);
     const from = order.indexOf(dictionary.id);
     if (from < 0 || position === from) return;
@@ -259,19 +267,27 @@ export function DictionarySources({
     setChangeError(null);
     setNotice(null);
     try {
-      await setDictionaryLanguage(
+      const count = await setDictionaryLanguage(
         targets.map((dictionary) => dictionary.id),
         target,
       );
       selection.cancel();
-      setNotice(
-        () => () =>
-          i18n().t("dictionarySources.movedToLanguage", {
-            language: i18n().t(`lookupLanguage.${target}`),
-            titles: titleList(targets),
-          }),
-      );
-      await refresh();
+      // The store counts the dictionaries it moved; the list read afterwards names them.
+      const listed = await refresh();
+      const exists = (dictionary: DictionarySummary) =>
+        listed ? listed.some((item) => item.id === dictionary.id) : count === targets.length;
+      const moved = targets.filter(exists);
+      const gone = listed ? targets.filter((dictionary) => !exists(dictionary)) : [];
+      const movedText = () =>
+        i18n().t("dictionarySources.movedToLanguage", {
+          language: i18n().t(`lookupLanguage.${target}`),
+          titles: titleList(moved),
+        });
+      const parts = [
+        moved.length > 0 ? movedText : null,
+        gone.length > 0 ? alreadyRemoved(gone) : null,
+      ].filter((part): part is Message => part !== null);
+      setNotice(parts.length > 0 ? () => () => parts.map((part) => part()).join(" ") : null);
     } catch (error) {
       setChangeError(() => () => errorMessage(error));
     } finally {
@@ -407,6 +423,8 @@ export function DictionarySources({
         <div className="settings-list">
           <div className="settings-field">
             <Select
+              // A move saved for the language shown is announced and refreshed for it.
+              disabled={moving}
               label={t("popupSettings.lookupLanguage")}
               value={language}
               options={lookupLanguages.map((value) => ({
@@ -636,6 +654,19 @@ function storePosition(all: number[], shown: number[], id: number): number {
   return shown.length > 1 ? others.indexOf(shown[1]) : 0;
 }
 
+/** How near the scrolling page's edge, in px, a dragged row scrolls it. */
+const EDGE_ZONE = 48;
+/** The most a dragged row scrolls the page in one frame, in px. */
+const EDGE_SPEED = 16;
+
+/** The nearest ancestor that scrolls vertically, or the page. */
+function scrollContainer(element: Element): HTMLElement {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+}
+
 /** `order` with the ID at `from` moved to `to` (clamped to the end). */
 function movedOrder(order: number[], from: number, to: number): number[] {
   const moved = [...order];
@@ -671,6 +702,13 @@ function DictionaryList({
   const { t } = useI18n();
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const edgeScroll = useRef({ frame: 0, y: 0 });
+  useEffect(
+    () => () => {
+      if (edgeScroll.current.frame) cancelAnimationFrame(edgeScroll.current.frame);
+    },
+    [],
+  );
   const dictionaries = list.kind === "loaded" ? list.dictionaries : [];
   const movable = !busy;
 
@@ -720,16 +758,16 @@ function DictionaryList({
     setDrag(dragRef.current);
   }
 
-  function dragTo(event: ReactPointerEvent<HTMLOListElement>) {
+  /** Places the dragged row after every other row whose middle is above `clientY`. */
+  function placeAt(clientY: number) {
     const drag = dragRef.current;
-    if (!drag || event.pointerId !== drag.pointerId || !listRef.current) return;
-    // The dragged row goes after every other row whose middle is above the pointer.
+    if (!drag || !listRef.current) return;
     const rows = [...listRef.current.children].filter(
       (row) => row instanceof HTMLElement && row.dataset.dictionaryId !== String(drag.id),
     );
     const position = rows.filter((row) => {
       const bounds = row.getBoundingClientRect();
-      return bounds.top + bounds.height / 2 < event.clientY;
+      return bounds.top + bounds.height / 2 < clientY;
     }).length;
     if (position !== drag.position) {
       dragRef.current = { ...drag, position };
@@ -737,9 +775,48 @@ function DictionaryList({
     }
   }
 
+  function dragTo(event: ReactPointerEvent<HTMLOListElement>) {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId || !listRef.current) return;
+    placeAt(event.clientY);
+    edgeScroll.current.y = event.clientY;
+    if (!edgeScroll.current.frame) edgeScroll.current.frame = requestAnimationFrame(scrollStep);
+  }
+
+  // Near the top or bottom of the scrolling page, a drag scrolls it, faster the nearer the
+  // edge, so a row can reach any place in a long list.
+  function scrollStep() {
+    edgeScroll.current.frame = 0;
+    const list = listRef.current;
+    if (!dragRef.current || !list) return;
+    const scroller = scrollContainer(list);
+    const page = scroller === document.scrollingElement || scroller === document.documentElement;
+    const bounds = page ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+    const { y } = edgeScroll.current;
+    const into =
+      y < bounds.top + EDGE_ZONE
+        ? y - (bounds.top + EDGE_ZONE)
+        : y > bounds.bottom - EDGE_ZONE
+          ? y - (bounds.bottom - EDGE_ZONE)
+          : 0;
+    if (into === 0) return;
+    const before = scroller.scrollTop;
+    scroller.scrollTop =
+      before + Math.sign(into) * Math.min(EDGE_SPEED, Math.ceil(Math.abs(into) / 3));
+    if (scroller.scrollTop === before) return;
+    placeAt(y);
+    edgeScroll.current.frame = requestAnimationFrame(scrollStep);
+  }
+
+  function stopEdgeScroll() {
+    if (edgeScroll.current.frame) cancelAnimationFrame(edgeScroll.current.frame);
+    edgeScroll.current.frame = 0;
+  }
+
   function endDrag(event: ReactPointerEvent<HTMLOListElement>, drop: boolean) {
     const drag = dragRef.current;
     if (!drag || event.pointerId !== drag.pointerId) return;
+    stopEdgeScroll();
     dragRef.current = null;
     setDrag(null);
     const dictionary = byId.get(drag.id);
@@ -757,7 +834,7 @@ function DictionaryList({
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
     const position = event.key === "ArrowUp" ? index - 1 : index + 1;
-    if (!movable || drag || position < 0 || position >= shown.length) return;
+    if (drag || position < 0 || position >= shown.length) return;
     onMove(dictionary, position, true);
   }
 
@@ -805,7 +882,11 @@ function DictionaryList({
               className="settings-source-row__handle"
               aria-hidden="true"
               data-disabled={movable ? undefined : true}
-              title={movable ? t("dictionarySources.drag", { title: dictionary.title }) : undefined}
+              title={
+                movable
+                  ? t("dictionarySources.drag", { title: dictionary.title })
+                  : t("operation.busy")
+              }
               onPointerDown={(event) => startDrag(event, dictionary)}
             >
               <ListIcon className="settings-source-row__grip" weight="bold" />

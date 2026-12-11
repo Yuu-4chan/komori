@@ -50,6 +50,8 @@ vi.mocked(invoke).mockImplementation(async (command, args) => {
   throw new Error(`Unexpected ${command}`);
 });
 
+const BUSY = "Another operation is still running. Try again when it finishes.";
+
 /** What a rejected native command shows; its own message never reaches the page. */
 const FAILED =
   "Komori could not finish this operation. Check the current list before trying again.";
@@ -99,7 +101,7 @@ const jpdb: DictionarySummary = {
   id: 3,
   title: "JPDB",
   revision: "2024-10-13",
-  enabled: false,
+  enabled: true,
   termCount: 0,
   termMetaCount: 520000,
   kanjiCount: 0,
@@ -462,6 +464,46 @@ describe("Dictionary sources", () => {
       await waitFor(() => expect(row("Jitendex")).toHaveFocus());
     });
 
+    it("scrolls the page while a row is held near its edge", async () => {
+      moveMock.mockResolvedValue("moved");
+      listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
+      render(
+        <div data-testid="page" style={{ overflowY: "auto" }}>
+          <DictionarySources />
+        </div>,
+      );
+      await screen.findByRole("list", { name: "Installed dictionaries" });
+      // A page 100 px tall; rows are 50 px tall and move up as it scrolls.
+      const page = screen.getByTestId("page");
+      vi.spyOn(page, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 100));
+      for (const item of rows()) {
+        vi.spyOn(item, "getBoundingClientRect").mockImplementation(
+          () =>
+            new DOMRect(
+              0,
+              [...item.parentElement!.children].indexOf(item) * 50 - page.scrollTop,
+              400,
+              50,
+            ),
+        );
+      }
+      fireEvent.pointerDown(handle("Jitendex"), { button: 0, pointerId: 1, clientY: 25 });
+      // Away from the edges nothing scrolls.
+      fireEvent.pointerMove(title("Jitendex"), { pointerId: 1, clientY: 50 });
+      await new Promise((done) => setTimeout(done, 100));
+      expect(page.scrollTop).toBe(0);
+      fireEvent.pointerMove(title("Jitendex"), { pointerId: 1, clientY: 95 });
+      expect(listedTitles()).toEqual(["KANJIDIC", "Jitendex", "JPDB"]);
+      // Held still near the bottom edge, the page scrolls and the row passes JPDB.
+      await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC", "JPDB", "Jitendex"]));
+      expect(page.scrollTop).toBeGreaterThan(0);
+      fireEvent.pointerUp(title("Jitendex"), { pointerId: 1, clientY: 95 });
+      expect(moveMock).toHaveBeenCalledWith(1, 2);
+      const stopped = page.scrollTop;
+      await new Promise((done) => setTimeout(done, 100));
+      expect(page.scrollTop).toBe(stopped);
+    });
+
     it("moves dictionaries in both directions by their handle only", async () => {
       moveMock.mockResolvedValue("moved");
       listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
@@ -626,11 +668,34 @@ describe("Dictionary sources", () => {
       expect(handle("KANJIDIC")).toHaveAttribute("data-disabled");
       fireEvent.pointerDown(handle("KANJIDIC"), { button: 0, pointerId: 1, clientY: 75 });
       expect(document.querySelector(".settings-source-row--dragged")).toBeNull();
+      expect(handle("KANJIDIC")).toHaveAttribute("title", BUSY);
       row("KANJIDIC").focus();
       await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+      // The refused move says why.
+      expect(screen.getByRole("status")).toHaveTextContent(BUSY);
       pending.resolve({ canceled: true, results: [] });
       await waitFor(() => expect(row("KANJIDIC")).toHaveClass("settings-source-row--movable"));
       expect(moveMock).not.toHaveBeenCalled();
+    });
+
+    it("says why a drag dropped while an operation started is not saved", async () => {
+      const user = userEvent.setup();
+      const pending = deferred<Awaited<ReturnType<typeof importMock>>>();
+      importMock.mockReturnValue(pending.promise);
+      listMock.mockResolvedValue([jitendex, kanjidic]);
+      render(<DictionarySources />);
+      await screen.findByRole("list", { name: "Installed dictionaries" });
+      stackRows();
+      fireEvent.pointerDown(handle("Jitendex"), { button: 0, pointerId: 1, clientY: 25 });
+      fireEvent.pointerMove(title("Jitendex"), { pointerId: 1, clientY: 90 });
+      expect(listedTitles()).toEqual(["KANJIDIC", "Jitendex"]);
+      await user.click(screen.getByRole("button", { name: "Add dictionaries" }));
+      fireEvent.pointerUp(title("Jitendex"), { pointerId: 1, clientY: 90 });
+      expect(screen.getByRole("status")).toHaveTextContent(BUSY);
+      expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]);
+      expect(moveMock).not.toHaveBeenCalled();
+      pending.resolve({ canceled: true, results: [] });
+      await waitFor(() => expect(row("Jitendex")).toHaveClass("settings-source-row--movable"));
     });
   });
 
@@ -680,7 +745,7 @@ describe("Dictionary sources", () => {
         );
         fireEvent.keyDown(checkbox("Jitendex"), { key: "a", ctrlKey: true });
         expect(toolbar()).toHaveTextContent("3 dictionaries selected");
-        expect(checkbox("JPDB")).toBeChecked(); // Disabled lookup sources remain removable.
+        expect(checkbox("JPDB")).toBeChecked(); // A frequency-only source is selected too.
         await user.click(checkbox("KANJIDIC"));
         fireEvent.keyDown(checkbox("Jitendex"), { key: "a", metaKey: true });
         expect(toolbar()).toHaveTextContent("3 dictionaries selected");
@@ -918,6 +983,54 @@ describe("Dictionary sources", () => {
 
     await user.selectOptions(language, "en");
     expect(listedTitles()).toEqual(["Jitendex", "Webster", "WordNet", "JPDB"]);
+  });
+
+  it("keeps the lookup language while a move is saved", async () => {
+    const user = userEvent.setup();
+    const pending = deferred<DictionaryMoveStatus>();
+    moveMock.mockReturnValue(pending.promise);
+    listMock.mockResolvedValue([jitendex, kanjidic]);
+    render(<DictionarySources />);
+    await waitFor(() => expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]));
+    const language = screen.getByRole("combobox", { name: "Lookup language" });
+    row("Jitendex").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(language).toBeDisabled();
+    listMock.mockResolvedValue([kanjidic, jitendex]);
+    await act(async () => pending.resolve("moved"));
+    expect(await screen.findByText("Jitendex moved to position 2 of 2.")).toBeInTheDocument();
+    expect(language).toBeEnabled();
+    expect(listedTitles()).toEqual(["KANJIDIC", "Jitendex"]);
+  });
+
+  it("names only the dictionaries Move to… moved, and keeps the selection when it fails", async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
+    render(<DictionarySources />);
+    await waitFor(() => expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC", "JPDB"]));
+    await user.click(screen.getByRole("checkbox", { name: "Select Jitendex" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select JPDB" }));
+
+    languageMock.mockRejectedValueOnce("Dictionary storage error: disk I/O error");
+    await user.click(screen.getByRole("button", { name: "Move to…" }));
+    await user.click(screen.getByRole("menuitem", { name: "English" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Dictionary storage error: disk I/O error",
+    );
+    expect(screen.queryByText(/Moved to English/)).toBeNull();
+    expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC", "JPDB"]);
+    expect(screen.getByRole("toolbar")).toHaveTextContent("2 dictionaries selected");
+
+    // JPDB was removed elsewhere: only Jitendex moved.
+    languageMock.mockResolvedValueOnce(1);
+    listMock.mockResolvedValue([{ ...jitendex, language: "en" }, kanjidic]);
+    await user.click(screen.getByRole("button", { name: "Move to…" }));
+    await user.click(screen.getByRole("menuitem", { name: "English" }));
+    expect(
+      await screen.findByText("Moved to English: Jitendex. JPDB was already removed."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await waitFor(() => expect(listedTitles()).toEqual(["KANJIDIC"]));
   });
 
   it("offers starter dictionaries for the language shown while it has none", async () => {
