@@ -227,6 +227,8 @@ function LookupEntryContent({
         >
           <ol
             className={`lookup-source__senses${terms.length > 1 ? "" : " lookup-source__senses--single"}`}
+            // The numbers sit on the side the definitions read from, not the interface's.
+            dir="auto"
           >
             {terms.map(({ term, glossaries }, index) => (
               <li key={`${term.sequence}-${index}`}>
@@ -538,6 +540,7 @@ function DictionaryLookupEntryContent({
           )}
           <ol
             className={`dictionary-entry__senses${terms.length > 1 ? "" : " dictionary-entry__senses--single"}`}
+            dir="auto"
           >
             {terms.map((term, index) => (
               <li key={`${term.sequence}-${index}`}>

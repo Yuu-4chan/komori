@@ -1905,6 +1905,7 @@ describe("Reader lookup popup", () => {
         .map((item) => item.textContent),
     ).toEqual(["reading books; reading", "perusal"]);
     expect(within(jitendex).getByRole("list")).not.toHaveClass("dictionary-entry__senses--single");
+    expect(within(jitendex).getByRole("list")).toHaveAttribute("dir", "auto");
     const kokugo = within(entry).getByRole("region", { name: "国語" });
     expect(within(kokugo).getByRole("list")).toHaveClass("dictionary-entry__senses--single");
     expect(
