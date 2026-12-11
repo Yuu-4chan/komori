@@ -598,6 +598,16 @@ fn failed_tracking_cleanup_keeps_confirmed_outcome_and_retries_without_note_writ
             .unwrap(),
         0
     );
+    // Anki on another port is another Anki: browsing there never untags this request's note.
+    let other = Service::new(|r| match r["action"].as_str().unwrap() {
+        "guiBrowse" => response(json!([1])),
+        _ => basic(r),
+    });
+    save(&path, &self::prefs(other.port)).unwrap();
+    browse_note(&path, 1234).unwrap();
+    assert_eq!(other.calls("guiBrowse"), 1);
+    assert_eq!(other.calls("removeTags"), 0);
+    save(&path, &req.preferences).unwrap();
     assert_eq!(
         check_note(&path, &req.request_id).unwrap(),
         NoteOutcome::Created { id: 1234 }
@@ -912,6 +922,73 @@ fn overwrite_preserves_scheduling_and_tags_and_verifies_fields() {
     assert_eq!(service.calls("updateNoteFields"), 1);
     browse_note(&path, 101).unwrap();
     assert_eq!(service.calls("guiBrowse"), 1);
+}
+
+/// An overwrite whose answer was lost but whose fields reached the note is confirmed by Check.
+#[test]
+fn uncertain_overwrite_that_landed_is_confirmed_as_updated() {
+    let stored = Arc::new(Mutex::new(json!({"Front":"読む","Back":"unchanged"})));
+    let fields = stored.clone();
+    let mut busy = false;
+    let service = Service::new(move |request| match request["action"].as_str().unwrap() {
+        "findNotes" => response(json!([101])),
+        // The read right after the lost answer fails too, so the request stays uncertain.
+        "notesInfo" if std::mem::take(&mut busy) => {
+            json!({"result":null,"error":"collection is busy"})
+        }
+        "notesInfo" => {
+            let fields = fields.lock().unwrap();
+            let fields: serde_json::Map<String, Value> = fields
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(name, text)| (name.clone(), json!({ "value": text })))
+                .collect();
+            response(json!([{"noteId":101,"cards":[201],"fields":fields}]))
+        }
+        "findCards" => response(json!([201])),
+        "getDecks" => response(json!({"Study":[201]})),
+        "cardsToNotes" => response(json!([101])),
+        "addTags" => response(Value::Null),
+        "updateNoteFields" => {
+            // Anki writes the fields, and the answer is lost.
+            *fields.lock().unwrap() = request["params"]["note"]["fields"].clone();
+            busy = true;
+            thread::sleep(Duration::from_millis(5200));
+            response(Value::Null)
+        }
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.duplicate_policy = DuplicatePolicy::Overwrite;
+    save(&path, &prefs).unwrap();
+    let req = request(prefs);
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Uncertain);
+    // The note holds the sent HTML, not the request's plain text.
+    assert_ne!(
+        stored.lock().unwrap()["Back"],
+        json!(req.fields["Back"].clone())
+    );
+    assert_eq!(
+        check_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Updated { id: 101 }
+    );
+    assert_eq!(
+        connection(&path)
+            .unwrap()
+            .query_row(
+                "SELECT outcome FROM anki_requests WHERE id=?1",
+                [&req.request_id],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+        serde_json::to_string(&NoteOutcome::Updated { id: 101 }).unwrap()
+    );
+    assert_eq!(service.calls("updateNoteFields"), 1);
+    assert_eq!(service.calls("removeTags"), 1);
+    assert!(pending_requests(&path).unwrap().is_empty());
 }
 
 #[test]
@@ -1447,7 +1524,7 @@ fn same_name_replacements_are_rejected_before_creation() {
 }
 
 #[test]
-fn configured_api_key_is_sent_only_to_loopback() {
+fn configured_api_key_is_sent_with_the_request() {
     let service = Service::new(|request| {
         assert_eq!(request["key"], "test-key");
         response(json!(6))
@@ -1961,6 +2038,72 @@ fn a_new_deck_needs_a_name_before_anything_reaches_anki() {
             "{name:?}"
         );
     }
+}
+
+/// AnkiDroid's stored media names are reused only when safe in field HTML, `[sound:]` and a search.
+#[test]
+fn stored_media_names_are_plain_file_names() {
+    for name in ["komori_ab12.mp3", "cover-1.webp", "a.b_c-d.png"] {
+        assert!(valid_media_name(name), "{name}");
+    }
+    let long = "a".repeat(256);
+    for name in [
+        "",
+        ".hidden.png",
+        "a b.png",
+        "a\"b.png",
+        "a]b.mp3",
+        "a/b.png",
+        "a\\b.png",
+        "読む.mp3",
+        long.as_str(),
+    ] {
+        assert!(!valid_media_name(name), "{name}");
+    }
+    assert!(valid_media_name(&"a".repeat(255)));
+}
+
+/// The interrupted-request list shows at most 128; at that many a new card is refused before
+/// anything is sent, so no request goes unlisted.
+#[test]
+fn a_full_list_of_interrupted_requests_refuses_a_new_card() {
+    let service = Service::new(basic);
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    let connection = connection(&path).unwrap();
+    journal(&connection).unwrap();
+    let uncertain = serde_json::to_string(&NoteOutcome::Uncertain).unwrap();
+    let insert = |index: usize| {
+        let mut saved = request(prefs.clone());
+        saved.fields.insert("Front".into(), format!("word {index}"));
+        connection
+            .execute(
+                "INSERT INTO anki_requests (id, payload, outcome, tag_cleaned, created_at)
+                 VALUES (?1, ?2, ?3, 0, 1)",
+                params![
+                    saved.request_id,
+                    serde_json::to_string(&saved).unwrap(),
+                    uncertain
+                ],
+            )
+            .unwrap();
+    };
+    for index in 0..127 {
+        insert(index);
+    }
+    assert_eq!(pending_requests(&path).unwrap().len(), 127);
+    assert_eq!(
+        create_note(&path, &request(prefs.clone())).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    insert(127);
+    assert_eq!(pending_requests(&path).unwrap().len(), 128);
+    let mut another = request(prefs);
+    another.fields.insert("Front".into(), "書く".into());
+    assert_eq!(create_note(&path, &another), Err(AnkiError::Pending));
+    assert_eq!(service.calls("addNote"), 1);
 }
 
 #[test]

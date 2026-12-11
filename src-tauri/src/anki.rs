@@ -2156,7 +2156,7 @@ fn store_media(
     Ok(saved.to_owned())
 }
 /// A stored media name safe inside the fields' HTML and `[sound:]`, and as an Anki search.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", test))]
 fn valid_media_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 255
