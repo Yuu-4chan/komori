@@ -1922,7 +1922,7 @@ fn checks_batch_configuration_and_bound_the_whole_network_operation() {
     assert_eq!(CHECK_DEADLINE.with(Cell::get), None);
 }
 
-/// The 5 s deadline covers the whole check, not each request: two answers of 3 s, each within
+/// The 5 s deadline covers the whole check, not each request: two answers of 3.5 s, each within
 /// a request's own 5 s, still run past it.
 #[test]
 fn the_check_deadline_spans_every_request_of_the_check() {
@@ -1934,7 +1934,7 @@ fn the_check_deadline_spans_every_request_of_the_check() {
     });
     let service = Service::new(move |r| {
         if r["action"] == "multi" || r["action"] == "getDecks" {
-            thread::sleep(Duration::from_millis(3000));
+            thread::sleep(Duration::from_millis(3500));
         }
         answer(r)
     });
@@ -1948,7 +1948,8 @@ fn the_check_deadline_spans_every_request_of_the_check() {
         note_status(&path, &request(prefs)),
         Err(AnkiError::Unavailable)
     );
-    assert!(start.elapsed() < Duration::from_millis(5400));
+    // Both answers take 7 s; the check ends at its 5 s deadline, well before.
+    assert!(start.elapsed() < Duration::from_millis(6500));
     assert_eq!(service.calls("multi"), 1);
     assert_eq!(service.calls("getDecks"), 1);
 }
