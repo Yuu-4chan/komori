@@ -263,5 +263,57 @@ export function appThemeTokens(colors: AppThemeColors, accent: string): Record<s
     "--accent-soft": soft,
     "--accent-faint": faint,
     "--logo-base": logo,
+    // Statistics' series and completion colours, each moved only as far as 3:1 on the card.
+    ...Object.fromEntries(
+      statisticsSeries(accent).map((color, index) => [
+        `--stat-series-${index + 1}`,
+        readable(color, anchor, [card], seriesContrast),
+      ]),
+    ),
+    "--stat-green-ink": readable(statisticsGreen, anchor, [card], seriesContrast),
   };
+}
+
+/** The contrast Statistics' series and completion colours keep against the card. */
+export const seriesContrast = 3;
+
+const statisticsGreen = "#54b788";
+
+/** A colour's hue in degrees, or null for a grey whose hue cannot be told apart. */
+function hue(hex: string): number | null {
+  const [r, g, b] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  if (range < 0.12) return null;
+  const sector =
+    max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+  return sector * 60;
+}
+
+/** How far apart two colours' hues are, 0-180; 180 when either is grey. */
+export function hueDistance(first: string, second: string): number {
+  const a = hue(first);
+  const b = hue(second);
+  if (a === null || b === null) return 180;
+  const distance = Math.abs(a - b);
+  return Math.min(distance, 360 - distance);
+}
+
+/** Below this, two series colours read as one. */
+export const seriesHueGap = 25;
+
+/**
+ * Statistics' series: the accent, then pink, violet and teal for the donut's languages, and gold
+ * for the other languages. A fixed colour as close in hue to the accent as Sakura's pink gives
+ * way to the green or blue that stands furthest from the rest.
+ */
+export function statisticsSeries(accent: string): string[] {
+  const series = [accent, "#ef7f9e", "#a77ddd", "#4fb3bf", "#e1a83b"];
+  for (let index = 1; index < series.length; index++) {
+    if (hueDistance(series[index]!, accent) >= seriesHueGap) continue;
+    const others = series.filter((_, other) => other !== index);
+    const gap = (color: string) => Math.min(...others.map((other) => hueDistance(color, other)));
+    series[index] = [statisticsGreen, "#5b8def"].sort((a, b) => gap(b) - gap(a))[0]!;
+  }
+  return series;
 }

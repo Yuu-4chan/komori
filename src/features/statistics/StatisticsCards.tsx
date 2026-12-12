@@ -671,7 +671,8 @@ function BookStatisticsDialog({
   );
 }
 
-const languageColors = ["blue", "pink", "violet", "teal"] as const;
+// The theme's series colours (`--stat-series-*`): four for the donut, the fifth for other languages.
+const languageColors = [1, 2, 3, 4] as const;
 
 export function LanguageBreakdown({
   cjk,
@@ -684,7 +685,7 @@ export function LanguageBreakdown({
   let start = 0;
   const stops = cjk.map((share, index) => {
     const end = total ? start + (share.characters / total) * 100 : start;
-    const stop = `var(--stat-${languageColors[index % languageColors.length]}) ${start}% ${end}%`;
+    const stop = `var(--stat-series-${languageColors[index % languageColors.length]}) ${start}% ${end}%`;
     start = end;
     return stop;
   });
@@ -729,7 +730,7 @@ export function LanguageBreakdown({
             ))}
             {other.slice(0, 4).map((share, index) => (
               <LanguageRow
-                color="gold"
+                color={5}
                 key={share.key || "unknown"}
                 label={share.label}
                 separate={index === 0}
@@ -738,7 +739,7 @@ export function LanguageBreakdown({
             ))}
             {other.length > 4 ? (
               <LanguageRow
-                color="gold"
+                color={5}
                 label={t("statisticsCards.moreLanguages", { count: other.length - 4 })}
                 value={tp(
                   "librarySummary.books",
@@ -761,7 +762,8 @@ function LanguageRow({
   value,
   separate = false,
 }: {
-  color: string;
+  /** Which `--stat-series-*` colour marks it. */
+  color: number;
   label: string;
   value: string;
   separate?: boolean;

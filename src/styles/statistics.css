@@ -1023,24 +1023,24 @@ div.statistics-card__empty p {
   border-radius: 50%;
 }
 
-.language-row__dot--blue {
-  background: var(--stat-blue);
+.language-row__dot--1 {
+  background: var(--stat-series-1);
 }
 
-.language-row__dot--pink {
-  background: var(--stat-pink);
+.language-row__dot--2 {
+  background: var(--stat-series-2);
 }
 
-.language-row__dot--violet {
-  background: var(--stat-violet);
+.language-row__dot--3 {
+  background: var(--stat-series-3);
 }
 
-.language-row__dot--teal {
-  background: var(--stat-teal);
+.language-row__dot--4 {
+  background: var(--stat-series-4);
 }
 
-.language-row__dot--gold {
-  background: var(--stat-gold);
+.language-row__dot--5 {
+  background: var(--stat-series-5);
 }
 
 .language-row--separate {
@@ -1082,14 +1082,15 @@ div.statistics-card__empty p {
 
 .completion-dot--completed,
 .completion-legend i.is-complete {
-  background: var(--stat-green);
-  border-color: var(--stat-green);
+  background: var(--stat-green-ink);
+  border-color: var(--stat-green-ink);
 }
 
+/* A ring in the same green: it stands out from the card as the completed dot does. */
 .completion-dot--reading,
 .completion-legend i.is-progress {
-  background: color-mix(in srgb, var(--stat-green) 42%, var(--stat-surface));
-  border-color: color-mix(in srgb, var(--stat-green) 52%, var(--stat-surface));
+  background: color-mix(in srgb, var(--stat-green-ink) 22%, var(--stat-surface));
+  border-color: var(--stat-green-ink);
 }
 
 .completion-legend {
