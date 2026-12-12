@@ -660,6 +660,10 @@ export const tr: MessageCatalog = {
   "ankiSettings.checkOutcome": "Sonucu denetle: {expression}",
   "ankiSettings.forgetRequest": "{expression} isteğini unut",
   "ankiSettings.forgotten": "İstek unutuldu.",
+  "ankiSettings.otherPort":
+    "Bu istek {port} numaralı bağlantı noktasındaki Anki’ye gitti. Denetlemek için yerel bağlantı noktasını {port} olarak ayarlayın.",
+  "ankiSettings.otherProfile":
+    "Bu istek {profile} adlı Anki profiline gitti. Denetlemek için Anki’de o profili açın.",
   "ankiContent.expression": "İfade",
   "ankiContent.reading": "Okunuş",
   "ankiContent.expressionFurigana": "Furiganalı ifade",

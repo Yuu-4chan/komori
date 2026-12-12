@@ -684,6 +684,10 @@ export const nl: MessageCatalog = {
   "ankiSettings.checkOutcome": "Resultaat controleren voor {expression}",
   "ankiSettings.forgetRequest": "{expression} vergeten",
   "ankiSettings.forgotten": "Verzoek vergeten.",
+  "ankiSettings.otherPort":
+    "Dit verzoek ging naar Anki op poort {port}. Stel de lokale poort in op {port} om het te controleren.",
+  "ankiSettings.otherProfile":
+    "Dit verzoek ging naar het Anki-profiel {profile}. Open dat profiel in Anki om het te controleren.",
   "ankiContent.expression": "Uitdrukking",
   "ankiContent.reading": "Lezing",
   "ankiContent.expressionFurigana": "Uitdrukking met furigana",

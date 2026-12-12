@@ -623,6 +623,10 @@ export const th: MessageCatalog = {
   "ankiSettings.checkOutcome": "ตรวจสอบผลของ {expression}",
   "ankiSettings.forgetRequest": "ลืม {expression}",
   "ankiSettings.forgotten": "ลืมคำขอแล้ว",
+  "ankiSettings.otherPort":
+    "คำขอนี้ส่งไปยัง Anki บนพอร์ต {port} ตั้งพอร์ตในเครื่องเป็น {port} เพื่อตรวจสอบ",
+  "ankiSettings.otherProfile":
+    "คำขอนี้ส่งไปยังโปรไฟล์ Anki {profile} เปิดโปรไฟล์นั้นใน Anki เพื่อตรวจสอบ",
   "ankiContent.expression": "คำศัพท์",
   "ankiContent.reading": "คำอ่าน",
   "ankiContent.expressionFurigana": "คำศัพท์พร้อมฟุริงานะ",

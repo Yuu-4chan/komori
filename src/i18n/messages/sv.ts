@@ -666,6 +666,10 @@ export const sv: MessageCatalog = {
   "ankiSettings.checkOutcome": "Kontrollera resultatet för {expression}",
   "ankiSettings.forgetRequest": "Glöm {expression}",
   "ankiSettings.forgotten": "Begäran är glömd.",
+  "ankiSettings.otherPort":
+    "Den här begäran gick till Anki på port {port}. Ställ in den lokala porten på {port} för att kontrollera den.",
+  "ankiSettings.otherProfile":
+    "Den här begäran gick till Anki-profilen {profile}. Öppna den profilen i Anki för att kontrollera den.",
   "ankiContent.expression": "Uttryck",
   "ankiContent.reading": "Läsning",
   "ankiContent.expressionFurigana": "Uttryck med furigana",

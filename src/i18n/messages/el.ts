@@ -695,6 +695,10 @@ export const el: MessageCatalog = {
   "ankiSettings.checkOutcome": "Έλεγχος αποτελέσματος για {expression}",
   "ankiSettings.forgetRequest": "Παράβλεψη {expression}",
   "ankiSettings.forgotten": "Το αίτημα παραβλέφθηκε.",
+  "ankiSettings.otherPort":
+    "Αυτό το αίτημα στάλθηκε στο Anki στη θύρα {port}. Ορίστε την τοπική θύρα σε {port} για να το ελέγξετε.",
+  "ankiSettings.otherProfile":
+    "Αυτό το αίτημα στάλθηκε στο προφίλ {profile} του Anki. Ανοίξτε εκείνο το προφίλ στο Anki για να το ελέγξετε.",
   "ankiContent.expression": "Έκφραση",
   "ankiContent.reading": "Ανάγνωση",
   "ankiContent.expressionFurigana": "Έκφραση με furigana",

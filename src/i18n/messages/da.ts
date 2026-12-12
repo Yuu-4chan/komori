@@ -663,6 +663,10 @@ export const da: MessageCatalog = {
   "ankiSettings.checkOutcome": "Tjek resultatet for {expression}",
   "ankiSettings.forgetRequest": "Glem {expression}",
   "ankiSettings.forgotten": "Anmodningen er glemt.",
+  "ankiSettings.otherPort":
+    "Denne anmodning gik til Anki på port {port}. Sæt den lokale port til {port} for at kontrollere den.",
+  "ankiSettings.otherProfile":
+    "Denne anmodning gik til Anki-profilen {profile}. Åbn den profil i Anki for at kontrollere den.",
   "ankiContent.expression": "Udtryk",
   "ankiContent.reading": "Læsning",
   "ankiContent.expressionFurigana": "Udtryk med furigana",

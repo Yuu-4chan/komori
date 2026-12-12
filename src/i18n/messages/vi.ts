@@ -637,6 +637,10 @@ export const vi: MessageCatalog = {
   "ankiSettings.checkOutcome": "Kiểm tra kết quả cho {expression}",
   "ankiSettings.forgetRequest": "Bỏ qua {expression}",
   "ankiSettings.forgotten": "Đã bỏ qua yêu cầu.",
+  "ankiSettings.otherPort":
+    "Yêu cầu này đã gửi tới Anki ở cổng {port}. Hãy đặt cổng cục bộ thành {port} để kiểm tra.",
+  "ankiSettings.otherProfile":
+    "Yêu cầu này đã gửi tới hồ sơ Anki {profile}. Hãy mở hồ sơ đó trong Anki để kiểm tra.",
   "ankiContent.expression": "Mục từ",
   "ankiContent.reading": "Cách đọc",
   "ankiContent.expressionFurigana": "Mục từ kèm furigana",

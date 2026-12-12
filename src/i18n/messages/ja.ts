@@ -639,6 +639,10 @@ export const ja: MessageCatalog = {
   "ankiSettings.checkOutcome": "{expression}の結果を確認",
   "ankiSettings.forgetRequest": "{expression}を破棄",
   "ankiSettings.forgotten": "リクエストを破棄しました。",
+  "ankiSettings.otherPort":
+    "このリクエストはポート{port}のAnkiに送られました。確認するには、ローカルポートを{port}に設定してください。",
+  "ankiSettings.otherProfile":
+    "このリクエストはAnkiプロファイル{profile}に送られました。確認するには、Ankiでそのプロファイルを開いてください。",
   "ankiContent.expression": "見出し語",
   "ankiContent.reading": "読み",
   "ankiContent.expressionFurigana": "ふりがな付きの見出し語",

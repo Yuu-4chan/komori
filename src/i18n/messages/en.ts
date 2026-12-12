@@ -682,6 +682,10 @@ export const en = {
   "ankiSettings.checkOutcome": "Check outcome for {expression}",
   "ankiSettings.forgetRequest": "Forget {expression}",
   "ankiSettings.forgotten": "Request forgotten.",
+  "ankiSettings.otherPort":
+    "This request went to Anki on port {port}. Set the local port to {port} to check it.",
+  "ankiSettings.otherProfile":
+    "This request went to the Anki profile {profile}. Open that profile in Anki to check it.",
   "ankiContent.expression": "Expression",
   "ankiContent.reading": "Reading",
   "ankiContent.expressionFurigana": "Expression with furigana",

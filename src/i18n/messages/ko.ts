@@ -624,8 +624,12 @@ export const ko: MessageCatalog = {
   "ankiSettings.requestsTitle": "중단된 요청",
   "ankiSettings.requestTag": "태그: {tag}",
   "ankiSettings.checkOutcome": "{expression} 결과 확인",
-  "ankiSettings.forgetRequest": "{expression} 삭제",
-  "ankiSettings.forgotten": "요청을 삭제했습니다.",
+  "ankiSettings.forgetRequest": "{expression} 요청 잊기",
+  "ankiSettings.forgotten": "요청을 잊었습니다.",
+  "ankiSettings.otherPort":
+    "이 요청은 {port}번 포트의 Anki로 보내졌습니다. 확인하려면 로컬 포트를 {port}번으로 지정하세요.",
+  "ankiSettings.otherProfile":
+    "이 요청은 Anki 프로필 {profile}(으)로 보내졌습니다. 확인하려면 Anki에서 그 프로필을 여세요.",
   "ankiContent.expression": "표제어",
   "ankiContent.reading": "읽기",
   "ankiContent.expressionFurigana": "후리가나가 붙은 표제어",

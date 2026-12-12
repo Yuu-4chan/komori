@@ -713,6 +713,10 @@ export const ru: MessageCatalog = {
   "ankiSettings.checkOutcome": "Проверить результат для {expression}",
   "ankiSettings.forgetRequest": "Забыть {expression}",
   "ankiSettings.forgotten": "Запрос забыт.",
+  "ankiSettings.otherPort":
+    "Этот запрос ушёл в Anki на порту {port}. Укажите локальный порт {port}, чтобы проверить его.",
+  "ankiSettings.otherProfile":
+    "Этот запрос ушёл в профиль Anki «{profile}». Откройте этот профиль в Anki, чтобы проверить его.",
   "ankiContent.expression": "Выражение",
   "ankiContent.reading": "Чтение",
   "ankiContent.expressionFurigana": "Выражение с фуриганой",

@@ -708,6 +708,10 @@ export const pl: MessageCatalog = {
   "ankiSettings.checkOutcome": "Sprawdź wynik dla {expression}",
   "ankiSettings.forgetRequest": "Zapomnij {expression}",
   "ankiSettings.forgotten": "Żądanie zapomniane.",
+  "ankiSettings.otherPort":
+    "To żądanie trafiło do Anki na porcie {port}. Ustaw port lokalny na {port}, aby je sprawdzić.",
+  "ankiSettings.otherProfile":
+    "To żądanie trafiło do profilu Anki {profile}. Otwórz ten profil w Anki, aby je sprawdzić.",
   "ankiContent.expression": "Wyrażenie",
   "ankiContent.reading": "Odczyt",
   "ankiContent.expressionFurigana": "Wyrażenie z furiganą",

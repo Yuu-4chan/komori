@@ -672,6 +672,10 @@ export const fi: MessageCatalog = {
   "ankiSettings.checkOutcome": "Tarkista tulos: {expression}",
   "ankiSettings.forgetRequest": "Unohda {expression}",
   "ankiSettings.forgotten": "Pyyntö unohdettu.",
+  "ankiSettings.otherPort":
+    "Tämä pyyntö lähti Ankille porttiin {port}. Aseta paikalliseksi portiksi {port} tarkistaaksesi sen.",
+  "ankiSettings.otherProfile":
+    "Tämä pyyntö lähti Anki-profiiliin {profile}. Avaa se profiili Ankissa tarkistaaksesi sen.",
   "ankiContent.expression": "Ilmaus",
   "ankiContent.reading": "Luenta",
   "ankiContent.expressionFurigana": "Ilmaus furiganalla",

@@ -668,6 +668,10 @@ export const hi: MessageCatalog = {
   "ankiSettings.checkOutcome": "{expression} का नतीजा जाँचें",
   "ankiSettings.forgetRequest": "{expression} भूलें",
   "ankiSettings.forgotten": "अनुरोध भुला दिया गया।",
+  "ankiSettings.otherPort":
+    "यह अनुरोध पोर्ट {port} पर Anki को गया था। इसे जाँचने के लिए लोकल पोर्ट {port} पर सेट करें।",
+  "ankiSettings.otherProfile":
+    "यह अनुरोध Anki प्रोफ़ाइल {profile} को गया था। इसे जाँचने के लिए Anki में वही प्रोफ़ाइल खोलें।",
   "ankiContent.expression": "अभिव्यक्ति",
   "ankiContent.reading": "रीडिंग",
   "ankiContent.expressionFurigana": "फ़ुरिगाना के साथ अभिव्यक्ति",

@@ -824,6 +824,29 @@ describe("Anki setup", () => {
     expect(select).toHaveValue("Other");
   });
 
+  it("asks no one to accept fields while a newly chosen note type is tested", async () => {
+    const saved = structuredClone(prefs);
+    saved.mappings.Other = {
+      modelId: 5,
+      fields: ["Word", "Meaning"],
+      templates: { Word: "{{expression}}", Meaning: "{{definition}}" },
+    };
+    vi.mocked(api.loadAnki).mockResolvedValue(saved);
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    let answer: (value: api.AnkiDiscovery) => void = () => {};
+    vi.mocked(api.discoverAnki).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.change(screen.getByRole("combobox", { name: "Note type" }), {
+      target: { value: "Other" },
+    });
+    // The card still shows Basic's fields, which are no reason to accept Other's again.
+    expect(screen.getByText("Checking…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept current fields" })).toBeNull();
+    await act(async () => answer({ ...structuredClone(discovery), fields: ["Word", "Meaning"] }));
+    await screen.findByText("Connected to Anki");
+    expect(screen.queryByRole("button", { name: "Accept current fields" })).toBeNull();
+  });
+
   it("lists interrupted requests, confirms a checked one and forgets one Anki never wrote", async () => {
     vi.mocked(api.pendingRequests).mockResolvedValue([
       { requestId: "a", port: 8765, profile: "User 1", model: "Basic", expression: "読む" },
@@ -860,9 +883,12 @@ describe("Anki setup", () => {
   });
 
   it.each([
-    ["otherPort", /went to Anki on another port/],
-    ["otherProfile", /went to another Anki profile/],
-  ] as const)("says why Check refuses a request sent to %s", async (error, text) => {
+    [
+      "otherPort",
+      /^This request went to Anki on port 8765\. Set the local port to 8765 to check it\.$/,
+    ],
+    ["otherProfile", /^This request went to the Anki profile User 1\. Open that profile in Anki/],
+  ] as const)("says why Check refuses a request sent to %s, naming it", async (error, text) => {
     vi.mocked(api.pendingRequests).mockResolvedValue([
       { requestId: "a", port: 8765, profile: "User 1", model: "Basic", expression: "読む" },
     ]);

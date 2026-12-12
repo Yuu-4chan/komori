@@ -588,6 +588,9 @@ export const zhCN: MessageCatalog = {
   "ankiSettings.checkOutcome": "检查{expression}的结果",
   "ankiSettings.forgetRequest": "忘记{expression}",
   "ankiSettings.forgotten": "已忘记该请求。",
+  "ankiSettings.otherPort": "此请求发送到了端口{port}上的Anki。请将本地端口设为{port}后再检查。",
+  "ankiSettings.otherProfile":
+    "此请求发送到了Anki配置文件{profile}。请在Anki中打开该配置文件后再检查。",
   "ankiContent.expression": "词条",
   "ankiContent.reading": "读音",
   "ankiContent.expressionFurigana": "带注音的词条",

@@ -610,27 +610,29 @@ export function AnkiSettings({
                   <h3>{t("ankiSettings.fieldContents")}</h3>
                   <p className="settings-note">{t("ankiSettings.fieldContentsHint")}</p>
                 </div>
-                {(!mapping ||
-                  mapping.modelId !== discovery.modelIds[prefs.model] ||
-                  JSON.stringify(mapping.fields) !== JSON.stringify(discovery.fields)) && (
-                  <Button
-                    onClick={() =>
-                      update({
-                        ...prefs,
-                        mappings: {
-                          ...prefs.mappings,
-                          [prefs.model]: currentMapping(
-                            discovery.fields,
-                            mapping,
-                            discovery.modelIds[prefs.model],
-                          ),
-                        },
-                      })
-                    }
-                  >
-                    {t("ankiSettings.acceptFields")}
-                  </Button>
-                )}
+                {/* While a new note type is tested, the fields shown are still the last one's. */}
+                {!stale &&
+                  (!mapping ||
+                    mapping.modelId !== discovery.modelIds[prefs.model] ||
+                    JSON.stringify(mapping.fields) !== JSON.stringify(discovery.fields)) && (
+                    <Button
+                      onClick={() =>
+                        update({
+                          ...prefs,
+                          mappings: {
+                            ...prefs.mappings,
+                            [prefs.model]: currentMapping(
+                              discovery.fields,
+                              mapping,
+                              discovery.modelIds[prefs.model],
+                            ),
+                          },
+                        })
+                      }
+                    >
+                      {t("ankiSettings.acceptFields")}
+                    </Button>
+                  )}
                 {prefs.model === "Lapis" && discovery.lapis === "compatible" && (
                   <Button
                     tone="secondary"
@@ -984,6 +986,14 @@ function TagsField({
     </div>
   );
 }
+/** Why Check or Forget refused a request; another port or profile is named. */
+function refusal(error: unknown, request: PendingRequest): Message {
+  // A string, so the port is never grouped like an amount.
+  if (error === "otherPort") return say("ankiSettings.otherPort", { port: String(request.port) });
+  if (error === "otherProfile" && request.profile)
+    return say("ankiSettings.otherProfile", { profile: request.profile });
+  return () => ankiError(error);
+}
 function InterruptedRequests() {
   const [requests, setRequests] = useState<PendingRequest[]>([]);
   const [message, setMessage] = useState<Message>(() => () => "");
@@ -1019,7 +1029,7 @@ function InterruptedRequests() {
       else if (result.status === "uncertain") setMessage(() => say("ankiSettings.stillUncertain"));
       else setMessage(() => say("ankiSettings.forgotten"));
     } catch (error) {
-      if (active.current) setMessage(() => () => ankiError(error));
+      if (active.current) setMessage(() => refusal(error, request));
     } finally {
       checking.current = false;
       if (active.current) setBusy(false);

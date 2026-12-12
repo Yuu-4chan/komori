@@ -639,6 +639,10 @@ export const id: MessageCatalog = {
   "ankiSettings.checkOutcome": "Periksa hasil untuk {expression}",
   "ankiSettings.forgetRequest": "Lupakan {expression}",
   "ankiSettings.forgotten": "Permintaan dilupakan.",
+  "ankiSettings.otherPort":
+    "Permintaan ini dikirim ke Anki di port {port}. Atur port lokal ke {port} untuk memeriksanya.",
+  "ankiSettings.otherProfile":
+    "Permintaan ini dikirim ke profil Anki {profile}. Buka profil itu di Anki untuk memeriksanya.",
   "ankiContent.expression": "Ekspresi",
   "ankiContent.reading": "Bacaan",
   "ankiContent.expressionFurigana": "Ekspresi dengan furigana",

@@ -679,6 +679,10 @@ export const de: MessageCatalog = {
   "ankiSettings.checkOutcome": "Ergebnis für {expression} prüfen",
   "ankiSettings.forgetRequest": "{expression} vergessen",
   "ankiSettings.forgotten": "Anfrage vergessen.",
+  "ankiSettings.otherPort":
+    "Diese Anfrage ging an Anki auf Port {port}. Setze den lokalen Port auf {port}, um sie zu prüfen.",
+  "ankiSettings.otherProfile":
+    "Diese Anfrage ging an das Anki-Profil {profile}. Öffne dieses Profil in Anki, um sie zu prüfen.",
   "ankiContent.expression": "Ausdruck",
   "ankiContent.reading": "Lesung",
   "ankiContent.expressionFurigana": "Ausdruck mit Furigana",

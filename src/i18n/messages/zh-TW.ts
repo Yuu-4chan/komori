@@ -589,6 +589,9 @@ export const zhTW: MessageCatalog = {
   "ankiSettings.checkOutcome": "檢查{expression}的結果",
   "ankiSettings.forgetRequest": "忘記{expression}",
   "ankiSettings.forgotten": "已忘記該請求。",
+  "ankiSettings.otherPort": "此請求傳送到了連接埠{port}上的Anki。請將本地埠設為{port}後再檢查。",
+  "ankiSettings.otherProfile":
+    "此請求傳送到了Anki設定檔{profile}。請在Anki中開啟該設定檔後再檢查。",
   "ankiContent.expression": "詞條",
   "ankiContent.reading": "讀音",
   "ankiContent.expressionFurigana": "帶注音的詞條",

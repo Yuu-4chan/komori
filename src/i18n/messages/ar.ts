@@ -731,6 +731,10 @@ export const ar: MessageCatalog = {
   "ankiSettings.checkOutcome": "التحقق من نتيجة {expression}",
   "ankiSettings.forgetRequest": "نسيان {expression}",
   "ankiSettings.forgotten": "تم نسيان الطلب.",
+  "ankiSettings.otherPort":
+    "أُرسل هذا الطلب إلى Anki على المنفذ {port}. اضبط المنفذ المحلي على {port} للتحقق منه.",
+  "ankiSettings.otherProfile":
+    "أُرسل هذا الطلب إلى ملف تعريف Anki المسمى {profile}. افتح ذلك الملف في Anki للتحقق منه.",
   "ankiContent.expression": "التعبير",
   "ankiContent.reading": "القراءة",
   "ankiContent.expressionFurigana": "التعبير مع الفوريغانا",

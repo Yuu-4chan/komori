@@ -2181,7 +2181,9 @@ independent of source disclosure/metadata visibility. Definition parts carry the
 popup's parsed, inert presentation nodes: each top-level glossary, Japanese inline
 joins, ruby/readings, lists, tables, details, recognized example, note,
 cross-reference, attribution and part-of-speech roles, allowlisted styles, short
-`data` values, titles, language tags and http(s) link addresses. Native
+`data` values, titles, language tags and http(s) link addresses. Control characters other
+than tabs and line breaks, which native refuses in a card, are left out of the parts and of the
+definition text (a stray one from a converted dictionary), so the card is still added. Native
 (`src-tauri/src/anki/presentation.rs`) writes the glossary markup card templates
 such as Lapis select on: `<div style="text-align: left;" class="yomitan-glossary">`
 (the class name is Lapis's own selector and script hook), an `ol` of
@@ -2386,8 +2388,8 @@ stay until recovery confirms the write. Cleanup and checks require the saved ori
 (with the current API key). Before a write is journaled, the intent records the Anki profile
 AnkiConnect has open (`getActiveProfile`; none from AnkiDroid or an AnkiConnect without the
 action). Check and Forget ask nothing of another port (`otherPort`) or, for a request with a
-recorded profile, of another open profile (`otherProfile`), and each refusal says which; the
-request stays listed. Tag cleanup of confirmed requests compares only the port, and a request's
+recorded profile, of another open profile (`otherProfile`); the request stays listed, and
+Settings > Anki names the port or profile it went to (the listed request carries both). Tag cleanup of confirmed requests compares only the port, and a request's
 UUID marker is what keeps it to its own note. Completed records persist for replay protection.
 
 Lapis remains pinned at donkuri/lapis f4eb29bd4129ae1dde068c64cf6557b7603462dc,

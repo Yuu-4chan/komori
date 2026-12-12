@@ -9,6 +9,7 @@ import {
   termGlossaries,
 } from "./GlossaryText";
 import { openExternalLink } from "./dictionaryApi";
+import { fieldProblem, validText } from "../anki/templates";
 
 vi.mock("./dictionaryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./dictionaryApi")>()),
@@ -50,6 +51,16 @@ describe("GlossaryText", () => {
     expect(json).toContain('"code":"n"');
     expect(json).toContain("よむ");
     expect(json).toContain("xy\\tz");
+  });
+
+  it("leaves stray control characters out of a card's definition text too, so the card is added", () => {
+    const glossary = [
+      { type: "structured-content", content: { tag: "span", content: ["x\u0085y", "a\u0001b"] } },
+    ];
+    const text = glossaryPlainText(glossary);
+    expect(text).toBe("xy ab");
+    expect(validText(text)).toBe(true);
+    expect(fieldProblem({ Front: "読む", Back: text }, ["Front", "Back"])).toBeNull();
   });
 
   it("exports the popup's joins, separate glossaries and semantic roles with only checked styles and web links", () => {
