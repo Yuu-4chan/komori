@@ -7,6 +7,7 @@ import { AppearanceProvider } from "../features/appearance/AppearanceProvider";
 import type { AppearancePreferencesStore as AppearanceStore } from "../features/appearance/appearancePreferences";
 import {
   listLibrary,
+  onLibraryDetailsUpdated,
   setBookCompletedDate,
   type LibraryBook,
 } from "../features/library/libraryApi";
@@ -16,6 +17,7 @@ import {
   listReadingDevices,
   listReadingSessions,
   editDailyActivity,
+  type LibraryKanji,
   type StoredReadingSession,
   DailyActivityConflict,
 } from "../features/statistics/statisticsApi";
@@ -804,6 +806,33 @@ describe("Statistics", () => {
     // A day read on one device alone lists none.
     await user.click(within(calendar).getByRole("button", { name: "October 14: 1h 00m read" }));
     expect(within(details).queryByRole("list")).toBeNull();
+  });
+
+  it("keeps the kanji shown while a library change reloads them, and shows only the newest list", async () => {
+    renderPage();
+    const explorer = (await screen.findByText("Character explorer")).closest("article")!;
+    await within(explorer).findByRole("button", { name: /^日:/ });
+    const changed = vi.mocked(onLibraryDetailsUpdated).mock.calls.at(-1)![0] as () => void;
+    const answers: ((kanji: LibraryKanji[]) => void)[] = [];
+    vi.mocked(listLibraryKanji).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const list = (characters: string): LibraryKanji[] => [
+      {
+        language: "ja",
+        books: 1,
+        kanji: Array.from(characters, (character) => ({ character, books: 1, completed: false })),
+      },
+    ];
+    act(() => changed());
+    act(() => changed());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    // The list stays on screen while it reloads.
+    expect(within(explorer).getByRole("button", { name: /^日:/ })).toBeInTheDocument();
+    await act(async () => answers[1]!(list("新")));
+    await act(async () => answers[0]!(list("旧")));
+    expect(within(explorer).getByRole("button", { name: /^新:/ })).toBeInTheDocument();
+    expect(within(explorer).queryByRole("button", { name: /^旧:/ })).not.toBeInTheDocument();
   });
 
   it("explores the Library's kanji with search, preview and Dictionary lookup", async () => {

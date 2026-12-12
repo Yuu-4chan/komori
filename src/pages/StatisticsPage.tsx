@@ -136,12 +136,16 @@ export function StatisticsPage() {
       if (version === loadVersion.current) setData("failed");
     }
   }, [source]);
+  const kanjiVersion = useRef(0);
+  // A refresh keeps the shown kanji until the newer list arrives; only the latest load answers.
   const loadKanji = useCallback(async () => {
-    setKanji(null);
+    const version = ++kanjiVersion.current;
+    setKanji((current) => (current === "failed" ? null : current));
     try {
-      setKanji(await source.kanji());
+      const loaded = await source.kanji();
+      if (version === kanjiVersion.current) setKanji(loaded);
     } catch {
-      setKanji("failed");
+      if (version === kanjiVersion.current) setKanji("failed");
     }
   }, [source]);
   useEffect(() => {
