@@ -1218,6 +1218,8 @@ export const ko: MessageCatalog = {
     "이 책의 일별 활동을 저장하지 못했습니다. 취소하고 편집기를 다시 연 뒤 다시 시도하세요.",
   "dailyEdit.reloadFailed": "저장된 통계를 불러오지 못했습니다. 통계를 다시 여세요.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} 읽음",
   "statisticsCards.noReadingLower": "읽지 않음",
   "statisticsCards.minutes": "{count}분",

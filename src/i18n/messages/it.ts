@@ -1358,6 +1358,8 @@ export const it: MessageCatalog = {
     "Impossibile salvare l’attività giornaliera di questo libro. Annulla e riapri l’editor per riprovare.",
   "dailyEdit.reloadFailed": "Impossibile caricare le statistiche salvate. Riapri le statistiche.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} di lettura",
   "statisticsCards.noReadingLower": "nessuna lettura",
   "statisticsCards.minutes": "{count} min",

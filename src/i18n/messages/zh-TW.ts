@@ -1150,6 +1150,8 @@ export const zhTW: MessageCatalog = {
   "dailyEdit.saveFailed": "無法儲存這本書的每日活動。請取消並重新開啟編輯器後重試。",
   "dailyEdit.reloadFailed": "無法載入已儲存的統計。請重新開啟統計。",
   "statisticsCards.dayLabel": "{date}：{reading}",
+  "statisticsCards.labelValue": "{label}：{value}",
+  "statisticsCards.statusPercent": "{status}（{percent}）",
   "statisticsCards.timeRead": "閱讀{time}",
   "statisticsCards.noReadingLower": "沒有閱讀",
   "statisticsCards.minutes": "{count}分鐘",

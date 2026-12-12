@@ -817,9 +817,16 @@ export function CompletionOverview({
             <span
               className={`completion-dot completion-dot--${status}`}
               key={book.id}
-              title={`${bookTitle(book)}: ${t(statusLabels[status])}${
-                status === "reading" ? ` (${i18n().percentLabel(progressPercent(book))})` : ""
-              }`}
+              title={t("statisticsCards.labelValue", {
+                label: bookTitle(book),
+                value:
+                  status === "reading"
+                    ? t("statisticsCards.statusPercent", {
+                        status: t(statusLabels[status]),
+                        percent: i18n().percentLabel(progressPercent(book)),
+                      })
+                    : t(statusLabels[status]),
+              })}
             />
           ))}
         </div>

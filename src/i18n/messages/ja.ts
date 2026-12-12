@@ -1227,6 +1227,8 @@ export const ja: MessageCatalog = {
     "この本の日ごとの記録を保存できませんでした。キャンセルして編集画面を開き直してください。",
   "dailyEdit.reloadFailed": "保存した統計を読み込めませんでした。統計を開き直してください。",
   "statisticsCards.dayLabel": "{date}：{reading}",
+  "statisticsCards.labelValue": "{label}：{value}",
+  "statisticsCards.statusPercent": "{status}（{percent}）",
   "statisticsCards.timeRead": "{time}読書",
   "statisticsCards.noReadingLower": "読書なし",
   "statisticsCards.minutes": "{count}分",

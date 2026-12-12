@@ -1287,6 +1287,8 @@ export const sv: MessageCatalog = {
     "Bokens dagliga aktivitet kunde inte sparas. Avbryt och öppna redigeraren igen för att försöka på nytt.",
   "dailyEdit.reloadFailed": "Den sparade statistiken kunde inte läsas in. Öppna Statistik igen.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} läst",
   "statisticsCards.noReadingLower": "ingen läsning",
   "statisticsCards.minutes": "{count} min",

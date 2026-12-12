@@ -1368,6 +1368,8 @@ export const fr: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Impossible de charger les statistiques enregistrées. Rouvrez les statistiques.",
   "statisticsCards.dayLabel": "{date} : {reading}",
+  "statisticsCards.labelValue": "{label} : {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} de lecture",
   "statisticsCards.noReadingLower": "aucune lecture",
   "statisticsCards.minutes": "{count} min",

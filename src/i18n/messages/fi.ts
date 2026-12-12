@@ -1305,6 +1305,8 @@ export const fi: MessageCatalog = {
     "Tämän kirjan päivittäistä aktiivisuutta ei voitu tallentaa. Peruuta ja avaa muokkain uudelleen yrittääksesi uudelleen.",
   "dailyEdit.reloadFailed": "Tallennettuja tilastoja ei voitu ladata. Avaa Tilastot uudelleen.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} luettu",
   "statisticsCards.noReadingLower": "ei lukemista",
   "statisticsCards.minutes": "{count} min",

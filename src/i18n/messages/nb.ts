@@ -1290,6 +1290,8 @@ export const nb: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Den lagrede statistikken kunne ikke lastes inn. Åpne Statistikk på nytt.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} lest",
   "statisticsCards.noReadingLower": "ingen lesing",
   "statisticsCards.minutes": "{count} min",

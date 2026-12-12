@@ -1283,6 +1283,8 @@ export const da: MessageCatalog = {
     "Denne bogs daglige aktivitet kunne ikke gemmes. Annuller, og åbn redigeringen igen for at prøve igen.",
   "dailyEdit.reloadFailed": "Den gemte statistik kunne ikke indlæses. Åbn Statistik igen.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} læst",
   "statisticsCards.noReadingLower": "ingen læsning",
   "statisticsCards.minutes": "{count} min.",

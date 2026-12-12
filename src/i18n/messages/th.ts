@@ -1208,6 +1208,8 @@ export const th: MessageCatalog = {
     "บันทึกกิจกรรมรายวันของหนังสือเล่มนี้ไม่ได้ ยกเลิกแล้วเปิดตัวแก้ไขอีกครั้งเพื่อลองใหม่",
   "dailyEdit.reloadFailed": "โหลดสถิติที่บันทึกไว้ไม่ได้ เปิดหน้าสถิติอีกครั้ง",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "อ่าน {time}",
   "statisticsCards.noReadingLower": "ไม่ได้อ่าน",
   "statisticsCards.minutes": "{count} นาที",

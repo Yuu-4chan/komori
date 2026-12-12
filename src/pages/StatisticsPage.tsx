@@ -352,7 +352,7 @@ export function StatisticsPage() {
           ? formatDays(rangeDays.from, rangeDays.to, language)
           : sessions.length
             ? t("statistics.allSince", {
-                date: i18n().date(new Date(sessions[0].startedAt), { dateStyle: "short" }),
+                date: i18n().date(new Date(sessions[0].startedAt), { dateStyle: "medium" }),
               })
             : t("statistics.allTracked");
 
@@ -657,7 +657,8 @@ function comparison(
       : range === "month"
         ? "statistics.vsMonthBefore"
         : "statistics.vsPeriodBefore";
-  return i18n().t(key, { change: `${change >= 0 ? "+" : ""}${change}` });
+  // The language's own signs and grouping (−12 in Swedish, a direction mark in Arabic).
+  return i18n().t(key, { change: i18n().number(change, { signDisplay: "exceptZero" }) });
 }
 
 /** A custom range's days, as "Nov 17 – 23, 2026" or one day alone. */

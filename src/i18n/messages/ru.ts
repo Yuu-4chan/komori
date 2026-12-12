@@ -1391,6 +1391,8 @@ export const ru: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Не удалось загрузить сохранённую статистику. Откройте статистику снова.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "прочитано за {time}",
   "statisticsCards.noReadingLower": "без чтения",
   "statisticsCards.minutes": "{count} мин",

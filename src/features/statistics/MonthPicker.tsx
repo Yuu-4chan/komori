@@ -131,7 +131,7 @@ export function MonthPicker({
       <button
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`${label}: ${shown}`}
+        aria-label={t("statisticsCards.labelValue", { label, value: shown })}
         className="day-picker__trigger"
         id={id}
         onClick={() => (open ? close(false) : show())}
@@ -143,7 +143,7 @@ export function MonthPicker({
       </button>
       {open ? (
         <div
-          aria-label={String(year)}
+          aria-label={date(new Date(year, 0, 1), { year: "numeric" })}
           className={`day-picker__popover${above ? " day-picker__popover--above" : ""}`}
           onKeyDown={keyDown}
           ref={popover}

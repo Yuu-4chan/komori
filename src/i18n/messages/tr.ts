@@ -1279,6 +1279,8 @@ export const tr: MessageCatalog = {
     "Bu kitabın günlük etkinliği kaydedilemedi. Yeniden denemek için iptal edip düzenleyiciyi yeniden açın.",
   "dailyEdit.reloadFailed": "Kayıtlı istatistikler yüklenemedi. İstatistikler’i yeniden açın.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} okundu",
   "statisticsCards.noReadingLower": "okuma yok",
   "statisticsCards.minutes": "{count} dk",

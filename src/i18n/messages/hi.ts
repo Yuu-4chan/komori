@@ -1294,6 +1294,8 @@ export const hi: MessageCatalog = {
     "इस किताब की रोज़ की गतिविधि सहेजी नहीं जा सकी। फिर से कोशिश करने के लिए रद्द करें और एडिटर दोबारा खोलें।",
   "dailyEdit.reloadFailed": "सहेजे गए आँकड़े लोड नहीं हो सके। आँकड़े दोबारा खोलें।",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} पढ़ा",
   "statisticsCards.noReadingLower": "कोई पढ़ाई नहीं",
   "statisticsCards.minutes": "{count} मि",

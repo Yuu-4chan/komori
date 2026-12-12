@@ -1240,6 +1240,8 @@ export const id: MessageCatalog = {
     "Aktivitas harian buku ini tidak dapat disimpan. Batalkan dan buka editor lagi untuk mencoba kembali.",
   "dailyEdit.reloadFailed": "Statistik tersimpan tidak dapat dimuat. Buka Statistik lagi.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} dibaca",
   "statisticsCards.noReadingLower": "tidak membaca",
   "statisticsCards.minutes": "{count} mnt",

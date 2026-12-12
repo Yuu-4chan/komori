@@ -1337,6 +1337,8 @@ export const el: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Δεν ήταν δυνατή η φόρτωση των αποθηκευμένων στατιστικών. Ανοίξτε ξανά τα Στατιστικά.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} ανάγνωση",
   "statisticsCards.noReadingLower": "καμία ανάγνωση",
   "statisticsCards.minutes": "{count} λεπ.",

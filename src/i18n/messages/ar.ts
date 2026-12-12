@@ -1431,6 +1431,8 @@ export const ar: MessageCatalog = {
     "تعذّر حفظ النشاط اليومي لهذا الكتاب. ألغِ وأعد فتح المحرر للمحاولة مجددًا.",
   "dailyEdit.reloadFailed": "تعذّر تحميل الإحصاءات المحفوظة. أعد فتح الإحصاءات.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "قراءة {time}",
   "statisticsCards.noReadingLower": "لا قراءة",
   "statisticsCards.minutes": "{count} د",

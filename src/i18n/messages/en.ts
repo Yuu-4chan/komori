@@ -1324,6 +1324,8 @@ export const en = {
     "This book's daily activity could not be saved. Cancel and reopen the editor to try again.",
   "dailyEdit.reloadFailed": "The saved statistics could not be loaded. Reopen Statistics.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} read",
   "statisticsCards.noReadingLower": "no reading",
   "statisticsCards.minutes": "{count} min",

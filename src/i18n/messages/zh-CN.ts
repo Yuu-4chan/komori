@@ -1149,6 +1149,8 @@ export const zhCN: MessageCatalog = {
   "dailyEdit.saveFailed": "无法保存这本书的每日活动。请取消并重新打开编辑器后重试。",
   "dailyEdit.reloadFailed": "无法加载已保存的统计。请重新打开统计。",
   "statisticsCards.dayLabel": "{date}：{reading}",
+  "statisticsCards.labelValue": "{label}：{value}",
+  "statisticsCards.statusPercent": "{status}（{percent}）",
   "statisticsCards.timeRead": "阅读{time}",
   "statisticsCards.noReadingLower": "没有阅读",
   "statisticsCards.minutes": "{count}分钟",

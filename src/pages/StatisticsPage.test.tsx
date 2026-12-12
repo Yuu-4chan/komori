@@ -476,6 +476,31 @@ describe("Statistics", () => {
     expect(screen.queryByRole("region", { name: /volume/i })).not.toBeInTheDocument();
   });
 
+  it("writes signs, years and dates as the interface language does", async () => {
+    const store = (saved: Record<string, unknown>) =>
+      ({
+        load: vi.fn(async () => saved),
+        save: vi.fn(async () => {}),
+      }) as unknown as AppearanceStore;
+    const swedish = renderPage(store({ interfaceLanguage: "sv", statisticsRange: "today" }));
+    // Less than yesterday: Swedish writes the minus sign, not a hyphen.
+    expect(await screen.findByText(/−67/)).toBeInTheDocument();
+    expect(screen.queryByText(/-67/)).not.toBeInTheDocument();
+    swedish.unmount();
+    const thai = renderPage(store({ interfaceLanguage: "th", statisticsRange: "month" }));
+    const trigger = await screen.findByRole("button", { expanded: false, name: /2569/ });
+    fireEvent.click(trigger);
+    const popover = screen.getByRole("dialog");
+    // The Buddhist year the popover shows names it too.
+    expect(popover).toHaveAccessibleName(popover.querySelector("strong")!.textContent!);
+    expect(popover.getAttribute("aria-label")).toContain("2569");
+    thai.unmount();
+    renderPage(store({ statisticsRange: "all" }));
+    expect(
+      (await screen.findAllByText("All tracked reading since Sep 20, 2026")).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("keeps the range and the kanji script as saved choices", async () => {
     let saved: Record<string, unknown> = {};
     const store = {

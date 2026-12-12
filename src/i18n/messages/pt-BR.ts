@@ -1301,6 +1301,8 @@ export const ptBR: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Não foi possível carregar as estatísticas salvas. Abra as Estatísticas de novo.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} de leitura",
   "statisticsCards.noReadingLower": "sem leitura",
   "statisticsCards.minutes": "{count} min",

@@ -1325,6 +1325,8 @@ export const nl: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "De opgeslagen statistieken kunnen niet worden geladen. Open Statistieken opnieuw.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} gelezen",
   "statisticsCards.noReadingLower": "niet gelezen",
   "statisticsCards.minutes": "{count} min",

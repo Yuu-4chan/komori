@@ -1226,6 +1226,8 @@ export const vi: MessageCatalog = {
     "Không thể lưu hoạt động hằng ngày của sách này. Hãy hủy và mở lại trình sửa để thử lại.",
   "dailyEdit.reloadFailed": "Không thể tải thống kê đã lưu. Hãy mở lại Thống kê.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "đã đọc {time}",
   "statisticsCards.noReadingLower": "không đọc",
   "statisticsCards.minutes": "{count} phút",
