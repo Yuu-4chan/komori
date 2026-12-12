@@ -4,7 +4,8 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { bookTitle } from "../library/libraryView";
 import type { LibraryBook } from "../library/libraryApi";
 import { addDays, startOfDay, type BookActivity } from "./statistics";
-import { asciiDigits } from "../../i18n/digits";
+import { asciiDecimal, asciiDigits } from "../../i18n/digits";
+import { formattingLocale } from "../../i18n/languages";
 import { i18n, useI18n } from "../../i18n/i18n";
 import {
   DailyActivityConflict,
@@ -37,10 +38,11 @@ export function DailyActivityEditor({
   const [minutes, setMinutes] = useState(initialMinutes);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"stale" | "failed" | null>(null);
-  const { t } = useI18n();
-  // Any script's digits, and Arabic's decimal separator, as the interface's keyboards type them.
+  const { t, language } = useI18n();
+  // Any script's digits, and the interface language's decimal separator (a comma in most) or
+  // Arabic's, as the interface's keyboards type them.
   const typedAmount = asciiDigits(amount.trim());
-  const typedMinutes = asciiDigits(minutes.trim()).replace("\u066b", ".");
+  const typedMinutes = asciiDecimal(minutes.trim(), formattingLocale(language));
   const unitsRead = /^\d+$/.test(typedAmount) ? Number(typedAmount) : NaN;
   const activeMs =
     minutes === initialMinutes

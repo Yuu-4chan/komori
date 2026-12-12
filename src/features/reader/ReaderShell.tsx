@@ -978,7 +978,9 @@ export function ReaderShell({
             ]
           : []),
         {
-          label: t("sidebar.search"),
+          // The Search panel's own name, Find in book: in some languages its tile's Search is
+          // Look up's word.
+          label: t("sidebar.find"),
           icon: <ListMagnifyingGlassIcon aria-hidden="true" />,
           onSelect: () => {
             setSearchRequest({ query: bookMenu.text.trim() });
@@ -1748,6 +1750,8 @@ export function ReaderShell({
   };
   const searchPanel: ReaderSearchPanelProps = {
     searchFor: searchRequest,
+    // Run once: the panel opened again later starts afresh, as on the phone.
+    onSearchForRun: () => setSearchRequest(undefined),
     language: bookLanguage,
     ready: status === "ready",
     navigationBusy: turning,

@@ -61,6 +61,19 @@ describe("interface language catalogs", () => {
     },
   );
 
+  it.each(interfaceLanguages)("%s names the book text menu's items apart", (language) => {
+    const catalog = catalogs[language] as Record<string, string>;
+    const items = [
+      "textMenu.lookUp",
+      "sidebar.find",
+      "textMenu.copy",
+      "textMenu.note",
+      "textMenu.highlight",
+      "textMenu.wikipedia",
+    ].map((key) => catalog[key]);
+    expect(new Set(items).size, items.join(" | ")).toBe(items.length);
+  });
+
   it("names each language in itself", () => {
     expect(interfaceLanguages).toEqual([
       "en",

@@ -247,6 +247,29 @@ describe("Statistics", () => {
     );
   });
 
+  it("saves minutes written with the interface language's decimal comma", async () => {
+    const store = {
+      load: vi.fn(async () => ({ interfaceLanguage: "pt-BR" })),
+      save: vi.fn(async () => {}),
+    } as unknown as AppearanceStore;
+    renderPage(store);
+    const calendar = await screen.findByRole("region", { name: "Atividade diária" });
+    fireEvent.click(
+      within(calendar).getByRole("button", { name: "Editar a atividade diária de Harbor Notes" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Editar a atividade diária" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Tempo gasto (minutos)" }), {
+      target: { value: "30,5" },
+    });
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() =>
+      expect(editDailyActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ activeMs: 1_830_000 }),
+      ),
+    );
+  });
+
   it("refreshes a stale day and reopens with the new totals without replacing the unsaved draft", async () => {
     const original = await listReadingSessions();
     renderPage();

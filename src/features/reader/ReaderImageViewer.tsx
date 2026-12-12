@@ -230,6 +230,40 @@ export function ReaderImageViewer({
     const [first, second] = [...fingers.current.values()];
     return Math.hypot(second.x - first.x, second.y - first.y);
   };
+  // A book whose pages turn leftward (right to left, or vertical) lays its images out as its
+  // pages: Next on the left, where its left arrow key goes on. The mirrored interface already
+  // puts Previous on the right.
+  const mirrored = document.documentElement.dir === "rtl";
+  const leftward = forwardArrow === "ArrowLeft" && !mirrored;
+  const backOnRight = () => forwardArrow === "ArrowLeft" || document.documentElement.dir === "rtl";
+  const previousButton = (
+    <IconButton
+      className="reader-image-viewer__nav reader-image-viewer__nav--previous"
+      label={t("viewer.previous")}
+      disabled={index === 0 || navigationBusy}
+      onClick={() => step(-1)}
+    >
+      {leftward ? (
+        <CaretRightIcon weight="bold" />
+      ) : (
+        <CaretLeftIcon className="flip-rtl" weight="bold" />
+      )}
+    </IconButton>
+  );
+  const nextButton = (
+    <IconButton
+      className="reader-image-viewer__nav reader-image-viewer__nav--next"
+      label={t("viewer.next")}
+      disabled={index === session.items.length - 1 || navigationBusy}
+      onClick={() => step(1)}
+    >
+      {leftward ? (
+        <CaretLeftIcon weight="bold" />
+      ) : (
+        <CaretRightIcon className="flip-rtl" weight="bold" />
+      )}
+    </IconButton>
+  );
   const releaseFinger = (pointer: number) => {
     fingers.current.delete(pointer);
     if (fingers.current.size < 2) pinch.current = null;
@@ -255,14 +289,10 @@ export function ReaderImageViewer({
           event.preventDefault();
           onClose();
         } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          // The arrows follow the book's page direction, as its pages turn: in a right-to-left
-          // book the left arrow goes on. Otherwise the arrow toward the previous button goes
-          // back: on the right in the mirrored interface.
+          // The arrow toward the previous button goes back: on the right in a book whose pages
+          // turn leftward and in the mirrored interface.
           event.preventDefault();
-          const back =
-            forwardArrow === "ArrowLeft" || document.documentElement.dir === "rtl"
-              ? "ArrowRight"
-              : "ArrowLeft";
+          const back = backOnRight() ? "ArrowRight" : "ArrowLeft";
           step(event.key === back ? -1 : 1);
         } else if (event.key === "+" || event.key === "=") {
           event.preventDefault();
@@ -344,14 +374,7 @@ export function ReaderImageViewer({
           </IconButton>
         </div>
         <div className="reader-image-viewer__image-wrap">
-          <IconButton
-            className="reader-image-viewer__nav reader-image-viewer__nav--previous"
-            label={t("viewer.previous")}
-            disabled={index === 0 || navigationBusy}
-            onClick={() => step(-1)}
-          >
-            <CaretLeftIcon className="flip-rtl" weight="bold" />
-          </IconButton>
+          {leftward ? nextButton : previousButton}
           <div
             ref={stageRef}
             className="reader-image-viewer__art"
@@ -439,14 +462,7 @@ export function ReaderImageViewer({
               </button>
             )}
           </div>
-          <IconButton
-            className="reader-image-viewer__nav reader-image-viewer__nav--next"
-            label={t("viewer.next")}
-            disabled={index === session.items.length - 1 || navigationBusy}
-            onClick={() => step(1)}
-          >
-            <CaretRightIcon className="flip-rtl" weight="bold" />
-          </IconButton>
+          {leftward ? previousButton : nextButton}
         </div>
         <div className="reader-image-viewer__details">
           <span className="reader-image-viewer__meta" role="status">

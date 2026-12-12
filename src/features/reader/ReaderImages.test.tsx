@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { CaretLeftIcon } from "@phosphor-icons/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -182,11 +183,22 @@ describe("Reader images", () => {
     const first = await screen.findByRole("button", { name: "Open image 1: Real cover" });
     first.focus();
     await userEvent.keyboard("{Enter}");
-    await screen.findByRole("dialog", { name: "Book image viewer" });
+    const viewer = await screen.findByRole("dialog", { name: "Book image viewer" });
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByText(/Image 2 of 2/)).toBeInTheDocument();
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByText(/Image 1 of 2/)).toBeInTheDocument();
+    // The arrow buttons sit as the keys go: Next on the left, its caret pointing left.
+    const arrows = [...viewer.querySelectorAll(".reader-image-viewer__nav")];
+    expect(arrows.map((arrow) => arrow.getAttribute("aria-label"))).toEqual([
+      "Next image",
+      "Previous image",
+    ]);
+    const caretPath = render(<CaretLeftIcon weight="bold" />).container.querySelector("path")!;
+    expect(arrows[0]!.querySelector("path")).toHaveAttribute("d", caretPath.getAttribute("d"));
+    expect(arrows[0]!.querySelector("svg")).not.toHaveClass("flip-rtl");
+    await userEvent.click(arrows[0]!);
+    expect(screen.getByText(/Image 2 of 2/)).toBeInTheDocument();
     expect(renderer.advancePage).not.toHaveBeenCalled();
   });
   it("browses by keyboard and pointer with zoom/rotation, focus return and no book navigation", async () => {

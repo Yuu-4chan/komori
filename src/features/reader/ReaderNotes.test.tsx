@@ -160,7 +160,7 @@ describe("Reader notes through real actions", () => {
     await waitFor(() => expect(reader.setNoteHighlights).toHaveBeenLastCalledWith([]));
     expect(reader.mount).toHaveBeenCalledOnce();
   });
-  it("offers Look up, Search, Copy, Add note, Highlight and Wikipedia for selected book text, and image actions on an image", async () => {
+  it("offers Look up, Find in book, Copy, Add note, Highlight and Wikipedia for selected book text, and image actions on an image", async () => {
     const reader = adapter();
     const notes = store();
     const frame = document.createElement("iframe");
@@ -199,7 +199,7 @@ describe("Reader notes through real actions", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Look up", "Search", "Copy", "Add note", "Highlight", "Wikipedia"]);
+    ).toEqual(["Look up", "Find in book", "Copy", "Add note", "Highlight", "Wikipedia"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Highlight" }));
     // A highlight is the passage saved without a note, marked in the book at once.
     await waitFor(() => expect(notes.create).toHaveBeenCalledWith(place, ""));

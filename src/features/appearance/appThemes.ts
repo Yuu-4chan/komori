@@ -305,7 +305,8 @@ export const seriesHueGap = 25;
 /**
  * Statistics' series: the accent, then pink, violet and teal for the donut's languages, and gold
  * for the other languages. A fixed colour as close in hue to the accent as Sakura's pink gives
- * way to the green or blue that stands furthest from the rest.
+ * way to blue, or to green where blue would be as close to another; green otherwise marks
+ * completed books.
  */
 export function statisticsSeries(accent: string): string[] {
   const series = [accent, "#ef7f9e", "#a77ddd", "#4fb3bf", "#e1a83b"];
@@ -313,7 +314,9 @@ export function statisticsSeries(accent: string): string[] {
     if (hueDistance(series[index]!, accent) >= seriesHueGap) continue;
     const others = series.filter((_, other) => other !== index);
     const gap = (color: string) => Math.min(...others.map((other) => hueDistance(color, other)));
-    series[index] = [statisticsGreen, "#5b8def"].sort((a, b) => gap(b) - gap(a))[0]!;
+    series[index] = gap(statisticsBlue) >= seriesHueGap ? statisticsBlue : statisticsGreen;
   }
   return series;
 }
+
+const statisticsBlue = "#5b8def";

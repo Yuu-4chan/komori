@@ -129,6 +129,7 @@ describe("Application themes", () => {
       ...appPresetThemes.map((theme) => [theme, theme.accent] as const),
       [custom, "#ee88aa"] as const,
       [custom, "#33bbaa"] as const,
+      [custom, "#3aa0c8"] as const,
     ]) {
       const tokens = appThemeTokens(colors, accent);
       const card = tokens["--surface-card"]!;
@@ -141,9 +142,13 @@ describe("Application themes", () => {
         for (const other of raw.slice(index + 1))
           expect(hueDistance(color, other)).toBeGreaterThanOrEqual(seriesHueGap);
     }
-    // Sakura's pink accent: the donut's pink gives way.
+    // Sakura's pink accent: the donut's pink gives way to blue, not the completed books' green.
     const sakura = appPresetThemes.find((theme) => theme.id === "sakura")!;
     expect(statisticsSeries(sakura.accent)).not.toContain("#ef7f9e");
+    expect(statisticsSeries(sakura.accent)).toContain("#5b8def");
+    expect(statisticsSeries(sakura.accent)).not.toContain("#54b788");
+    // A sky-blue accent leaves no room for the blue beside teal's place: green, then.
+    expect(statisticsSeries("#3aa0c8")[3]).toBe("#54b788");
   });
 
   it("keeps a preset's own colours where they already read", () => {

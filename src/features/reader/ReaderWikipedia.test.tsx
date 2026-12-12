@@ -102,11 +102,15 @@ describe("Wikipedia from selected book text", () => {
     vi.unstubAllGlobals();
   });
 
-  it("searches the book for the selected text from the text menu", async () => {
+  it("searches the book for the selected text from the text menu, once", async () => {
     open("ja");
-    await chooseFromTextMenu("Search");
+    await chooseFromTextMenu("Find in book");
     const field = await screen.findByRole("searchbox");
     expect(field).toHaveValue("「東京」");
+    await userEvent.click(screen.getByRole("button", { name: "Back to reader controls" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    // Opened again, the panel starts afresh rather than running the menu's search again.
+    expect(await screen.findByRole("searchbox")).toHaveValue("");
   });
 
   it("shows the page's introduction in the book's language and opens the page", async () => {

@@ -15,3 +15,15 @@ export function asciiDigits(text: string): string {
     return String(value % 10);
   });
 }
+
+/**
+ * A typed decimal number in ASCII: any script's digits, and the locale's decimal separator (a
+ * comma in most languages) or Arabic's ٫ as the point. The locale's group separator stays, so
+ * a number written with one is refused rather than misread.
+ */
+export function asciiDecimal(text: string, locale: string): string {
+  const separator =
+    new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")
+      ?.value ?? ".";
+  return asciiDigits(text).replace(separator, ".").replace("\u066b", ".");
+}

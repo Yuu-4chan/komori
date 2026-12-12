@@ -146,8 +146,8 @@ back. The search stays in the top bar even in an empty Library.
   Highlight color with a little room around the letters, show the hand on hover, and
   clicking one offers Open in notes or Delete. Right-clicking selected text
   offers Look up (the popup for the whole selection, whatever the lookup triggers, while the
-  popup is on), Search (the Search panel finding the selection in the book, as the phone's
-  toolbar does), Copy (which says it copied), Add note, Highlight (a saved passage with no note) and Wikipedia (a
+  popup is on), Find in book (the Search panel finding the selection in the book, as the phone's
+  toolbar's Search does), Copy (which says it copied), Add note, Highlight (a saved passage with no note) and Wikipedia (a
   card with the page's title, description and introduction, and a button that opens it in the
   browser, from the Wikipedia of the book's language); right-clicking a
   book image, or the image viewer, offers Copy image and Save image. Bookmarks and notes
