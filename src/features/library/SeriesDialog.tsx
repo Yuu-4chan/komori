@@ -95,6 +95,7 @@ export function SeriesDialog({
           </label>
           <input
             autoComplete="off"
+            className="text-field__input"
             disabled={kind !== "name"}
             id={nameId}
             list={listId}

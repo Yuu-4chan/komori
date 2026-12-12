@@ -48,6 +48,7 @@ import {
   tagProblem,
   validTemplate,
 } from "./templates";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 /** The Lapis note type Komori bundles: its upstream repository and pinned commit. */
 export const lapisRepository = "https://github.com/donkuri/lapis";
@@ -82,8 +83,9 @@ export function AnkiSettings({
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [saveMessage, setSaveMessage] = useState<Message>(() => () => "");
   const saveStatusId = useId();
-  const fieldId = useId();
   const [message, setMessage] = useState<Message>(() => say("ankiSettings.loading"));
+  // The saved configuration could not be read: the card offers Try again.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [offer, setOffer] = useState(false);
   const [declined, setDeclined] = useState(false);
   const [newDeck, setNewDeck] = useState<string | null>(null);
@@ -161,6 +163,7 @@ export function AnkiSettings({
       (error) => {
         if (revision.current === id) {
           setConnection("disconnected");
+          setLoadFailed(true);
           setMessage(() => () => ankiError(error));
         }
       },
@@ -340,28 +343,48 @@ export function AnkiSettings({
   }
   if (!prefs)
     return (
-      <Card>
-        <h2>{t("settings.anki")}</h2>
-        <p role="status">{message()}</p>
-        <Button
-          onClick={() => {
-            const id = ++revision.current;
-            loadAnki().then(
-              (value) => {
-                if (id === revision.current) {
-                  setPrefs(lowercaseAnkiTags(value));
-                  setMessage(() => say("ankiSettings.testToContinue"));
-                }
-              },
-              (error) => {
-                if (id === revision.current) setMessage(() => () => ankiError(error));
-              },
-            );
-          }}
-        >
-          {t("ankiSettings.retryLoading")}
-        </Button>
-      </Card>
+      <div className="settings-popup anki-settings">
+        <Card className="settings-card settings-card--wide" aria-busy={!loadFailed}>
+          <div className="settings-card__heading">
+            <span className="settings-card__icon">
+              <PlugsConnectedIcon aria-hidden="true" weight="duotone" />
+            </span>
+            <div>
+              <h2>{isAndroid ? "AnkiDroid" : t("ankiSettings.connectionTitle")}</h2>
+              {isAndroid ? null : <p>{t("ankiSettings.connectionDescription")}</p>}
+            </div>
+          </div>
+          {loadFailed ? (
+            <div className="settings-list">
+              <SettingsLoadError
+                message={message()}
+                onRetry={() => {
+                  const id = ++revision.current;
+                  setLoadFailed(false);
+                  setMessage(() => say("ankiSettings.loading"));
+                  loadAnki().then(
+                    (value) => {
+                      if (id === revision.current) {
+                        setPrefs(lowercaseAnkiTags(value));
+                        setMessage(() => say("ankiSettings.testToContinue"));
+                      }
+                    },
+                    (error) => {
+                      if (id !== revision.current) return;
+                      setLoadFailed(true);
+                      setMessage(() => () => ankiError(error));
+                    },
+                  );
+                }}
+              />
+            </div>
+          ) : (
+            <p className="anki-status" role="status">
+              {message()}
+            </p>
+          )}
+        </Card>
+      </div>
     );
   const mapping = prefs.mappings[prefs.model];
   const problem = discovery
@@ -463,41 +486,27 @@ export function AnkiSettings({
           </div>
           <div className="settings-list">
             <div className="settings-field">
-              <div className="text-field">
-                <label className="text-field__label" htmlFor={`${fieldId}-port`}>
-                  {t("ankiSettings.port")}
-                </label>
-                <input
-                  id={`${fieldId}-port`}
-                  className="text-field__input"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  spellCheck={false}
-                  value={prefs.port || ""}
-                  disabled={busy}
-                  onChange={(event) => update({ ...prefs, port: Number(event.target.value) }, true)}
-                />
-              </div>
+              <TextField
+                label={t("ankiSettings.port")}
+                type="number"
+                min={1}
+                max={65535}
+                value={prefs.port ? String(prefs.port) : ""}
+                disabled={busy}
+                onChange={(port) => update({ ...prefs, port: Number(port) }, true)}
+              />
               <p className="settings-field__hint">{t("ankiSettings.portHint")}</p>
             </div>
             <div className="settings-field">
-              <div className="text-field">
-                <label className="text-field__label" htmlFor={`${fieldId}-key`}>
-                  {t("ankiSettings.key")}
-                </label>
-                <input
-                  id={`${fieldId}-key`}
-                  className="text-field__input"
-                  type="password"
-                  maxLength={256}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={prefs.key}
-                  disabled={busy}
-                  onChange={(event) => update({ ...prefs, key: event.target.value }, true)}
-                />
-              </div>
+              <TextField
+                label={t("ankiSettings.key")}
+                type="password"
+                maxLength={256}
+                autoComplete="off"
+                value={prefs.key}
+                disabled={busy}
+                onChange={(key) => update({ ...prefs, key }, true)}
+              />
               <p className="settings-field__hint">{t("ankiSettings.keyHint")}</p>
             </div>
             <div className="settings-row">
@@ -591,19 +600,31 @@ export function AnkiSettings({
                 />
                 <p className="settings-field__hint">{t("ankiSettings.modelHint")}</p>
               </div>
+              {discovery.lapis === "missing" && !declined && (
+                <div className="settings-row anki-lapis-offer">
+                  <div>
+                    <strong>Lapis</strong>
+                    <span>{t("ankiSettings.lapisMissing")}</span>
+                  </div>
+                  <div className="settings-row__actions">
+                    <Button tone="secondary" onClick={() => setOffer(true)}>
+                      {t("ankiSettings.createLapisEllipsis")}
+                    </Button>
+                    <Button tone="secondary" onClick={() => setDeclined(true)}>
+                      {t("ankiSettings.useAnother")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {discovery.lapis === "incompatible" && (
+                <div className="settings-row anki-lapis-offer">
+                  <div>
+                    <strong>Lapis</strong>
+                    <span>{t("ankiSettings.lapisIncompatible")}</span>
+                  </div>
+                </div>
+              )}
             </div>
-            {discovery.lapis === "missing" && !declined && (
-              <div className="anki-lapis-offer">
-                <p>{t("ankiSettings.lapisMissing")}</p>
-                <Button onClick={() => setOffer(true)}>
-                  {t("ankiSettings.createLapisEllipsis")}
-                </Button>{" "}
-                <Button tone="secondary" onClick={() => setDeclined(true)}>
-                  {t("ankiSettings.useAnother")}
-                </Button>
-              </div>
-            )}
-            {discovery.lapis === "incompatible" && <p>{t("ankiSettings.lapisIncompatible")}</p>}
             {discovery.fields.length > 0 && (
               <div className="anki-section-heading">
                 <div>
@@ -717,6 +738,7 @@ export function AnkiSettings({
                     ]}
                     onChange={(duplicatePolicy) => update({ ...prefs, duplicatePolicy })}
                   />
+                  <p className="settings-field__hint">{t("ankiSettings.duplicatesHint")}</p>
                 </div>
                 <div className="settings-field">
                   <Select
@@ -739,7 +761,6 @@ export function AnkiSettings({
                   />
                 )}
               </div>
-              <p className="settings-note">{t("ankiSettings.duplicatesHint")}</p>
             </div>
           </fieldset>
           <div

@@ -35,12 +35,24 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
     const menu = menuRef.current;
     if (!menu || !open) return;
     returnFocusRef.current = document.activeElement as HTMLElement | null;
-    const bounds = menu.getBoundingClientRect();
+    const { width, height } = menu.getBoundingClientRect();
     const gutter = 8;
-    // The menu opens toward the reading direction's end: leftward of the point when mirrored.
-    const start = document.documentElement.dir === "rtl" ? x - bounds.width : x;
-    menu.style.left = `${Math.max(gutter, Math.min(start, window.innerWidth - bounds.width - gutter))}px`;
-    menu.style.top = `${Math.max(gutter, Math.min(y, window.innerHeight - bounds.height - gutter))}px`;
+    // The menu opens toward the reading direction's end (leftward of the point when mirrored)
+    // and below the point; where that side has no room it flips to the other side of the
+    // point rather than covering it, and only a window too small for either is it pushed in.
+    const fitsAfter = x + width <= window.innerWidth - gutter;
+    const fitsBefore = x - width >= gutter;
+    const start =
+      document.documentElement.dir === "rtl"
+        ? fitsBefore || !fitsAfter
+          ? x - width
+          : x
+        : fitsAfter || !fitsBefore
+          ? x
+          : x - width;
+    const top = y + height <= window.innerHeight - gutter || y - height < gutter ? y : y - height;
+    menu.style.left = `${Math.max(gutter, Math.min(start, window.innerWidth - width - gutter))}px`;
+    menu.style.top = `${Math.max(gutter, Math.min(top, window.innerHeight - height - gutter))}px`;
     menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   }, [open, x, y]);
 
@@ -50,10 +62,15 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
     function handlePointerDown(event: MouseEvent) {
       if (!menuRef.current?.contains(event.target as Node)) onClose();
     }
-    // The open menu owns Escape and the arrows: taken before any other key handler, Escape
-    // closes only the menu, never the surface behind it.
+    // The open menu owns Escape, the arrows, Home and End: taken before any other key handler,
+    // Escape closes only the menu, never the surface behind it. Tab closes it and moves on
+    // from where it was opened, as a menu button's menu does.
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (event.key === "Tab") {
+        onClose();
+        return;
+      }
+      if (!["Escape", "ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.key === "Escape") {
@@ -65,8 +82,17 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
       );
       if (items.length === 0) return;
       const current = items.indexOf(document.activeElement as HTMLButtonElement);
-      const direction = event.key === "ArrowDown" ? 1 : -1;
-      items[(current + direction + items.length) % items.length]?.focus();
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? items.length - 1
+            : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    }
+    // Focus moved elsewhere (a click on a focusable control, or code) leaves the menu behind.
+    function handleFocusIn(event: FocusEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) onClose();
     }
     // A press in a book section's frame reaches only the frame; the window loses focus.
     function handleBlur() {
@@ -74,10 +100,12 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
     }
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("focusin", handleFocusIn);
     window.addEventListener("blur", handleBlur);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("focusin", handleFocusIn);
       window.removeEventListener("blur", handleBlur);
       returnFocusRef.current?.focus();
       returnFocusRef.current = null;

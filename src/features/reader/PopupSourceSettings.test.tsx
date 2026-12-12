@@ -348,7 +348,9 @@ describe("popup source policies", () => {
     await screen.findByRole("alert");
     expect(screen.queryByText(/private database/)).not.toBeInTheDocument();
     vi.mocked(listDictionaries).mockResolvedValue([]);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const retry = screen.getByRole("button", { name: "Try again" });
+    expect(retry.closest(".settings-list > .settings-row")).not.toBeNull();
+    fireEvent.click(retry);
     await screen.findAllByText(/No suitable dictionaries imported/);
     fireEvent.click(screen.getAllByRole("button", { name: "Open dictionary settings" })[0]);
     expect(view.dictionarySettings).toHaveBeenCalledOnce();
@@ -448,13 +450,13 @@ describe("real lookup preview", () => {
     expect(screen.queryByRole("textbox", { name: "Preview query" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Look up" })).toBeNull();
     expect(lookupTerms).toHaveBeenCalledExactlyOnceWith("読む", undefined, 5);
-    fireEvent.click(screen.getByRole("button", { name: "Show pitch" }));
-    fireEvent.click(screen.getByRole("button", { name: "Show frequency" }));
-    fireEvent.click(screen.getByRole("button", { name: "Voice action" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show pitch" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show frequency" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Voice action" }));
     expect(lookupTerms).toHaveBeenCalledOnce();
     expect(screen.getByText("to read")).toBeInTheDocument();
     // The popup's design choices sit with its behavior, above the preview.
-    expect(screen.getByRole("button", { name: "Night" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Night" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Popup width" })).toBeInTheDocument();
     expect(screen.getByLabelText("Reading position")).toBeInTheDocument();
     expect(
@@ -473,14 +475,14 @@ describe("real lookup preview", () => {
     openAppearance();
     await screen.findByText("to read");
     expect(screen.queryByRole("textbox", { name: "Preview query" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Night" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Night" }));
     const preview = screen.getByRole("region", { name: "Lookup: 読む" });
     expect(preview).toHaveAttribute("data-popup-theme", "night");
     fireEvent.click(screen.getByRole("button", { name: "Increase Rounded corners" }));
     fireEvent.click(screen.getByRole("button", { name: "Increase Popup width" }));
     fireEvent.click(screen.getByRole("button", { name: "Increase Popup height" }));
     expect(preview).toHaveStyle({ width: "500px", height: "460px", borderRadius: "19px" });
-    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
     const background = screen.getByRole("textbox", { name: "Popup background HEX" });
     fireEvent.change(background, { target: { value: "#eeeecc" } });
     fireEvent.blur(background);
@@ -510,7 +512,8 @@ describe("real lookup preview", () => {
     // The hint describes the chosen style.
     expect(screen.getByText(/^Standard shows each entry in full/)).toBeInTheDocument();
     const hidden = ["Add to Anki action", "Voice action", "Show pitch", "Show frequency"];
-    for (const name of hidden) expect(screen.getByRole("button", { name })).toBeEnabled();
+    for (const name of hidden)
+      expect(screen.getByRole("switch", { name })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByLabelText("Reading position")).toBeEnabled();
     expect(preview.querySelector(".lookup-entry")).not.toBeNull();
 
@@ -520,8 +523,15 @@ describe("real lookup preview", () => {
     expect(preview).toHaveClass("reader-lookup--dictionary");
     expect(preview.querySelector(".dictionary-entry")).not.toBeNull();
     expect(preview.querySelector(".lookup-entry")).toBeNull();
-    for (const name of hidden) expect(screen.getByRole("button", { name })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Show dictionary names" })).toBeEnabled();
+    // Each is disabled with its reason as its tooltip, and keeps keyboard focus.
+    for (const name of hidden) {
+      const toggle = screen.getByRole("switch", { name });
+      expect(toggle).toHaveAttribute("aria-disabled", "true");
+      expect(toggle).toHaveAttribute("title", "The Dictionary style does not show this.");
+    }
+    expect(screen.getByRole("switch", { name: "Show dictionary names" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
     expect(screen.getByLabelText("Reading position")).toBeDisabled();
     expect(
       screen.getByText("The Dictionary style always shows readings above their words."),

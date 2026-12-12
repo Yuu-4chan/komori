@@ -13,7 +13,12 @@ const MiB = 1024 * 1024;
 const librarySize = vi.mocked(getLibraryStoreSize);
 const dictionarySize = vi.mocked(getDictionaryStoreSize);
 
-const sizeOf = (label: string) => screen.getByText(label).nextElementSibling;
+/** A store's size: the value of its row in the card's grouped list. */
+const sizeOf = (label: string) =>
+  screen
+    .getByText(label)
+    .closest(".settings-list > .settings-row")
+    ?.querySelector(".settings-row__value");
 
 describe("Storage settings", () => {
   beforeEach(() => {

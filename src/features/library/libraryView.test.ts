@@ -59,9 +59,7 @@ describe("Library view", () => {
     expect(progressPercent(almost)).toBe(99);
     expect(progressLabel(reading)).toBe("25%");
     expect(progressLabel(done)).toBe("Completed");
-    expect(readTotalLabel(reading)).toBe(
-      `${(2500).toLocaleString()} / ${(10000).toLocaleString()} characters`,
-    );
+    expect(readTotalLabel(reading)).toBe(`2,500 / 10,000 characters`);
     // Western books count words, and show their percentage like any other.
     expect(readTotalLabel(done)).toBe("12 / 12 words");
     expect(progressLabel(book("f", { progress: { unit: "words", current: 50, total: 200 } }))).toBe(
@@ -182,7 +180,7 @@ describe("Library view", () => {
   it("describes the last read time relative to now", () => {
     const now = Date.parse("2026-09-29T12:00:00Z");
     expect(lastReadLabel(book("a", { lastReadAt: "2026-09-27T12:00:00Z" }), now)).toBe(
-      new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-2, "day"),
+      "2 days ago",
     );
     expect(lastReadLabel(book("b"), now)).toBeNull();
     // The phone's narrow cards: "44m ago", "2h ago".
@@ -264,14 +262,10 @@ describe("authors", () => {
 
 describe("counted characters and group keys", () => {
   it("shows a CJK book's counted characters before it is opened", () => {
-    expect(readTotalLabel(book("a", { characters: 253_732 }))).toBe(
-      `0 / ${(253_732).toLocaleString()} characters`,
-    );
+    expect(readTotalLabel(book("a", { characters: 253_732 }))).toBe(`0 / 253,732 characters`);
     expect(readTotalLabel(book("b"))).toBeNull();
     // A western book shows the words Komori counted.
-    expect(readTotalLabel(book("w", { words: 92_418 }))).toBe(
-      `0 / ${(92_418).toLocaleString()} words`,
-    );
+    expect(readTotalLabel(book("w", { words: 92_418 }))).toBe(`0 / 92,418 words`);
     // Opened before progress was counted: the Reader counts it on next open.
     expect(
       readTotalLabel(book("c", { characters: 10, lastReadAt: "2026-09-01T00:00:00Z" })),

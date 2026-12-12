@@ -44,7 +44,6 @@ export const nl: MessageCatalog = {
   "settings.shortcuts": "Sneltoetsen",
   "settings.shortcutsDescription": "Toetsen en beschikbaarheid",
   "settings.popup": "Lezerpop-up",
-  "settings.popupLink": "lezerpop-up",
   "settings.popupDescription": "Opzoekweergave, bronnen en triggers",
   "settings.dictionary": "Woordenboek",
   "settings.dictionaryDescription": "Geïmporteerde bronnen",
@@ -61,8 +60,6 @@ export const nl: MessageCatalog = {
   "settings.released": "Uitgebracht op {date}",
   "settings.about": "Over",
   "settings.sectionTitle": "Instellingen voor {section}",
-  "settings.dictionarySourcesNote":
-    "Kies bronnen voor opzoeken in de lezer in {link}. Het losse woordenboek doorzoekt alle geïmporteerde bronnen.",
 
   "appearance.title": "Weergave",
   "appearance.description":
@@ -290,6 +287,7 @@ export const nl: MessageCatalog = {
   "backup.snapshotsCount_other": "{count} momentopnamen op deze computer, nieuwste eerst.",
   "backup.snapshotsEmptyHint": "Momentopnamen die je maakt, en automatische, verschijnen hier.",
   "backup.noSnapshots": "Nog geen momentopnamen.",
+  "backup.snapshotsFailed": "Komori kon je momentopnamen niet lezen.",
   "backup.restoreSnapshot": "Momentopname van {time} herstellen",
   "backup.deleteSnapshot": "Momentopname van {time} verwijderen",
   "backup.restore": "Herstellen",
@@ -587,7 +585,6 @@ export const nl: MessageCatalog = {
     "Lapis is beschikbaar. Selecteer het en pas de standaardwaarden voor tekstvelden toe, of kies een ander notitietype.",
   "ankiSettings.lapisRetry": "Test de detectie opnieuw voordat je Lapis opnieuw probeert te maken.",
   "ankiSettings.testToContinue": "Test de verbinding om verder te gaan.",
-  "ankiSettings.retryLoading": "Opnieuw laden",
   "ankiSettings.testBeforeSaving": "Test de verbinding voor het opslaan.",
   "ankiSettings.choose": "Kiezen…",
   "ankiSettings.unavailable": "Niet beschikbaar: {name}",
@@ -775,6 +772,7 @@ export const nl: MessageCatalog = {
     "Het lettertype van de trefwoorden, lezingen en definities in de pop-up. Zen Old Mincho wordt met Komori meegeleverd.",
   "popupSettings.readingPositionDictionary":
     "De stijl Woordenboek toont lezingen altijd boven de woorden.",
+  "popupSettings.dictionaryStyleHides": "De stijl Woordenboek toont dit niet.",
   "popupSettings.title": "Opzoekpop-up in lezer",
   "popupSettings.description": "Toon woordenboekresultaten zonder het boek te verlaten.",
   "popupSettings.enable": "Lezerpop-up inschakelen",
@@ -866,7 +864,6 @@ export const nl: MessageCatalog = {
     "Kies bronnen los voor Term, Frequentie, Toonhoogte en Uitspraak. De opzoekvolgorde stel je in bij de woordenboekinstellingen.",
   "popupSources.loading": "Woordenboekbronnen laden…",
   "popupSources.loadFailed": "Woordenboekbronnen konden niet worden geladen.",
-  "popupSources.retry": "Opnieuw proberen",
   "popupSources.choose": "Kiezen…",
   "popupSources.select": "Woordenboeken selecteren",
   "popupSources.unavailable": "Bronnen niet beschikbaar",
@@ -1980,6 +1977,11 @@ export const nl: MessageCatalog = {
   "failure.folderUnopenable": "Komori kan die map niet openen.",
   "failure.folderDuplicate": "Die map is al een van je boekmappen.",
   "failure.folderLimit": "Komori bewaart maximaal 64 boekmappen.",
+  "failure.titleInvalid": "Voer een titel van maximaal 500 tekens in.",
+  "failure.authorInvalid": "Voer een auteur van maximaal 500 tekens in.",
+  "failure.seriesInvalid": "Voer een serienaam van maximaal 200 tekens in.",
+  "failure.volumeInvalid": "Een deelnummer kon niet worden gelezen.",
+  "failure.bookCount": "Kies tussen 1 en 10.000 boeken.",
   "failure.libraryNewer": "Je bibliotheek is opgeslagen door een nieuwere versie van Komori.",
   "failure.dictionaryNewer":
     "Je woordenboeken zijn opgeslagen door een nieuwere versie van Komori.",

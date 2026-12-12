@@ -3,6 +3,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useSyncExternalStore,
   type FocusEvent,
   type KeyboardEvent,
@@ -64,6 +65,9 @@ export function useCardRoving(
   columns: number | "measure",
 ) {
   const stop = useMemo(() => new TabStop(), []);
+  // The card holding keyboard focus, and which of its controls: a relayout that draws the card
+  // anew gives the new one focus.
+  const focused = useRef<{ id: string; control: string } | null>(null);
 
   // Books leave the list and rows scroll out of the rendered range: the stop stays on a card
   // that is there.
@@ -71,14 +75,36 @@ export function useCardRoving(
     const container = ref.current;
     if (!container) return;
     const cards = ownCards(container);
+    const held = focused.current;
+    if (held && (!document.activeElement || document.activeElement === document.body)) {
+      const card = cards.find((item) => item.dataset.catalogId === held.id);
+      card?.querySelector<HTMLElement>(held.control)?.focus({ preventScroll: true });
+    }
     if (cards.some((card) => card.dataset.catalogId === stop.active)) return;
     stop.set(cards[0]?.dataset.catalogId ?? null);
   });
 
   function onFocus(event: FocusEvent<HTMLElement>) {
-    const card = (event.target as Element).closest<HTMLElement>(".library-book");
-    if (card && card.parentElement?.closest(`[${roving}]`) === event.currentTarget)
-      stop.set(card.dataset.catalogId ?? null);
+    const target = event.target as Element;
+    const card = target.closest<HTMLElement>(".library-book");
+    if (!card || card.parentElement?.closest(`[${roving}]`) !== event.currentTarget) {
+      focused.current = null;
+      return;
+    }
+    const id = card.dataset.catalogId ?? null;
+    stop.set(id);
+    focused.current = id ? { id, control: controlOf(target) } : null;
+  }
+
+  // Focus that leaves on purpose is let go; a card removed while focused (its row redrawn) is
+  // held, as it is still the reader's place.
+  function onBlur(event: FocusEvent<HTMLElement>) {
+    const from = event.target as Element;
+    const to = event.relatedTarget as Element | null;
+    if (to && event.currentTarget.contains(to)) return;
+    queueMicrotask(() => {
+      if (from.isConnected) focused.current = null;
+    });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -98,9 +124,7 @@ export function useCardRoving(
     event.preventDefault();
     if (!next) return;
     stop.set(next.id);
-    const control = from.closest(".library-book__selection")
-      ? ".library-book__selection input"
-      : ".library-book__open, .library-book__selection input";
+    const control = controlOf(from);
     const focus = () => {
       const target = ownCards(container).find((item) => item.dataset.catalogId === next.id);
       target?.querySelector<HTMLElement>(control)?.focus();
@@ -112,9 +136,17 @@ export function useCardRoving(
 
   return {
     stop,
-    props: { [roving]: "", onFocus, onKeyDown },
+    /** The book whose card holds keyboard focus, if any. */
+    focusedId: () => focused.current?.id ?? null,
+    props: { [roving]: "", onBlur, onFocus, onKeyDown },
   };
 }
+
+/** The control of a card that a focused element is, as the same control on another card. */
+const controlOf = (element: Element) =>
+  element.closest(".library-book__selection")
+    ? ".library-book__selection input"
+    : ".library-book__open, .library-book__selection input";
 
 /** Gives the cards inside it their collection's Tab stop. */
 export function CardTabStop({ stop, children }: { stop: TabStop; children: ReactNode }) {

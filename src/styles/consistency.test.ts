@@ -10,6 +10,8 @@ import pages from "./pages.css?raw";
 import reader from "./reader.css?raw";
 import shell from "./shell.css?raw";
 import statistics from "./statistics.css?raw";
+import animations from "./animations.css?raw";
+import theme from "./theme.css?raw";
 import tokens from "./tokens.css?raw";
 
 const sheets = {
@@ -35,9 +37,23 @@ function rules(css: string): { selector: string; body: string }[] {
 }
 
 describe("shared control finish", () => {
+  it("draws a chosen segment as a raised tab only in the shared segmented control", () => {
+    const raised = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css)
+        .filter(
+          ({ selector, body }) =>
+            /\[aria-pressed="true"\]|is-active|__active/.test(selector) &&
+            /background:\s*var\(--surface-raised\)/.test(body),
+        )
+        .filter(({ selector }) => !/segmented-control/.test(selector))
+        .map(({ selector }) => `${name}: ${selector}`),
+    );
+    expect(raised).toEqual([]);
+  });
+
   it("draws every keyboard focus outline with the one focus ring token", () => {
     expect(tokens).toMatch(/--focus-ring:\s*2px solid var\(--accent-ink\);/);
-    const outlines = Object.entries(sheets).flatMap(([name, css]) =>
+    const outlines = Object.entries({ ...sheets, theme, animations }).flatMap(([name, css]) =>
       rules(css)
         .filter(({ selector }) => /:focus-visible|:focus-within/.test(selector))
         .flatMap(({ selector, body }) =>
@@ -48,9 +64,40 @@ describe("shared control finish", () => {
         ),
     );
     expect(outlines.length).toBeGreaterThan(20);
-    expect(outlines.filter(({ value }) => !/^(var\(--focus-ring\)|0|none)$/.test(value))).toEqual(
-      [],
+    // Keyboard focus is never hidden, nor shown by a tint alone.
+    expect(outlines.filter(({ value }) => value !== "var(--focus-ring)")).toEqual([]);
+  });
+
+  it("drops a focused element's outline only where focus still shows", () => {
+    const all = Object.entries({ ...sheets, theme, animations }).flatMap(([name, css]) =>
+      rules(css).map((rule) => ({ ...rule, name })),
     );
+    const ringed = (selector: string) =>
+      all.some(
+        (rule) =>
+          rule.selector.split(",").some((part) => part.trim() === selector) &&
+          /outline:\s*var\(--focus-ring\)|box-shadow:\s*0 0 0 [\d.]+(px|rem)\b/.test(rule.body),
+      );
+    // Containers that take focus from code only: a dialog's sheet as it opens, a page section a
+    // link jumps to.
+    const byCode = /\[tabindex="-1"\]|^\.mobile-sheet$/;
+    const hidden = all.flatMap(({ name, selector, body }) =>
+      /(?:^|;|\s)outline:\s*(0|none)\s*(;|$)/.test(body)
+        ? selector
+            .split(",")
+            .map((part) => part.trim())
+            .filter((part) => /:focus$/.test(part))
+            .filter((part) => {
+              const element = part.replace(/:focus$/, "");
+              if (byCode.test(element) || ringed(`${element}:focus-visible`)) return false;
+              // An input inside a box that shows the focus for it.
+              const box = element.replace(/\s+input$/, "");
+              return box === element || !ringed(`${box}:focus-within`);
+            })
+            .map((part) => `${name}: ${part}`)
+        : [],
+    );
+    expect(hidden).toEqual([]);
   });
 
   it("rings every focused text field, or shows focus on the box that hides its input's ring", () => {
@@ -248,6 +295,84 @@ describe("disabled controls", () => {
       .flatMap(({ selector }) => selector.split(/,\s*/));
     expect(hovers.length).toBeGreaterThanOrEqual(3);
     expect(hovers.filter((selector) => !selector.includes(":not(:disabled)"))).toEqual([]);
+  });
+
+  it("dims every disabled desktop control by the one token, and lights no hover on a disabled switch", () => {
+    // The phone's sheets keep their own touch-screen finish.
+    const desktop = Object.entries(sheets)
+      .filter(([name]) => !name.startsWith("mobile"))
+      .flatMap(([, css]) => rules(css));
+    const disabledOpacities = desktop
+      .filter(({ selector }) => /:disabled|\[aria-disabled="true"\]/.test(selector))
+      .flatMap(({ selector, body }) =>
+        [...body.matchAll(/(?:^|;|\s)opacity:\s*([^;]+);/g)].map((match) => [selector, match[1]]),
+      )
+      // A saved Anki action stays at full strength: it is done, not unavailable.
+      .filter(([, value]) => value !== "var(--opacity-disabled)" && value !== "1");
+    expect(disabledOpacities).toEqual([]);
+    const switchHovers = all
+      .flatMap(({ selector }) => selector.split(/,\s*/))
+      .filter((selector) => /\.toggle-setting[^\s]*:hover/.test(selector));
+    expect(switchHovers.length).toBeGreaterThanOrEqual(2);
+    expect(
+      switchHovers.filter((selector) => !selector.includes(':not([aria-disabled="true"])')),
+    ).toEqual([]);
+  });
+});
+
+describe("mirrored interface", () => {
+  /** A value's top-level parts: `0 calc(1px + 2px)` is two. */
+  const parts = (value: string) => {
+    const found: string[] = [];
+    let depth = 0;
+    let current = "";
+    for (const char of value.trim()) {
+      depth += char === "(" ? 1 : char === ")" ? -1 : 0;
+      if (/\s/.test(char) && depth === 0) {
+        if (current) found.push(current);
+        current = "";
+      } else current += char;
+    }
+    if (current) found.push(current);
+    return found;
+  };
+  // Sides that are physical by nature: the device's safe areas, the Reader's own scrollbar at
+  // the window's edge, and Japanese pitch marks, which run left to right in either interface.
+  const physical = /safe-area-|stable-area-/;
+  const allowed = /reader-scrollbar|pitch-kana/;
+
+  it("sets no left or right side outside right-to-left rules, except centring and both sides alike", () => {
+    const found = Object.entries(sheets).flatMap(([name, css]) =>
+      rules(css)
+        .filter(({ selector }) => !/dir=|:dir\(/.test(selector) && !allowed.test(selector))
+        .flatMap(({ selector, body }) => {
+          const declarations = body
+            .split(";")
+            .map((each) => each.split(/:(.*)/s).map((part) => part.trim()))
+            .filter(([property]) => property);
+          const value = (property: string) => declarations.find(([each]) => each === property)?.[1];
+          return declarations
+            .filter(([property, raw = ""]) => {
+              if (physical.test(raw)) return false;
+              if (/^(margin|padding|border)-(left|right)/.test(property)) return true;
+              if (/^border-(top|bottom)-(left|right)-radius$/.test(property)) return true;
+              if (/^(text-align|float|clear)$/.test(property)) return /\b(left|right)\b/.test(raw);
+              if (property === "left" || property === "right")
+                return !/^(calc\()?50%/.test(raw) && value("left") !== value("right");
+              if (/^(padding|margin|border-width|inset)$/.test(property)) {
+                const [, right, , left] = parts(raw);
+                return left !== undefined && left !== right;
+              }
+              if (property === "border-radius" && !raw.includes("/")) {
+                const [a, b = a, c = a, d = b] = parts(raw);
+                return a !== b || c !== d;
+              }
+              return false;
+            })
+            .map(([property, raw]) => `${name}: ${selector} { ${property}: ${raw} }`);
+        }),
+    );
+    expect(found).toEqual([]);
   });
 });
 

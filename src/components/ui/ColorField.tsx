@@ -48,7 +48,7 @@ export function ColorField({ label, value, onChange }: ColorFieldProps) {
         <button
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={t("color.choose", { label: label.toLowerCase() })}
+          aria-label={t("color.choose", { label })}
           className="color-field__swatch"
           onClick={() => setOpen(!open)}
           ref={swatchRef}

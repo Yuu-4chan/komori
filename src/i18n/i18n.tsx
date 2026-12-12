@@ -162,7 +162,10 @@ export interface Translator {
   /** The message with placeholders replaced by elements, such as a link inside a sentence. */
   rich(key: MessageKey, parts: Record<string, ReactNode>): ReactNode;
   number(value: number, options?: Intl.NumberFormatOptions): string;
-  /** A whole percentage as the language writes it: "42%", Turkish "%42", Arabic kept beside its digits. */
+  /**
+   * A whole percentage in Komori's compact form: the sign right after the digits ("42%") in
+   * every language, Turkish's before them ("%42"), and Arabic's kept beside its digits.
+   */
   percentLabel(value: number): string;
   /** A large count shortened for the language, such as 1.2M, 1,2M or 120万. */
   compact(value: number, maximumFractionDigits: number): string;

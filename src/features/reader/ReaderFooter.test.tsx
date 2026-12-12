@@ -113,8 +113,8 @@ describe("Reader footer", () => {
       expect(screen.getByRole("group", { name: "Reading status" })).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Reader appearance" }));
       for (const { key, label } of readerFooterChoices) {
-        const toggle = screen.getByRole("button", { name: en[label] });
-        expect(toggle).toHaveAttribute("aria-pressed", String(defaultReaderFooter[key]));
+        const toggle = screen.getByRole("switch", { name: en[label] });
+        expect(toggle).toHaveAttribute("aria-checked", String(defaultReaderFooter[key]));
         toggle.focus();
         await user.keyboard(" ");
         await waitFor(() => expect(saved[key]).toBe(!defaultReaderFooter[key]));
@@ -125,7 +125,7 @@ describe("Reader footer", () => {
       for (const { label, key } of readerFooterChoices.filter(
         ({ key }) => defaultReaderFooter[key],
       )) {
-        await user.click(screen.getByRole("button", { name: en[label] }));
+        await user.click(screen.getByRole("switch", { name: en[label] }));
         expect(saved[key]).toBe(false);
       }
       expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
@@ -137,8 +137,8 @@ describe("Reader footer", () => {
       expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Reader appearance" }));
       for (const { label } of readerFooterChoices)
-        expect(screen.getByRole("button", { name: en[label] })).toHaveAttribute(
-          "aria-pressed",
+        expect(screen.getByRole("switch", { name: en[label] })).toHaveAttribute(
+          "aria-checked",
           "false",
         );
       reopened.unmount();
@@ -168,13 +168,13 @@ describe("Reader footer", () => {
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reader appearance" }));
     const keys = ["Reading position", "Percentage", "Chapter position", "Chapter percentage"];
-    const toggles = keys.map((label) => screen.getByRole("button", { name: label }));
+    const toggles = keys.map((label) => screen.getByRole("switch", { name: label }));
     const area = within(document.querySelector(".reader-reading-area") as HTMLElement);
     for (const unit of ["characters", "words"] as const) {
       act(() => publish({ unit, current: 19, total: 100, chapter: { current: 3, total: 20 } }));
       for (let mask = 0; mask < 16; mask++) {
         for (const [index, toggle] of toggles.entries()) {
-          if (toggle.getAttribute("aria-pressed") !== String(!!(mask & (1 << index))))
+          if (toggle.getAttribute("aria-checked") !== String(!!(mask & (1 << index))))
             fireEvent.click(toggle);
         }
         expect(!!area.queryByRole("contentinfo")).toBe(mask !== 0);

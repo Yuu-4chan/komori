@@ -60,3 +60,43 @@ it("saves the chosen icon from Settings and shows it chosen after a restart", as
     "true",
   );
 });
+
+it("makes each choice grid one Tab stop whose arrow keys move the choice", async () => {
+  const user = userEvent.setup();
+  render(
+    <AppearanceProvider store={null}>
+      <AppThemeSettings />
+    </AppearanceProvider>,
+  );
+  const icons = await screen.findByRole("radiogroup", { name: "App icon" });
+  const radios = Array.from(icons.querySelectorAll<HTMLElement>('[role="radio"]'));
+  // Only the chosen icon is in the Tab order.
+  expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([
+    screen.getByRole("radio", { name: "Beige" }),
+  ]);
+  const beige = radios.indexOf(screen.getByRole("radio", { name: "Beige" }));
+  radios[beige]!.focus();
+  await user.keyboard("{ArrowRight}");
+  const next = (beige + 1) % radios.length;
+  expect(radios[next]).toHaveFocus();
+  expect(radios[next]).toHaveAttribute("aria-checked", "true");
+  await user.keyboard("{End}");
+  expect(radios.at(-1)).toHaveAttribute("aria-checked", "true");
+  await user.keyboard("{ArrowDown}");
+  expect(radios[0]).toHaveFocus();
+  // Mirrored, the right arrow goes back.
+  document.documentElement.dir = "rtl";
+  icons.style.direction = "rtl";
+  try {
+    await user.keyboard("{ArrowRight}");
+    expect(radios.at(-1)).toHaveFocus();
+  } finally {
+    document.documentElement.dir = "";
+  }
+  const themes = screen.getByRole("radiogroup", { name: "Application theme" });
+  expect(
+    Array.from(themes.querySelectorAll<HTMLElement>('[role="radio"]')).filter(
+      (radio) => radio.tabIndex === 0,
+    ),
+  ).toHaveLength(1);
+});

@@ -61,6 +61,7 @@ import {
   ALL_BOOKS,
   groupPageLink,
   groupRenames,
+  renamedGroupKey,
   READING_GROUP,
   matchesQuery,
   hasReadingProgress,
@@ -344,7 +345,8 @@ function LibraryContent({ group }: { group: string | null }) {
       try {
         await renameBookGroup(groupRenames(section.key, books, name));
         await refresh();
-        if (onGroupPage) navigate(groupPageLink(`${kind}:${name}`), { replace: true });
+        const renamed = renamedGroupKey(section.key, name);
+        if (onGroupPage && renamed) navigate(groupPageLink(renamed), { replace: true });
       } catch (error) {
         setRenameError(errorMessage(error));
       }

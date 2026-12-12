@@ -149,13 +149,15 @@ it("keeps category navigation, handoffs and history in sync without losing prefe
   await user.click(screen.getByRole("button", { name: "Previous section" }));
   expect(within(nav).getByRole("button", { name: "Anki" })).toHaveAttribute("aria-current", "page");
   await user.click(within(nav).getByRole("button", { name: "Dictionary" }));
-  await user.click(document.querySelector<HTMLButtonElement>(".settings-inline-link")!);
+  // Every category's content is its cards, with no loose text outside them.
+  expect(document.querySelectorAll(".settings-content > p")).toHaveLength(0);
+  await user.click(within(nav).getByRole("button", { name: "Reader popup" }));
   expect(within(nav).getByRole("button", { name: "Reader popup" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   // The popup's appearance is part of its own category now.
-  expect(screen.getByRole("group", { name: "Popup theme" })).toBeInTheDocument();
+  expect(screen.getByRole("radiogroup", { name: "Popup theme" })).toBeInTheDocument();
   await user.click(within(nav).getByRole("button", { name: "General" }));
   expect(screen.getByRole("textbox", { name: "Card size" })).toHaveValue("210");
   await user.click(screen.getByRole("button", { name: "Unknown section" }));

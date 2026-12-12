@@ -1,5 +1,13 @@
 import { i18n, useI18n } from "../../i18n/i18n";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 
 import { CardTabStop, useCardRoving } from "./cardRoving";
 import type { LibraryBook } from "./libraryApi";
@@ -127,6 +135,19 @@ export function LibraryCollection({
     [isCarousel, sections],
   );
   const cards = useCardRoving(rovingRef, rovingBooks, columns);
+  // The group whose carousel holds keyboard focus: its row stays rendered wherever the view
+  // scrolls, as the row of a focused card does.
+  const focusedGroup = useRef<string | null>(null);
+  const groupFocus = (key: string) => ({
+    onFocus: () => (focusedGroup.current = key),
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      const from = event.target;
+      if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
+      queueMicrotask(() => {
+        if (from.isConnected && focusedGroup.current === key) focusedGroup.current = null;
+      });
+    },
+  });
   const virtualRows = useVirtualRows(listRef, {
     count: layout || !virtualSupported() ? rows.length : 0,
     estimate,
@@ -138,6 +159,17 @@ export function LibraryCollection({
     indexOf,
     restore,
     onScroll,
+    keep: () => {
+      const id = cards.focusedId();
+      const group = focusedGroup.current;
+      if (id !== null)
+        return rows.findIndex(
+          (row) => row.kind === "books" && row.books.some((book) => book.id === id),
+        );
+      return group === null
+        ? -1
+        : rows.findIndex((row) => row.kind === "group" && row.section.key === group);
+    },
   });
 
   if (!virtualRows.virtual) {
@@ -199,6 +231,7 @@ export function LibraryCollection({
                 ref={virtualRows.measureRef}
                 style={{ transform: `translateY(${start}px)` }}
                 {...groupRegion(row.section)}
+                {...groupFocus(row.section.key)}
               >
                 <LibraryCarousel
                   books={row.section.books}

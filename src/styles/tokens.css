@@ -161,6 +161,9 @@
   --popup-shadow-dark: 0 24px 64px rgba(0, 0, 0, 0.5);
   --popup-shadow: var(--popup-shadow-light);
 
+  /* Every disabled control, whether native or kept focusable with aria-disabled. */
+  --opacity-disabled: 0.52;
+
   --duration-fast: 120ms;
   --duration-normal: 190ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

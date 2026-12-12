@@ -296,7 +296,7 @@
   outline-offset: 2px;
 }
 .dictionary-audio-button:disabled {
-  opacity: 0.45;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 .dictionary-kanji__stats dl {

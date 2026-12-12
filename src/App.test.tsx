@@ -100,12 +100,12 @@ describe("Komori foundation", () => {
     expect(
       screen.queryByRole("button", { name: "Frequency under headword" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show pitch" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("switch", { name: "Show pitch" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
-    expect(screen.getByRole("button", { name: "Show frequency" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("switch", { name: "Show frequency" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
   });
@@ -128,8 +128,8 @@ describe("Komori foundation", () => {
     const user = userEvent.setup();
     const view = mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const toggle = screen.getByRole("button", { name: "Show pitch" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const toggle = screen.getByRole("switch", { name: "Show pitch" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     toggle.focus();
     await user.keyboard(" ");
     await waitFor(() =>
@@ -138,8 +138,8 @@ describe("Komori foundation", () => {
     view.unmount();
     mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const restored = screen.getByRole("button", { name: "Show pitch" });
-    expect(restored).toHaveAttribute("aria-pressed", "false");
+    const restored = screen.getByRole("switch", { name: "Show pitch" });
+    expect(restored).toHaveAttribute("aria-checked", "false");
     restored.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupShowPitch).toBe(true));
@@ -180,8 +180,8 @@ describe("Komori foundation", () => {
     const user = userEvent.setup();
     const view = mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const toggle = screen.getByRole("button", { name: "Show frequency" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const toggle = screen.getByRole("switch", { name: "Show frequency" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     toggle.focus();
     await user.keyboard(" ");
     await waitFor(() =>
@@ -190,8 +190,8 @@ describe("Komori foundation", () => {
     view.unmount();
     mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const restored = screen.getByRole("button", { name: "Show frequency" });
-    expect(restored).toHaveAttribute("aria-pressed", "false");
+    const restored = screen.getByRole("switch", { name: "Show frequency" });
+    expect(restored).toHaveAttribute("aria-checked", "false");
     restored.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupShowFrequency).toBe(true));
@@ -232,8 +232,8 @@ describe("Komori foundation", () => {
     const user = userEvent.setup();
     const view = mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const toggle = screen.getByRole("button", { name: "Show dictionary names" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const toggle = screen.getByRole("switch", { name: "Show dictionary names" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     toggle.focus();
     await user.keyboard(" ");
     await waitFor(() =>
@@ -242,8 +242,8 @@ describe("Komori foundation", () => {
     view.unmount();
     mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const restored = screen.getByRole("button", { name: "Show dictionary names" });
-    expect(restored).toHaveAttribute("aria-pressed", "false");
+    const restored = screen.getByRole("switch", { name: "Show dictionary names" });
+    expect(restored).toHaveAttribute("aria-checked", "false");
     restored.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupShowDictionaryNames).toBe(true));
@@ -284,20 +284,20 @@ describe("Komori foundation", () => {
     const user = userEvent.setup();
     const view = mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const toggle = screen.getByRole("button", { name: "Enable reader popup" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const toggle = screen.getByRole("switch", { name: "Enable reader popup" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     await user.click(toggle);
     await waitFor(() => expect(saved.readerPopupEnabled).toBe(false));
     expect(saved).toEqual({ ...defaultAppearance, readerPopupEnabled: false });
     view.unmount();
     mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const restored = screen.getByRole("button", { name: "Enable reader popup" });
-    expect(restored).toHaveAttribute("aria-pressed", "false");
+    const restored = screen.getByRole("switch", { name: "Enable reader popup" });
+    expect(restored).toHaveAttribute("aria-checked", "false");
     restored.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupEnabled).toBe(true));
-    expect(restored).toHaveAttribute("aria-pressed", "true");
+    expect(restored).toHaveAttribute("aria-checked", "true");
   });
 
   it("drops missing and invalid popup enabled values independently", () => {
@@ -332,8 +332,8 @@ describe("Komori foundation", () => {
     const user = userEvent.setup();
     const view = mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const toggle = screen.getByRole("button", { name: "Mouse selection" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    const toggle = screen.getByRole("switch", { name: "Mouse selection" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
     toggle.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupMouseSelection).toBe(true));
@@ -341,12 +341,12 @@ describe("Komori foundation", () => {
     view.unmount();
     mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const restored = screen.getByRole("button", { name: "Mouse selection" });
-    expect(restored).toHaveAttribute("aria-pressed", "true");
+    const restored = screen.getByRole("switch", { name: "Mouse selection" });
+    expect(restored).toHaveAttribute("aria-checked", "true");
     restored.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupMouseSelection).toBe(false));
-    expect(restored).toHaveAttribute("aria-pressed", "false");
+    expect(restored).toHaveAttribute("aria-checked", "false");
   });
 
   it("drops missing and invalid popup mouse-selection values independently", () => {
@@ -381,20 +381,20 @@ describe("Komori foundation", () => {
     const user = userEvent.setup();
     const view = mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const toggle = screen.getByRole("button", { name: "Voice action" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const toggle = screen.getByRole("switch", { name: "Voice action" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     await user.click(toggle);
     await waitFor(() => expect(saved.readerPopupVoiceAction).toBe(false));
     expect(saved).toEqual({ ...defaultAppearance, readerPopupVoiceAction: false });
     view.unmount();
     mount();
     await user.click(await screen.findByRole("button", { name: "Reader popup" }));
-    const restored = screen.getByRole("button", { name: "Voice action" });
-    expect(restored).toHaveAttribute("aria-pressed", "false");
+    const restored = screen.getByRole("switch", { name: "Voice action" });
+    expect(restored).toHaveAttribute("aria-checked", "false");
     restored.focus();
     await user.keyboard(" ");
     await waitFor(() => expect(saved.readerPopupVoiceAction).toBe(true));
-    expect(restored).toHaveAttribute("aria-pressed", "true");
+    expect(restored).toHaveAttribute("aria-checked", "true");
   });
 
   it("drops missing and invalid popup voice action values independently", () => {
@@ -436,9 +436,9 @@ describe("Komori foundation", () => {
       );
     const view = mount();
     // Popup design lives in Settings > Reader popup.
-    await screen.findByRole("group", { name: "Popup theme" });
+    await screen.findByRole("radiogroup", { name: "Popup theme" });
     const rootStyle = document.documentElement.style.cssText;
-    await user.click(screen.getByRole("button", { name: "Custom" }));
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
     const palette = {
       background: "#121826",
       text: "#EAF0FF",
@@ -479,7 +479,7 @@ describe("Komori foundation", () => {
     await user.tab();
     expect(input).toHaveValue(palette.text);
     for (const label of ["Night", "Application", "Paper", "Classic", "Custom"])
-      await user.click(screen.getByRole("button", { name: label }));
+      await user.click(screen.getByRole("radio", { name: label }));
     expect(screen.getByRole("textbox", { name: "Popup background HEX" })).toHaveValue(
       palette.background,
     );
@@ -488,8 +488,8 @@ describe("Komori foundation", () => {
     view.unmount();
     mount();
     // Popup design lives in Settings > Reader popup.
-    await screen.findByRole("group", { name: "Popup theme" });
-    expect(screen.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
+    await screen.findByRole("radiogroup", { name: "Popup theme" });
+    expect(screen.getByRole("radio", { name: "Custom" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("textbox", { name: "Popup accent HEX" })).toHaveValue(palette.accent);
   });
 
@@ -536,7 +536,7 @@ describe("Komori foundation", () => {
       </MemoryRouter>,
     );
     // Popup design lives in Settings > Reader popup.
-    await screen.findByRole("group", { name: "Popup theme" });
+    await screen.findByRole("radiogroup", { name: "Popup theme" });
     const input = screen.getByRole("textbox", { name: "Rounded corners" });
     const preview = screen.getByRole("region", { name: "Lookup: 読む" });
     expect(input).toHaveValue("7");
@@ -571,7 +571,7 @@ describe("Komori foundation", () => {
     await user.click(screen.getByRole("button", { name: "Decrease Rounded corners" }));
     expect(input).toHaveValue("0");
     expect(screen.getByRole("button", { name: "Decrease Rounded corners" })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Paper" }));
+    await user.click(screen.getByRole("radio", { name: "Paper" }));
     expect(preview).toHaveStyle({ borderRadius: "0px" });
     await user.click(
       within(screen.getByRole("navigation", { name: "Settings categories" })).getByRole("button", {
@@ -601,7 +601,7 @@ describe("Komori foundation", () => {
         </AppearanceProvider>
       </MemoryRouter>,
     );
-    await screen.findByRole("group", { name: "Popup theme" });
+    await screen.findByRole("radiogroup", { name: "Popup theme" });
     const size = screen.getByRole("textbox", { name: "Font size" });
     const lineHeight = screen.getByRole("textbox", { name: "Line height" });
     const preview = screen.getByRole("region", { name: "Lookup: 読む" });
@@ -686,10 +686,10 @@ describe("Komori foundation", () => {
       </MemoryRouter>,
     );
     // Popup design lives in Settings > Reader popup.
-    await screen.findByRole("group", { name: "Popup theme" });
-    const choices = within(screen.getByRole("group", { name: "Popup theme" }));
+    await screen.findByRole("radiogroup", { name: "Popup theme" });
+    const choices = within(screen.getByRole("radiogroup", { name: "Popup theme" }));
     const preview = screen.getByRole("region", { name: "Lookup: 読む" });
-    expect(choices.getByRole("button", { name: /^Paper/ })).toHaveAttribute("aria-pressed", "true");
+    expect(choices.getByRole("radio", { name: /^Paper/ })).toHaveAttribute("aria-checked", "true");
     expect(preview.style.getPropertyValue("--surface-card")).toBe("#fffdf8");
     expect(save).not.toHaveBeenCalled();
     for (const [label, id, background] of [
@@ -698,10 +698,10 @@ describe("Komori foundation", () => {
       ["Paper", "paper", "#fffdf8"],
       ["Application", "application", ""],
     ]) {
-      const choice = choices.getByRole("button", { name: new RegExp(`^${label}`) });
+      const choice = choices.getByRole("radio", { name: new RegExp(`^${label}`) });
       choice.focus();
       await user.keyboard("{Enter}");
-      expect(choice).toHaveAttribute("aria-pressed", "true");
+      expect(choice).toHaveAttribute("aria-checked", "true");
       expect(preview.style.getPropertyValue("--surface-card")).toBe(background);
       await waitFor(() =>
         expect(save).toHaveBeenLastCalledWith(
@@ -726,8 +726,8 @@ describe("Komori foundation", () => {
         name: "Reader popup",
       }),
     );
-    expect(screen.getByRole("button", { name: "Application" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radio", { name: "Application" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
   });
@@ -797,7 +797,7 @@ describe("Komori foundation", () => {
         </AppearanceProvider>
       </MemoryRouter>,
     );
-    await screen.findByRole("group", { name: "Popup theme" });
+    await screen.findByRole("radiogroup", { name: "Popup theme" });
     const width = screen.getByRole("textbox", { name: "Popup width" });
     expect(width).toHaveValue("640");
     expect(screen.getByRole("textbox", { name: "Popup height" })).toHaveValue("600");
@@ -845,15 +845,15 @@ describe("Komori foundation", () => {
     await user.type(size, "999{Enter}");
     expect(size).toHaveValue("480");
     // Automatic series is on until turned off.
-    const titles = screen.getByRole("button", { name: "Automatic series" });
-    expect(titles).toHaveAttribute("aria-pressed", "true");
+    const titles = screen.getByRole("switch", { name: "Automatic series" });
+    expect(titles).toHaveAttribute("aria-checked", "true");
     await user.click(titles);
     await waitFor(() =>
       expect(save).toHaveBeenLastCalledWith(
         expect.objectContaining({ libraryCardSize: 480, librarySeriesFromTitles: false }),
       ),
     );
-    expect(titles).toHaveAttribute("aria-pressed", "false");
+    expect(titles).toHaveAttribute("aria-checked", "false");
     await user.click(screen.getByRole("link", { name: "Library" }));
     expect(
       (document.querySelector(".page--library") as HTMLElement).style.getPropertyValue(

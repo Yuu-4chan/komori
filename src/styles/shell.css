@@ -220,8 +220,9 @@
 
 .window-controls {
   display: flex;
-  border: 1px solid transparent;
-  border-width: 0 0 1px 1px;
+  border: 0 solid transparent;
+  border-block-end-width: 1px;
+  border-inline-start-width: 1px;
   border-end-start-radius: var(--radius-sm);
   overflow: hidden;
   transition:

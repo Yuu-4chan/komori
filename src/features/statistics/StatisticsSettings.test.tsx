@@ -38,8 +38,8 @@ describe("Settings > Statistics", () => {
     });
     const user = userEvent.setup();
     const saved = renderSettings();
-    const record = await screen.findByRole("button", { name: "Record reading statistics" });
-    expect(record).toHaveAttribute("aria-pressed", "true");
+    const record = await screen.findByRole("switch", { name: "Record reading statistics" });
+    expect(record).toHaveAttribute("aria-checked", "true");
     await user.click(record);
     await waitFor(() => expect(saved.at(-1)?.statisticsEnabled).toBe(false));
 

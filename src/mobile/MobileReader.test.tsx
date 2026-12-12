@@ -1253,15 +1253,15 @@ describe("the Reader by touch", () => {
         .map((button) => button.textContent),
     ).toEqual(["Continuous", "Semi-continuous", "Paginated", "VN"]);
     expect(within(sheet).getByRole("group", { name: "Letter spacing" })).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: "Hide furigana" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("switch", { name: "Hide furigana" })).toBeInTheDocument();
     for (const name of ["Maximum text width", "Reader max height", "Wheel step", "Pages"])
       expect(within(sheet).queryByRole("group", { name })).toBeNull();
     expect(within(sheet).queryByText("Background image")).toBeNull();
 
-    await userEvent.click(within(sheet).getByRole("button", { name: "Tap a word to look it up" }));
-    await userEvent.click(within(sheet).getByRole("button", { name: "Tap to turn pages" }));
+    await userEvent.click(within(sheet).getByRole("switch", { name: "Tap a word to look it up" }));
+    await userEvent.click(within(sheet).getByRole("switch", { name: "Tap to turn pages" }));
     expect(
-      within(sheet).getByRole("button", { name: "Volume keys turn pages" }),
+      within(sheet).getByRole("switch", { name: "Volume keys turn pages" }),
     ).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole("button", { name: "Close" }));
     onLookUp.mockClear().mockReturnValue(true);

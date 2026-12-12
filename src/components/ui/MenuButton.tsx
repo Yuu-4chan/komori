@@ -1,6 +1,8 @@
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { ChoiceCheck } from "./SelectionBox";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+
+import { useMenu } from "./useMenu";
 
 interface MenuOption<T extends string> {
   value: T;
@@ -37,57 +39,9 @@ export function MenuButton<T extends string>({
   actionClassName,
   disabled,
 }: MenuButtonProps<T>) {
-  const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const menu = wrapRef.current?.querySelector('[role="menu"]');
-    (
-      menu?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ??
-      menu?.querySelector<HTMLButtonElement>("button")
-    )?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setOpen(false);
-        buttonRef.current?.focus();
-        return;
-      }
-      const menu = wrapRef.current?.querySelector('[role="menu"]');
-      if (!menu?.contains(document.activeElement)) return;
-      if (event.key === "Tab") {
-        setOpen(false);
-        return;
-      }
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>("button"));
-      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? buttons.length - 1
-            : (current + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next]?.focus();
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [open]);
+  const menu = useMenu<"menu">(wrapRef);
+  const open = menu.open !== null;
 
   const chosen = actionClassName ? undefined : options.find((option) => option.value === value);
   return (
@@ -98,8 +52,7 @@ export function MenuButton<T extends string>({
           aria-haspopup="menu"
           className={actionClassName}
           disabled={disabled}
-          onClick={() => setOpen((current) => !current)}
-          ref={buttonRef}
+          onClick={() => menu.toggle("menu")}
           type="button"
         >
           {icon}
@@ -113,8 +66,7 @@ export function MenuButton<T extends string>({
           aria-label={`${label}: ${chosen?.label ?? value}`}
           className={open ? "toolbar-pill toolbar-pill--active" : "toolbar-pill"}
           disabled={disabled}
-          onClick={() => setOpen((current) => !current)}
-          ref={buttonRef}
+          onClick={() => menu.toggle("menu")}
           type="button"
         >
           {icon ? <span className="toolbar-pill__icon">{icon}</span> : null}
@@ -142,8 +94,7 @@ export function MenuButton<T extends string>({
                 key={option.value}
                 onClick={() => {
                   onChange(option.value);
-                  setOpen(false);
-                  buttonRef.current?.focus();
+                  menu.choose();
                 }}
                 role={actionClassName ? "menuitem" : "menuitemradio"}
                 type="button"
