@@ -125,7 +125,9 @@ export function ReaderThemeSection({
     if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
     event.preventDefault();
     const bounds = event.currentTarget.getBoundingClientRect();
-    setMenu({ theme: option, x: bounds.left, y: bounds.bottom + 4 });
+    // Under the swatch, from its start: its right edge in the mirrored interface.
+    const start = document.documentElement.dir === "rtl" ? bounds.right : bounds.left;
+    setMenu({ theme: option, x: start, y: bounds.bottom + 4 });
   };
   return (
     <section className="reader-appearance-card" aria-labelledby="reader-appearance-theme">

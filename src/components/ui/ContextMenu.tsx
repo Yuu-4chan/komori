@@ -37,7 +37,9 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
     returnFocusRef.current = document.activeElement as HTMLElement | null;
     const bounds = menu.getBoundingClientRect();
     const gutter = 8;
-    menu.style.left = `${Math.max(gutter, Math.min(x, window.innerWidth - bounds.width - gutter))}px`;
+    // The menu opens toward the reading direction's end: leftward of the point when mirrored.
+    const start = document.documentElement.dir === "rtl" ? x - bounds.width : x;
+    menu.style.left = `${Math.max(gutter, Math.min(start, window.innerWidth - bounds.width - gutter))}px`;
     menu.style.top = `${Math.max(gutter, Math.min(y, window.innerHeight - bounds.height - gutter))}px`;
     menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   }, [open, x, y]);
