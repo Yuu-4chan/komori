@@ -1,4 +1,4 @@
-import { ChartBarIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ChartBarIcon, TrashIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Card } from "../../components/ui/Card";
@@ -15,6 +15,7 @@ import {
 } from "./statisticsPreferences";
 import { useI18n, type MessageKey } from "../../i18n/i18n";
 import { RemoveButton } from "../../components/ui/RemoveButton";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const startHints = {
   auto: "statisticsSettings.startAutoHint",
@@ -142,54 +143,55 @@ export function StatisticsSettings({ recorded = true }: { recorded?: boolean } =
                 </p>
               </div>
             </div>
-            {error ? (
-              <div className="library-notice library-notice--error" role="alert">
-                <WarningCircleIcon aria-hidden="true" weight="duotone" />
-                <span>{t(error)}</span>
-              </div>
-            ) : null}
             {deleted !== null ? (
               <div className="library-notice" role="status">
                 <span>{tp("statisticsSettings.deleted", deleted)}</span>
               </div>
             ) : null}
             <div className="settings-list">
-              <div className="settings-row">
-                <div>
-                  <strong>{t("statisticsSettings.deleteOrphans")}</strong>
-                  <span>
-                    {orphans > 0
-                      ? tp("statisticsSettings.orphans", counts?.orphanBooks ?? 0, {
-                          sessions: tp("statisticsSettings.sessions", orphans),
-                        })
-                      : t("statisticsSettings.noOrphans")}
-                  </span>
-                </div>
-                <RemoveButton
-                  disabled={orphans === 0}
-                  onClick={() => {
-                    setDialogError(null);
-                    setConfirming("orphans");
-                  }}
-                >
-                  {t("common.delete")}
-                </RemoveButton>
-              </div>
-              <div className="settings-row">
-                <div>
-                  <strong>{t("statisticsSettings.deleteAll")}</strong>
-                  <span>{t("statisticsSettings.deleteAllHint")}</span>
-                </div>
-                <RemoveButton
-                  disabled={!counts?.sessions}
-                  onClick={() => {
-                    setDialogError(null);
-                    setConfirming("all");
-                  }}
-                >
-                  {t("statisticsSettings.deleteAllButton")}
-                </RemoveButton>
-              </div>
+              {/* The counts could not be read: one row with Try again, as every card fails. */}
+              {error ? (
+                <SettingsLoadError message={t(error)} onRetry={() => void readCounts()} />
+              ) : (
+                <>
+                  <div className="settings-row">
+                    <div>
+                      <strong>{t("statisticsSettings.deleteOrphans")}</strong>
+                      <span>
+                        {orphans > 0
+                          ? tp("statisticsSettings.orphans", counts?.orphanBooks ?? 0, {
+                              sessions: tp("statisticsSettings.sessions", orphans),
+                            })
+                          : t("statisticsSettings.noOrphans")}
+                      </span>
+                    </div>
+                    <RemoveButton
+                      disabled={orphans === 0}
+                      onClick={() => {
+                        setDialogError(null);
+                        setConfirming("orphans");
+                      }}
+                    >
+                      {t("common.delete")}
+                    </RemoveButton>
+                  </div>
+                  <div className="settings-row">
+                    <div>
+                      <strong>{t("statisticsSettings.deleteAll")}</strong>
+                      <span>{t("statisticsSettings.deleteAllHint")}</span>
+                    </div>
+                    <RemoveButton
+                      disabled={!counts?.sessions}
+                      onClick={() => {
+                        setDialogError(null);
+                        setConfirming("all");
+                      }}
+                    >
+                      {t("statisticsSettings.deleteAllButton")}
+                    </RemoveButton>
+                  </div>
+                </>
+              )}
             </div>
           </Card>
 

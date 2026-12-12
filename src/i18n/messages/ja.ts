@@ -194,6 +194,7 @@ export const ja: MessageCatalog = {
   "folders.booksInLibrary_other": "本棚に{count}冊",
   "folders.removeFolder": "{path}を削除",
   "folders.empty": "本のフォルダーはまだありません。",
+  "folders.readFailed": "Komoriは本のフォルダーを読み込めませんでした。",
   "storage.title": "ディスク容量",
   "storage.description":
     "Komoriは本棚と辞書をこのコンピューターに保存し、何かを削除するとすぐに容量を空けます。ファイルはそのままの場所に残ります。",

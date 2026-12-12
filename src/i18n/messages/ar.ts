@@ -207,6 +207,7 @@ export const ar: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} كتاب في مكتبتك",
   "folders.removeFolder": "إزالة {path}",
   "folders.empty": "لا توجد مجلدات كتب بعد.",
+  "folders.readFailed": "تعذّر على Komori قراءة مجلدات الكتب.",
   "storage.title": "مساحة القرص",
   "storage.description":
     "يحتفظ Komori بمكتبته وقواميسه على هذا الكمبيوتر ويعيد المساحة فور إزالتك لأي شيء. تبقى ملفاتك في مكانها.",

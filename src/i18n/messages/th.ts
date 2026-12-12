@@ -192,6 +192,7 @@ export const th: MessageCatalog = {
   "folders.booksInLibrary_other": "หนังสือ {count} เล่มในคลังหนังสือของคุณ",
   "folders.removeFolder": "นำ {path} ออก",
   "folders.empty": "ยังไม่มีโฟลเดอร์หนังสือ",
+  "folders.readFailed": "Komori อ่านโฟลเดอร์หนังสือของคุณไม่ได้",
   "storage.title": "พื้นที่ดิสก์",
   "storage.description":
     "Komori เก็บคลังหนังสือและพจนานุกรมไว้บนคอมพิวเตอร์เครื่องนี้ และคืนพื้นที่ทันทีที่คุณนำบางอย่างออก ไฟล์ของคุณยังอยู่ที่เดิม",

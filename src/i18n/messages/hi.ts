@@ -203,6 +203,7 @@ export const hi: MessageCatalog = {
   "folders.booksInLibrary_other": "आपकी लाइब्रेरी में {count} किताबें",
   "folders.removeFolder": "{path} निकालें",
   "folders.empty": "अभी कोई किताब फ़ोल्डर नहीं है।",
+  "folders.readFailed": "Komori आपके किताबों के फ़ोल्डर नहीं पढ़ सका।",
 
   "storage.title": "डिस्क स्थान",
   "storage.description":

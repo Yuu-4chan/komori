@@ -200,6 +200,7 @@ export const tr: MessageCatalog = {
   "folders.booksInLibrary_other": "Kitaplığınızda {count} kitap",
   "folders.removeFolder": "Kaldır: {path}",
   "folders.empty": "Henüz kitap klasörü yok.",
+  "folders.readFailed": "Komori kitap klasörlerinizi okuyamadı.",
   "storage.title": "Disk alanı",
   "storage.description":
     "Komori kitaplığını ve sözlüklerini bu bilgisayarda tutar ve bir şeyi kaldırdığınız anda alanı geri verir. Dosyalarınız oldukları yerde kalır.",

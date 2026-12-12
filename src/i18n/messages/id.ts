@@ -196,6 +196,7 @@ export const id: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} buku di pustaka Anda",
   "folders.removeFolder": "Keluarkan {path}",
   "folders.empty": "Belum ada folder buku.",
+  "folders.readFailed": "Komori tidak dapat membaca folder buku Anda.",
   "storage.title": "Ruang disk",
   "storage.description":
     "Komori menyimpan pustaka dan kamusnya di komputer ini dan langsung mengembalikan ruang saat Anda mengeluarkan sesuatu. File Anda tetap di tempatnya.",

@@ -271,7 +271,33 @@ export function appThemeTokens(colors: AppThemeColors, accent: string): Record<s
       ]),
     ),
     "--stat-green-ink": readable(statisticsGreen, anchor, [card], seriesContrast),
+    ...Object.fromEntries(
+      heatLevels(ink, card).map((color, index) => [`--stat-heat-${index + 1}`, color]),
+    ),
   };
+}
+
+/** The contrast every read day's heat keeps against the card. */
+export const heatContrast = 3;
+
+/**
+ * The calendar's four heat levels for read days, on the card: from the accent ink's tint that
+ * just reaches 3:1 up to the accent ink itself, in even steps of contrast. Five levels cannot
+ * each be 3:1 from the next, so read days stand apart from unread ones (the faint
+ * `--stat-heat-0`) and the day panel gives the exact time.
+ */
+export function heatLevels(ink: string, card: string): string[] {
+  const top = contrast(ink, card);
+  return [0, 1, 2]
+    .map((step) => {
+      const target = heatContrast + ((top - heatContrast) * step) / 3;
+      for (let share = 0; share <= 100; share++) {
+        const candidate = mixColor(card, ink, share / 100);
+        if (contrast(candidate, card) >= target) return candidate;
+      }
+      return ink;
+    })
+    .concat(ink);
 }
 
 /** The contrast Statistics' series and completion colours keep against the card. */

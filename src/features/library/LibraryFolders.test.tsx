@@ -54,6 +54,20 @@ describe("Book folders", () => {
     ]);
   });
 
+  it("says when the folders could not be read, which is not none, and reads them again", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listLibraryFolders).mockRejectedValueOnce("Storage error: locked");
+    render(<LibraryFolders />);
+    const failed = await screen.findByText("Komori could not read your book folders.");
+    const row = failed.closest(".settings-list > .settings-row");
+    expect(row).not.toBeNull();
+    expect(screen.queryByText("No book folders yet.")).not.toBeInTheDocument();
+    vi.mocked(listLibraryFolders).mockResolvedValueOnce([books]);
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("D:\\Books")).toBeInTheDocument();
+    expect(screen.queryByText("Komori could not read your book folders.")).toBeNull();
+  });
+
   it("checks for new books, reports nothing new, and removes a folder", async () => {
     const user = userEvent.setup();
     vi.mocked(listLibraryFolders).mockResolvedValue([books]);

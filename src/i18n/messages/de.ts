@@ -200,6 +200,7 @@ export const de: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} Bücher in deiner Bibliothek",
   "folders.removeFolder": "{path} entfernen",
   "folders.empty": "Noch keine Buchordner.",
+  "folders.readFailed": "Komori konnte deine Buchordner nicht lesen.",
   "storage.title": "Speicherplatz",
   "storage.description":
     "Komori speichert seine Bibliothek und Wörterbücher auf diesem Computer und gibt Speicherplatz frei, sobald du etwas entfernst. Deine Dateien bleiben, wo sie sind.",

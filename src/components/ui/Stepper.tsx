@@ -112,8 +112,10 @@ export function Stepper({
   );
 }
 
-/** A typed number, allowing a decimal comma and the stepper's own unit, or null. */
-/** A typed amount in any script's digits, with a comma or Arabic's ٫ as the decimal point. */
+/**
+ * A typed number, or null: any script's digits, a comma or Arabic's ٫ as the decimal point, and
+ * the stepper's own unit after it.
+ */
 function parseEntry(entry: string, unit: string): number | null {
   let text = asciiDigits(entry.trim()).replace(",", ".").replace("\u066b", ".");
   if (unit && text.endsWith(unit)) text = text.slice(0, -unit.length).trimEnd();

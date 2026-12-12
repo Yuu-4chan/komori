@@ -197,6 +197,7 @@ export const nb: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} bøker i biblioteket",
   "folders.removeFolder": "Fjern {path}",
   "folders.empty": "Ingen bokmapper ennå.",
+  "folders.readFailed": "Komori kunne ikke lese bokmappene dine.",
   "storage.title": "Diskplass",
   "storage.description":
     "Komori lagrer biblioteket og ordbøkene på denne datamaskinen og frigjør plass så snart du fjerner noe. Filene dine blir der de er.",

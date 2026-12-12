@@ -203,6 +203,7 @@ export const ptBR: MessageCatalog = {
   "folders.booksInLibrary_many": "{count} livros na sua biblioteca",
   "folders.removeFolder": "Remover {path}",
   "folders.empty": "Nenhuma pasta de livros ainda.",
+  "folders.readFailed": "O Komori não conseguiu ler suas pastas de livros.",
   "storage.title": "Espaço em disco",
   "storage.description":
     "O Komori guarda a biblioteca e os dicionários neste computador e libera espaço assim que você remove algo. Seus arquivos ficam onde estão.",

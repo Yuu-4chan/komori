@@ -195,6 +195,7 @@ export const vi: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} sách trong thư viện",
   "folders.removeFolder": "Gỡ {path}",
   "folders.empty": "Chưa có thư mục sách nào.",
+  "folders.readFailed": "Komori không đọc được các thư mục sách của bạn.",
   "storage.title": "Dung lượng đĩa",
   "storage.description":
     "Komori lưu thư viện và từ điển trên máy tính này và giải phóng dung lượng ngay khi bạn gỡ một mục. Tệp của bạn vẫn ở nguyên chỗ cũ.",

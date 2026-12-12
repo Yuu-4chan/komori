@@ -202,6 +202,7 @@ export const el: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} βιβλία στη βιβλιοθήκη σας",
   "folders.removeFolder": "Κατάργηση {path}",
   "folders.empty": "Δεν υπάρχουν ακόμη φάκελοι βιβλίων.",
+  "folders.readFailed": "Το Komori δεν μπόρεσε να διαβάσει τους φακέλους βιβλίων.",
   "storage.title": "Χώρος στον δίσκο",
   "storage.description":
     "Το Komori κρατά τη βιβλιοθήκη και τα λεξικά του σε αυτόν τον υπολογιστή και αποδεσμεύει χώρο μόλις καταργήσετε κάτι. Τα αρχεία σας μένουν εκεί που είναι.",

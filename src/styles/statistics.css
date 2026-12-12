@@ -383,24 +383,25 @@ div.statistics-card__empty p {
   height: 0.5rem;
 }
 
+/* Read days: every level at least 3:1 on the card (appThemes.ts). */
 .statistics-calendar__day--1,
 .statistics-calendar__legend-dot--1 {
-  --stat-heat: color-mix(in srgb, var(--stat-blue) 28%, var(--stat-heat-0));
+  --stat-heat: var(--stat-heat-1);
 }
 
 .statistics-calendar__day--2,
 .statistics-calendar__legend-dot--2 {
-  --stat-heat: color-mix(in srgb, var(--stat-blue) 48%, var(--stat-heat-0));
+  --stat-heat: var(--stat-heat-2);
 }
 
 .statistics-calendar__day--3,
 .statistics-calendar__legend-dot--3 {
-  --stat-heat: color-mix(in srgb, var(--stat-blue) 72%, var(--stat-heat-0));
+  --stat-heat: var(--stat-heat-3);
 }
 
 .statistics-calendar__day--4,
 .statistics-calendar__legend-dot--4 {
-  --stat-heat: var(--stat-blue);
+  --stat-heat: var(--stat-heat-4);
 }
 
 .statistics-calendar__legend {

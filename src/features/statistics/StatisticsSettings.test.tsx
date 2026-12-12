@@ -60,6 +60,24 @@ describe("Settings > Statistics", () => {
     expect(screen.getByRole("button", { name: "Delete all" })).toBeDisabled();
   });
 
+  it("reads counts that could not be read again from one row of the card's list", async () => {
+    vi.mocked(getStatisticsCounts).mockClear();
+    vi.mocked(getStatisticsCounts)
+      .mockRejectedValueOnce(Error("locked"))
+      .mockResolvedValueOnce({ sessions: 4, orphanSessions: 0, orphanBooks: 0 });
+    const user = userEvent.setup();
+    renderSettings();
+    const failed = await screen.findByText("Komori could not read your recorded statistics.");
+    // One row of the card's grouped list, Try again on its right; no deletions without counts.
+    const row = failed.closest(".settings-list > .settings-row");
+    expect(row).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete all" })).not.toBeInTheDocument();
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Delete all" })).toBeEnabled();
+    expect(screen.queryByText("Komori could not read your recorded statistics.")).toBeNull();
+    expect(getStatisticsCounts).toHaveBeenCalledTimes(2);
+  });
+
   it("deletes removed books' statistics or all of them only after confirmation", async () => {
     vi.mocked(getStatisticsCounts)
       .mockResolvedValueOnce({ sessions: 12, orphanSessions: 3, orphanBooks: 1 })

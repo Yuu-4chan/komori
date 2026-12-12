@@ -191,6 +191,7 @@ export const ko: MessageCatalog = {
   "folders.booksInLibrary_other": "서재에 {count}권",
   "folders.removeFolder": "{path} 제거",
   "folders.empty": "아직 책 폴더가 없습니다.",
+  "folders.readFailed": "Komori가 책 폴더를 읽지 못했습니다.",
   "storage.title": "디스크 공간",
   "storage.description":
     "Komori는 서재와 사전을 이 컴퓨터에 보관하고, 무언가를 제거하면 바로 공간을 돌려줍니다. 파일은 원래 위치에 그대로 있습니다.",

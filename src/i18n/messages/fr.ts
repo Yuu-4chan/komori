@@ -202,6 +202,7 @@ export const fr: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} livres dans votre bibliothèque",
   "folders.removeFolder": "Retirer {path}",
   "folders.empty": "Aucun dossier de livres pour l’instant.",
+  "folders.readFailed": "Komori n’a pas pu lire vos dossiers de livres.",
   "storage.title": "Espace disque",
   "storage.description":
     "Komori conserve sa bibliothèque et ses dictionnaires sur cet ordinateur et libère l’espace dès que vous retirez quelque chose. Vos fichiers restent où ils sont.",

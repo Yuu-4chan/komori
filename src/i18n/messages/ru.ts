@@ -204,6 +204,7 @@ export const ru: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} книги в библиотеке",
   "folders.removeFolder": "Убрать {path}",
   "folders.empty": "Папок с книгами пока нет.",
+  "folders.readFailed": "Komori не удалось прочитать папки с книгами.",
   "storage.title": "Место на диске",
   "storage.description":
     "Komori хранит библиотеку и словари на этом компьютере и освобождает место, как только вы что-то удаляете. Ваши файлы остаются на месте.",

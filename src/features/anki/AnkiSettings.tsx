@@ -149,8 +149,9 @@ export function AnkiSettings({
     clearTimeout(pause.current);
     pause.current = setTimeout(() => void writePending(), AUTOSAVE_PAUSE_MS);
   }, [prefs, discovery, stale, writePending]);
-  useEffect(() => {
-    operation.current = false;
+  // Reads the saved configuration and tests the connection with it: when the card opens, and
+  // from Try again after a failed read.
+  function readSaved() {
     const id = ++revision.current;
     loadAnki().then(
       (value) => {
@@ -168,6 +169,10 @@ export function AnkiSettings({
         }
       },
     );
+  }
+  useEffect(() => {
+    operation.current = false;
+    readSaved();
     return () => {
       revision.current++;
     };
@@ -359,22 +364,9 @@ export function AnkiSettings({
               <SettingsLoadError
                 message={message()}
                 onRetry={() => {
-                  const id = ++revision.current;
                   setLoadFailed(false);
                   setMessage(() => say("ankiSettings.loading"));
-                  loadAnki().then(
-                    (value) => {
-                      if (id === revision.current) {
-                        setPrefs(lowercaseAnkiTags(value));
-                        setMessage(() => say("ankiSettings.testToContinue"));
-                      }
-                    },
-                    (error) => {
-                      if (id !== revision.current) return;
-                      setLoadFailed(true);
-                      setMessage(() => () => ankiError(error));
-                    },
-                  );
+                  readSaved();
                 }}
               />
             </div>

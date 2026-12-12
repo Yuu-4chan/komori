@@ -204,6 +204,7 @@ export const nl: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} boeken in je bibliotheek",
   "folders.removeFolder": "{path} verwijderen",
   "folders.empty": "Nog geen boekmappen.",
+  "folders.readFailed": "Komori kon je boekmappen niet lezen.",
 
   "storage.title": "Schijfruimte",
   "storage.description":

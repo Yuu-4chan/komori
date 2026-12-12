@@ -199,6 +199,7 @@ export const fi: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} kirjaa kirjastossasi",
   "folders.removeFolder": "Poista {path}",
   "folders.empty": "Ei vielä kirjakansioita.",
+  "folders.readFailed": "Komori ei voinut lukea kirjakansioitasi.",
   "storage.title": "Levytila",
   "storage.description":
     "Komori säilyttää kirjastonsa ja sanakirjansa tällä tietokoneella ja vapauttaa tilan heti, kun poistat jotain. Tiedostosi pysyvät paikallaan.",

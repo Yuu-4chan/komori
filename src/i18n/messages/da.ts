@@ -195,6 +195,7 @@ export const da: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} bøger i dit bibliotek",
   "folders.removeFolder": "Fjern {path}",
   "folders.empty": "Ingen bogmapper endnu.",
+  "folders.readFailed": "Komori kunne ikke læse dine bogmapper.",
   "storage.title": "Diskplads",
   "storage.description":
     "Komori gemmer sit bibliotek og sine ordbøger på denne computer og frigør plads, så snart du fjerner noget. Dine filer bliver, hvor de er.",

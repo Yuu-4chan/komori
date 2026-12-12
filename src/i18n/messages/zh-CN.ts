@@ -188,6 +188,7 @@ export const zhCN: MessageCatalog = {
   "folders.booksInLibrary_other": "书架中有{count}本",
   "folders.removeFolder": "移除{path}",
   "folders.empty": "还没有图书文件夹。",
+  "folders.readFailed": "Komori无法读取你的图书文件夹。",
   "storage.title": "磁盘空间",
   "storage.description":
     "Komori将书架和词典保存在这台电脑上，移除内容后会立即释放空间。你的文件保留在原处。",

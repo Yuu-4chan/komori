@@ -833,6 +833,10 @@ describe("Anki setup", () => {
     fireEvent.click(retry);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
     expect(api.loadAnki).toHaveBeenCalledTimes(2);
+    // As when the card opens: it connects by itself, and saves nothing it only read.
+    await screen.findByText("Connected to Anki");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(api.saveAnki).not.toHaveBeenCalled();
     first.unmount();
 
     view(<AnkiSettings />);

@@ -202,6 +202,7 @@ export const es: MessageCatalog = {
   "folders.booksInLibrary_many": "{count} libros en tu biblioteca",
   "folders.removeFolder": "Quitar {path}",
   "folders.empty": "Aún no hay carpetas de libros.",
+  "folders.readFailed": "Komori no pudo leer tus carpetas de libros.",
   "storage.title": "Espacio en disco",
   "storage.description":
     "Komori guarda su biblioteca y sus diccionarios en este ordenador y libera espacio en cuanto quitas algo. Tus archivos se quedan donde están.",

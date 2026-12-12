@@ -188,6 +188,7 @@ export const zhTW: MessageCatalog = {
   "folders.booksInLibrary_other": "書架中有{count}本",
   "folders.removeFolder": "移除{path}",
   "folders.empty": "還沒有圖書資料夾。",
+  "folders.readFailed": "Komori無法讀取你的圖書資料夾。",
   "storage.title": "磁碟空間",
   "storage.description":
     "Komori將書架和詞典儲存在這台電腦上，移除內容後會立即釋放空間。你的檔案保留在原處。",

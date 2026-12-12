@@ -196,6 +196,7 @@ export const sv: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} böcker i ditt bibliotek",
   "folders.removeFolder": "Ta bort {path}",
   "folders.empty": "Inga bokmappar än.",
+  "folders.readFailed": "Komori kunde inte läsa dina bokmappar.",
   "storage.title": "Diskutrymme",
   "storage.description":
     "Komori sparar sitt bibliotek och sina ordböcker på den här datorn och frigör utrymme så fort du tar bort något. Dina filer stannar där de är.",

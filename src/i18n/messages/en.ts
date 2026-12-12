@@ -211,6 +211,7 @@ export const en = {
   "folders.booksInLibrary_other": "{count} books in your library",
   "folders.removeFolder": "Remove {path}",
   "folders.empty": "No book folders yet.",
+  "folders.readFailed": "Komori could not read your book folders.",
 
   // Storage
   "storage.title": "Disk space",
