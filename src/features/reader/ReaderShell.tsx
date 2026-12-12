@@ -2289,6 +2289,7 @@ export function ReaderShell({
           loadImage={loadImage}
           releaseImage={releaseImage}
           navigationBusy={turning}
+          forwardArrow={pageTurns.forwardArrow}
           onJump={(id, signal, settled) => {
             stopWheelTurns();
             closeLookup();

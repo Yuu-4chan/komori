@@ -171,6 +171,24 @@ describe("Reader images", () => {
       view.unmount();
     }
   });
+  it("browses a right-to-left book's images with the arrow its pages turn by", async () => {
+    const renderer = adapter();
+    renderer.mount = vi.fn(async (_host, _signal, turns) => {
+      turns({ canAdvance: true, canRetreat: true, forwardArrow: "ArrowLeft" });
+      return "ready" as const;
+    });
+    render(shell(() => renderer));
+    await open();
+    const first = await screen.findByRole("button", { name: "Open image 1: Real cover" });
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Book image viewer" });
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByText(/Image 2 of 2/)).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByText(/Image 1 of 2/)).toBeInTheDocument();
+    expect(renderer.advancePage).not.toHaveBeenCalled();
+  });
   it("browses by keyboard and pointer with zoom/rotation, focus return and no book navigation", async () => {
     const renderer = adapter();
     const factory = vi.fn(() => renderer);

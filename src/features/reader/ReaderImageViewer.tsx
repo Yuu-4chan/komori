@@ -39,6 +39,7 @@ const MAX_FIT_ENLARGEMENT = 3;
 export function ReaderImageViewer({
   session,
   navigationBusy,
+  forwardArrow = "ArrowRight",
   fileName = "",
   docked = false,
   container,
@@ -52,6 +53,8 @@ export function ReaderImageViewer({
   /** The suggested name of a saved image, before its number. */
   fileName?: string;
   navigationBusy: boolean;
+  /** The arrow key that turns the book's pages forward: ArrowLeft in a right-to-left book. */
+  forwardArrow?: "ArrowLeft" | "ArrowRight";
   /** Beside the sidebar and not modal, rendered in `container`. */
   docked?: boolean;
   container?: Element | null;
@@ -252,9 +255,14 @@ export function ReaderImageViewer({
           event.preventDefault();
           onClose();
         } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          // The arrow toward the previous button goes back: on the right in the mirrored interface.
+          // The arrows follow the book's page direction, as its pages turn: in a right-to-left
+          // book the left arrow goes on. Otherwise the arrow toward the previous button goes
+          // back: on the right in the mirrored interface.
           event.preventDefault();
-          const back = document.documentElement.dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+          const back =
+            forwardArrow === "ArrowLeft" || document.documentElement.dir === "rtl"
+              ? "ArrowRight"
+              : "ArrowLeft";
           step(event.key === back ? -1 : 1);
         } else if (event.key === "+" || event.key === "=") {
           event.preventDefault();

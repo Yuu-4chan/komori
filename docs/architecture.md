@@ -1336,7 +1336,9 @@ and jumps, and disposal aborts decodes and revokes remaining resources.
 
 The native modal viewer keeps the dark overlay, centered fitted image,
 side arrows, location caption and Go to location. It adds labelled Close, zoom
-(50–400% in 25% steps), clockwise rotation and reset controls. Left/Right and the
+(50–400% in 25% steps), clockwise rotation and reset controls. Left/Right (the arrow that
+turns the book's pages forward goes to the next image, so the left one in a right-to-left
+book; otherwise the arrow toward Previous goes back, on the right in the mirrored interface) and the
 mouse wheel (down for the next image, one per wheel step, a touchpad's finer movement
 once a whole step has built up) browse without wrapping; +/− zoom, Ctrl+wheel zooms,
 R rotates, and 0 resets; a two-finger pinch on the image zooms it (50–400%, as the buttons) around the point between the fingers, the one zoom a phone allows. Zoomed images larger than the stage pan by drag, scrollbar or
