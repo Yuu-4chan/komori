@@ -108,6 +108,7 @@ import {
   DownloadSimpleIcon,
   GlobeIcon,
   HighlighterIcon,
+  ListMagnifyingGlassIcon,
   MagnifyingGlassIcon,
   NotePencilIcon,
   TrashIcon,
@@ -205,6 +206,8 @@ export function ReaderShell({
     clearTimeout(escapeTimer.current);
     setEscapeWarning(false);
   }, []);
+  /** Text the text menu's Search sends to the Search panel. */
+  const [searchRequest, setSearchRequest] = useState<{ query: string }>();
   const showFeedback = useCallback((message: string) => {
     clearTimeout(feedbackTimer.current);
     setFeedback(message);
@@ -974,9 +977,22 @@ export function ReaderShell({
             ]
           : []),
         {
+          label: t("sidebar.search"),
+          icon: <ListMagnifyingGlassIcon aria-hidden="true" />,
+          onSelect: () => {
+            setSearchRequest({ query: bookMenu.text.trim() });
+            setSidebarHidden(false);
+            setSidebarView("search");
+            setSidebarShown(true);
+          },
+        },
+        {
           label: t("textMenu.copy"),
           icon: <CopyIcon aria-hidden="true" />,
-          onSelect: () => copyText(bookMenu.text),
+          onSelect: () => {
+            copyText(bookMenu.text);
+            showFeedback(i18n().t("textMenu.copied"));
+          },
         },
         {
           label: t("textMenu.note"),
@@ -1722,6 +1738,7 @@ export function ReaderShell({
     current: dockedViewer ? imageViewer?.shown : undefined,
   };
   const searchPanel: ReaderSearchPanelProps = {
+    searchFor: searchRequest,
     ready: status === "ready",
     navigationBusy: turning,
     session: rendererFactory,

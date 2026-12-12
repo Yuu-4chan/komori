@@ -1741,6 +1741,7 @@ export const ja: MessageCatalog = {
   "notes.gone": "このメモはもうありません。メモを読み込み直してください。",
   "bookmarks.eyebrow": "保存した場所",
   "bookmarks.title": "ブックマークの名前",
+  "bookmarks.remove": "{title}を削除",
   "bookmarks.save": "現在の場所を保存",
   "bookmarks.needsBook": "場所を保存するにはカタログの本を開いてください。",
   "bookmarks.loading": "ブックマークを読み込んでいます…",

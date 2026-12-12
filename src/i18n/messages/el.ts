@@ -1875,6 +1875,7 @@ export const el: MessageCatalog = {
   "notes.gone": "Αυτή η σημείωση δεν είναι πλέον διαθέσιμη. Επαναφορτώστε τις σημειώσεις.",
   "bookmarks.eyebrow": "Αποθηκευμένες θέσεις",
   "bookmarks.title": "Τίτλος σελιδοδείκτη",
+  "bookmarks.remove": "Κατάργηση {title}",
   "bookmarks.save": "Αποθήκευση τρέχουσας θέσης",
   "bookmarks.needsBook": "Ανοίξτε ένα βιβλίο του καταλόγου για να αποθηκεύετε θέσεις.",
   "bookmarks.loading": "Φόρτωση σελιδοδεικτών…",

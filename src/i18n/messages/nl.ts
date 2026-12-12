@@ -1871,6 +1871,7 @@ export const nl: MessageCatalog = {
 
   "bookmarks.eyebrow": "Opgeslagen plekken",
   "bookmarks.title": "Titel van bladwijzer",
+  "bookmarks.remove": "{title} verwijderen",
   "bookmarks.save": "Huidige plek opslaan",
   "bookmarks.needsBook": "Open een catalogusboek om plekken op te slaan.",
   "bookmarks.loading": "Bladwijzers laden…",

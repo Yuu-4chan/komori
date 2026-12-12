@@ -1922,6 +1922,7 @@ export const ru: MessageCatalog = {
   "notes.gone": "Эта заметка больше недоступна. Перезагрузите заметки.",
   "bookmarks.eyebrow": "Сохранённые места",
   "bookmarks.title": "Название закладки",
+  "bookmarks.remove": "Удалить {title}",
   "bookmarks.save": "Сохранить текущее место",
   "bookmarks.needsBook": "Откройте книгу из каталога, чтобы сохранять места.",
   "bookmarks.loading": "Загрузка закладок…",

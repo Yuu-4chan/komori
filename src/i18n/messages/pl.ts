@@ -1913,6 +1913,7 @@ export const pl: MessageCatalog = {
   "notes.gone": "Ta notatka nie jest już dostępna. Wczytaj notatki ponownie.",
   "bookmarks.eyebrow": "Zapisane miejsca",
   "bookmarks.title": "Tytuł zakładki",
+  "bookmarks.remove": "Usuń {title}",
   "bookmarks.save": "Zapisz bieżące miejsce",
   "bookmarks.needsBook": "Otwórz książkę z katalogu, aby zapisywać miejsca.",
   "bookmarks.loading": "Wczytywanie zakładek…",

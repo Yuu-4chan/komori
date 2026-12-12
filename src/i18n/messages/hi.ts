@@ -1832,6 +1832,7 @@ export const hi: MessageCatalog = {
 
   "bookmarks.eyebrow": "सहेजी गई जगहें",
   "bookmarks.title": "बुकमार्क का शीर्षक",
+  "bookmarks.remove": "{title} निकालें",
   "bookmarks.save": "मौजूदा जगह सहेजें",
   "bookmarks.needsBook": "जगहें सहेजने के लिए कोई कैटलॉग किताब खोलें।",
   "bookmarks.loading": "बुकमार्क लोड हो रहे हैं…",

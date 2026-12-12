@@ -1890,6 +1890,7 @@ export const it: MessageCatalog = {
   "notes.gone": "Questa nota non è più disponibile. Ricarica le note.",
   "bookmarks.eyebrow": "Posizioni salvate",
   "bookmarks.title": "Titolo del segnalibro",
+  "bookmarks.remove": "Rimuovi {title}",
   "bookmarks.save": "Salva la posizione attuale",
   "bookmarks.needsBook": "Apri un libro del catalogo per salvare posizioni.",
   "bookmarks.loading": "Caricamento dei segnalibri…",

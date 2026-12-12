@@ -1813,6 +1813,7 @@ export const sv: MessageCatalog = {
   "notes.gone": "Anteckningen är inte längre tillgänglig. Läs in anteckningarna igen.",
   "bookmarks.eyebrow": "Sparade ställen",
   "bookmarks.title": "Bokmärkets titel",
+  "bookmarks.remove": "Ta bort {title}",
   "bookmarks.save": "Spara nuvarande ställe",
   "bookmarks.needsBook": "Öppna en katalogbok för att spara ställen.",
   "bookmarks.loading": "Läser in bokmärken…",

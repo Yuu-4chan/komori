@@ -1834,6 +1834,7 @@ export const ptBR: MessageCatalog = {
   "notes.gone": "Esta nota não está mais disponível. Recarregue as notas.",
   "bookmarks.eyebrow": "Locais salvos",
   "bookmarks.title": "Título do marcador",
+  "bookmarks.remove": "Remover {title}",
   "bookmarks.save": "Salvar o local atual",
   "bookmarks.needsBook": "Abra um livro do catálogo para salvar locais.",
   "bookmarks.loading": "Carregando os marcadores…",

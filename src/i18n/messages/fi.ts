@@ -1832,6 +1832,7 @@ export const fi: MessageCatalog = {
   "notes.gone": "Tämä muistiinpano ei ole enää saatavilla. Lataa muistiinpanot uudelleen.",
   "bookmarks.eyebrow": "Tallennetut kohdat",
   "bookmarks.title": "Kirjanmerkin nimi",
+  "bookmarks.remove": "Poista {title}",
   "bookmarks.save": "Tallenna nykyinen kohta",
   "bookmarks.needsBook": "Avaa luettelon kirja tallentaaksesi kohtia.",
   "bookmarks.loading": "Ladataan kirjanmerkkejä…",

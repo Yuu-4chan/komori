@@ -1657,6 +1657,7 @@ export const zhTW: MessageCatalog = {
   "notes.gone": "這條筆記已不存在。請重新載入筆記。",
   "bookmarks.eyebrow": "儲存的位置",
   "bookmarks.title": "書籤名稱",
+  "bookmarks.remove": "移除{title}",
   "bookmarks.save": "儲存當前位置",
   "bookmarks.needsBook": "請開啟書架中的圖書以儲存位置。",
   "bookmarks.loading": "正在載入書籤…",

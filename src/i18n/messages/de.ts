@@ -1852,6 +1852,7 @@ export const de: MessageCatalog = {
   "notes.gone": "Diese Notiz ist nicht mehr verfügbar. Lade die Notizen neu.",
   "bookmarks.eyebrow": "Gespeicherte Stellen",
   "bookmarks.title": "Titel des Lesezeichens",
+  "bookmarks.remove": "{title} entfernen",
   "bookmarks.save": "Aktuelle Stelle speichern",
   "bookmarks.needsBook": "Öffne ein Katalogbuch, um Stellen zu speichern.",
   "bookmarks.loading": "Lesezeichen werden geladen…",

@@ -1817,6 +1817,7 @@ export const nb: MessageCatalog = {
   "notes.gone": "Dette notatet er ikke lenger tilgjengelig. Last inn notatene på nytt.",
   "bookmarks.eyebrow": "Lagrede steder",
   "bookmarks.title": "Tittel på bokmerke",
+  "bookmarks.remove": "Fjern {title}",
   "bookmarks.save": "Lagre gjeldende sted",
   "bookmarks.needsBook": "Åpne en katalogbok for å lagre steder.",
   "bookmarks.loading": "Laster inn bokmerker…",

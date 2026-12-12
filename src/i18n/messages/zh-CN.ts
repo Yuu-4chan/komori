@@ -1656,6 +1656,7 @@ export const zhCN: MessageCatalog = {
   "notes.gone": "这条笔记已不存在。请重新加载笔记。",
   "bookmarks.eyebrow": "保存的位置",
   "bookmarks.title": "书签名称",
+  "bookmarks.remove": "移除{title}",
   "bookmarks.save": "保存当前位置",
   "bookmarks.needsBook": "请打开书架中的图书以保存位置。",
   "bookmarks.loading": "正在加载书签…",

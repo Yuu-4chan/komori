@@ -1876,6 +1876,7 @@ export const en = {
   // Bookmarks
   "bookmarks.eyebrow": "Saved places",
   "bookmarks.title": "Bookmark title",
+  "bookmarks.remove": "Remove {title}",
   "bookmarks.save": "Save current place",
   "bookmarks.needsBook": "Open a catalog book to save places.",
   "bookmarks.loading": "Loading bookmarks…",

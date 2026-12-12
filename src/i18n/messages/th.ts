@@ -1722,6 +1722,7 @@ export const th: MessageCatalog = {
   "notes.gone": "โน้ตนี้ไม่มีอยู่แล้ว โหลดโน้ตใหม่",
   "bookmarks.eyebrow": "ตำแหน่งที่บันทึกไว้",
   "bookmarks.title": "ชื่อบุ๊กมาร์ก",
+  "bookmarks.remove": "นำ {title} ออก",
   "bookmarks.save": "บันทึกตำแหน่งปัจจุบัน",
   "bookmarks.needsBook": "เปิดหนังสือในแค็ตตาล็อกเพื่อบันทึกตำแหน่ง",
   "bookmarks.loading": "กำลังโหลดบุ๊กมาร์ก…",

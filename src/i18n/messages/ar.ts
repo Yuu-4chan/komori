@@ -1952,6 +1952,7 @@ export const ar: MessageCatalog = {
   "notes.gone": "لم تعد هذه الملاحظة متاحة. أعد تحميل الملاحظات.",
   "bookmarks.eyebrow": "المواضع المحفوظة",
   "bookmarks.title": "عنوان الإشارة المرجعية",
+  "bookmarks.remove": "إزالة {title}",
   "bookmarks.save": "حفظ الموضع الحالي",
   "bookmarks.needsBook": "افتح كتابًا من الفهرس لحفظ المواضع.",
   "bookmarks.loading": "جارٍ تحميل الإشارات المرجعية…",

@@ -1803,6 +1803,7 @@ export const tr: MessageCatalog = {
   "notes.gone": "Bu not artık yok. Notları yeniden yükleyin.",
   "bookmarks.eyebrow": "Kayıtlı yerler",
   "bookmarks.title": "Yer işareti başlığı",
+  "bookmarks.remove": "Kaldır: {title}",
   "bookmarks.save": "Geçerli yeri kaydet",
   "bookmarks.needsBook": "Yer kaydetmek için bir katalog kitabı açın.",
   "bookmarks.loading": "Yer işaretleri yükleniyor…",

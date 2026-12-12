@@ -1907,6 +1907,7 @@ export const fr: MessageCatalog = {
   "notes.gone": "Cette note n’est plus disponible. Rechargez les notes.",
   "bookmarks.eyebrow": "Emplacements enregistrés",
   "bookmarks.title": "Titre du signet",
+  "bookmarks.remove": "Retirer {title}",
   "bookmarks.save": "Enregistrer l’emplacement actuel",
   "bookmarks.needsBook": "Ouvrez un livre du catalogue pour enregistrer des emplacements.",
   "bookmarks.loading": "Chargement des signets…",

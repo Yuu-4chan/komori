@@ -1730,6 +1730,7 @@ export const ko: MessageCatalog = {
   "notes.gone": "이 메모는 더 이상 없습니다. 메모를 다시 불러오세요.",
   "bookmarks.eyebrow": "저장한 위치",
   "bookmarks.title": "책갈피 이름",
+  "bookmarks.remove": "{title} 제거",
   "bookmarks.save": "현재 위치 저장",
   "bookmarks.needsBook": "위치를 저장하려면 카탈로그의 책을 여세요.",
   "bookmarks.loading": "책갈피를 불러오는 중…",

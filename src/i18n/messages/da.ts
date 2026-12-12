@@ -1808,6 +1808,7 @@ export const da: MessageCatalog = {
   "notes.gone": "Denne note er ikke længere tilgængelig. Genindlæs noterne.",
   "bookmarks.eyebrow": "Gemte steder",
   "bookmarks.title": "Bogmærkets titel",
+  "bookmarks.remove": "Fjern {title}",
   "bookmarks.save": "Gem nuværende sted",
   "bookmarks.needsBook": "Åbn en katalogbog for at gemme steder.",
   "bookmarks.loading": "Indlæser bogmærker…",

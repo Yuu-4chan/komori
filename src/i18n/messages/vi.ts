@@ -1742,6 +1742,7 @@ export const vi: MessageCatalog = {
   "notes.gone": "Ghi chú này không còn nữa. Hãy tải lại ghi chú.",
   "bookmarks.eyebrow": "Vị trí đã lưu",
   "bookmarks.title": "Tên dấu trang",
+  "bookmarks.remove": "Gỡ {title}",
   "bookmarks.save": "Lưu vị trí hiện tại",
   "bookmarks.needsBook": "Hãy mở một sách trong danh mục để lưu vị trí.",
   "bookmarks.loading": "Đang tải dấu trang…",

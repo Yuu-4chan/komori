@@ -1762,6 +1762,7 @@ export const id: MessageCatalog = {
   "notes.gone": "Catatan ini sudah tidak tersedia. Muat ulang catatan.",
   "bookmarks.eyebrow": "Posisi tersimpan",
   "bookmarks.title": "Judul penanda",
+  "bookmarks.remove": "Keluarkan {title}",
   "bookmarks.save": "Simpan posisi saat ini",
   "bookmarks.needsBook": "Buka buku katalog untuk menyimpan posisi.",
   "bookmarks.loading": "Memuat penanda…",
