@@ -223,6 +223,28 @@ describe("Statistics", () => {
     );
   });
 
+  it("saves amounts typed in another script's digits", async () => {
+    renderPage();
+    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    fireEvent.click(
+      within(calendar).getByRole("button", { name: "Edit daily activity for Harbor Notes" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Words read" }), {
+      target: { value: "٣٠٠٠" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Time spent (minutes)" }), {
+      target: { value: "۳۰٫۵" },
+    });
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(editDailyActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ unitsRead: 3000, activeMs: 1_830_000 }),
+      ),
+    );
+  });
+
   it("refreshes a stale day and reopens with the new totals without replacing the unsaved draft", async () => {
     const original = await listReadingSessions();
     renderPage();
