@@ -786,10 +786,17 @@
   grid-auto-columns: minmax(0, 1fr);
 }
 
+/* A long translation (Russian "Горизонтально") wraps or breaks inside its segment rather than
+   running into the next one. */
 .reader-appearance-rows .segmented-control button {
+  min-width: 0;
   min-height: 1.85rem;
-  padding: 0 0.4rem;
+  padding: 0.15rem 0.4rem;
   font-size: var(--font-size-1);
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 /* View mode's four choices keep the full width under their name. */

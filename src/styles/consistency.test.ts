@@ -568,3 +568,11 @@ it("gives the Reader's font fields the selects' pop-up button look and its swatc
   expect(rule(".reader-theme-swatch small")).toContain("line-clamp: 2");
   expect(rule(".reader-theme-swatch small")).toContain("font-size: var(--font-size-1)");
 });
+
+it("keeps a long label inside its Reader Appearance segment", () => {
+  const start = reader.indexOf(".reader-appearance-rows .segmented-control button {");
+  const rule = reader.slice(start, reader.indexOf("}", start));
+  expect(rule).toContain("min-width: 0");
+  expect(rule).toContain("white-space: normal");
+  expect(rule).toContain("overflow-wrap: anywhere");
+});
