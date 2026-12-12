@@ -184,7 +184,7 @@ export function ReaderBookmarksPanel({
                     <PencilSimpleIcon aria-hidden="true" />
                   </IconButton>
                   <IconButton
-                    label={t("dictionarySources.remove", { title: name })}
+                    label={t("bookmarks.remove", { title: name })}
                     disabled={busy}
                     onClick={() => setDeleting(bookmark.id)}
                   >

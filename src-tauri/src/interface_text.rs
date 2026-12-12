@@ -32,6 +32,9 @@ pub(crate) enum Text {
     BackupFileName,
     SaveImage,
     Images,
+    /// The Reader font import dialog's title, as its manager's Import fonts button.
+    ImportFonts,
+    Fonts,
     /// Discord's status line while a book is open with its title hidden.
     DiscordReading,
 }
@@ -488,6 +491,58 @@ pub(crate) fn text(language: &str, text: Text) -> &'static str {
                 "Hình ảnh",
                 "Gambar",
             ],
+            ImportFonts => [
+                "Import fonts",
+                "フォントを追加",
+                "导入字体",
+                "匯入字型",
+                "글꼴 가져오기",
+                "Importar fontes",
+                "Schriften importieren",
+                "Importar fuentes",
+                "Importer des polices",
+                "Importa caratteri",
+                "Импортировать шрифты",
+                "Lettertypen importeren",
+                "Importuj czcionki",
+                "Importera typsnitt",
+                "Importer skrifter",
+                "Importer skrifttyper",
+                "Tuo fontteja",
+                "Εισαγωγή γραμματοσειρών",
+                "Yazı tiplerini içe aktar",
+                "استيراد خطوط",
+                "फ़ॉन्ट इंपोर्ट करें",
+                "นำเข้าฟอนต์",
+                "Nhập phông chữ",
+                "Impor font",
+            ],
+            Fonts => [
+                "Fonts",
+                "フォント",
+                "字体",
+                "字型",
+                "글꼴",
+                "Fontes",
+                "Schriften",
+                "Fuentes",
+                "Polices",
+                "Caratteri",
+                "Шрифты",
+                "Lettertypen",
+                "Czcionki",
+                "Typsnitt",
+                "Skrifter",
+                "Skrifttyper",
+                "Fontit",
+                "Γραμματοσειρές",
+                "Yazı tipleri",
+                "الخطوط",
+                "फ़ॉन्ट",
+                "ฟอนต์",
+                "Phông chữ",
+                "Font",
+            ],
             DiscordReading => [
                 "Reading",
                 "読書中",
@@ -547,7 +602,7 @@ pub(crate) fn text(language: &str, text: Text) -> &'static str {
 mod tests {
     use super::*;
 
-    const ALL: [Text; 18] = [
+    const ALL: [Text; 20] = [
         Text::ShowKomori,
         Text::Quit,
         Text::ImportEpubs,
@@ -565,6 +620,8 @@ mod tests {
         Text::BackupFileName,
         Text::SaveImage,
         Text::Images,
+        Text::ImportFonts,
+        Text::Fonts,
         Text::DiscordReading,
     ];
 
@@ -587,5 +644,7 @@ mod tests {
         assert_eq!(text("ru", Text::Quit), "Выход");
         assert_eq!(text("ar", Text::Quit), "إنهاء");
         assert_eq!(text("nb", Text::AllFiles), "Alle filer");
+        assert_eq!(text("ru", Text::ImportFonts), "Импортировать шрифты");
+        assert_eq!(text("ar", Text::Fonts), "الخطوط");
     }
 }

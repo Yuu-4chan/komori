@@ -941,6 +941,13 @@ export function useReaderRenderer(
     watch: (listener: () => void) => activeRef.current?.renderer.watchScroll?.(listener) ?? noop,
   };
 
+  /** The width each page's text takes in pixels, or null without a ready book. */
+  async function measureReadingWidth(): Promise<number | null> {
+    const active = activeRef.current;
+    if (!active?.ready || active.factory !== factory) return null;
+    return active.renderer.readingTextWidth?.() ?? null;
+  }
+
   /** The book's reading area's height in pixels, or null without a ready book. */
   async function measureReadingHeight(): Promise<number | null> {
     const active = activeRef.current;
@@ -992,6 +999,7 @@ export function useReaderRenderer(
     progressJumped: visible.progressJumped,
     imageBlurBoundary: visible.imageBlurBoundary,
     measureReadingHeight,
+    measureReadingWidth,
   };
 }
 

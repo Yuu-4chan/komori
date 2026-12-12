@@ -2660,6 +2660,36 @@ describe("Reader shell", () => {
       await waitFor(() => expect(height).toHaveTextContent("860 px"));
     });
 
+    it("steps the max width down from wider than the page to just below the text's width", async () => {
+      const user = userEvent.setup();
+      const setPresentation = vi.fn(async (_presentation: ReaderPresentation) => undefined);
+      const text = { width: 1296 };
+      renderReader(() => ({
+        ...pageActions,
+        mount: async () => "ready",
+        setPresentation,
+        readingTextWidth: () => text.width,
+        dispose: vi.fn(),
+      }));
+      await screen.findByText("Reader ready");
+      await user.click(screen.getByRole("button", { name: "Reader appearance" }));
+      const width = screen.getByRole("group", { name: "Maximum text width" });
+      const decrease = screen.getByRole("button", { name: "Decrease Maximum text width" });
+
+      // 4000px is wider than the 1296px each page's text takes, so one step visibly narrows it.
+      await user.click(decrease);
+      await waitFor(() => expect(width).toHaveTextContent("1290 px"));
+      await waitFor(() =>
+        expect(setPresentation).toHaveBeenLastCalledWith({ ...shown, maxWidth: 1290 }),
+      );
+      text.width = 1290;
+      await user.click(decrease);
+      await waitFor(() => expect(width).toHaveTextContent("1280 px"));
+      // Stepping up is one step at a time.
+      await user.click(screen.getByRole("button", { name: "Increase Maximum text width" }));
+      expect(width).toHaveTextContent("1290 px");
+    });
+
     it("applies and saves typed values, rounded to each step and kept within each range", async () => {
       const user = userEvent.setup();
       const setPresentation = vi.fn(async (_presentation: ReaderPresentation) => undefined);
@@ -3001,6 +3031,9 @@ describe("Reader shell", () => {
           .getAllByRole("button", { name: /^(Mocha|Evening|Custom 1|Custom: new theme)$/ })
           .map((button) => button.textContent),
       ).toEqual(["あMocha", "あEvening", "あCustom 1", "あCustom: new theme"]);
+      // A name cut short in its swatch shows whole on hover.
+      for (const name of ["Sepia", "Mocha", "Evening", "Custom 1"])
+        expect(within(theme).getByRole("button", { name })).toHaveAttribute("title", name);
       expect(within(theme).getByRole("textbox", { name: "Background HEX" })).toHaveValue("#2a3b4c");
       await user.click(within(theme).getByRole("button", { name: "Sepia" }));
       expect(within(theme).queryByRole("textbox", { name: "Theme name" })).toBeNull();

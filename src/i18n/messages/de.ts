@@ -1318,6 +1318,8 @@ export const de: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Die gespeicherte Statistik konnte nicht geladen werden. Öffne die Statistik erneut.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} gelesen",
   "statisticsCards.noReadingLower": "nicht gelesen",
   "statisticsCards.minutes": "{count} min",
@@ -1731,6 +1733,8 @@ export const de: MessageCatalog = {
   "fonts.finding": "Schriften dieses Computers werden gesucht…",
   "fonts.listFailed": "Die Schriften dieses Computers konnten nicht aufgelistet werden.",
   "fonts.uploadedMissing": "Hinzugefügte Schrift nicht verfügbar",
+  "fonts.uploadedRemoved":
+    "Diese Schrift ist nicht mehr importiert. Ersatzschriften werden verwendet.",
   "fonts.invalidName": "Ungültiger Name der Schriftfamilie.",
   "fonts.choose": "{name} wählen",
   "fonts.manage": "Schriften für {name} verwalten",
@@ -1850,6 +1854,7 @@ export const de: MessageCatalog = {
   "notes.gone": "Diese Notiz ist nicht mehr verfügbar. Lade die Notizen neu.",
   "bookmarks.eyebrow": "Gespeicherte Stellen",
   "bookmarks.title": "Titel des Lesezeichens",
+  "bookmarks.remove": "{title} entfernen",
   "bookmarks.save": "Aktuelle Stelle speichern",
   "bookmarks.needsBook": "Öffne ein Katalogbuch, um Stellen zu speichern.",
   "bookmarks.loading": "Lesezeichen werden geladen…",

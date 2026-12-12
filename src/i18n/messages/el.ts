@@ -1337,6 +1337,8 @@ export const el: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Δεν ήταν δυνατή η φόρτωση των αποθηκευμένων στατιστικών. Ανοίξτε ξανά τα Στατιστικά.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} ανάγνωση",
   "statisticsCards.noReadingLower": "καμία ανάγνωση",
   "statisticsCards.minutes": "{count} λεπ.",
@@ -1754,6 +1756,8 @@ export const el: MessageCatalog = {
   "fonts.finding": "Εύρεση γραμματοσειρών αυτού του υπολογιστή…",
   "fonts.listFailed": "Δεν ήταν δυνατή η απαρίθμηση των γραμματοσειρών αυτού του υπολογιστή.",
   "fonts.uploadedMissing": "Η προστιθέμενη γραμματοσειρά δεν είναι διαθέσιμη",
+  "fonts.uploadedRemoved":
+    "Αυτή η γραμματοσειρά δεν είναι πλέον εισαγμένη. Χρησιμοποιούνται εναλλακτικές γραμματοσειρές.",
   "fonts.invalidName": "Μη έγκυρο όνομα οικογένειας γραμματοσειράς.",
   "fonts.choose": "Επιλογή {name}",
   "fonts.manage": "Διαχείριση γραμματοσειρών για {name}",
@@ -1873,6 +1877,7 @@ export const el: MessageCatalog = {
   "notes.gone": "Αυτή η σημείωση δεν είναι πλέον διαθέσιμη. Επαναφορτώστε τις σημειώσεις.",
   "bookmarks.eyebrow": "Αποθηκευμένες θέσεις",
   "bookmarks.title": "Τίτλος σελιδοδείκτη",
+  "bookmarks.remove": "Κατάργηση {title}",
   "bookmarks.save": "Αποθήκευση τρέχουσας θέσης",
   "bookmarks.needsBook": "Ανοίξτε ένα βιβλίο του καταλόγου για να αποθηκεύετε θέσεις.",
   "bookmarks.loading": "Φόρτωση σελιδοδεικτών…",

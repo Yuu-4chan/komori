@@ -1368,6 +1368,8 @@ export const fr: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "Impossible de charger les statistiques enregistrées. Rouvrez les statistiques.",
   "statisticsCards.dayLabel": "{date} : {reading}",
+  "statisticsCards.labelValue": "{label} : {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} de lecture",
   "statisticsCards.noReadingLower": "aucune lecture",
   "statisticsCards.minutes": "{count} min",
@@ -1787,6 +1789,8 @@ export const fr: MessageCatalog = {
   "fonts.finding": "Recherche des polices de cet ordinateur…",
   "fonts.listFailed": "Impossible de lister les polices de cet ordinateur.",
   "fonts.uploadedMissing": "Police ajoutée indisponible",
+  "fonts.uploadedRemoved":
+    "Cette police n’est plus importée. Des polices de remplacement sont utilisées.",
   "fonts.invalidName": "Nom de famille de police invalide.",
   "fonts.choose": "Choisir {name}",
   "fonts.manage": "Gérer les polices pour {name}",
@@ -1905,6 +1909,7 @@ export const fr: MessageCatalog = {
   "notes.gone": "Cette note n’est plus disponible. Rechargez les notes.",
   "bookmarks.eyebrow": "Emplacements enregistrés",
   "bookmarks.title": "Titre du signet",
+  "bookmarks.remove": "Retirer {title}",
   "bookmarks.save": "Enregistrer l’emplacement actuel",
   "bookmarks.needsBook": "Ouvrez un livre du catalogue pour enregistrer des emplacements.",
   "bookmarks.loading": "Chargement des signets…",

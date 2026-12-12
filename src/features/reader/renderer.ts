@@ -15,6 +15,8 @@ import type { LookupTrigger, LookupTriggerPreferences } from "./lookupTriggers";
 export type ReaderImageBlurBoundary = "available" | "unavailable" | "fixed-layout";
 
 export interface ReaderRenderer {
+  /** The width in pixels each page's text takes now, or null before the book shows. */
+  readingTextWidth?(): number | null;
   /** Whether After ToC has an authored in-spine contents page. No paths cross here. */
   getImageBlurBoundary?(): ReaderImageBlurBoundary;
   /** Update lookup input listeners/timers without changing selection or book layout. */

@@ -531,3 +531,48 @@ describe("the phone's touch targets", () => {
     expect(short).toEqual([]);
   });
 });
+
+describe("book text in the mirrored interface", () => {
+  it("lets the Reader's book title, author, chapter and image captions take their own direction", () => {
+    const rule = tokens.slice(
+      tokens.indexOf("/* Imported text"),
+      tokens.indexOf("unicode-bidi: plaintext"),
+    );
+    for (const name of [
+      "reader-sidebar__book",
+      "reader-sidebar__series",
+      "reader-sidebar__status-chapter",
+      "reader-image-card__meta",
+      "reader-image-viewer__meta",
+    ])
+      expect(rule).toContain(`.${name},`);
+    // The sidebar's hidden panel name is interface text.
+    expect(rule).not.toContain(".reader-sidebar__title");
+  });
+});
+
+it("sets search excerpts in the interface or lookup font, never a fixed Japanese one", () => {
+  const excerpt = reader.slice(reader.indexOf(".reader-search-result p {"));
+  expect(excerpt.slice(0, excerpt.indexOf("}"))).toContain("font-family: var(--font-interface)");
+  expect(reader).not.toMatch(/reader-search-result[^{]*\{[^}]*Yu Mincho/);
+});
+
+it("gives the Reader's font fields the selects' pop-up button look and its swatch names room", () => {
+  const rule = (selector: string) => {
+    const start = reader.lastIndexOf(`${selector} {`);
+    return reader.slice(start, reader.indexOf("}", start));
+  };
+  expect(rule(".font-picker__input-control")).toContain("box-shadow: var(--shadow-xs)");
+  expect(rule(".font-picker__input-control:hover")).toContain("border-color: var(--border-accent)");
+  expect(rule(".font-picker__input-control:focus-within")).toContain("outline-offset: 1px");
+  expect(rule(".reader-theme-swatch small")).toContain("line-clamp: 2");
+  expect(rule(".reader-theme-swatch small")).toContain("font-size: var(--font-size-1)");
+});
+
+it("keeps a long label inside its Reader Appearance segment", () => {
+  const start = reader.indexOf(".reader-appearance-rows .segmented-control button {");
+  const rule = reader.slice(start, reader.indexOf("}", start));
+  expect(rule).toContain("min-width: 0");
+  expect(rule).toContain("white-space: normal");
+  expect(rule).toContain("overflow-wrap: anywhere");
+});

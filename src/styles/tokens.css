@@ -100,6 +100,14 @@
   --stat-pink: #ef7f9e;
   --stat-violet: #a77ddd;
   --stat-teal: #4fb3bf;
+  /* The series (the accent, then the donut's languages, then other languages) and the
+     completion green, readable on the card; appThemes.ts derives them for each theme. */
+  --stat-series-1: var(--stat-blue);
+  --stat-series-2: var(--stat-pink);
+  --stat-series-3: var(--stat-violet);
+  --stat-series-4: var(--stat-teal);
+  --stat-series-5: var(--stat-gold);
+  --stat-green-ink: var(--stat-green);
   /* The Reader's page takes the Reader theme's colors in both application themes; the
      Reader sets them from the chosen theme. These are Paper's. */
   --reader-page: #fbfaf6;
@@ -251,8 +259,11 @@
     .mobile-tile__title,
     .mobile-tile__author,
     .mobile-book-row,
-    .reader-sidebar__title,
+    .reader-sidebar__book,
     .reader-sidebar__series,
+    .reader-sidebar__status-chapter,
+    .reader-image-card__meta,
+    .reader-image-viewer__meta,
     .reader-contents__entry,
     .reader-contents__group,
     .reader-bookmarks__jump,
@@ -270,6 +281,8 @@
   :is(
     .library-book__identity,
     .mobile-book-row,
+    .reader-sidebar__book,
+    .reader-sidebar__status-chapter,
     .reader-contents__entry,
     .reader-contents__group,
     .reader-search-result,
@@ -290,7 +303,7 @@
     .mobile-tile__title,
     .mobile-tile__author,
     .mobile-book-row,
-    .reader-sidebar__title,
+    .reader-sidebar__book,
     .reader-sidebar__series,
     .statistics-day-book__copy,
     .statistics-book-dialog__book
@@ -299,6 +312,7 @@
   :is(
     .library-book__identity,
     .mobile-book-row,
+    .reader-sidebar__book,
     .statistics-day-book__copy,
     .statistics-book-dialog__book
   )

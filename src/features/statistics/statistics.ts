@@ -1,6 +1,11 @@
 import { i18n } from "../../i18n/i18n";
 import type { LibraryBook } from "../library/libraryApi";
-import { languageName, readingStatus, type LibraryReadingStatus } from "../library/libraryView";
+import {
+  chineseScript,
+  languageName,
+  readingStatus,
+  type LibraryReadingStatus,
+} from "../library/libraryView";
 import { sessionMeasurements, type StoredReadingSession } from "./statisticsApi";
 
 export type StatisticsRange = "today" | "month" | "custom" | "all";
@@ -82,12 +87,16 @@ function inPeriod(session: StoredReadingSession, period: Period | null): boolean
   return !period || (session.startedAt >= period.start && session.startedAt < period.end);
 }
 
+/**
+ * A book's reading in one unit. A book read in two units (after a recount, or on devices that
+ * count it differently) has one activity per unit, since characters and words never add up.
+ */
 export interface BookActivity {
   bookId: string;
   unit: StoredReadingSession["unit"];
   unitsRead: number;
   activeMs: number;
-  /** The book's sessions, the days they began on, and when the last one ended. */
+  /** The book's sessions, the days they began on, and when the last one ended (0 for none). */
   sessions: number;
   days: number;
   lastReadAt: number;
@@ -200,14 +209,20 @@ function emptied(session: StoredReadingSession): boolean {
   return activeMs <= 0 && unitsRead <= 0;
 }
 
-/** Adds a session to its book's totals and days. */
+/** The key of a book's activity in one unit, unique among a summary's books. */
+export function activityKey(activity: Pick<BookActivity, "bookId" | "unit">): string {
+  return `${activity.bookId}:${activity.unit}`;
+}
+
+/** Adds a session to its book's totals and days in the session's unit. */
 function addToBook(
   books: Map<string, BookActivity>,
   bookDays: Map<string, Set<string>>,
   session: StoredReadingSession,
 ) {
   const { unitsRead, activeMs } = sessionMeasurements(session);
-  const book = books.get(session.bookId) ?? {
+  const key = activityKey(session);
+  const book = books.get(key) ?? {
     bookId: session.bookId,
     unit: session.unit,
     unitsRead: 0,
@@ -216,15 +231,14 @@ function addToBook(
     days: 0,
     lastReadAt: 0,
   };
-  book.unit = session.unit;
   book.unitsRead += unitsRead;
   book.activeMs += activeMs;
   book.sessions += 1;
   book.lastReadAt = Math.max(book.lastReadAt, session.endedAt);
-  books.set(session.bookId, book);
-  const days = bookDays.get(session.bookId) ?? new Set<string>();
+  books.set(key, book);
+  const days = bookDays.get(key) ?? new Set<string>();
   days.add(dayKey(new Date(session.startedAt)));
-  bookDays.set(session.bookId, days);
+  bookDays.set(key, days);
 }
 
 /**
@@ -295,7 +309,7 @@ export function summarize(
   }
   summary.started = started.size;
   summary.finished = finished.size;
-  for (const book of books.values()) book.days = bookDays.get(book.bookId)?.size ?? 0;
+  for (const book of books.values()) book.days = bookDays.get(activityKey(book))?.size ?? 0;
   summary.books = [...books.values()].sort(
     (a, b) => b.activeMs - a.activeMs || b.unitsRead - a.unitsRead,
   );
@@ -305,20 +319,24 @@ export function summarize(
     for (const session of sessions)
       if (finished.has(session.bookId) && !emptied(session))
         addToBook(finishedBooks, finishedDays, session);
-    for (const book of finishedBooks.values()) book.days = finishedDays.get(book.bookId)?.size ?? 0;
+    for (const book of finishedBooks.values())
+      book.days = finishedDays.get(activityKey(book))?.size ?? 0;
     const dates = finishDates(sessions, completions);
-    // A book marked completed without being read here has no totals.
+    const read = new Set([...finishedBooks.values()].map((book) => book.bookId));
+    // A book marked completed without being read here has no totals, and no day it was last read.
     for (const bookId of finished)
-      if (!finishedBooks.has(bookId))
-        finishedBooks.set(bookId, {
+      if (!read.has(bookId)) {
+        const unit = completions.get(bookId)?.unit ?? "characters";
+        finishedBooks.set(activityKey({ bookId, unit }), {
           bookId,
-          unit: completions.get(bookId)?.unit ?? "characters",
+          unit,
           unitsRead: 0,
           activeMs: 0,
           sessions: 0,
           days: 0,
-          lastReadAt: dates.get(bookId)?.at ?? 0,
+          lastReadAt: 0,
         });
+      }
     const at = (book: BookActivity) => dates.get(book.bookId)?.at ?? book.lastReadAt;
     summary.finishedBooks = [...finishedBooks.values()].sort((a, b) => at(b) - at(a));
   }
@@ -411,8 +429,9 @@ function readDays(sessions: readonly StoredReadingSession[]): Set<string> {
 const cjkLanguages = ["ja", "zh", "ko"] as const;
 type CjkLanguage = (typeof cjkLanguages)[number];
 
-/** `ja`, `zh`, or `ko` for a Chinese, Japanese, or Korean book's tag; null otherwise. */
+/** `ja`, `zh`, or `ko` for a Chinese (any of its languages), Japanese, or Korean book's tag. */
 function cjkLanguage(tag: string | null | undefined): CjkLanguage | null {
+  if (chineseScript(tag)) return "zh";
   const primary = tag?.split("-")[0]?.toLowerCase();
   return cjkLanguages.find((language) => language === primary) ?? null;
 }

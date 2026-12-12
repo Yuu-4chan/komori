@@ -2689,6 +2689,18 @@ class EpubRenderer implements ReaderRenderer {
     this.areaSize = undefined;
     const { maxHeight } = this.presentation;
     const width = this.presentation.maxWidth;
+    const { gap, pages } = this.pageColumns();
+    if (width === undefined) style.removeProperty("--reader-max-width");
+    else style.setProperty("--reader-max-width", `${(width + gap) * pages}px`);
+    const height = maxHeight === undefined ? "" : `${maxHeight}px`;
+    if (style.getPropertyValue(MAX_HEIGHT) === height) return;
+    if (height) style.setProperty(MAX_HEIGHT, height);
+    else style.removeProperty(MAX_HEIGHT);
+  }
+
+  /** The reading area's width, each page's margins, and how many pages it shows side by side. */
+  private pageColumns(): { availableWidth: number; gap: number; pages: 1 | 2 } {
+    const width = this.presentation.maxWidth;
     // Each page is its text and its margins.
     const gap = 2 * (this.presentation.sideMargin ?? 20);
     const availableWidth =
@@ -2702,12 +2714,15 @@ class EpubRenderer implements ReaderRenderer {
       (width === undefined || (width + gap) * 2 >= spreadMinimum)
         ? 2
         : 1;
-    if (width === undefined) style.removeProperty("--reader-max-width");
-    else style.setProperty("--reader-max-width", `${(width + gap) * pages}px`);
-    const height = maxHeight === undefined ? "" : `${maxHeight}px`;
-    if (style.getPropertyValue(MAX_HEIGHT) === height) return;
-    if (height) style.setProperty(MAX_HEIGHT, height);
-    else style.removeProperty(MAX_HEIGHT);
+    return { availableWidth, gap, pages };
+  }
+
+  /** The width each page's text takes now: the max width, unless the reading area is narrower. */
+  readingTextWidth(): number | null {
+    if (!this.host?.parentElement?.clientWidth) return null;
+    const { availableWidth, gap, pages } = this.pageColumns();
+    const fits = Math.floor(availableWidth / pages - gap);
+    return Math.max(0, Math.min(this.presentation.maxWidth ?? fits, fits));
   }
 
   /** Refresh EPUB.js's spread choice without changing the rendition or reading anchor. */

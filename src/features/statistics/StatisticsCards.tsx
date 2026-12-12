@@ -40,6 +40,7 @@ import {
 } from "../library/libraryView";
 import { formatDuration } from "./readingSession";
 import {
+  activityKey,
   dayKey,
   speed,
   type ActivitySummary,
@@ -130,13 +131,13 @@ export function OverviewCard({
   );
 }
 
-// 2024-01-01 was a Monday; the week starts there.
+// 2023-12-31 was a Sunday; the week starts on the interface language's first day.
 const weekdays = () =>
   Array.from({ length: 7 }, (_, index) =>
-    i18n().date(new Date(2024, 0, 1 + index), { weekday: "short" }),
+    i18n().date(new Date(2023, 11, 31 + i18n().firstWeekday + index), { weekday: "short" }),
   );
 
-/** The month's days, Monday first, shaded by reading time; a click (or the arrow keys) picks one, not hovering. */
+/** The month's days, from the interface language's first weekday, shaded by reading time; a click (or the arrow keys) picks one, not hovering. */
 export function ActivityCalendar({
   days,
   selected,
@@ -148,7 +149,7 @@ export function ActivityCalendar({
   today: string;
   onSelect: (key: string) => void;
 }) {
-  const leading = days.length ? (days[0].date.getDay() + 6) % 7 : 0;
+  const leading = days.length ? (days[0].date.getDay() - i18n().firstWeekday + 7) % 7 : 0;
   const { t } = useI18n();
   // The month is one Tab stop, the inspected day (or today, or the 1st); the arrows move by a
   // day or a week, Home and End to the month's ends.
@@ -329,7 +330,7 @@ export function DailyBooks({
             return (
               <li
                 className="statistics-day-book__content"
-                key={activity.bookId}
+                key={activityKey(activity)}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   event.currentTarget.querySelector<HTMLButtonElement>("button")?.focus();
@@ -418,7 +419,7 @@ export function BookTotals({
   const shown = showAll ? available : available.slice(0, BOOKS_PREVIEW);
   // The open book follows its latest totals, so a changed finished day shows at once; a book
   // the change moved out of the range keeps the totals it last showed.
-  const latest = open ? books.find((book) => book.bookId === open.bookId) : undefined;
+  const latest = open ? books.find((book) => activityKey(book) === activityKey(open)) : undefined;
   if (open && latest && latest !== open) setOpen(latest);
   const current = latest ?? open;
   return (
@@ -427,7 +428,7 @@ export function BookTotals({
         {shown.map((activity) => {
           const book = library.get(activity.bookId)!;
           return (
-            <li key={activity.bookId}>
+            <li key={activityKey(activity)}>
               <button
                 aria-haspopup="dialog"
                 aria-label={bookTitle(book)}
@@ -617,7 +618,7 @@ function BookStatisticsDialog({
     [t("statisticsCards.daysRead"), numbers.format(activity.days)],
     [
       t("libraryToolbar.cardLastRead"),
-      date(new Date(activity.lastReadAt), { dateStyle: "medium" }),
+      activity.lastReadAt > 0 ? date(new Date(activity.lastReadAt), { dateStyle: "medium" }) : "—",
     ],
   ];
   return createPortal(
@@ -670,7 +671,8 @@ function BookStatisticsDialog({
   );
 }
 
-const languageColors = ["blue", "pink", "violet", "teal"] as const;
+// The theme's series colours (`--stat-series-*`): four for the donut, the fifth for other languages.
+const languageColors = [1, 2, 3, 4] as const;
 
 export function LanguageBreakdown({
   cjk,
@@ -683,7 +685,7 @@ export function LanguageBreakdown({
   let start = 0;
   const stops = cjk.map((share, index) => {
     const end = total ? start + (share.characters / total) * 100 : start;
-    const stop = `var(--stat-${languageColors[index % languageColors.length]}) ${start}% ${end}%`;
+    const stop = `var(--stat-series-${languageColors[index % languageColors.length]}) ${start}% ${end}%`;
     start = end;
     return stop;
   });
@@ -728,7 +730,7 @@ export function LanguageBreakdown({
             ))}
             {other.slice(0, 4).map((share, index) => (
               <LanguageRow
-                color="gold"
+                color={5}
                 key={share.key || "unknown"}
                 label={share.label}
                 separate={index === 0}
@@ -737,7 +739,7 @@ export function LanguageBreakdown({
             ))}
             {other.length > 4 ? (
               <LanguageRow
-                color="gold"
+                color={5}
                 label={t("statisticsCards.moreLanguages", { count: other.length - 4 })}
                 value={tp(
                   "librarySummary.books",
@@ -760,7 +762,8 @@ function LanguageRow({
   value,
   separate = false,
 }: {
-  color: string;
+  /** Which `--stat-series-*` colour marks it. */
+  color: number;
   label: string;
   value: string;
   separate?: boolean;
@@ -816,9 +819,16 @@ export function CompletionOverview({
             <span
               className={`completion-dot completion-dot--${status}`}
               key={book.id}
-              title={`${bookTitle(book)}: ${t(statusLabels[status])}${
-                status === "reading" ? ` (${i18n().percentLabel(progressPercent(book))})` : ""
-              }`}
+              title={t("statisticsCards.labelValue", {
+                label: bookTitle(book),
+                value:
+                  status === "reading"
+                    ? t("statisticsCards.statusPercent", {
+                        status: t(statusLabels[status]),
+                        percent: i18n().percentLabel(progressPercent(book)),
+                      })
+                    : t(statusLabels[status]),
+              })}
             />
           ))}
         </div>

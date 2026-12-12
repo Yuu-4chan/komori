@@ -1,4 +1,5 @@
 import { i18n, useI18n } from "../../i18n/i18n";
+import { chineseScript } from "../library/libraryView";
 import { ReaderPanelHeading } from "./ReaderPanelHeading";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -20,6 +21,10 @@ export interface ReaderSearchPanelProps {
   onExit?: () => void;
   /** A search to run at once, such as for text selected in the book; each new one runs. */
   searchFor?: { query: string };
+  /** Called once a `searchFor` request has run, so the panel never runs it again on reopening. */
+  onSearchForRun?: () => void;
+  /** The book's language, which sets its excerpts' font. */
+  language?: string | null;
 }
 
 export function ReaderSearchPanel({
@@ -30,8 +35,12 @@ export function ReaderSearchPanel({
   onJump,
   onExit,
   searchFor,
+  onSearchForRun,
+  language,
 }: ReaderSearchPanelProps) {
   const { t, tp } = useI18n();
+  // Every Chinese language takes the Chinese fonts.
+  const excerptLanguage = (language && chineseScript(language)) || language || undefined;
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<ReaderSearchScope>("book");
   const [status, setStatus] = useState<"initial" | "loading" | "ready" | "error">("initial");
@@ -80,10 +89,13 @@ export function ReaderSearchPanel({
   };
   const latestSubmit = useRef(submit);
   latestSubmit.current = submit;
+  const latestRun = useRef(onSearchForRun);
+  latestRun.current = onSearchForRun;
   useEffect(() => {
     if (!searchFor) return;
     setQuery(searchFor.query);
     latestSubmit.current(searchQuery(searchFor.query));
+    latestRun.current?.();
   }, [searchFor]);
 
   const matchCount = `${i18n().number(results.matches.length)}${results.truncated ? "+" : ""}`;
@@ -187,7 +199,7 @@ export function ReaderSearchPanel({
             <span className="reader-search-result__topline">
               <strong>{result.label}</strong>
             </span>
-            <p id={`reader-search-excerpt-${index}`}>
+            <p id={`reader-search-excerpt-${index}`} lang={excerptLanguage}>
               {result.before}
               <mark>{result.match}</mark>
               {result.after}

@@ -1,5 +1,6 @@
 //! Imported fonts are immutable, content-addressed, Reader-owned copies. No source path crosses IPC.
 use super::*;
+use crate::interface_text::{self, Text};
 
 const MAX_IMPORTED: usize = 128;
 // User-selected local fonts can be larger than the curated Google downloads.
@@ -145,9 +146,12 @@ pub(crate) struct ImportResult {
 #[tauri::command]
 pub(crate) async fn import_reader_fonts(app: tauri::AppHandle) -> Result<ImportResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        // The dialog speaks the interface language, as Komori's other file dialogs do.
+        let language =
+            crate::interface_text::language(&app.state::<crate::library::CatalogState>().database);
         let paths = crate::file_dialog::FileDialog::new()
-            .set_title("Add Reader fonts")
-            .add_filter("Fonts", &["ttf", "otf"])
+            .set_title(interface_text::text(language, Text::ImportFonts))
+            .add_filter(interface_text::text(language, Text::Fonts), &["ttf", "otf"])
             .pick_files();
         let state = app.state::<FontState>();
         let _lock = state.write.lock().map_err(|_| "Font storage is busy.")?;

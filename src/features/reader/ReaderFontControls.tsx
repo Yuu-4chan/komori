@@ -283,10 +283,17 @@ export function FontPicker({
   const below = rect ? window.innerHeight - rect.bottom - 12 : 0;
   const above = rect ? rect.top - 12 : 0;
   const flip = below < 260 && above > below;
+  const panelWidth = rect ? Math.max(rect.width, 272) : 0;
+  // The list lines up with the field's start: its right edge in the mirrored interface.
+  const panelStart = rect
+    ? document.documentElement.dir === "rtl"
+      ? rect.right - panelWidth
+      : rect.left
+    : 0;
   const panelStyle: CSSProperties | undefined = rect
     ? {
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 272) - 8)),
-        width: Math.max(rect.width, 272),
+        left: Math.max(8, Math.min(panelStart, window.innerWidth - panelWidth - 8)),
+        width: panelWidth,
         maxHeight: Math.min(400, flip ? above : below),
         ...(flip ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
       }
@@ -364,7 +371,11 @@ export function FontPicker({
         </div>
       </div>
       <small role="status">
-        {unavailable ? t("fonts.notDownloaded", { name: chosenLabel }) : status && t(status)}
+        {unavailable
+          ? value.source === "uploaded"
+            ? t("fonts.uploadedRemoved")
+            : t("fonts.notDownloaded", { name: chosenLabel })
+          : status && t(status)}
       </small>
       {open && rect
         ? createPortal(

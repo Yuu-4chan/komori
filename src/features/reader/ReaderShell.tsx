@@ -55,7 +55,7 @@ import {
 } from "./lookupTriggers";
 import { selectionLookup } from "./textSelection";
 import { useReaderMonitor } from "./useReaderMonitor";
-import { readerMaxHeight as maxHeightRange } from "./presentation";
+import { readerMaxHeight as maxHeightRange, readerMaxWidth as maxWidthRange } from "./presentation";
 import { resolveReaderTheme } from "./readerThemes";
 import type { ReaderIdentity } from "./readerIdentity";
 import type {
@@ -108,6 +108,7 @@ import {
   DownloadSimpleIcon,
   GlobeIcon,
   HighlighterIcon,
+  ListMagnifyingGlassIcon,
   MagnifyingGlassIcon,
   NotePencilIcon,
   TrashIcon,
@@ -205,6 +206,8 @@ export function ReaderShell({
     clearTimeout(escapeTimer.current);
     setEscapeWarning(false);
   }, []);
+  /** Text the text menu's Search sends to the Search panel. */
+  const [searchRequest, setSearchRequest] = useState<{ query: string }>();
   const showFeedback = useCallback((message: string) => {
     clearTimeout(feedbackTimer.current);
     setFeedback(message);
@@ -728,6 +731,7 @@ export function ReaderShell({
     progressJumped,
     revealVnText,
     measureReadingHeight,
+    measureReadingWidth,
     highlightPointerMatch,
     lookupAt,
     vnGroupAt,
@@ -974,9 +978,24 @@ export function ReaderShell({
             ]
           : []),
         {
+          // The Search panel's own name, Find in book: in some languages its tile's Search is
+          // Look up's word.
+          label: t("sidebar.find"),
+          icon: <ListMagnifyingGlassIcon aria-hidden="true" />,
+          onSelect: () => {
+            setSearchRequest({ query: bookMenu.text.trim() });
+            setSidebarHidden(false);
+            setSidebarView("search");
+            setSidebarShown(true);
+          },
+        },
+        {
           label: t("textMenu.copy"),
           icon: <CopyIcon aria-hidden="true" />,
-          onSelect: () => copyText(bookMenu.text),
+          onSelect: () => {
+            copyText(bookMenu.text);
+            showFeedback(i18n().t("textMenu.copied"));
+          },
         },
         {
           label: t("textMenu.note"),
@@ -1141,33 +1160,41 @@ export function ReaderShell({
       closeLookup();
   }, [triggers, lookup, closeLookup]);
   const monitor = useReaderMonitor();
-  const stepping = useRef(false);
-  // The largest max height leaves the reading area at the window's height, so the first
-  // step down from a height it cannot reach goes to just below the area's height. A typed
-  // height applies as typed, and a later change replaces a step down still measuring.
-  const maxHeightChanges = useRef(0);
-  const changeMaxHeight = (next: number, source: StepperSource) => {
-    const steppingDown = source === "button" && next < readerMaxHeight;
-    if (steppingDown && stepping.current) return;
-    const change = ++maxHeightChanges.current;
+  // A max height or width larger than the reading area changes nothing on the page, so the
+  // first step down from one goes to just below what the page shows: the area's height, or the
+  // width each page's text takes. A typed value applies as typed, and a later change replaces
+  // a step down still measuring.
+  const maxSteps = useRef({
+    width: { stepping: false, changes: 0 },
+    height: { stepping: false, changes: 0 },
+  });
+  const changeMax = (dimension: "width" | "height", next: number, source: StepperSource) => {
+    const [current, set, measure, step] =
+      dimension === "width"
+        ? [readerMaxWidth, setReaderMaxWidth, measureReadingWidth, maxWidthRange.step]
+        : [readerMaxHeight, setReaderMaxHeight, measureReadingHeight, maxHeightRange.step];
+    const state = maxSteps.current[dimension];
+    const steppingDown = source === "button" && next < current;
+    if (steppingDown && state.stepping) return;
+    const change = ++state.changes;
     if (!steppingDown) {
-      setReaderMaxHeight(next);
+      set(next);
       return;
     }
-    stepping.current = true;
-    void measureReadingHeight()
-      .then((height) => {
-        if (change !== maxHeightChanges.current) return;
-        const below =
-          height === null
-            ? next
-            : (Math.ceil(height / maxHeightRange.step) - 1) * maxHeightRange.step;
-        setReaderMaxHeight(Math.min(next, below));
+    state.stepping = true;
+    void measure()
+      .then((shown) => {
+        if (change !== state.changes) return;
+        const below = shown === null ? next : (Math.ceil(shown / step) - 1) * step;
+        set(Math.min(next, below));
       })
       .finally(() => {
-        stepping.current = false;
+        state.stepping = false;
       });
   };
+  const changeMaxHeight = (next: number, source: StepperSource) =>
+    changeMax("height", next, source);
+  const changeMaxWidth = (next: number, source: StepperSource) => changeMax("width", next, source);
   // A floating sidebar gets out of the way once the reader is reading, unless the pointer
   // or keyboard focus is still in it.
   const retreatSidebar = () => {
@@ -1722,6 +1749,10 @@ export function ReaderShell({
     current: dockedViewer ? imageViewer?.shown : undefined,
   };
   const searchPanel: ReaderSearchPanelProps = {
+    searchFor: searchRequest,
+    // Run once: the panel opened again later starts afresh, as on the phone.
+    onSearchForRun: () => setSearchRequest(undefined),
+    language: bookLanguage,
     ready: status === "ready",
     navigationBusy: turning,
     session: rendererFactory,
@@ -1822,7 +1853,7 @@ export function ReaderShell({
     pageMargin: readerPageMargin,
     onPageMarginChange: setReaderPageMargin,
     maxWidth: readerMaxWidth,
-    onMaxWidthChange: setReaderMaxWidth,
+    onMaxWidthChange: changeMaxWidth,
     monitor,
     pageLayout: readerPageLayout,
     onPageLayoutChange: setReaderPageLayout,
@@ -2262,6 +2293,7 @@ export function ReaderShell({
           loadImage={loadImage}
           releaseImage={releaseImage}
           navigationBusy={turning}
+          forwardArrow={pageTurns.forwardArrow}
           onJump={(id, signal, settled) => {
             stopWheelTurns();
             closeLookup();

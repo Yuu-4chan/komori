@@ -278,6 +278,27 @@ export function timeAgo(
 const SIMPLIFIED = new Set(["HANS", "CN", "SG", "MY"]);
 const TRADITIONAL = new Set(["HANT", "TW", "HK", "MO"]);
 
+/** Chinese languages, whose text counts as Chinese as native code counts it (`text_language`). */
+const CHINESE = new Set(["zh", "yue", "cmn", "wuu", "lzh"]);
+
+/**
+ * `zh-Hans` or `zh-Hant` for a Chinese language's tag (Mandarin, Cantonese, Wu, Classical), from
+ * its script or else its region, else Cantonese and Classical Chinese as Traditional and the
+ * others as Simplified; null for any other language.
+ */
+export function chineseScript(tag: string | null | undefined): "zh-Hans" | "zh-Hant" | null {
+  const [primary = "", ...rest] = (tag ?? "").split(/[-_]/);
+  const language = primary.toLowerCase();
+  if (!CHINESE.has(language)) return null;
+  for (const part of rest) {
+    const upper = part.toUpperCase();
+    if (SIMPLIFIED.has(upper)) return "zh-Hans";
+    if (TRADITIONAL.has(upper)) return "zh-Hant";
+    if (part.length === 4) break;
+  }
+  return language === "yue" || language === "lzh" ? "zh-Hant" : "zh-Hans";
+}
+
 /**
  * A language tag as the Library shows and groups it: the language alone (`ja-JP` is `ja`),
  * except Chinese, which keeps its script, `zh-Hans` or `zh-Hant`, from the tag's script or

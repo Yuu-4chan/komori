@@ -60,7 +60,7 @@ export interface ReaderAppearancePanelProps extends ReaderThemeSectionProps {
   monitor: { width: number; height: number } | null;
   pageLayout: ReaderPageLayout;
   onPageLayoutChange: (layout: ReaderPageLayout) => void;
-  onMaxWidthChange: (maxWidth: number) => void;
+  onMaxWidthChange: (maxWidth: number, source: StepperSource) => void;
   /** The tallest the reading area may be in pixels. */
   maxHeight: number;
   /** Receives whether the height was stepped or typed. */

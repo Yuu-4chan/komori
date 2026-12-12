@@ -5,6 +5,38 @@ import { describe, expect, it, vi } from "vitest";
 import { ContextMenu } from "./ContextMenu";
 
 describe("ContextMenu", () => {
+  it("opens leftward of the point in the mirrored interface", () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 200, height: 80 } as DOMRect);
+    document.documentElement.dir = "rtl";
+    try {
+      const view = render(
+        <ContextMenu
+          label="Text"
+          items={[{ label: "Copy", onSelect: vi.fn() }]}
+          onClose={vi.fn()}
+          position={{ x: 500, y: 10 }}
+        />,
+      );
+      expect(screen.getByRole("menu")).toHaveStyle({ left: "300px" });
+      view.unmount();
+      document.documentElement.dir = "";
+      render(
+        <ContextMenu
+          label="Text"
+          items={[{ label: "Copy", onSelect: vi.fn() }]}
+          onClose={vi.fn()}
+          position={{ x: 500, y: 10 }}
+        />,
+      );
+      expect(screen.getByRole("menu")).toHaveStyle({ left: "500px" });
+    } finally {
+      document.documentElement.dir = "";
+      rect.mockRestore();
+    }
+  });
+
   it("takes Escape and the arrows before any other key handler", async () => {
     const user = userEvent.setup();
     // Registered first, as the Reader's own keys are.

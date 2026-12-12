@@ -136,12 +136,16 @@ export function StatisticsPage() {
       if (version === loadVersion.current) setData("failed");
     }
   }, [source]);
+  const kanjiVersion = useRef(0);
+  // A refresh keeps the shown kanji until the newer list arrives; only the latest load answers.
   const loadKanji = useCallback(async () => {
-    setKanji(null);
+    const version = ++kanjiVersion.current;
+    setKanji((current) => (current === "failed" ? null : current));
     try {
-      setKanji(await source.kanji());
+      const loaded = await source.kanji();
+      if (version === kanjiVersion.current) setKanji(loaded);
     } catch {
-      setKanji("failed");
+      if (version === kanjiVersion.current) setKanji("failed");
     }
   }, [source]);
   useEffect(() => {
@@ -348,7 +352,7 @@ export function StatisticsPage() {
           ? formatDays(rangeDays.from, rangeDays.to, language)
           : sessions.length
             ? t("statistics.allSince", {
-                date: i18n().date(new Date(sessions[0].startedAt), { dateStyle: "short" }),
+                date: i18n().date(new Date(sessions[0].startedAt), { dateStyle: "medium" }),
               })
             : t("statistics.allTracked");
 
@@ -499,6 +503,7 @@ export function StatisticsPage() {
                     sessionCount: sessions.filter(
                       (session) =>
                         session.bookId === activity.bookId &&
+                        session.unit === activity.unit &&
                         dayKey(new Date(session.startedAt)) === dayKey(selected.date),
                     ).length,
                   });
@@ -652,7 +657,8 @@ function comparison(
       : range === "month"
         ? "statistics.vsMonthBefore"
         : "statistics.vsPeriodBefore";
-  return i18n().t(key, { change: `${change >= 0 ? "+" : ""}${change}` });
+  // The language's own signs and grouping (−12 in Swedish, a direction mark in Arabic).
+  return i18n().t(key, { change: i18n().number(change, { signDisplay: "exceptZero" }) });
 }
 
 /** A custom range's days, as "Nov 17 – 23, 2026" or one day alone. */

@@ -7,6 +7,7 @@ import { AppearanceProvider } from "../features/appearance/AppearanceProvider";
 import type { AppearancePreferencesStore as AppearanceStore } from "../features/appearance/appearancePreferences";
 import {
   listLibrary,
+  onLibraryDetailsUpdated,
   setBookCompletedDate,
   type LibraryBook,
 } from "../features/library/libraryApi";
@@ -16,6 +17,7 @@ import {
   listReadingDevices,
   listReadingSessions,
   editDailyActivity,
+  type LibraryKanji,
   type StoredReadingSession,
   DailyActivityConflict,
 } from "../features/statistics/statisticsApi";
@@ -185,6 +187,87 @@ describe("Statistics", () => {
       }),
     );
     expect(await screen.findByText("Daily activity saved.")).toBeInTheDocument();
+  });
+
+  it("shows and edits a day read in two units one unit at a time", async () => {
+    vi.mocked(listReadingSessions).mockResolvedValue([
+      session(EN, new Date(2026, 9, 15, 8), 20, 6_000, { unit: "words" }),
+      session(EN, new Date(2026, 9, 15, 12), 10, 900),
+    ]);
+    renderPage();
+    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const rows = within(calendar).getAllByRole("button", {
+      name: "Edit daily activity for Harbor Notes",
+    });
+    expect(rows.map((row) => row.closest("li")!.querySelector("small")!.textContent)).toEqual([
+      "6,000 Wo. · 20m",
+      "900 Ch. · 10m",
+    ]);
+    fireEvent.click(rows[1]);
+    const dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    expect(within(dialog).getByRole("textbox", { name: "Characters read" })).toHaveValue("900");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Characters read" }), {
+      target: { value: "1000" },
+    });
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(editDailyActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          unit: "characters",
+          unitsRead: 1000,
+          activeMs: 600_000,
+          expectedUnits: 900,
+          expectedActiveMs: 600_000,
+          expectedSessions: 1,
+        }),
+      ),
+    );
+  });
+
+  it("saves amounts typed in another script's digits", async () => {
+    renderPage();
+    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    fireEvent.click(
+      within(calendar).getByRole("button", { name: "Edit daily activity for Harbor Notes" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Words read" }), {
+      target: { value: "٣٠٠٠" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Time spent (minutes)" }), {
+      target: { value: "۳۰٫۵" },
+    });
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(editDailyActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ unitsRead: 3000, activeMs: 1_830_000 }),
+      ),
+    );
+  });
+
+  it("saves minutes written with the interface language's decimal comma", async () => {
+    const store = {
+      load: vi.fn(async () => ({ interfaceLanguage: "pt-BR" })),
+      save: vi.fn(async () => {}),
+    } as unknown as AppearanceStore;
+    renderPage(store);
+    const calendar = await screen.findByRole("region", { name: "Atividade diária" });
+    fireEvent.click(
+      within(calendar).getByRole("button", { name: "Editar a atividade diária de Harbor Notes" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Editar a atividade diária" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Tempo gasto (minutos)" }), {
+      target: { value: "30,5" },
+    });
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() =>
+      expect(editDailyActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ activeMs: 1_830_000 }),
+      ),
+    );
   });
 
   it("refreshes a stale day and reopens with the new totals without replacing the unsaved draft", async () => {
@@ -414,6 +497,66 @@ describe("Statistics", () => {
     ).toBeInTheDocument();
     // The reading volume cards are gone.
     expect(screen.queryByRole("region", { name: /volume/i })).not.toBeInTheDocument();
+  });
+
+  it("writes signs, years and dates as the interface language does", async () => {
+    const store = (saved: Record<string, unknown>) =>
+      ({
+        load: vi.fn(async () => saved),
+        save: vi.fn(async () => {}),
+      }) as unknown as AppearanceStore;
+    const swedish = renderPage(store({ interfaceLanguage: "sv", statisticsRange: "today" }));
+    // Less than yesterday: Swedish writes the minus sign, not a hyphen.
+    expect(await screen.findByText(/−67/)).toBeInTheDocument();
+    expect(screen.queryByText(/-67/)).not.toBeInTheDocument();
+    swedish.unmount();
+    const thai = renderPage(store({ interfaceLanguage: "th", statisticsRange: "month" }));
+    const trigger = await screen.findByRole("button", { expanded: false, name: /2569/ });
+    fireEvent.click(trigger);
+    const popover = screen.getByRole("dialog");
+    // The Buddhist year the popover shows names it too.
+    expect(popover).toHaveAccessibleName(popover.querySelector("strong")!.textContent!);
+    expect(popover.getAttribute("aria-label")).toContain("2569");
+    thai.unmount();
+    renderPage(store({ statisticsRange: "all" }));
+    expect(
+      (await screen.findAllByText("All tracked reading since Sep 20, 2026")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("starts both calendars' weeks on the interface language's first day", async () => {
+    const store = (interfaceLanguage: string) =>
+      ({
+        load: vi.fn(async () => ({ interfaceLanguage, statisticsRange: "custom" })),
+        save: vi.fn(async () => {}),
+      }) as unknown as AppearanceStore;
+    for (const [language, first, blanks, weekEnd] of [
+      ["ja", "日", 4, "2026-10-10"],
+      ["ar", "السبت", 5, "2026-10-09"],
+      ["de", "Mo", 3, "2026-10-11"],
+    ] as const) {
+      const view = renderPage(store(language));
+      const grid = await waitFor(() => {
+        const found = document.querySelector(".statistics-calendar");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      // October 2026 begins on a Thursday.
+      expect(grid.querySelector(".statistics-calendar__weekdays span")).toHaveTextContent(first);
+      expect(grid.querySelectorAll(".statistics-calendar__blank")).toHaveLength(blanks);
+      // The From field's calendar (October 9, a Friday) leads with the same day, and End goes
+      // to the last day of that week.
+      fireEvent.click(document.querySelector<HTMLButtonElement>(".day-picker__trigger")!);
+      const picker = document.querySelector<HTMLElement>(".day-picker__popover")!;
+      expect(
+        picker.querySelectorAll(".day-picker__grid > span:not(.day-picker__weekday)"),
+      ).toHaveLength(blanks);
+      const focused = picker.querySelector<HTMLElement>('[data-day="2026-10-09"]')!;
+      focused.focus();
+      fireEvent.keyDown(focused, { key: "End" });
+      expect(document.activeElement).toHaveAttribute("data-day", weekEnd);
+      view.unmount();
+    }
   });
 
   it("keeps the range and the kanji script as saved choices", async () => {
@@ -746,6 +889,33 @@ describe("Statistics", () => {
     // A day read on one device alone lists none.
     await user.click(within(calendar).getByRole("button", { name: "October 14: 1h 00m read" }));
     expect(within(details).queryByRole("list")).toBeNull();
+  });
+
+  it("keeps the kanji shown while a library change reloads them, and shows only the newest list", async () => {
+    renderPage();
+    const explorer = (await screen.findByText("Character explorer")).closest("article")!;
+    await within(explorer).findByRole("button", { name: /^日:/ });
+    const changed = vi.mocked(onLibraryDetailsUpdated).mock.calls.at(-1)![0] as () => void;
+    const answers: ((kanji: LibraryKanji[]) => void)[] = [];
+    vi.mocked(listLibraryKanji).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const list = (characters: string): LibraryKanji[] => [
+      {
+        language: "ja",
+        books: 1,
+        kanji: Array.from(characters, (character) => ({ character, books: 1, completed: false })),
+      },
+    ];
+    act(() => changed());
+    act(() => changed());
+    await waitFor(() => expect(answers).toHaveLength(2));
+    // The list stays on screen while it reloads.
+    expect(within(explorer).getByRole("button", { name: /^日:/ })).toBeInTheDocument();
+    await act(async () => answers[1]!(list("新")));
+    await act(async () => answers[0]!(list("旧")));
+    expect(within(explorer).getByRole("button", { name: /^新:/ })).toBeInTheDocument();
+    expect(within(explorer).queryByRole("button", { name: /^旧:/ })).not.toBeInTheDocument();
   });
 
   it("explores the Library's kanji with search, preview and Dictionary lookup", async () => {

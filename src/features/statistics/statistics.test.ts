@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LibraryBook } from "../library/libraryApi";
 import {
+  activityKey,
   addDays,
   bestStreakInMonth,
   calendarMonth,
@@ -230,6 +231,12 @@ describe("statistics", () => {
       ["English", 2],
       ["Unknown language", 1],
     ]);
+    // Cantonese and Mandarin tags are Chinese too.
+    const cantonese = book("yue", { language: "yue-HK", characters: 30_000 });
+    const mandarin = book("cmn", { language: "cmn", characters: 20_000 });
+    expect(
+      languageBreakdown([cantonese, mandarin]).cjk.map((share) => [share.key, share.characters]),
+    ).toEqual([["zh", 50_000]]);
     expect(completionOrder(books).map((entry) => [entry.book.id, entry.status])).toEqual([
       ["ja2", "completed"],
       ["en1", "reading"],
@@ -355,7 +362,13 @@ describe("finished dates", () => {
     expect(october.finished).toBe(3);
     // B keeps the day its session read it to the end; C was never read here.
     expect(october.finishedBooks.map((finished) => finished.bookId)).toEqual([A, B, C]);
-    expect(october.finishedBooks[2]).toMatchObject({ sessions: 0, unitsRead: 0, days: 0 });
+    // Never read here, it has no day it was last read on.
+    expect(october.finishedBooks[2]).toMatchObject({
+      sessions: 0,
+      unitsRead: 0,
+      days: 0,
+      lastReadAt: 0,
+    });
     expect(summarize([partial, readToEnd], month(8), completions).finished).toBe(0);
     expect(summarize([], null, completions).finished).toBe(3);
     const dates = finishDates([partial, readToEnd], completions);
@@ -369,6 +382,21 @@ describe("finished dates", () => {
       C,
     ]);
     expect(finishDates([set], completions).get(A)?.set).toBe(true);
+  });
+
+  it("keeps a book read in two units apart in each unit, never adding characters to words", () => {
+    const characters = session(A, new Date(2026, 9, 3, 8), 30, 1000);
+    const words = session(A, new Date(2026, 9, 3, 20), 10, 80, { unit: "words" });
+    const day = summarize([characters, words], {
+      start: +new Date(2026, 9, 3),
+      end: +new Date(2026, 9, 4),
+    });
+    expect(day).toMatchObject({ characters: 1000, words: 80, sessions: 2 });
+    expect(day.books.map((book) => [activityKey(book), book.unitsRead, book.sessions])).toEqual([
+      [`${A}:characters`, 1000, 1],
+      [`${A}:words`, 80, 1],
+    ]);
+    expect(day.books[1]).toMatchObject({ activeMs: 600_000, days: 1, lastReadAt: words.endedAt });
   });
 
   it("leaves out a session an idle stop emptied, but not one corrected to nothing", () => {

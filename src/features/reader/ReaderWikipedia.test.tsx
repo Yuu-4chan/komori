@@ -77,6 +77,42 @@ describe("Wikipedia from selected book text", () => {
     await userEvent.click(within(menu).getByRole("menuitem", { name: "Wikipedia" }));
   }
 
+  async function chooseFromTextMenu(item: string) {
+    await screen.findByText("Reader ready");
+    book.getSelection()!.selectAllChildren(book.getElementById("text")!);
+    act(
+      () =>
+        void book
+          .getElementById("text")!
+          .dispatchEvent(
+            new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+          ),
+    );
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByRole("menuitem", { name: item }));
+  }
+
+  it("says the text menu's Copy copied, as the phone does", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    open("ja");
+    await chooseFromTextMenu("Copy");
+    expect(writeText).toHaveBeenCalledWith(" 「東京」 ");
+    expect(await screen.findByText("Text copied.")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("searches the book for the selected text from the text menu, once", async () => {
+    open("ja");
+    await chooseFromTextMenu("Find in book");
+    const field = await screen.findByRole("searchbox");
+    expect(field).toHaveValue("「東京」");
+    await userEvent.click(screen.getByRole("button", { name: "Back to reader controls" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Search" }));
+    // Opened again, the panel starts afresh rather than running the menu's search again.
+    expect(await screen.findByRole("searchbox")).toHaveValue("");
+  });
+
   it("shows the page's introduction in the book's language and opens the page", async () => {
     vi.mocked(getWikipediaSummary).mockResolvedValue({
       status: "found",
@@ -92,6 +128,9 @@ describe("Wikipedia from selected book text", () => {
     expect(within(card).getByText("日本の首都")).toBeInTheDocument();
     expect(within(card).getByText("東京は日本の首都。")).toBeInTheDocument();
     expect(within(card).getByText("人口が多い。")).toBeInTheDocument();
+    // Wikipedia's text takes its own direction, in either interface direction.
+    for (const text of ["東京", "日本の首都", "東京は日本の首都。", "人口が多い。"])
+      expect(within(card).getByText(text)).toHaveAttribute("dir", "auto");
     expect(getWikipediaSummary).toHaveBeenCalledWith(" 「東京」 ", "ja");
     await userEvent.click(within(card).getByRole("button", { name: "Open in Wikipedia" }));
     expect(openExternalLink).toHaveBeenCalledWith(

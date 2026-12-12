@@ -37,12 +37,15 @@ export function ReadingStatsPanel({
   above?: boolean;
 }) {
   const { t } = useI18n();
-  const [stored, setStored] = useState<StoredReadingSession[]>([]);
+  // Null until the saved sessions load, and for good if they cannot: the book's totals are then
+  // unknown, never the current session alone.
+  const [stored, setStored] = useState<StoredReadingSession[] | null>(null);
   const [current, setCurrent] = useState(live);
   const refresh = useCallback(() => setCurrent(live()), [live]);
   useEverySecond(true, refresh);
   useEffect(() => {
     let cancelled = false;
+    setStored(null);
     listBookReadingSessions(bookId)
       .then((sessions) => {
         if (!cancelled) setStored(sessions);
@@ -53,7 +56,8 @@ export function ReadingStatsPanel({
     };
   }, [bookId]);
 
-  const stats = readingStats(stored, current, progress);
+  const stats = readingStats(stored ?? [], current, progress);
+  const known = (value: string) => (stored ? value : "—");
   const characters = stats.unit === "characters";
   const read: MessageKey = characters ? "statistics.charactersRead" : "statistics.wordsRead";
   const sections: [MessageKey, [MessageKey, string][]][] = [
@@ -69,11 +73,11 @@ export function ReadingStatsPanel({
       "readingStatus.thisBook",
       [
         ["libraryToolbar.sort.progress", i18n().percentLabel(stats.book.percent)],
-        ["statistics.readingTime", formatDuration(stats.book.readingMs)],
-        ["statistics.sessions", number(stats.book.sessions)],
-        ["statisticsCards.daysRead", number(stats.book.days)],
-        [read, number(stats.book.unitsRead)],
-        ["readingStatus.speed", speedText(stats.book.speed, stats.unit)],
+        ["statistics.readingTime", known(formatDuration(stats.book.readingMs))],
+        ["statistics.sessions", known(number(stats.book.sessions))],
+        ["statisticsCards.daysRead", known(number(stats.book.days))],
+        [read, known(number(stats.book.unitsRead))],
+        ["readingStatus.speed", known(speedText(stats.book.speed, stats.unit))],
       ],
     ],
     [
@@ -89,7 +93,7 @@ export function ReadingStatsPanel({
         ],
         [
           "readingStatus.atBookSpeed",
-          stats.atBookSpeed === null ? "—" : formatDuration(stats.atBookSpeed),
+          stats.atBookSpeed === null ? "—" : known(formatDuration(stats.atBookSpeed)),
         ],
       ],
     ],

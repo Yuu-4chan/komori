@@ -1325,6 +1325,8 @@ export const nl: MessageCatalog = {
   "dailyEdit.reloadFailed":
     "De opgeslagen statistieken kunnen niet worden geladen. Open Statistieken opnieuw.",
   "statisticsCards.dayLabel": "{date}: {reading}",
+  "statisticsCards.labelValue": "{label}: {value}",
+  "statisticsCards.statusPercent": "{status} ({percent})",
   "statisticsCards.timeRead": "{time} gelezen",
   "statisticsCards.noReadingLower": "niet gelezen",
   "statisticsCards.minutes": "{count} min",
@@ -1748,6 +1750,8 @@ export const nl: MessageCatalog = {
   "fonts.finding": "Lettertypen van deze computer zoeken…",
   "fonts.listFailed": "De lettertypen van deze computer kunnen niet worden weergegeven.",
   "fonts.uploadedMissing": "Toegevoegd lettertype niet beschikbaar",
+  "fonts.uploadedRemoved":
+    "Dit lettertype is niet meer geïmporteerd. Vervangende lettertypen worden gebruikt.",
   "fonts.invalidName": "Ongeldige naam van lettertypefamilie.",
   "fonts.choose": "{name} kiezen",
   "fonts.manage": "Lettertypen voor {name} beheren",
@@ -1869,6 +1873,7 @@ export const nl: MessageCatalog = {
 
   "bookmarks.eyebrow": "Opgeslagen plekken",
   "bookmarks.title": "Titel van bladwijzer",
+  "bookmarks.remove": "{title} verwijderen",
   "bookmarks.save": "Huidige plek opslaan",
   "bookmarks.needsBook": "Open een catalogusboek om plekken op te slaan.",
   "bookmarks.loading": "Bladwijzers laden…",

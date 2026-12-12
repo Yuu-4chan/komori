@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { normalizeAppearancePreferences } from "./appearancePreferences";
 import { contrast, mixColor } from "./colorContrast";
 import {
+  hueDistance,
+  seriesContrast,
+  seriesHueGap,
+  statisticsSeries,
   appPresetThemes,
   appThemeTokens,
   defaultAppCustomTheme,
@@ -119,6 +123,34 @@ describe("Application themes", () => {
         readableEverywhere(colors, accent, `${name} + ${accent}`);
   });
 
+  it("keeps Statistics' series and completion colours apart and readable on the card in every theme", () => {
+    const custom = { ...defaultAppCustomTheme, base: "light" as const };
+    for (const [colors, accent] of [
+      ...appPresetThemes.map((theme) => [theme, theme.accent] as const),
+      [custom, "#ee88aa"] as const,
+      [custom, "#33bbaa"] as const,
+      [custom, "#3aa0c8"] as const,
+    ]) {
+      const tokens = appThemeTokens(colors, accent);
+      const card = tokens["--surface-card"]!;
+      const series = [1, 2, 3, 4, 5].map((index) => tokens[`--stat-series-${index}`]!);
+      for (const color of [...series, tokens["--stat-green-ink"]!])
+        expect(contrast(color, card)).toBeGreaterThanOrEqual(seriesContrast);
+      const raw = statisticsSeries(accent);
+      expect(raw[0]).toBe(accent);
+      for (const [index, color] of raw.entries())
+        for (const other of raw.slice(index + 1))
+          expect(hueDistance(color, other)).toBeGreaterThanOrEqual(seriesHueGap);
+    }
+    // Sakura's pink accent: the donut's pink gives way to blue, not the completed books' green.
+    const sakura = appPresetThemes.find((theme) => theme.id === "sakura")!;
+    expect(statisticsSeries(sakura.accent)).not.toContain("#ef7f9e");
+    expect(statisticsSeries(sakura.accent)).toContain("#5b8def");
+    expect(statisticsSeries(sakura.accent)).not.toContain("#54b788");
+    // A sky-blue accent leaves no room for the blue beside teal's place: green, then.
+    expect(statisticsSeries("#3aa0c8")[3]).toBe("#54b788");
+  });
+
   it("keeps a preset's own colours where they already read", () => {
     const tokens = appThemeTokens(resolveAppTheme("light", defaultAppCustomTheme), "#5874df");
     expect(tokens["--text-primary"]).toBe("#162340");
@@ -194,6 +226,12 @@ describe("Application themes", () => {
       "--accent-soft",
       "--accent-faint",
       "--logo-base",
+      "--stat-series-1",
+      "--stat-series-2",
+      "--stat-series-3",
+      "--stat-series-4",
+      "--stat-series-5",
+      "--stat-green-ink",
     ]);
     expect(tokens["--logo-base"]).toBe("#7aa2f7");
   });
