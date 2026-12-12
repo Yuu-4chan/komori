@@ -131,13 +131,13 @@ export function OverviewCard({
   );
 }
 
-// 2024-01-01 was a Monday; the week starts there.
+// 2023-12-31 was a Sunday; the week starts on the interface language's first day.
 const weekdays = () =>
   Array.from({ length: 7 }, (_, index) =>
-    i18n().date(new Date(2024, 0, 1 + index), { weekday: "short" }),
+    i18n().date(new Date(2023, 11, 31 + i18n().firstWeekday + index), { weekday: "short" }),
   );
 
-/** The month's days, Monday first, shaded by reading time; a click (or the arrow keys) picks one, not hovering. */
+/** The month's days, from the interface language's first weekday, shaded by reading time; a click (or the arrow keys) picks one, not hovering. */
 export function ActivityCalendar({
   days,
   selected,
@@ -149,7 +149,7 @@ export function ActivityCalendar({
   today: string;
   onSelect: (key: string) => void;
 }) {
-  const leading = days.length ? (days[0].date.getDay() + 6) % 7 : 0;
+  const leading = days.length ? (days[0].date.getDay() - i18n().firstWeekday + 7) % 7 : 0;
   const { t } = useI18n();
   // The month is one Tab stop, the inspected day (or today, or the 1st); the arrows move by a
   // day or a week, Home and End to the month's ends.

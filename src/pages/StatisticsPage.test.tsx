@@ -501,6 +501,41 @@ describe("Statistics", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("starts both calendars' weeks on the interface language's first day", async () => {
+    const store = (interfaceLanguage: string) =>
+      ({
+        load: vi.fn(async () => ({ interfaceLanguage, statisticsRange: "custom" })),
+        save: vi.fn(async () => {}),
+      }) as unknown as AppearanceStore;
+    for (const [language, first, blanks, weekEnd] of [
+      ["ja", "日", 4, "2026-10-10"],
+      ["ar", "السبت", 5, "2026-10-09"],
+      ["de", "Mo", 3, "2026-10-11"],
+    ] as const) {
+      const view = renderPage(store(language));
+      const grid = await waitFor(() => {
+        const found = document.querySelector(".statistics-calendar");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      // October 2026 begins on a Thursday.
+      expect(grid.querySelector(".statistics-calendar__weekdays span")).toHaveTextContent(first);
+      expect(grid.querySelectorAll(".statistics-calendar__blank")).toHaveLength(blanks);
+      // The From field's calendar (October 9, a Friday) leads with the same day, and End goes
+      // to the last day of that week.
+      fireEvent.click(document.querySelector<HTMLButtonElement>(".day-picker__trigger")!);
+      const picker = document.querySelector<HTMLElement>(".day-picker__popover")!;
+      expect(
+        picker.querySelectorAll(".day-picker__grid > span:not(.day-picker__weekday)"),
+      ).toHaveLength(blanks);
+      const focused = picker.querySelector<HTMLElement>('[data-day="2026-10-09"]')!;
+      focused.focus();
+      fireEvent.keyDown(focused, { key: "End" });
+      expect(document.activeElement).toHaveAttribute("data-day", weekEnd);
+      view.unmount();
+    }
+  });
+
   it("keeps the range and the kanji script as saved choices", async () => {
     let saved: Record<string, unknown> = {};
     const store = {

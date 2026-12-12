@@ -177,6 +177,34 @@ export interface Translator {
   ): string;
   list(items: string[], type?: Intl.ListFormatType): string;
   compare(a: string, b: string): number;
+  /** The day the language's week starts on, as `Date.getDay()` counts it (0 is Sunday). */
+  firstWeekday: number;
+}
+
+/** Where `Intl.Locale` has no week info: the languages whose week starts on Sunday, or Saturday. */
+const sundayFirst: ReadonlySet<InterfaceLanguage> = new Set([
+  "en",
+  "hi",
+  "id",
+  "ja",
+  "ko",
+  "pt-BR",
+  "th",
+  "zh-TW",
+]);
+
+function firstWeekday(language: InterfaceLanguage): number {
+  try {
+    const locale = new Intl.Locale(formattingLocale(language)) as Intl.Locale & {
+      getWeekInfo?: () => { firstDay: number };
+      weekInfo?: { firstDay: number };
+    };
+    const firstDay = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
+    if (Number.isInteger(firstDay) && firstDay! >= 1 && firstDay! <= 7) return firstDay! % 7;
+  } catch {
+    // An engine without week info: the table below.
+  }
+  return language === "ar" ? 6 : sundayFirst.has(language) ? 0 : 1;
 }
 
 const displayNames = new Map<InterfaceLanguage, Intl.DisplayNames | null>();
@@ -187,6 +215,7 @@ function createTranslator(language: InterfaceLanguage): Translator {
   const locale = formattingLocale(language);
   return {
     language,
+    firstWeekday: firstWeekday(language),
     t: (key, values) => fill(language, message(language, key), values),
     tp: (key, count, values) =>
       fill(language, message(language, pluralKey(language, key, count)), { count, ...values }),

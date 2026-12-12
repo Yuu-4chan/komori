@@ -73,7 +73,7 @@ export function DayPicker({
   empty: string;
   onChoose: (value: string) => void;
 }) {
-  const { t, date } = useI18n();
+  const { t, date, firstWeekday } = useI18n();
   const chosen = parseDay(value);
   const [open, setOpen] = useState(false);
   const [above, setAbove] = useState(false);
@@ -127,8 +127,9 @@ export function DayPicker({
 
   const month = new Date(focused.getFullYear(), focused.getMonth(), 1);
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  // Monday first, as the activity calendar.
-  const leading = (month.getDay() + 6) % 7;
+  // The interface language's first weekday leads, as in the activity calendar.
+  const first = firstWeekday;
+  const leading = (month.getDay() - first + 7) % 7;
   const today = dayValue(new Date());
   const minMonth = min.slice(0, 7);
   const maxMonth = max.slice(0, 7);
@@ -150,7 +151,7 @@ export function DayPicker({
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (!(event.target as HTMLElement).dataset.day) return;
     const side = inlineSign();
-    const weekday = (focused.getDay() + 6) % 7;
+    const weekday = (focused.getDay() - first + 7) % 7;
     const next = {
       ArrowLeft: () => addDays(focused, -side),
       ArrowRight: () => addDays(focused, side),
@@ -214,8 +215,8 @@ export function DayPicker({
           <div className="day-picker__grid">
             {Array.from({ length: 7 }, (_, index) => (
               <span aria-hidden="true" className="day-picker__weekday" key={`weekday-${index}`}>
-                {/* 2024-01-01 was a Monday. */}
-                {date(new Date(2024, 0, 1 + index), { weekday: "narrow" })}
+                {/* 2023-12-31 was a Sunday. */}
+                {date(new Date(2023, 11, 31 + first + index), { weekday: "narrow" })}
               </span>
             ))}
             {Array.from({ length: leading }, (_, index) => (
