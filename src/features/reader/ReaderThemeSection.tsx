@@ -133,36 +133,40 @@ export function ReaderThemeSection({
         {t("readerTheme.title")}
       </h3>
       <div className="reader-theme-grid">
-        {[...readerPresetThemes, ...customThemes].map((option) => (
-          <button
-            key={option.id}
-            ref={option.id === defaultReaderTheme ? defaultThemeRef : undefined}
-            type="button"
-            className={
-              option.id === chosen
-                ? "reader-theme-swatch reader-theme-swatch--active"
-                : "reader-theme-swatch"
-            }
-            aria-pressed={option.id === chosen}
-            aria-keyshortcuts={"label" in option ? undefined : "Shift+F10"}
-            onClick={() => onThemeChange(option.id)}
-            onContextMenu={(event) => {
-              if ("label" in option) return;
-              event.preventDefault();
-              setMenu({ theme: option, x: event.clientX, y: event.clientY });
-            }}
-            onKeyDown={"label" in option ? undefined : (event) => swatchKeyDown(event, option)}
-          >
-            <span
-              className="reader-theme-swatch__preview"
-              style={{ background: option.background, color: option.text }}
-              aria-hidden="true"
+        {[...readerPresetThemes, ...customThemes].map((option) => {
+          const name = "label" in option ? presetThemeLabel(option) : option.name;
+          return (
+            <button
+              title={name}
+              key={option.id}
+              ref={option.id === defaultReaderTheme ? defaultThemeRef : undefined}
+              type="button"
+              className={
+                option.id === chosen
+                  ? "reader-theme-swatch reader-theme-swatch--active"
+                  : "reader-theme-swatch"
+              }
+              aria-pressed={option.id === chosen}
+              aria-keyshortcuts={"label" in option ? undefined : "Shift+F10"}
+              onClick={() => onThemeChange(option.id)}
+              onContextMenu={(event) => {
+                if ("label" in option) return;
+                event.preventDefault();
+                setMenu({ theme: option, x: event.clientX, y: event.clientY });
+              }}
+              onKeyDown={"label" in option ? undefined : (event) => swatchKeyDown(event, option)}
             >
-              あ
-            </span>
-            <small>{"label" in option ? presetThemeLabel(option) : option.name}</small>
-          </button>
-        ))}
+              <span
+                className="reader-theme-swatch__preview"
+                style={{ background: option.background, color: option.text }}
+                aria-hidden="true"
+              >
+                あ
+              </span>
+              <small>{name}</small>
+            </button>
+          );
+        })}
         <button
           type="button"
           className="reader-theme-swatch reader-theme-swatch--new"

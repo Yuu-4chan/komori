@@ -894,15 +894,19 @@
   background: linear-gradient(135deg, #8da0ff, #c99bd8);
 }
 
+/* Up to two lines, so longer translations and custom theme names show; the title names it whole. */
 .reader-theme-swatch small {
-  display: block;
+  display: -webkit-box;
   margin-top: 5px;
   overflow: hidden;
-  font-size: 10px;
+  font-size: var(--font-size-1);
   font-weight: 650;
+  line-height: 1.2;
   text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* The chosen custom theme's name and colors, below the swatches. */
@@ -2497,16 +2501,20 @@ blockquote.reader-note-passage {
 .font-picker__controls {
   gap: var(--space-1);
 }
+/* The same pop-up button look as the selects beside it: small shadow, accent border on hover. */
 .font-picker__input-control {
   flex: 1;
   background: var(--surface-card);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
+}
+.font-picker__input-control:hover {
+  border-color: var(--border-accent);
 }
 .font-picker__input-control:focus-within {
   outline: var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 .font-picker__input-control input {
   width: 100%;

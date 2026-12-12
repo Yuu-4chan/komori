@@ -556,3 +556,15 @@ it("sets search excerpts in the interface or lookup font, never a fixed Japanese
   expect(excerpt.slice(0, excerpt.indexOf("}"))).toContain("font-family: var(--font-interface)");
   expect(reader).not.toMatch(/reader-search-result[^{]*\{[^}]*Yu Mincho/);
 });
+
+it("gives the Reader's font fields the selects' pop-up button look and its swatch names room", () => {
+  const rule = (selector: string) => {
+    const start = reader.lastIndexOf(`${selector} {`);
+    return reader.slice(start, reader.indexOf("}", start));
+  };
+  expect(rule(".font-picker__input-control")).toContain("box-shadow: var(--shadow-xs)");
+  expect(rule(".font-picker__input-control:hover")).toContain("border-color: var(--border-accent)");
+  expect(rule(".font-picker__input-control:focus-within")).toContain("outline-offset: 1px");
+  expect(rule(".reader-theme-swatch small")).toContain("line-clamp: 2");
+  expect(rule(".reader-theme-swatch small")).toContain("font-size: var(--font-size-1)");
+});

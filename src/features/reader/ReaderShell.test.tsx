@@ -3031,6 +3031,9 @@ describe("Reader shell", () => {
           .getAllByRole("button", { name: /^(Mocha|Evening|Custom 1|Custom: new theme)$/ })
           .map((button) => button.textContent),
       ).toEqual(["あMocha", "あEvening", "あCustom 1", "あCustom: new theme"]);
+      // A name cut short in its swatch shows whole on hover.
+      for (const name of ["Sepia", "Mocha", "Evening", "Custom 1"])
+        expect(within(theme).getByRole("button", { name })).toHaveAttribute("title", name);
       expect(within(theme).getByRole("textbox", { name: "Background HEX" })).toHaveValue("#2a3b4c");
       await user.click(within(theme).getByRole("button", { name: "Sepia" }));
       expect(within(theme).queryByRole("textbox", { name: "Theme name" })).toBeNull();
