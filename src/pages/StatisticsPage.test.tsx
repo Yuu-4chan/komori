@@ -187,6 +187,42 @@ describe("Statistics", () => {
     expect(await screen.findByText("Daily activity saved.")).toBeInTheDocument();
   });
 
+  it("shows and edits a day read in two units one unit at a time", async () => {
+    vi.mocked(listReadingSessions).mockResolvedValue([
+      session(EN, new Date(2026, 9, 15, 8), 20, 6_000, { unit: "words" }),
+      session(EN, new Date(2026, 9, 15, 12), 10, 900),
+    ]);
+    renderPage();
+    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const rows = within(calendar).getAllByRole("button", {
+      name: "Edit daily activity for Harbor Notes",
+    });
+    expect(rows.map((row) => row.closest("li")!.querySelector("small")!.textContent)).toEqual([
+      "6,000 Wo. · 20m",
+      "900 Ch. · 10m",
+    ]);
+    fireEvent.click(rows[1]);
+    const dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    expect(within(dialog).getByRole("textbox", { name: "Characters read" })).toHaveValue("900");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Characters read" }), {
+      target: { value: "1000" },
+    });
+    vi.mocked(editDailyActivity).mockResolvedValueOnce(await listReadingSessions());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(editDailyActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          unit: "characters",
+          unitsRead: 1000,
+          activeMs: 600_000,
+          expectedUnits: 900,
+          expectedActiveMs: 600_000,
+          expectedSessions: 1,
+        }),
+      ),
+    );
+  });
+
   it("refreshes a stale day and reopens with the new totals without replacing the unsaved draft", async () => {
     const original = await listReadingSessions();
     renderPage();

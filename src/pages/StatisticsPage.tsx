@@ -499,6 +499,7 @@ export function StatisticsPage() {
                     sessionCount: sessions.filter(
                       (session) =>
                         session.bookId === activity.bookId &&
+                        session.unit === activity.unit &&
                         dayKey(new Date(session.startedAt)) === dayKey(selected.date),
                     ).length,
                   });

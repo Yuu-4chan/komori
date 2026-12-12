@@ -229,10 +229,10 @@ Only look up Japanese/CJK text is for Japanese, Chinese and Korean; the kanji en
 
 Range menu (Today, a month back to the first session's or a custom range of days, each compared with the period before, and All time; the choice is kept, as is the character explorer's script); reading activity metrics (characters or words read, time, speed per hour,
 books finished); the daily activity calendar with day details and editable daily
-books (right-click or pencil); Books read: the books finished in the range as covers (read to
+books (right-click or pencil; a book read in two units has a row per unit); Books read: the books finished in the range as covers (read to
 the end, or shown completed in the Library: marked completed or moved to the end), the last
 finished first, each opening a popup with its time, sessions, characters or words read, speed,
-days read, last read and the day it was finished, chosen in a calendar (it then counts as
+days read, last read (— for a book never read in Komori) and the day it was finished, chosen in a calendar (it then counts as
 finished on that day) or reset (a book completed without a session keeps its day in the Library, with no reset);
 Library overview (books, words counted, CJK characters, completed books and Current streak with the month's best), language breakdown, completion
 and the character explorer whose tiles open their Dictionary search (each paragraph counts in its own language, so a Chinese afterword in a Japanese book counts as Chinese; Chinese tiles in a Song serif beside the Japanese Mincho).

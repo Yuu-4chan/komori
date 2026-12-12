@@ -336,22 +336,19 @@ fn edit_day(
         return refused("invalid");
     }
     let sessions = list_from(&transaction)?;
+    // A day read in two units (a recount, or devices that count the book differently) is edited
+    // one unit at a time, as Statistics shows it: the other unit's sessions are left as they are.
     let selected: Vec<_> = sessions
         .iter()
         .filter(|stored| {
             stored.book_id == edit.book_id
+                && stored.session.unit == edit.unit
                 && stored.session.started_at >= edit.day_start
                 && stored.session.started_at < edit.day_end
         })
         .collect();
     if selected.is_empty() {
         return refused("missing");
-    }
-    if selected
-        .iter()
-        .any(|stored| stored.session.unit != edit.unit)
-    {
-        return refused("conflict");
     }
     let (units, time) = selected
         .iter()
@@ -1105,6 +1102,53 @@ mod tests {
             MAX_ACTIVE_MS
         );
         assert_eq!(selected.len(), 2);
+    }
+
+    #[test]
+    fn edits_one_unit_of_a_day_read_in_two_and_leaves_the_other() {
+        let directory = tempdir().unwrap();
+        let mut connection = catalog(directory.path());
+        let characters = session(60_000, 500);
+        let words = ReadingSession {
+            id: "44444444-4444-4444-8444-444444444444".into(),
+            started_at: START + 1000,
+            ended_at: START + 601_000,
+            unit: "words".into(),
+            ..session(120_000, 80)
+        };
+        save_to(&connection, BOOK, &characters).unwrap();
+        save_to(&connection, BOOK, &words).unwrap();
+        let both = daily_edit(&connection, BOOK);
+        let edit = DailyActivityEdit {
+            expected_units: 500,
+            expected_active_ms: 60_000,
+            expected_sessions: 1,
+            ..both.clone()
+        };
+        // Totals mixing both units are stale for either.
+        assert_eq!(edit_day(&mut connection, &both).unwrap().status, "conflict");
+        assert_eq!(edit_day(&mut connection, &edit).unwrap().status, "saved");
+        let listed = list_from(&connection).unwrap();
+        let stored = |id: &str| listed.iter().find(|s| s.session.id == id).unwrap();
+        assert_eq!(measured(stored(&characters.id)), (1500, 3_600_000));
+        assert_eq!(stored(&words.id).adjustment, SessionAdjustment::default());
+        let words_edit = DailyActivityEdit {
+            unit: "words".into(),
+            units_read: 100,
+            active_ms: 600_000,
+            expected_units: 80,
+            expected_active_ms: 120_000,
+            expected_sessions: 1,
+            ..both
+        };
+        assert_eq!(
+            edit_day(&mut connection, &words_edit).unwrap().status,
+            "saved"
+        );
+        let listed = list_from(&connection).unwrap();
+        let stored = |id: &str| listed.iter().find(|s| s.session.id == id).unwrap();
+        assert_eq!(measured(stored(&words.id)), (100, 600_000));
+        assert_eq!(measured(stored(&characters.id)), (1500, 3_600_000));
     }
 
     #[test]

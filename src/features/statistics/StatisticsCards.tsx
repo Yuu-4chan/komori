@@ -40,6 +40,7 @@ import {
 } from "../library/libraryView";
 import { formatDuration } from "./readingSession";
 import {
+  activityKey,
   dayKey,
   speed,
   type ActivitySummary,
@@ -329,7 +330,7 @@ export function DailyBooks({
             return (
               <li
                 className="statistics-day-book__content"
-                key={activity.bookId}
+                key={activityKey(activity)}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   event.currentTarget.querySelector<HTMLButtonElement>("button")?.focus();
@@ -418,7 +419,7 @@ export function BookTotals({
   const shown = showAll ? available : available.slice(0, BOOKS_PREVIEW);
   // The open book follows its latest totals, so a changed finished day shows at once; a book
   // the change moved out of the range keeps the totals it last showed.
-  const latest = open ? books.find((book) => book.bookId === open.bookId) : undefined;
+  const latest = open ? books.find((book) => activityKey(book) === activityKey(open)) : undefined;
   if (open && latest && latest !== open) setOpen(latest);
   const current = latest ?? open;
   return (
@@ -427,7 +428,7 @@ export function BookTotals({
         {shown.map((activity) => {
           const book = library.get(activity.bookId)!;
           return (
-            <li key={activity.bookId}>
+            <li key={activityKey(activity)}>
               <button
                 aria-haspopup="dialog"
                 aria-label={bookTitle(book)}
@@ -617,7 +618,7 @@ function BookStatisticsDialog({
     [t("statisticsCards.daysRead"), numbers.format(activity.days)],
     [
       t("libraryToolbar.cardLastRead"),
-      date(new Date(activity.lastReadAt), { dateStyle: "medium" }),
+      activity.lastReadAt > 0 ? date(new Date(activity.lastReadAt), { dateStyle: "medium" }) : "—",
     ],
   ];
   return createPortal(
