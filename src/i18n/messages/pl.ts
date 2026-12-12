@@ -1799,6 +1799,7 @@ export const pl: MessageCatalog = {
   "fonts.finding": "Wyszukiwanie czcionek tego komputera…",
   "fonts.listFailed": "Nie udało się wyświetlić czcionek tego komputera.",
   "fonts.uploadedMissing": "Dodana czcionka niedostępna",
+  "fonts.uploadedRemoved": "Ta czcionka nie jest już zaimportowana. Używane są czcionki zastępcze.",
   "fonts.invalidName": "Nieprawidłowa nazwa rodziny czcionek.",
   "fonts.choose": "Wybierz {name}",
   "fonts.manage": "Zarządzaj czcionkami: {name}",

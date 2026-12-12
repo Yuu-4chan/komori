@@ -1612,6 +1612,7 @@ export const th: MessageCatalog = {
   "fonts.finding": "กำลังค้นหาฟอนต์ในคอมพิวเตอร์เครื่องนี้…",
   "fonts.listFailed": "แสดงรายการฟอนต์ในคอมพิวเตอร์เครื่องนี้ไม่ได้",
   "fonts.uploadedMissing": "ฟอนต์ที่อัปโหลดไม่พร้อมใช้งาน",
+  "fonts.uploadedRemoved": "ฟอนต์นี้ไม่ได้นำเข้าแล้ว กำลังใช้ฟอนต์สำรอง",
   "fonts.invalidName": "ชื่อตระกูลฟอนต์ไม่ถูกต้อง",
   "fonts.choose": "เลือก {name}",
   "fonts.manage": "จัดการฟอนต์สำหรับ {name}",

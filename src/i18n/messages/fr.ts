@@ -1789,6 +1789,8 @@ export const fr: MessageCatalog = {
   "fonts.finding": "Recherche des polices de cet ordinateur…",
   "fonts.listFailed": "Impossible de lister les polices de cet ordinateur.",
   "fonts.uploadedMissing": "Police ajoutée indisponible",
+  "fonts.uploadedRemoved":
+    "Cette police n’est plus importée. Des polices de remplacement sont utilisées.",
   "fonts.invalidName": "Nom de famille de police invalide.",
   "fonts.choose": "Choisir {name}",
   "fonts.manage": "Gérer les polices pour {name}",

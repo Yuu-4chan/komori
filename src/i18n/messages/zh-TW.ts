@@ -1550,6 +1550,7 @@ export const zhTW: MessageCatalog = {
   "fonts.finding": "正在查詢這台電腦上的字型…",
   "fonts.listFailed": "無法列出這台電腦上的字型。",
   "fonts.uploadedMissing": "新增的字型不可用",
+  "fonts.uploadedRemoved": "此字型已不再匯入。正在使用後備字型。",
   "fonts.invalidName": "字型名稱無效。",
   "fonts.choose": "選擇{name}",
   "fonts.manage": "管理{name}的字型",

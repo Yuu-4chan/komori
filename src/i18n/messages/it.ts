@@ -1776,6 +1776,8 @@ export const it: MessageCatalog = {
   "fonts.finding": "Ricerca dei caratteri di questo computer…",
   "fonts.listFailed": "Impossibile elencare i caratteri di questo computer.",
   "fonts.uploadedMissing": "Carattere aggiunto non disponibile",
+  "fonts.uploadedRemoved":
+    "Questo carattere non è più importato. Vengono usati caratteri sostitutivi.",
   "fonts.invalidName": "Nome della famiglia di caratteri non valido.",
   "fonts.choose": "Scegli {name}",
   "fonts.manage": "Gestisci i caratteri per {name}",

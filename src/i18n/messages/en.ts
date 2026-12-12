@@ -1757,6 +1757,7 @@ export const en = {
   "fonts.finding": "Finding this computer’s fonts…",
   "fonts.listFailed": "This computer’s fonts could not be listed.",
   "fonts.uploadedMissing": "Uploaded font unavailable",
+  "fonts.uploadedRemoved": "This font is no longer imported. Fallback fonts are in use.",
   "fonts.invalidName": "Invalid font family name.",
   "fonts.choose": "Choose {name}",
   "fonts.manage": "Manage fonts for {name}",

@@ -1634,6 +1634,7 @@ export const ja: MessageCatalog = {
   "fonts.finding": "このコンピューターのフォントを探しています…",
   "fonts.listFailed": "このコンピューターのフォントを一覧にできませんでした。",
   "fonts.uploadedMissing": "追加したフォントが見つかりません",
+  "fonts.uploadedRemoved": "このフォントは追加されていません。代わりのフォントで表示しています。",
   "fonts.invalidName": "フォント名が無効です。",
   "fonts.choose": "{name}を選択",
   "fonts.manage": "{name}のフォントを管理",

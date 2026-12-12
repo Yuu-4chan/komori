@@ -1779,6 +1779,7 @@ export const es: MessageCatalog = {
   "fonts.finding": "Buscando las fuentes de este ordenador…",
   "fonts.listFailed": "No se pudieron listar las fuentes de este ordenador.",
   "fonts.uploadedMissing": "Fuente añadida no disponible",
+  "fonts.uploadedRemoved": "Esta fuente ya no está importada. Se usan fuentes de reserva.",
   "fonts.invalidName": "Nombre de familia de fuente no válido.",
   "fonts.choose": "Elegir {name}",
   "fonts.manage": "Gestionar las fuentes de {name}",

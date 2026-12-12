@@ -364,7 +364,11 @@ export function FontPicker({
         </div>
       </div>
       <small role="status">
-        {unavailable ? t("fonts.notDownloaded", { name: chosenLabel }) : status && t(status)}
+        {unavailable
+          ? value.source === "uploaded"
+            ? t("fonts.uploadedRemoved")
+            : t("fonts.notDownloaded", { name: chosenLabel })
+          : status && t(status)}
       </small>
       {open && rect
         ? createPortal(

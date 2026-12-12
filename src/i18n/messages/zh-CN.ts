@@ -1549,6 +1549,7 @@ export const zhCN: MessageCatalog = {
   "fonts.finding": "正在查找这台电脑上的字体…",
   "fonts.listFailed": "无法列出这台电脑上的字体。",
   "fonts.uploadedMissing": "添加的字体不可用",
+  "fonts.uploadedRemoved": "此字体已不再导入。正在使用后备字体。",
   "fonts.invalidName": "字体名称无效。",
   "fonts.choose": "选择{name}",
   "fonts.manage": "管理{name}的字体",

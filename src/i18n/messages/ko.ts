@@ -1622,6 +1622,7 @@ export const ko: MessageCatalog = {
   "fonts.finding": "이 컴퓨터의 글꼴을 찾는 중…",
   "fonts.listFailed": "이 컴퓨터의 글꼴 목록을 가져오지 못했습니다.",
   "fonts.uploadedMissing": "추가한 글꼴을 사용할 수 없음",
+  "fonts.uploadedRemoved": "이 글꼴은 더 이상 가져온 글꼴이 아닙니다. 대체 글꼴을 쓰는 중입니다.",
   "fonts.invalidName": "올바르지 않은 글꼴 이름입니다.",
   "fonts.choose": "{name} 선택",
   "fonts.manage": "{name} 글꼴 관리",

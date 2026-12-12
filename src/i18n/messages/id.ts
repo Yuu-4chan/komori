@@ -1649,6 +1649,7 @@ export const id: MessageCatalog = {
   "fonts.finding": "Mencari font di komputer ini…",
   "fonts.listFailed": "Font di komputer ini tidak dapat dicantumkan.",
   "fonts.uploadedMissing": "Font yang diunggah tidak tersedia",
+  "fonts.uploadedRemoved": "Font ini tidak lagi diimpor. Font cadangan dipakai.",
   "fonts.invalidName": "Nama keluarga font tidak valid.",
   "fonts.choose": "Pilih {name}",
   "fonts.manage": "Kelola font untuk {name}",

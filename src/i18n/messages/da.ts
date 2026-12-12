@@ -1695,6 +1695,8 @@ export const da: MessageCatalog = {
   "fonts.finding": "Finder computerens skrifttyper…",
   "fonts.listFailed": "Computerens skrifttyper kunne ikke vises.",
   "fonts.uploadedMissing": "Tilføjet skrifttype er ikke tilgængelig",
+  "fonts.uploadedRemoved":
+    "Denne skrifttype er ikke længere importeret. Reserveskrifttyper bruges.",
   "fonts.invalidName": "Ugyldigt navn på skrifttypefamilie.",
   "fonts.choose": "Vælg {name}",
   "fonts.manage": "Administrer skrifttyper for {name}",

@@ -1719,6 +1719,7 @@ export const fi: MessageCatalog = {
   "fonts.finding": "Etsitään tämän tietokoneen fontteja…",
   "fonts.listFailed": "Tämän tietokoneen fontteja ei voitu luetella.",
   "fonts.uploadedMissing": "Lisätty fontti ei saatavilla",
+  "fonts.uploadedRemoved": "Tätä fonttia ei ole enää tuotu. Käytössä ovat varafontit.",
   "fonts.invalidName": "Virheellinen fonttiperheen nimi.",
   "fonts.choose": "Valitse {name}",
   "fonts.manage": "Hallitse fontteja: {name}",

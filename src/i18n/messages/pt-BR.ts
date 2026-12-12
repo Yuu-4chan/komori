@@ -1717,6 +1717,7 @@ export const ptBR: MessageCatalog = {
   "fonts.finding": "Procurando as fontes deste computador…",
   "fonts.listFailed": "Não foi possível listar as fontes deste computador.",
   "fonts.uploadedMissing": "Fonte adicionada indisponível",
+  "fonts.uploadedRemoved": "Esta fonte não está mais importada. Fontes alternativas em uso.",
   "fonts.invalidName": "Nome de família de fonte inválido.",
   "fonts.choose": "Escolher {name}",
   "fonts.manage": "Gerenciar fontes para {name}",

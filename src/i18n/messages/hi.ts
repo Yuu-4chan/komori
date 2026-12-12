@@ -1715,6 +1715,7 @@ export const hi: MessageCatalog = {
   "fonts.finding": "इस कंप्यूटर के फ़ॉन्ट खोजे जा रहे हैं…",
   "fonts.listFailed": "इस कंप्यूटर के फ़ॉन्ट की सूची नहीं बन सकी।",
   "fonts.uploadedMissing": "अपलोड किया गया फ़ॉन्ट उपलब्ध नहीं",
+  "fonts.uploadedRemoved": "यह फ़ॉन्ट अब इंपोर्ट नहीं है। वैकल्पिक फ़ॉन्ट इस्तेमाल हो रहे हैं।",
   "fonts.invalidName": "अमान्य फ़ॉन्ट फ़ैमिली नाम।",
   "fonts.choose": "{name} चुनें",
   "fonts.manage": "{name} के फ़ॉन्ट प्रबंधित करें",

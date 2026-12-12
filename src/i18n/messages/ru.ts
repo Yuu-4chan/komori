@@ -1808,6 +1808,7 @@ export const ru: MessageCatalog = {
   "fonts.finding": "Поиск шрифтов этого компьютера…",
   "fonts.listFailed": "Не удалось получить список шрифтов этого компьютера.",
   "fonts.uploadedMissing": "Добавленный шрифт недоступен",
+  "fonts.uploadedRemoved": "Этот шрифт больше не импортирован. Используются запасные шрифты.",
   "fonts.invalidName": "Недопустимое название семейства шрифтов.",
   "fonts.choose": "Выбрать {name}",
   "fonts.manage": "Управление шрифтами для {name}",

@@ -1750,6 +1750,8 @@ export const nl: MessageCatalog = {
   "fonts.finding": "Lettertypen van deze computer zoeken…",
   "fonts.listFailed": "De lettertypen van deze computer kunnen niet worden weergegeven.",
   "fonts.uploadedMissing": "Toegevoegd lettertype niet beschikbaar",
+  "fonts.uploadedRemoved":
+    "Dit lettertype is niet meer geïmporteerd. Vervangende lettertypen worden gebruikt.",
   "fonts.invalidName": "Ongeldige naam van lettertypefamilie.",
   "fonts.choose": "{name} kiezen",
   "fonts.manage": "Lettertypen voor {name} beheren",

@@ -1733,6 +1733,8 @@ export const de: MessageCatalog = {
   "fonts.finding": "Schriften dieses Computers werden gesucht…",
   "fonts.listFailed": "Die Schriften dieses Computers konnten nicht aufgelistet werden.",
   "fonts.uploadedMissing": "Hinzugefügte Schrift nicht verfügbar",
+  "fonts.uploadedRemoved":
+    "Diese Schrift ist nicht mehr importiert. Ersatzschriften werden verwendet.",
   "fonts.invalidName": "Ungültiger Name der Schriftfamilie.",
   "fonts.choose": "{name} wählen",
   "fonts.manage": "Schriften für {name} verwalten",

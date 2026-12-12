@@ -1703,6 +1703,7 @@ export const nb: MessageCatalog = {
   "fonts.finding": "Finner skriftene på denne datamaskinen…",
   "fonts.listFailed": "Skriftene på denne datamaskinen kunne ikke listes opp.",
   "fonts.uploadedMissing": "Opplastet skrift er ikke tilgjengelig",
+  "fonts.uploadedRemoved": "Denne skriften er ikke lenger importert. Reserveskrifter brukes.",
   "fonts.invalidName": "Ugyldig navn på skriftfamilie.",
   "fonts.choose": "Velg {name}",
   "fonts.manage": "Administrer skrifter for {name}",

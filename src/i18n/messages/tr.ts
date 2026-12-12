@@ -1692,6 +1692,8 @@ export const tr: MessageCatalog = {
   "fonts.finding": "Bu bilgisayarın yazı tipleri bulunuyor…",
   "fonts.listFailed": "Bu bilgisayarın yazı tipleri listelenemedi.",
   "fonts.uploadedMissing": "Yüklenen yazı tipi kullanılamıyor",
+  "fonts.uploadedRemoved":
+    "Bu yazı tipi artık içe aktarılmış değil. Yedek yazı tipleri kullanılıyor.",
   "fonts.invalidName": "Geçersiz yazı tipi ailesi adı.",
   "fonts.choose": "Seç: {name}",
   "fonts.manage": "Yazı tiplerini yönet: {name}",

@@ -1634,6 +1634,7 @@ export const vi: MessageCatalog = {
   "fonts.finding": "Đang tìm phông chữ trên máy tính này…",
   "fonts.listFailed": "Không thể liệt kê phông chữ trên máy tính này.",
   "fonts.uploadedMissing": "Phông chữ đã thêm không khả dụng",
+  "fonts.uploadedRemoved": "Phông chữ này không còn được nhập. Đang dùng phông chữ thay thế.",
   "fonts.invalidName": "Tên họ phông chữ không hợp lệ.",
   "fonts.choose": "Chọn {name}",
   "fonts.manage": "Quản lý phông chữ cho {name}",

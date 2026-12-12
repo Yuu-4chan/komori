@@ -1700,6 +1700,7 @@ export const sv: MessageCatalog = {
   "fonts.finding": "Letar efter datorns typsnitt…",
   "fonts.listFailed": "Datorns typsnitt kunde inte listas.",
   "fonts.uploadedMissing": "Uppladdat typsnitt är inte tillgängligt",
+  "fonts.uploadedRemoved": "Det här typsnittet är inte längre importerat. Reservtypsnitt används.",
   "fonts.invalidName": "Ogiltigt namn på typsnittsfamilj.",
   "fonts.choose": "Välj {name}",
   "fonts.manage": "Hantera typsnitt för {name}",

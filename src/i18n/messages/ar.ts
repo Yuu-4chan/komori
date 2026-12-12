@@ -1844,6 +1844,7 @@ export const ar: MessageCatalog = {
   "fonts.finding": "جارٍ البحث عن خطوط هذا الكمبيوتر…",
   "fonts.listFailed": "تعذّر سرد خطوط هذا الكمبيوتر.",
   "fonts.uploadedMissing": "الخط المرفوع غير متاح",
+  "fonts.uploadedRemoved": "لم يعد هذا الخط مستوردًا. تُستخدم خطوط بديلة.",
   "fonts.invalidName": "اسم عائلة خطوط غير صالح.",
   "fonts.choose": "اختيار {name}",
   "fonts.manage": "إدارة خطوط {name}",
