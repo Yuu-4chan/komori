@@ -579,6 +579,12 @@ it("sets the popup in its chosen font over the included Zen Old Mincho, declarin
   expect(bookFontLanguage("zh-Hans")).toBe("zh-Hans");
   expect(bookFontLanguage("zh")).toBe("zh-Hans");
   expect(bookFontLanguage("zh-Hant")).toBe("zh-Hant");
+  // Chinese languages other than `zh`, as native code counts them Chinese.
+  expect(bookFontLanguage("yue")).toBe("zh-Hant");
+  expect(bookFontLanguage("yue-Hans")).toBe("zh-Hans");
+  expect(bookFontLanguage("cmn-TW")).toBe("zh-Hant");
+  expect(bookFontLanguage("wuu")).toBe("zh-Hans");
+  expect(bookFontLanguage("lzh")).toBe("zh-Hant");
   expect(bookFontLanguage("ko")).toBe("ko");
   expect(bookFontLanguage("ja")).toBe("ja");
   expect(bookFontLanguage("fr")).toBeUndefined();

@@ -1,6 +1,11 @@
 import { i18n } from "../../i18n/i18n";
 import type { LibraryBook } from "../library/libraryApi";
-import { languageName, readingStatus, type LibraryReadingStatus } from "../library/libraryView";
+import {
+  chineseScript,
+  languageName,
+  readingStatus,
+  type LibraryReadingStatus,
+} from "../library/libraryView";
 import { sessionMeasurements, type StoredReadingSession } from "./statisticsApi";
 
 export type StatisticsRange = "today" | "month" | "custom" | "all";
@@ -424,8 +429,9 @@ function readDays(sessions: readonly StoredReadingSession[]): Set<string> {
 const cjkLanguages = ["ja", "zh", "ko"] as const;
 type CjkLanguage = (typeof cjkLanguages)[number];
 
-/** `ja`, `zh`, or `ko` for a Chinese, Japanese, or Korean book's tag; null otherwise. */
+/** `ja`, `zh`, or `ko` for a Chinese (any of its languages), Japanese, or Korean book's tag. */
 function cjkLanguage(tag: string | null | undefined): CjkLanguage | null {
+  if (chineseScript(tag)) return "zh";
   const primary = tag?.split("-")[0]?.toLowerCase();
   return cjkLanguages.find((language) => language === primary) ?? null;
 }

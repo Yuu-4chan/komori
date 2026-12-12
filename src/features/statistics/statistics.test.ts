@@ -231,6 +231,12 @@ describe("statistics", () => {
       ["English", 2],
       ["Unknown language", 1],
     ]);
+    // Cantonese and Mandarin tags are Chinese too.
+    const cantonese = book("yue", { language: "yue-HK", characters: 30_000 });
+    const mandarin = book("cmn", { language: "cmn", characters: 20_000 });
+    expect(
+      languageBreakdown([cantonese, mandarin]).cjk.map((share) => [share.key, share.characters]),
+    ).toEqual([["zh", 50_000]]);
     expect(completionOrder(books).map((entry) => [entry.book.id, entry.status])).toEqual([
       ["ja2", "completed"],
       ["en1", "reading"],

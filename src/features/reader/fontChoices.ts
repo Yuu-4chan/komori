@@ -1,5 +1,6 @@
 import { isAndroid } from "../../app/platform";
 import { i18n, type MessageKey } from "../../i18n/i18n";
+import { chineseScript } from "../library/libraryView";
 import { readerSerifFonts, readerSansFonts, readerInterFace } from "./fontFamilies";
 import catalog from "./googleFontCatalog.json";
 
@@ -94,8 +95,8 @@ const SYSTEM_ASIAN_FONTS = ['"Microsoft YaHei"', '"Microsoft JhengHei"', '"Malgu
 function systemFontFor(language?: string | null): string | undefined {
   if (!language) return undefined;
   const tag = language.toLowerCase();
-  if (/^zh-(hant|tw|hk|mo)/.test(tag)) return "Microsoft JhengHei";
-  if (tag === "zh" || tag.startsWith("zh-")) return "Microsoft YaHei";
+  const chinese = chineseScript(tag);
+  if (chinese) return chinese === "zh-Hant" ? "Microsoft JhengHei" : "Microsoft YaHei";
   if (tag === "ko" || tag.startsWith("ko-")) return "Malgun Gothic";
   return undefined;
 }
