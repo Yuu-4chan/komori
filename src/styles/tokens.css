@@ -259,8 +259,11 @@
     .mobile-tile__title,
     .mobile-tile__author,
     .mobile-book-row,
-    .reader-sidebar__title,
+    .reader-sidebar__book,
     .reader-sidebar__series,
+    .reader-sidebar__status-chapter,
+    .reader-image-card__meta,
+    .reader-image-viewer__meta,
     .reader-contents__entry,
     .reader-contents__group,
     .reader-bookmarks__jump,
@@ -278,6 +281,8 @@
   :is(
     .library-book__identity,
     .mobile-book-row,
+    .reader-sidebar__book,
+    .reader-sidebar__status-chapter,
     .reader-contents__entry,
     .reader-contents__group,
     .reader-search-result,
@@ -298,7 +303,7 @@
     .mobile-tile__title,
     .mobile-tile__author,
     .mobile-book-row,
-    .reader-sidebar__title,
+    .reader-sidebar__book,
     .reader-sidebar__series,
     .statistics-day-book__copy,
     .statistics-book-dialog__book
@@ -307,6 +312,7 @@
   :is(
     .library-book__identity,
     .mobile-book-row,
+    .reader-sidebar__book,
     .statistics-day-book__copy,
     .statistics-book-dialog__book
   )

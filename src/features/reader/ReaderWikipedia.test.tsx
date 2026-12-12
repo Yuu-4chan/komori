@@ -124,6 +124,9 @@ describe("Wikipedia from selected book text", () => {
     expect(within(card).getByText("日本の首都")).toBeInTheDocument();
     expect(within(card).getByText("東京は日本の首都。")).toBeInTheDocument();
     expect(within(card).getByText("人口が多い。")).toBeInTheDocument();
+    // Wikipedia's text takes its own direction, in either interface direction.
+    for (const text of ["東京", "日本の首都", "東京は日本の首都。", "人口が多い。"])
+      expect(within(card).getByText(text)).toHaveAttribute("dir", "auto");
     expect(getWikipediaSummary).toHaveBeenCalledWith(" 「東京」 ", "ja");
     await userEvent.click(within(card).getByRole("button", { name: "Open in Wikipedia" }));
     expect(openExternalLink).toHaveBeenCalledWith(

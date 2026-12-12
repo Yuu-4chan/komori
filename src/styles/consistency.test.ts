@@ -531,3 +531,22 @@ describe("the phone's touch targets", () => {
     expect(short).toEqual([]);
   });
 });
+
+describe("book text in the mirrored interface", () => {
+  it("lets the Reader's book title, author, chapter and image captions take their own direction", () => {
+    const rule = tokens.slice(
+      tokens.indexOf("/* Imported text"),
+      tokens.indexOf("unicode-bidi: plaintext"),
+    );
+    for (const name of [
+      "reader-sidebar__book",
+      "reader-sidebar__series",
+      "reader-sidebar__status-chapter",
+      "reader-image-card__meta",
+      "reader-image-viewer__meta",
+    ])
+      expect(rule).toContain(`.${name},`);
+    // The sidebar's hidden panel name is interface text.
+    expect(rule).not.toContain(".reader-sidebar__title");
+  });
+});

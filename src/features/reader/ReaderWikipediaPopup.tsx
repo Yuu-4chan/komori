@@ -95,8 +95,8 @@ export function ReaderWikipediaPopup({
         <>
           <div className="reader-wikipedia__header">
             <div>
-              <h2>{summary.title}</h2>
-              {summary.description ? <p>{summary.description}</p> : null}
+              <h2 dir="auto">{summary.title}</h2>
+              {summary.description ? <p dir="auto">{summary.description}</p> : null}
             </div>
             <button
               aria-label={t("wikipedia.open")}
@@ -117,7 +117,9 @@ export function ReaderWikipediaPopup({
                 .split(/\n+/)
                 .filter((paragraph) => paragraph.trim())
                 .map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
+                  <p dir="auto" key={index}>
+                    {paragraph}
+                  </p>
                 ))}
             </div>
           ) : null}
