@@ -84,10 +84,10 @@ describe("Reader book formatting", () => {
       textJustification: true,
     });
     await user.click(screen.getByRole("button", { name: "Reader appearance" }));
-    const toggle = screen.getByRole("button", { name: "Book's formatting" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    const toggle = screen.getByRole("switch", { name: "Book's formatting" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
     for (const row of rows) expect(screen.getByText(row)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Text justification" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Text justification" })).toBeInTheDocument();
 
     await user.click(toggle);
     await waitFor(() => expect(saved).toMatchObject({ readerBookFormatting: true }));
@@ -99,7 +99,7 @@ describe("Reader book formatting", () => {
     // Only the size stays among the typography rows; the chosen values stay saved.
     expect(screen.getByText("Font size")).toBeInTheDocument();
     for (const row of rows) expect(screen.queryByText(row)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Text justification" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Text justification" })).not.toBeInTheDocument();
     expect(saved).toMatchObject({ readerLineHeight: 2, readerTextJustification: true });
     first.unmount();
 
@@ -108,7 +108,7 @@ describe("Reader book formatting", () => {
     await screen.findByText("Reader ready");
     expect(mount.mock.calls.at(-1)![7]).toMatchObject({ ...bookOwned, fontSize: 22 });
     await user.click(screen.getByRole("button", { name: "Reader appearance" }));
-    await user.click(screen.getByRole("button", { name: "Book's formatting" }));
+    await user.click(screen.getByRole("switch", { name: "Book's formatting" }));
     await waitFor(() =>
       expect(setPresentation).toHaveBeenLastCalledWith(
         expect.objectContaining({ lineHeight: 2, paragraphIndent: 3, textJustification: true }),

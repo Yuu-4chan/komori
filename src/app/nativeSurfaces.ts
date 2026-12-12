@@ -21,6 +21,16 @@ export interface MenuRequest {
   field: EditableField | null;
   /** The selected text outside a field, which the menu copies. */
   selection: string;
+  /** The element pressed: a menu for text in a modal dialog opens inside that dialog. */
+  target: Element | null;
+}
+
+export interface TooltipRequest {
+  text: string;
+  /** The titled element's box, in the app window's coordinates. */
+  rect: DOMRect;
+  /** The titled element: its tooltip is drawn in its dialog, wherever focus is. */
+  target: Element;
 }
 
 export type ListRequest =
@@ -28,7 +38,7 @@ export type ListRequest =
   | { kind: "suggestions"; element: HTMLInputElement; options: string[]; rect: DOMRect };
 
 export interface SurfaceHost {
-  tooltip(tip: { text: string; rect: DOMRect } | null): void;
+  tooltip(tip: TooltipRequest | null): void;
   menu(request: MenuRequest): void;
   list(request: ListRequest | null): void;
 }
@@ -146,7 +156,11 @@ export function guardDocument(document: Document): () => void {
     timer = setTimeout(() => {
       if (titled !== element || !element.isConnected) return;
       tipShown = true;
-      host?.tooltip({ text, rect: inAppWindow(document, element.getBoundingClientRect()) });
+      host?.tooltip({
+        text,
+        rect: inAppWindow(document, element.getBoundingClientRect()),
+        target: element,
+      });
     }, TOOLTIP_DELAY_MS);
   };
   const over = (event: PointerEvent) => {
@@ -188,7 +202,13 @@ export function guardDocument(document: Document): () => void {
     const selection = field ? "" : (document.getSelection()?.toString() ?? "");
     if (!field && !selection.trim()) return;
     const offset = frameOffset(document);
-    host?.menu({ x: event.clientX + offset.x, y: event.clientY + offset.y, field, selection });
+    host?.menu({
+      x: event.clientX + offset.x,
+      y: event.clientY + offset.y,
+      field,
+      selection,
+      target: event.target instanceof view.Element ? event.target : null,
+    });
   };
 
   const pointerDown = (event: PointerEvent) => {
@@ -204,7 +224,11 @@ export function guardDocument(document: Document): () => void {
     if (event.button === 0 && select instanceof view.HTMLSelectElement && !select.disabled) {
       event.preventDefault();
       select.focus();
-      host?.list({ kind: "select", element: select, rect: select.getBoundingClientRect() });
+      host?.list({
+        kind: "select",
+        element: select,
+        rect: inAppWindow(document, select.getBoundingClientRect()),
+      });
     }
   };
   const selectKey = (event: KeyboardEvent) => {
@@ -217,7 +241,11 @@ export function guardDocument(document: Document): () => void {
       event.key === "Enter";
     if (!opens) return;
     event.preventDefault();
-    host?.list({ kind: "select", element: select, rect: select.getBoundingClientRect() });
+    host?.list({
+      kind: "select",
+      element: select,
+      rect: inAppWindow(document, select.getBoundingClientRect()),
+    });
   };
 
   // A field's suggestions (a datalist) show in Komori's list rather than the browser's.
@@ -242,7 +270,12 @@ export function guardDocument(document: Document): () => void {
       .filter((value) => value && value.toLowerCase().includes(typed) && value !== input.value);
     host?.list(
       options.length > 0 && !input.disabled
-        ? { kind: "suggestions", element: input, options, rect: input.getBoundingClientRect() }
+        ? {
+            kind: "suggestions",
+            element: input,
+            options,
+            rect: inAppWindow(document, input.getBoundingClientRect()),
+          }
         : null,
     );
   };

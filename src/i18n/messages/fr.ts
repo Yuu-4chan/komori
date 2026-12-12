@@ -42,7 +42,6 @@ export const fr: MessageCatalog = {
   "settings.shortcuts": "Raccourcis",
   "settings.shortcutsDescription": "Touches et disponibilité",
   "settings.popup": "Popup du lecteur",
-  "settings.popupLink": "popup du lecteur",
   "settings.popupDescription": "Apparence, sources et déclencheurs de la recherche",
   "settings.dictionary": "Dictionnaire",
   "settings.dictionaryDescription": "Sources importées",
@@ -59,8 +58,6 @@ export const fr: MessageCatalog = {
   "settings.released": "Publiée le {date}",
   "settings.about": "À propos",
   "settings.sectionTitle": "Réglages : {section}",
-  "settings.dictionarySourcesNote":
-    "Choisissez les sources des recherches du lecteur dans {link}. Le dictionnaire autonome cherche dans toutes les sources importées.",
   "appearance.title": "Apparence",
   "appearance.description":
     "La langue de Komori et son thème pour ses pages, cartes, barre latérale et popup de recherche. Les livres gardent leur propre thème de lecture.",
@@ -296,6 +293,7 @@ export const fr: MessageCatalog = {
     "{count} instantanés sur cet ordinateur, du plus récent au plus ancien.",
   "backup.snapshotsEmptyHint": "Vos instantanés et les instantanés automatiques apparaissent ici.",
   "backup.noSnapshots": "Aucun instantané pour l’instant.",
+  "backup.snapshotsFailed": "Komori n’a pas pu lire vos instantanés.",
   "backup.restoreSnapshot": "Restaurer l’instantané de {time}",
   "backup.deleteSnapshot": "Supprimer l’instantané de {time}",
   "backup.restore": "Restaurer",
@@ -607,7 +605,6 @@ export const fr: MessageCatalog = {
     "Lapis est disponible. Sélectionnez-le et appliquez ses champs texte par défaut, ou choisissez un autre type de note.",
   "ankiSettings.lapisRetry": "Relancez la détection avant de réessayer de créer Lapis.",
   "ankiSettings.testToContinue": "Testez la connexion pour continuer.",
-  "ankiSettings.retryLoading": "Recharger",
   "ankiSettings.testBeforeSaving": "Testez la connexion avant d’enregistrer.",
   "ankiSettings.choose": "Choisir…",
   "ankiSettings.unavailable": "Indisponible : {name}",
@@ -796,6 +793,7 @@ export const fr: MessageCatalog = {
     "La police des entrées, lectures et définitions du popup. Zen Old Mincho est fourni avec Komori.",
   "popupSettings.readingPositionDictionary":
     "Le style Dictionnaire affiche toujours les lectures au-dessus de leurs mots.",
+  "popupSettings.dictionaryStyleHides": "Le style Dictionnaire n’affiche pas cet élément.",
   "popupSettings.title": "Popup de recherche du lecteur",
   "popupSettings.description": "Affichez les résultats du dictionnaire sans quitter le livre.",
   "popupSettings.enable": "Activer le popup du lecteur",
@@ -891,7 +889,6 @@ export const fr: MessageCatalog = {
     "Choisissez les sources séparément pour Termes, Fréquence, Accent et Prononciation. L’ordre de recherche se règle dans les réglages du dictionnaire.",
   "popupSources.loading": "Chargement des sources de dictionnaire…",
   "popupSources.loadFailed": "Impossible de charger les sources de dictionnaire.",
-  "popupSources.retry": "Réessayer",
   "popupSources.choose": "Choisir…",
   "popupSources.select": "Sélectionner des dictionnaires",
   "popupSources.unavailable": "Sources indisponibles",
@@ -2015,6 +2012,11 @@ export const fr: MessageCatalog = {
   "failure.folderUnopenable": "Komori ne peut pas ouvrir ce dossier.",
   "failure.folderDuplicate": "Ce dossier fait déjà partie de vos dossiers de livres.",
   "failure.folderLimit": "Komori conserve au plus 64 dossiers de livres.",
+  "failure.titleInvalid": "Saisissez un titre de 500 caractères au plus.",
+  "failure.authorInvalid": "Saisissez un auteur de 500 caractères au plus.",
+  "failure.seriesInvalid": "Saisissez un nom de série de 200 caractères au plus.",
+  "failure.volumeInvalid": "Un numéro de volume n’a pas pu être lu.",
+  "failure.bookCount": "Choisissez entre 1 et 10 000 livres.",
   "failure.libraryNewer":
     "Votre bibliothèque a été enregistrée par une version plus récente de Komori.",
   "failure.dictionaryNewer":

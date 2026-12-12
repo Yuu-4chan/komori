@@ -705,7 +705,8 @@ div.statistics-card__empty p {
 .statistics-book-dialog__finished,
 .finished-day {
   margin-top: 0.5rem;
-  padding: 0.35rem 0.4rem 0.35rem 0.8rem;
+  padding-block: 0.35rem;
+  padding-inline: 0.8rem 0.4rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -739,7 +740,7 @@ div.statistics-card__empty p {
 /* Shown, not changed: a PC's book shown on the phone. */
 .statistics-book-dialog__finished > span:first-child + span:last-child {
   min-height: 2rem;
-  padding-right: 0.4rem;
+  padding-inline-end: 0.4rem;
 }
 
 .day-picker {
@@ -749,7 +750,8 @@ div.statistics-card__empty p {
 
 .day-picker__trigger {
   min-height: 2rem;
-  padding: 0 0.55rem 0 0.7rem;
+  padding-block: 0;
+  padding-inline: 0.7rem 0.55rem;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -885,7 +887,7 @@ div.statistics-card__empty p {
 
 .day-picker__month button[aria-disabled="true"],
 .day-picker__day:disabled {
-  opacity: 0.35;
+  opacity: var(--opacity-disabled);
   cursor: default;
 }
 
@@ -1151,36 +1153,6 @@ div.statistics-card__empty p {
 
 .character-tabs {
   padding: 0.875rem 1.25rem 0;
-  display: flex;
-  gap: 0.5rem;
-}
-
-.character-tabs button {
-  min-height: 2.2rem;
-  padding: 0 0.8rem;
-  color: var(--text-secondary);
-  background: var(--stat-soft);
-  border: 1px solid transparent;
-  border-radius: 0.65rem;
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--font-size-2);
-  font-weight: 650;
-  transition:
-    color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
-}
-
-.character-tabs button:hover,
-.character-tabs button.character-tabs__active {
-  color: var(--accent-ink);
-  background: var(--accent-faint);
-  border-color: var(--border-accent);
-}
-
-.character-tabs button.character-tabs__active {
-  background: var(--accent-soft);
 }
 
 .character-card__legend {

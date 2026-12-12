@@ -307,11 +307,7 @@ export function DictionaryPage({ initialQuery = "" }: DictionaryPageProps) {
             )}
           </aside>
         )}
-        <section
-          aria-label={t("dictionaryPage.results")}
-          className="dictionary-results"
-          aria-live="polite"
-        >
+        <section aria-label={t("dictionaryPage.results")} className="dictionary-results">
           {search.status === "empty" && (
             <div className="dictionary-results__empty">
               <EmptyState
@@ -325,58 +321,59 @@ export function DictionaryPage({ initialQuery = "" }: DictionaryPageProps) {
               />
             </div>
           )}
-          {search.status === "loading" && (
-            <p className="dictionary-results__message">{t("dictionaryPage.searching")}</p>
-          )}
+          {/* Only the search's state is announced: searching, the count, or no matches;
+              never the entries themselves. */}
+          <div aria-live="polite" className="dictionary-results__status">
+            {search.status === "loading" && (
+              <p className="dictionary-results__message">{t("dictionaryPage.searching")}</p>
+            )}
+            {search.status === "ready" && (
+              <DictionaryResultsHeader entryCount={entryCount} lookup={search} />
+            )}
+            {search.status === "ready" && entryCount === 0 && (
+              <div className="dictionary-results__empty">
+                {/* A chosen source always has a match, so no results means none anywhere. */}
+                <EmptyState
+                  icon={TranslateIcon}
+                  title={t("dictionaryPage.noMatches")}
+                  description={t(
+                    japanese ? "dictionaryPage.noMatchesHint" : "dictionaryPage.noMatchesHintOther",
+                  )}
+                />
+              </div>
+            )}
+          </div>
           {search.status === "error" && (
             <div className="dictionary-results__message" role="alert">
               {t("dictionaryPage.searchFailed")}
             </div>
           )}
-          {search.status === "ready" && (
-            <>
-              <DictionaryResultsHeader entryCount={entryCount} lookup={search} />
-              {entryCount === 0 ? (
-                <div className="dictionary-results__empty">
-                  {/* A chosen source always has a match, so no results means none anywhere. */}
-                  <EmptyState
-                    icon={TranslateIcon}
-                    title={t("dictionaryPage.noMatches")}
-                    description={t(
-                      japanese
-                        ? "dictionaryPage.noMatchesHint"
-                        : "dictionaryPage.noMatchesHintOther",
-                    )}
-                  />
-                </div>
-              ) : (
-                <div className="dictionary-sheet">
-                  {showKanji && (
-                    <KanjiCard
-                      character={search.query}
-                      entries={visibleKanjiEntries}
-                      frequencies={kanji.frequencies}
-                    />
-                  )}
-                  {renderedGroups.map((group) => (
-                    <LookupEntry
-                      canPlayAudio={canPlayAudio}
-                      group={group}
-                      key={groupKey(group)}
-                      onSearchTerm={searchTerm}
-                      readingPosition={readerPopupReadingPosition}
-                      language={lookupLanguage}
-                      showDictionaryNames
-                      showFrequency
-                      showOpenAction={false}
-                      showPitch
-                      showVoiceAction
-                      start={group.text === search.matched ? null : group.text}
-                    />
-                  ))}
-                </div>
+          {search.status === "ready" && entryCount > 0 && (
+            <div className="dictionary-sheet">
+              {showKanji && (
+                <KanjiCard
+                  character={search.query}
+                  entries={visibleKanjiEntries}
+                  frequencies={kanji.frequencies}
+                />
               )}
-            </>
+              {renderedGroups.map((group) => (
+                <LookupEntry
+                  canPlayAudio={canPlayAudio}
+                  group={group}
+                  key={groupKey(group)}
+                  onSearchTerm={searchTerm}
+                  readingPosition={readerPopupReadingPosition}
+                  language={lookupLanguage}
+                  showDictionaryNames
+                  showFrequency
+                  showOpenAction={false}
+                  showPitch
+                  showVoiceAction
+                  start={group.text === search.matched ? null : group.text}
+                />
+              ))}
+            </div>
           )}
         </section>
       </div>

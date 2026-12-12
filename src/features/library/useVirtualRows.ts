@@ -40,6 +40,8 @@ interface VirtualRowsOptions {
   restore?: ScrollPlace;
   /** Told the place as it changes, for restoring later. */
   onScroll?: (place: ScrollPlace) => void;
+  /** A row rendered wherever the view is (the one holding keyboard focus), or -1. */
+  keep?: () => number;
 }
 
 // How long a restored place is held while the content around it settles (covers, a shelf above
@@ -70,6 +72,7 @@ export function useVirtualRows(
     indexOf,
     restore: restorePlace,
     onScroll,
+    keep,
   }: VirtualRowsOptions,
 ) {
   const virtual = typeof ResizeObserver !== "undefined";
@@ -86,6 +89,10 @@ export function useVirtualRows(
   indexOfRef.current = indexOf;
   // The place last seen, which a change of layout (a resized window, another card size) keeps.
   const lastPlace = useRef<ScrollPlace | undefined>(undefined);
+  // The row a restored place named, kept as the place until the reader scrolls: after a relayout
+  // the view's top row may begin with an earlier book, and anchoring each relayout on that book
+  // would move the view a row up every time.
+  const keptAnchor = useRef<ScrollPlace["anchor"]>(undefined);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -136,7 +143,10 @@ export function useVirtualRows(
     const viewport = scroller.clientHeight;
     const starts = offsetsRef.current;
     const rows = starts.length - 1;
-    const place = placeAt(starts, top, scroller.scrollTop, keyOfRef.current);
+    const seen = placeAt(starts, top, scroller.scrollTop, keyOfRef.current);
+    const place = keptAnchor.current
+      ? { scrollTop: seen.scrollTop, anchor: keptAnchor.current }
+      : seen;
     lastPlace.current = place;
     onScrollRef.current?.(place);
     if (rows <= 0) {
@@ -175,6 +185,19 @@ export function useVirtualRows(
     };
   }, [scroller, update]);
 
+  // The reader's own scrolling ends a kept place.
+  useEffect(() => {
+    if (!scroller) return;
+    const release = () => (keptAnchor.current = undefined);
+    const inputs = ["wheel", "pointerdown", "touchstart"] as const;
+    for (const type of inputs) scroller.addEventListener(type, release, { passive: true });
+    window.addEventListener("keydown", release);
+    return () => {
+      for (const type of inputs) scroller.removeEventListener(type, release);
+      window.removeEventListener("keydown", release);
+    };
+  }, [scroller]);
+
   // Restored after the shell's own navigation reset, once the list has its height, then held
   // on its row while what lays out around it settles.
   const holding = useRef<(() => void) | null>(null);
@@ -183,6 +206,7 @@ export function useVirtualRows(
     const place = restore.current;
     if (!scroller || !list || place === undefined || count === 0) return;
     restore.current = undefined;
+    keptAnchor.current = place.anchor;
     holding.current?.();
     const target = () => {
       const anchor = place.anchor;
@@ -263,8 +287,11 @@ export function useVirtualRows(
   if (!virtual) {
     for (let index = 0; index < count; index++) rows.push({ index, start: 0 });
   } else if (range) {
+    const kept = keep?.() ?? -1;
+    if (kept >= 0 && kept < range.first) rows.push({ index: kept, start: offsets[kept] });
     for (let index = range.first; index <= Math.min(range.last, count - 1); index++)
       rows.push({ index, start: offsets[index] });
+    if (kept > range.last && kept < count) rows.push({ index: kept, start: offsets[kept] });
   }
   return { virtual, rows, total, measureRef };
 }

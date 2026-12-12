@@ -328,6 +328,19 @@ describe("Dictionary page", () => {
     expect(within(card).getByText("to read")).not.toBeVisible();
   });
 
+  it("announces only the search's state, never the entries", async () => {
+    lookupMock.mockImplementation(exact([result]));
+    const user = userEvent.setup();
+    const { container } = render(<DictionaryPage />);
+    await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "読む");
+    await user.click(screen.getByRole("button", { name: /^Search$/ }));
+    const card = await screen.findByRole("article", { name: "読む (よむ)" });
+    const live = Array.from(container.querySelectorAll("[aria-live]"));
+    expect(live).toHaveLength(1);
+    expect(live[0]).toHaveTextContent("1 entry");
+    expect(live[0]!.contains(card)).toBe(false);
+  });
+
   it("searches the query it opens with, as the Reader's lookup popup opens it", async () => {
     lookupMock.mockImplementation(exact([result]));
     render(<DictionaryPage initialQuery=" 読む " />);

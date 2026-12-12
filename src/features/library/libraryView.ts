@@ -490,6 +490,17 @@ export function groupRenames(
   return [];
 }
 
+/**
+ * The key of the group a renamed group's books are under: a series by its new name, an author
+ * group by the first author the new name lists (`A & B` groups its books under `A`).
+ */
+export function renamedGroupKey(key: string, name: string): string | null {
+  const group = renamableGroup(key);
+  if (!group) return null;
+  if (group === "series") return `series:${name}`;
+  return `author:${name.split(AUTHORS)[0]?.trim() || name}`;
+}
+
 /** `/library?group=<section key>` is one group's own page, opened from its See all or a card's chip. */
 export function groupPageLink(key: string): string {
   return `/library?group=${encodeURIComponent(key)}`;

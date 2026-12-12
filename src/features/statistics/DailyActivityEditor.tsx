@@ -14,6 +14,7 @@ import {
   maxDailyUnits,
   type StoredReadingSession,
 } from "./statisticsApi";
+import { TextField } from "../../components/ui/TextField";
 
 export interface DailyEditTarget {
   date: Date;
@@ -117,49 +118,37 @@ export function DailyActivityEditor({
       onConfirm={() => void save()}
     >
       <div className="statistics-edit-fields">
-        <label className="text-field">
-          <span className="text-field__label">
-            {t(
-              target.activity.unit === "characters"
-                ? "statistics.charactersRead"
-                : "statistics.wordsRead",
-            )}
-          </span>
-          <input
-            className="text-field__input"
-            aria-invalid={
-              !Number.isSafeInteger(unitsRead) || unitsRead < 0 || unitsRead > maxDailyUnits
-            }
-            type="text"
-            inputMode="numeric"
-            value={amount}
-            disabled={busy}
-            onChange={(event) => {
-              setAmount(event.target.value);
-              setError(null);
-            }}
-          />
-        </label>
-        <label className="text-field">
-          <span className="text-field__label">{t("dailyEdit.minutes")}</span>
-          <input
-            className="text-field__input"
-            aria-invalid={
-              !Number.isSafeInteger(activeMs) ||
-              activeMs < 0 ||
-              activeMs > maxDailyMs ||
-              Number(typedMinutes) > 1440
-            }
-            type="text"
-            inputMode="decimal"
-            value={minutes}
-            disabled={busy}
-            onChange={(event) => {
-              setMinutes(event.target.value);
-              setError(null);
-            }}
-          />
-        </label>
+        <TextField
+          label={t(
+            target.activity.unit === "characters"
+              ? "statistics.charactersRead"
+              : "statistics.wordsRead",
+          )}
+          invalid={!Number.isSafeInteger(unitsRead) || unitsRead < 0 || unitsRead > maxDailyUnits}
+          inputMode="numeric"
+          value={amount}
+          disabled={busy}
+          onChange={(value) => {
+            setAmount(value);
+            setError(null);
+          }}
+        />
+        <TextField
+          label={t("dailyEdit.minutes")}
+          invalid={
+            !Number.isSafeInteger(activeMs) ||
+            activeMs < 0 ||
+            activeMs > maxDailyMs ||
+            Number(typedMinutes) > 1440
+          }
+          inputMode="decimal"
+          value={minutes}
+          disabled={busy}
+          onChange={(value) => {
+            setMinutes(value);
+            setError(null);
+          }}
+        />
       </div>
       <p>{t("dailyEdit.hint")}</p>
       {busy ? <p role="status">{t("dailyEdit.saving")}</p> : null}

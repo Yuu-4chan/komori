@@ -26,6 +26,7 @@ import { createPortal } from "react-dom";
 import { DialogCaption } from "../../components/layout/WindowControls";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useBackdropDismiss } from "../../components/ui/backdropDismiss";
 
 import { useAppearance } from "../appearance/AppearanceProvider";
@@ -917,21 +918,19 @@ export function CharacterExplorer({
           />
         </label>
       </div>
-      <div className="character-tabs" role="group" aria-label={t("statisticsCards.script")}>
-        {(["ja", "zh"] as const).map((language) => (
-          <button
-            aria-pressed={script === language}
-            className={script === language ? "character-tabs__active" : undefined}
-            key={language}
-            onClick={() => {
-              setStatistics({ statisticsKanjiScript: language });
-              setShowAll(false);
-            }}
-            type="button"
-          >
-            {t(language === "ja" ? "statisticsCards.japanese" : "statisticsCards.chinese")}
-          </button>
-        ))}
+      <div className="character-tabs">
+        <SegmentedControl
+          label={t("statisticsCards.script")}
+          onChange={(language) => {
+            setStatistics({ statisticsKanjiScript: language });
+            setShowAll(false);
+          }}
+          options={[
+            { value: "ja", label: t("statisticsCards.japanese") },
+            { value: "zh", label: t("statisticsCards.chinese") },
+          ]}
+          value={script}
+        />
       </div>
       <div className="character-card__legend" aria-hidden="true">
         <span>

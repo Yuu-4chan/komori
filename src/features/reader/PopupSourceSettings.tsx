@@ -10,6 +10,7 @@ import { listDictionaries, type DictionarySummary } from "../dictionary/dictiona
 import { sourceRoles, type SourceRole, type SourceSelection } from "../dictionary/sourcePolicy";
 import { useDictionaryRevision } from "../dictionary/useDictionaryRevision";
 import { useI18n } from "../../i18n/i18n";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const roleLabels = {
   definitions: "popupSources.definitions",
@@ -91,69 +92,68 @@ export function PopupSourceSettings({
         </div>
       </div>
       {status === "loading" && <p role="status">{t("popupSources.loading")}</p>}
-      {status === "error" && (
-        <p role="alert">
-          {t("popupSources.loadFailed")}{" "}
-          <Button tone="secondary" onClick={() => setRetry(retry + 1)}>
-            {t("popupSources.retry")}
-          </Button>
-        </p>
-      )}
       <div className="settings-list">
-        {sourceRoles.map((role) => {
-          const eligible = sources.filter((source) => eligibleSource(source, role));
-          const chosen = choices[role];
-          const choice: SourceSelection =
-            chosen.mode === "selected" &&
-            chosen.ids.some((id) => elsewhere.has(id)) &&
-            !chosen.ids.some((id) => sources.some((source) => source.id === id))
-              ? { mode: "all" }
-              : chosen;
-          const active = eligible.filter(
-            (source) =>
-              choice.mode === "all" ||
-              (choice.mode === "selected" && choice.ids.includes(source.id)),
-          );
-          const unavailable =
-            choice.mode === "selected"
-              ? choice.ids.filter(
-                  (id) => !elsewhere.has(id) && !active.some((source) => source.id === id),
-                ).length
-              : 0;
-          const names = active.map((source) => source.title).join(", ");
-          const missing = eligible.length === 0;
-          return (
-            <div key={role} className="settings-row">
-              <div>
-                <strong>{t(roleLabels[role])}</strong>
-                <span>
-                  {status !== "ready"
-                    ? t("popupSources.unavailable")
-                    : missing
-                      ? t("popupSources.noneImported")
-                      : choice.mode === "all"
-                        ? `${t("popupSources.all")} · ${names}`
-                        : choice.mode === "none"
-                          ? t("popupSources.none")
-                          : `${names || t("popupSources.selectedCount", { count: choice.ids.length })}${unavailable ? ` · ${t("popupSources.unavailableCount", { count: unavailable })}` : ""}`}
-                </span>
+        {status === "error" ? (
+          <SettingsLoadError
+            message={t("popupSources.loadFailed")}
+            onRetry={() => setRetry(retry + 1)}
+          />
+        ) : (
+          sourceRoles.map((role) => {
+            const eligible = sources.filter((source) => eligibleSource(source, role));
+            const chosen = choices[role];
+            const choice: SourceSelection =
+              chosen.mode === "selected" &&
+              chosen.ids.some((id) => elsewhere.has(id)) &&
+              !chosen.ids.some((id) => sources.some((source) => source.id === id))
+                ? { mode: "all" }
+                : chosen;
+            const active = eligible.filter(
+              (source) =>
+                choice.mode === "all" ||
+                (choice.mode === "selected" && choice.ids.includes(source.id)),
+            );
+            const unavailable =
+              choice.mode === "selected"
+                ? choice.ids.filter(
+                    (id) => !elsewhere.has(id) && !active.some((source) => source.id === id),
+                  ).length
+                : 0;
+            const names = active.map((source) => source.title).join(", ");
+            const missing = eligible.length === 0;
+            return (
+              <div key={role} className="settings-row">
+                <div>
+                  <strong>{t(roleLabels[role])}</strong>
+                  <span>
+                    {status !== "ready"
+                      ? t("popupSources.unavailable")
+                      : missing
+                        ? t("popupSources.noneImported")
+                        : choice.mode === "all"
+                          ? `${t("popupSources.all")} · ${names}`
+                          : choice.mode === "none"
+                            ? t("popupSources.none")
+                            : `${names || t("popupSources.selectedCount", { count: choice.ids.length })}${unavailable ? ` · ${t("popupSources.unavailableCount", { count: unavailable })}` : ""}`}
+                  </span>
+                </div>
+                {status === "ready" && missing ? (
+                  <Button tone="secondary" onClick={onDictionarySettings}>
+                    {t("popupSources.openSettings")}
+                  </Button>
+                ) : (
+                  <Button
+                    tone="secondary"
+                    aria-label={t(selectLabels[role])}
+                    onClick={() => setDialog({ role, draft: choices[role] })}
+                  >
+                    {t("popupSources.choose")}
+                  </Button>
+                )}
               </div>
-              {status === "ready" && missing ? (
-                <Button tone="secondary" onClick={onDictionarySettings}>
-                  {t("popupSources.openSettings")}
-                </Button>
-              ) : (
-                <Button
-                  tone="secondary"
-                  aria-label={t(selectLabels[role])}
-                  onClick={() => setDialog({ role, draft: choices[role] })}
-                >
-                  {t("popupSources.choose")}
-                </Button>
-              )}
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
       <ConfirmDialog
         open={!!dialog}

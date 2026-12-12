@@ -2,6 +2,7 @@ import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 
 import { useI18n } from "../../i18n/i18n";
+import { asciiDigits } from "../../i18n/digits";
 
 /** Whether a stepper's new value came from its − and + buttons or was typed. */
 export type StepperSource = "button" | "entry";
@@ -112,8 +113,9 @@ export function Stepper({
 }
 
 /** A typed number, allowing a decimal comma and the stepper's own unit, or null. */
+/** A typed amount in any script's digits, with a comma or Arabic's ٫ as the decimal point. */
 function parseEntry(entry: string, unit: string): number | null {
-  let text = entry.trim().replace(",", ".");
+  let text = asciiDigits(entry.trim()).replace(",", ".").replace("\u066b", ".");
   if (unit && text.endsWith(unit)) text = text.slice(0, -unit.length).trimEnd();
   if (text === "") return null;
   const typed = Number(text);

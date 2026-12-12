@@ -98,13 +98,12 @@
 }
 
 .toolbar-pill:disabled {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: default;
 }
 
 .toolbar-pill:focus-visible,
-.sort-direction-button:focus-visible,
-.book-view-toggle__button:focus-visible {
+.sort-direction-button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 1px;
 }
@@ -148,39 +147,6 @@
 .sort-direction-button[aria-pressed="true"] {
   color: var(--accent-ink);
   background: var(--accent-faint);
-}
-
-/* A segmented control: the chosen layout is a raised tab on a sunken track. */
-.book-view-toggle {
-  height: var(--toolbar-height);
-  padding: 3px;
-  display: flex;
-  gap: 2px;
-  background: color-mix(in srgb, var(--text-primary) 6%, var(--surface-main));
-  border-radius: var(--radius-control);
-}
-
-.book-view-toggle__button {
-  width: 2.1rem;
-  display: grid;
-  place-items: center;
-  color: var(--text-muted);
-  background: transparent;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.book-view-toggle__button:hover {
-  color: var(--text-primary);
-}
-
-.book-view-toggle__button[aria-pressed="true"] {
-  color: var(--accent-ink);
-  background: var(--surface-raised);
-  box-shadow: 0 1px 3px color-mix(in srgb, #0c1224 14%, transparent);
 }
 
 .library-selection-toolbar output {
@@ -989,7 +955,7 @@
 }
 
 .library-selection-bar__button:disabled {
-  opacity: 0.45;
+  opacity: var(--opacity-disabled);
   cursor: default;
 }
 
@@ -1074,6 +1040,11 @@
   border: 1px solid var(--border-accent);
   border-radius: var(--radius-sm);
   outline: 0;
+}
+
+.group-name-field:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .library-group-heading small {
@@ -1293,26 +1264,6 @@
   margin-inline: 1.75rem 0;
 }
 
-.series-dialog__name input {
-  width: 100%;
-  height: var(--control-height);
-  padding: 0 0.8rem;
-  color: var(--text-primary);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-sm);
-  font: inherit;
-}
-
-.series-dialog__name input:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.series-dialog__name input:disabled {
-  opacity: 0.5;
-}
-
 .book-edit {
   margin-top: var(--space-4);
   display: grid;
@@ -1347,22 +1298,6 @@
 .book-edit__title small {
   color: var(--text-secondary);
   font-size: var(--font-size-2);
-}
-
-.book-edit input {
-  width: 100%;
-  height: var(--control-height);
-  padding: 0 0.8rem;
-  color: var(--text-primary);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-sm);
-  font: inherit;
-}
-
-.book-edit input:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 1px;
 }
 
 .book-edit__list {

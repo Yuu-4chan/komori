@@ -162,6 +162,7 @@ function BookEditForm({
                   <BookCover book={book} size="small" />
                   <span className="book-edit__title">
                     <input
+                      className="text-field__input"
                       aria-label={t("edit.titleField")}
                       autoComplete="off"
                       data-dialog-focus={index === 0 ? true : undefined}
@@ -187,6 +188,7 @@ function BookEditForm({
               {restoreTitle(0)}
             </div>
             <input
+              className="text-field__input"
               autoComplete="off"
               data-dialog-focus
               id={titleId}
@@ -206,6 +208,7 @@ function BookEditForm({
             {restoreAuthor}
           </div>
           <input
+            className="text-field__input"
             autoComplete="off"
             id={authorId}
             maxLength={MAX_TEXT}

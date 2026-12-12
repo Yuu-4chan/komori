@@ -89,19 +89,19 @@ describe("Settings on the phone", () => {
 
   it("opens on the last book read by choice, the native startup choice", async () => {
     settings("general");
-    const restore = screen.getByRole("button", { name: "Restore last book" });
-    await waitFor(() => expect(restore.getAttribute("aria-pressed")).toBe("true"));
+    const restore = screen.getByRole("switch", { name: "Restore last book" });
+    await waitFor(() => expect(restore.getAttribute("aria-checked")).toBe("true"));
     await userEvent.click(restore);
     expect(saveStartupPreferences).toHaveBeenCalledWith({ restoreLastBook: false });
-    await waitFor(() => expect(restore.getAttribute("aria-pressed")).toBe("false"));
+    await waitFor(() => expect(restore.getAttribute("aria-checked")).toBe("false"));
     cleanup();
     const reads = vi.mocked(getStartupPreferences).mock.calls.length;
     settings("general");
     // Off until the saved choice is read too, so wait for it to be read.
-    const again = screen.getByRole("button", { name: "Restore last book" }) as HTMLButtonElement;
+    const again = screen.getByRole("switch", { name: "Restore last book" }) as HTMLButtonElement;
     await waitFor(() => expect(getStartupPreferences).toHaveBeenCalledTimes(reads + 1));
     await waitFor(() => expect(again.disabled).toBe(false));
-    expect(again.getAttribute("aria-pressed")).toBe("false");
+    expect(again.getAttribute("aria-checked")).toBe("false");
   });
 
   it("says when a startup choice cannot be read or saved, with Try again", async () => {
@@ -112,21 +112,21 @@ describe("Settings on the phone", () => {
     });
     settings("general");
     expect(await screen.findByText("Could not read this choice.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Restore last book" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Restore last book" })).toBeNull();
     read.mockImplementation(working);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    const restore = await screen.findByRole("button", { name: "Restore last book" });
+    const restore = await screen.findByRole("switch", { name: "Restore last book" });
     await waitFor(() => expect((restore as HTMLButtonElement).disabled).toBe(false));
-    const before = restore.getAttribute("aria-pressed");
+    const before = restore.getAttribute("aria-checked");
     expect(screen.queryByText("Could not read this choice.")).toBeNull();
 
     vi.mocked(saveStartupPreferences).mockRejectedValueOnce(new Error("unwritable"));
     await userEvent.click(restore);
-    await waitFor(() => expect(restore.getAttribute("aria-pressed")).toBe(before));
+    await waitFor(() => expect(restore.getAttribute("aria-checked")).toBe(before));
     expect(restore.getAttribute("aria-describedby")).toBeTruthy();
     expect(screen.getByText("Could not save this choice. Try again.")).toBeTruthy();
     await userEvent.click(restore);
-    await waitFor(() => expect(restore.getAttribute("aria-pressed")).not.toBe(before));
+    await waitFor(() => expect(restore.getAttribute("aria-checked")).not.toBe(before));
     expect(screen.queryByText("Could not save this choice. Try again.")).toBeNull();
   });
 
@@ -142,10 +142,10 @@ describe("Settings on the phone", () => {
 
   it("makes series automatically by choice, as the PC does", async () => {
     settings("library");
-    const series = screen.getByRole("button", { name: /Automatic series/ });
-    expect(series.getAttribute("aria-pressed")).toBe("true");
+    const series = screen.getByRole("switch", { name: /Automatic series/ });
+    expect(series.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(series);
-    expect(series.getAttribute("aria-pressed")).toBe("false");
+    expect(series.getAttribute("aria-checked")).toBe("false");
   });
 
   it("records statistics as chosen, without the PC's recorded statistics to delete", async () => {
@@ -157,9 +157,9 @@ describe("Settings on the phone", () => {
     expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
     await userEvent.selectOptions(session, "manual");
     expect((session as HTMLSelectElement).value).toBe("manual");
-    const record = screen.getByRole("button", { name: /Record reading statistics/ });
+    const record = screen.getByRole("switch", { name: /Record reading statistics/ });
     await userEvent.click(record);
-    expect(record.getAttribute("aria-pressed")).toBe("false");
+    expect(record.getAttribute("aria-checked")).toBe("false");
   });
 
   it("shows the popup settings that apply to a lookup by touch", () => {
@@ -179,10 +179,10 @@ describe("Settings on the phone", () => {
 
   it("looks up a tapped word by choice", async () => {
     settings("popup");
-    const tapLookup = screen.getByRole("button", { name: "Tap a word to look it up" });
-    expect(tapLookup.getAttribute("aria-pressed")).toBe("true");
+    const tapLookup = screen.getByRole("switch", { name: "Tap a word to look it up" });
+    expect(tapLookup.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(tapLookup);
-    expect(tapLookup.getAttribute("aria-pressed")).toBe("false");
+    expect(tapLookup.getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByRole("combobox", { name: "Show lookups in" })).toBeNull();
   });
 
@@ -201,8 +201,8 @@ describe("Settings on the phone", () => {
     );
     expect(screen.getByText("Released November 9, 2026")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Check for updates" })).toBeTruthy();
-    const automatic = screen.getByRole("button", { name: "Check for updates automatically" });
-    await waitFor(() => expect(automatic.getAttribute("aria-pressed")).toBe("true"));
+    const automatic = screen.getByRole("switch", { name: "Check for updates automatically" });
+    await waitFor(() => expect(automatic.getAttribute("aria-checked")).toBe("true"));
     await userEvent.click(automatic);
     expect(saveStartupPreferences).toHaveBeenCalledWith({ checkForUpdates: false });
     await userEvent.click(screen.getByRole("button", { name: /GitHub/ }));

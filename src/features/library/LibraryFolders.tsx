@@ -2,7 +2,6 @@ import {
   ArrowClockwiseIcon,
   FolderPlusIcon,
   SquaresFourIcon,
-  TrashIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,6 +21,7 @@ import {
   type AddFolderResult,
   type LibraryFolder,
 } from "./libraryApi";
+import { RemoveButton } from "../../components/ui/RemoveButton";
 
 const availability: Record<LibraryFolder["availability"], MessageKey | null> = {
   available: null,
@@ -200,15 +200,13 @@ export function LibraryFolders({ children }: { children?: ReactNode }) {
                       : ""}
                   </span>
                 </div>
-                <Button
+                <RemoveButton
                   aria-label={t("folders.removeFolder", { path: folder.path })}
                   disabled={busy !== null || Boolean(operation?.active)}
-                  icon={<TrashIcon aria-hidden="true" weight="bold" />}
                   onClick={() => void remove(folder)}
-                  tone="quiet"
                 >
                   {t("common.remove")}
-                </Button>
+                </RemoveButton>
               </li>
             ))}
           </ul>

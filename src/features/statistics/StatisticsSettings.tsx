@@ -1,7 +1,6 @@
 import { ChartBarIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 
-import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Select } from "../../components/ui/Select";
@@ -15,6 +14,7 @@ import {
   statisticsJumpLimit,
 } from "./statisticsPreferences";
 import { useI18n, type MessageKey } from "../../i18n/i18n";
+import { RemoveButton } from "../../components/ui/RemoveButton";
 
 const startHints = {
   auto: "statisticsSettings.startAutoHint",
@@ -165,34 +165,30 @@ export function StatisticsSettings({ recorded = true }: { recorded?: boolean } =
                       : t("statisticsSettings.noOrphans")}
                   </span>
                 </div>
-                <Button
+                <RemoveButton
                   disabled={orphans === 0}
-                  icon={<TrashIcon aria-hidden="true" weight="bold" />}
                   onClick={() => {
                     setDialogError(null);
                     setConfirming("orphans");
                   }}
-                  tone="secondary"
                 >
                   {t("common.delete")}
-                </Button>
+                </RemoveButton>
               </div>
               <div className="settings-row">
                 <div>
                   <strong>{t("statisticsSettings.deleteAll")}</strong>
                   <span>{t("statisticsSettings.deleteAllHint")}</span>
                 </div>
-                <Button
+                <RemoveButton
                   disabled={!counts?.sessions}
-                  icon={<TrashIcon aria-hidden="true" weight="bold" />}
                   onClick={() => {
                     setDialogError(null);
                     setConfirming("all");
                   }}
-                  tone="danger"
                 >
                   {t("statisticsSettings.deleteAllButton")}
-                </Button>
+                </RemoveButton>
               </div>
             </div>
           </Card>

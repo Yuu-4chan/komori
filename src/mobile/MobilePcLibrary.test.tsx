@@ -652,7 +652,7 @@ describe("the Library on a phone paired with a PC", () => {
     await userEvent.click(bar().getByRole("button", { name: "Remove" }));
     remove = screen.getByRole("alertdialog", { name: "Remove 1 book from this phone?" });
     await userEvent.click(
-      within(remove).getByRole("button", { name: "Also remove from the Library" }),
+      within(remove).getByRole("switch", { name: "Also remove from the Library" }),
     );
     // Leaving the PC's Library, it names the PC and what goes with the book there.
     expect(

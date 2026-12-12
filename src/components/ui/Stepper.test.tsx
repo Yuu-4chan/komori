@@ -69,6 +69,22 @@ describe("Stepper", () => {
     expect(field).toHaveValue("2.10");
   });
 
+  it("reads the digits an Arabic, Devanagari or full-width keyboard types", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness initial={1.65} onChange={onChange} />);
+    const field = screen.getByRole("textbox", { name: "Line height" });
+    await user.click(field);
+    await user.keyboard("٢٫٥{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith(2.5, "entry");
+    await user.clear(field);
+    await user.keyboard("२.२{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith(2.2, "entry");
+    await user.clear(field);
+    await user.keyboard("１.５{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith(1.5, "entry");
+  });
+
   it("applies a typed value on leaving the field and clamps it to the range", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
