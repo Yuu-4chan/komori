@@ -61,6 +61,31 @@ describe("interface language catalogs", () => {
     },
   );
 
+  it.each(interfaceLanguages.filter((language) => language !== "en"))(
+    "%s has every plural form its language uses, each with the count's placeholders",
+    (language) => {
+      const catalog = catalogs[language] as Record<string, string>;
+      const forms = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
+      const bases = englishKeys.flatMap((key) =>
+        key.endsWith("_other") ? [pluralBase(key)!] : [],
+      );
+      const missing: string[] = [];
+      const wrong: string[] = [];
+      for (const base of bases) {
+        const other = placeholders(en[`${base}_other` as keyof typeof en]);
+        // A form may leave the count out where its word says it ("one book", Arabic's dual).
+        const allowed = [other.join(), other.filter((name) => name !== "count").join()];
+        for (const form of forms) {
+          const text = catalog[`${base}_${form}`];
+          if (text === undefined) missing.push(`${base}_${form}`);
+          else if (!allowed.includes(placeholders(text).join())) wrong.push(`${base}_${form}`);
+        }
+      }
+      expect(missing, `${language} misses plural forms`).toEqual([]);
+      expect(wrong, `${language} plural placeholders`).toEqual([]);
+    },
+  );
+
   it.each(interfaceLanguages)("%s names the book text menu's items apart", (language) => {
     const catalog = catalogs[language] as Record<string, string>;
     const items = [

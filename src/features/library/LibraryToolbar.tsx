@@ -1,5 +1,7 @@
 import { ChoiceCheck, SelectionBox } from "../../components/ui/SelectionBox";
 import { searchEscape } from "../../components/ui/searchEscape";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { useMenu } from "../../components/ui/useMenu";
 import {
   CaretDownIcon,
   ClockCounterClockwiseIcon,
@@ -15,7 +17,7 @@ import {
   TranslateIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import type { LibraryDisplay } from "../appearance/AppearanceProvider";
 import { defaultAppearance } from "../appearance/appearancePreferences";
@@ -157,57 +159,9 @@ interface LibraryToolbarProps {
  * selected from each card's corner box.
  */
 export function LibraryToolbar({ display, onDisplayChange, grouping = true }: LibraryToolbarProps) {
-  const [open, setOpen] = useState<MenuName | null>(null);
   const { t } = useI18n();
   const actionsRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    returnFocusRef.current = document.activeElement as HTMLElement;
-    actionsRef.current?.querySelector<HTMLButtonElement>('[role="menu"] button')?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!actionsRef.current?.contains(event.target as Node)) setOpen(null);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        setOpen(null);
-        returnFocusRef.current?.focus();
-        return;
-      }
-      const menu = actionsRef.current?.querySelector('[role="menu"]');
-      if (!menu?.contains(document.activeElement)) return;
-      if (event.key === "Tab") {
-        setOpen(null);
-        return;
-      }
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>("button"));
-      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? buttons.length - 1
-            : (current + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next]?.focus();
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [open]);
-
-  const toggle = (menu: MenuName) => setOpen((current) => (current === menu ? null : menu));
+  const { open, toggle, choose } = useMenu<MenuName>(actionsRef);
 
   return (
     <div className="book-library__toolbar" role="toolbar" aria-label={t("libraryToolbar.view")}>
@@ -235,8 +189,7 @@ export function LibraryToolbar({ display, onDisplayChange, grouping = true }: Li
                   label={option.label}
                   onSelect={() => {
                     onDisplayChange({ filter: option.value });
-                    setOpen(null);
-                    returnFocusRef.current?.focus();
+                    choose();
                   }}
                 />
               ))}
@@ -284,8 +237,7 @@ export function LibraryToolbar({ display, onDisplayChange, grouping = true }: Li
                     label={option.label}
                     onSelect={() => {
                       onDisplayChange({ group: option.value });
-                      setOpen(null);
-                      returnFocusRef.current?.focus();
+                      choose();
                     }}
                   />
                 ))}
@@ -353,8 +305,7 @@ export function LibraryToolbar({ display, onDisplayChange, grouping = true }: Li
                   label={option.label}
                   onSelect={() => {
                     onDisplayChange({ sort: option.value });
-                    setOpen(null);
-                    returnFocusRef.current?.focus();
+                    choose();
                   }}
                 />
               ))}
@@ -383,28 +334,24 @@ export function LibraryToolbar({ display, onDisplayChange, grouping = true }: Li
           )}
         </button>
 
-        <div className="book-view-toggle" role="group" aria-label={t("libraryToolbar.layout")}>
-          <button
-            aria-label={t("libraryToolbar.grid")}
-            aria-pressed={display.view === "grid"}
-            className="book-view-toggle__button"
-            onClick={() => onDisplayChange({ view: "grid" })}
-            title={t("libraryToolbar.grid")}
-            type="button"
-          >
-            <SquaresFourIcon aria-hidden="true" size={18} />
-          </button>
-          <button
-            aria-label={t("libraryToolbar.list")}
-            aria-pressed={display.view === "list"}
-            className="book-view-toggle__button"
-            onClick={() => onDisplayChange({ view: "list" })}
-            title={t("libraryToolbar.list")}
-            type="button"
-          >
-            <ListIcon aria-hidden="true" size={18} />
-          </button>
-        </div>
+        <SegmentedControl
+          className="segmented-control--toolbar"
+          label={t("libraryToolbar.layout")}
+          onChange={(view) => onDisplayChange({ view })}
+          options={[
+            {
+              value: "grid",
+              label: t("libraryToolbar.grid"),
+              icon: <SquaresFourIcon aria-hidden="true" size={18} />,
+            },
+            {
+              value: "list",
+              label: t("libraryToolbar.list"),
+              icon: <ListIcon aria-hidden="true" size={18} />,
+            },
+          ]}
+          value={display.view}
+        />
       </div>
     </div>
   );

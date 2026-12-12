@@ -202,7 +202,13 @@ describe("browser surfaces", () => {
 
     const field = document.querySelector("input")!;
     expect(press(field).defaultPrevented).toBe(true);
-    expect(host.menu).toHaveBeenLastCalledWith({ x: 20, y: 30, field, selection: "" });
+    expect(host.menu).toHaveBeenLastCalledWith({
+      x: 20,
+      y: 30,
+      field,
+      selection: "",
+      target: field,
+    });
 
     host.menu.mockClear();
     expect(press(document.querySelector(".empty")!).defaultPrevented).toBe(true);

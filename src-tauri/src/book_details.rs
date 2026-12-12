@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::{
     epub::{self, BookDetails},
+    failure,
     library::{open_catalog, storage_error, CatalogState},
 };
 
@@ -338,17 +339,17 @@ pub(crate) fn clean_title(title: &str) -> Option<String> {
 }
 
 /// The hand-set value to keep, or none for the book's own; an invalid one is refused.
-fn hand_set(value: &str, own: Option<&str>, field: &str) -> Result<Option<String>, String> {
+fn hand_set(value: &str, own: Option<&str>, refusal: &str) -> Result<Option<String>, String> {
     if value.trim().is_empty() {
         return Ok(None);
     }
-    let value = clean_title(value).ok_or(format!("Enter {field} of up to 500 characters."))?;
+    let value = clean_title(value).ok_or(refusal)?;
     Ok((own != Some(value.as_str())).then_some(value))
 }
 
 fn apply_edits(connection: &mut Connection, edits: &[BookEdit]) -> Result<SeriesResult, String> {
     if edits.is_empty() || edits.len() > MAX_SERIES_IDS {
-        return Err("Choose between 1 and 10,000 books.".into());
+        return Err(failure::BOOK_COUNT.into());
     }
     if edits.iter().any(|edit| Uuid::parse_str(&edit.id).is_err()) {
         return Err("A book could not be identified.".into());
@@ -387,7 +388,7 @@ fn apply_edits(connection: &mut Connection, edits: &[BookEdit]) -> Result<Series
     Ok(SeriesResult { updated })
 }
 
-/// A hand-set field's table, column and name in a refusal.
+/// A hand-set field's table, column and the failure that refuses an invalid value.
 struct HandField {
     table: &'static str,
     column: &'static str,
@@ -397,12 +398,12 @@ struct HandField {
 const TITLE: HandField = HandField {
     table: "book_titles",
     column: "title",
-    field: "a title",
+    field: failure::TITLE_INVALID,
 };
 const AUTHOR: HandField = HandField {
     table: "book_authors",
     column: "author",
-    field: "an author",
+    field: failure::AUTHOR_INVALID,
 };
 
 /// Keeps `value` as the book's hand-set field, or none when it is blank or the book's own.
@@ -471,7 +472,7 @@ pub(crate) fn rename_group(
     renames: &[GroupRename],
 ) -> Result<Vec<String>, String> {
     if renames.is_empty() || renames.len() > MAX_SERIES_IDS {
-        return Err("Choose between 1 and 10,000 books.".into());
+        return Err(failure::BOOK_COUNT.into());
     }
     if renames
         .iter()
@@ -484,7 +485,7 @@ pub(crate) fn rename_group(
             .series_index
             .is_some_and(|index| !index.is_finite() || !(0.0..=1_000_000.0).contains(&index))
     }) {
-        return Err("A volume number could not be read.".into());
+        return Err(failure::VOLUME_INVALID.into());
     }
     let transaction = connection.transaction().map_err(storage_error)?;
     let mut changed = Vec::new();
@@ -501,8 +502,7 @@ pub(crate) fn rename_group(
         let Some(own_author) = own else { continue };
         let mut renamed = false;
         if let Some(series) = &rename.series {
-            let series =
-                clean_series_name(series).ok_or("Enter a series name of up to 200 characters.")?;
+            let series = clean_series_name(series).ok_or(failure::SERIES_INVALID)?;
             renamed |= transaction
                 .execute(
                     "INSERT INTO book_series (book_id, series, series_index) VALUES (?1, ?2, ?3)
@@ -517,7 +517,7 @@ pub(crate) fn rename_group(
         }
         if let Some(author) = &rename.author {
             if author.trim().is_empty() {
-                return Err("Enter an author of up to 500 characters.".into());
+                return Err(failure::AUTHOR_INVALID.into());
             }
             set_hand(
                 &transaction,
@@ -538,7 +538,7 @@ pub(crate) fn rename_group(
 
 fn valid_ids(ids: &[String]) -> Result<(), String> {
     if ids.is_empty() || ids.len() > MAX_SERIES_IDS {
-        return Err("Choose between 1 and 10,000 books.".into());
+        return Err(failure::BOOK_COUNT.into());
     }
     if ids.iter().any(|id| Uuid::parse_str(id).is_err()) {
         return Err("A book could not be identified.".into());
@@ -562,9 +562,7 @@ fn assign_series(
 ) -> Result<SeriesResult, String> {
     valid_ids(ids)?;
     let series = match series {
-        Some(name) => {
-            Some(clean_series_name(name).ok_or("Enter a series name of up to 200 characters.")?)
-        }
+        Some(name) => Some(clean_series_name(name).ok_or(failure::SERIES_INVALID)?),
         None => None,
     };
     let transaction = connection.transaction().map_err(storage_error)?;
@@ -932,9 +930,15 @@ mod tests {
         assert_eq!(books[0]["seriesIndex"], 7.0);
         assert_eq!(books[1]["series"], Value::Null);
 
-        assert!(assign_series(&mut connection, &ids, Some("   ")).is_err());
+        assert_eq!(
+            assign_series(&mut connection, &ids, Some("   ")).unwrap_err(),
+            failure::SERIES_INVALID
+        );
         assert!(assign_series(&mut connection, &["../path".into()], Some("A")).is_err());
-        assert!(assign_series(&mut connection, &[], Some("A")).is_err());
+        assert_eq!(
+            assign_series(&mut connection, &[], Some("A")).unwrap_err(),
+            failure::BOOK_COUNT
+        );
         // Unknown books are not created.
         let unknown = Uuid::new_v4().to_string();
         assert_eq!(
@@ -1047,7 +1051,10 @@ mod tests {
         ];
         assert!(apply_edits(&mut connection, &mixed).is_err());
         assert_eq!(listed(&connection)[0]["titleManual"], false);
-        assert!(edit(&mut connection, &ids[0], Some("a\u{7}b"), None).is_err());
+        assert_eq!(
+            edit(&mut connection, &ids[0], Some("a\u{7}b"), None).unwrap_err(),
+            failure::TITLE_INVALID
+        );
         assert!(edit(&mut connection, "../path", Some("A"), None).is_err());
         assert!(apply_edits(&mut connection, &[]).is_err());
         let unknown = Uuid::new_v4().to_string();
@@ -1109,18 +1116,34 @@ mod tests {
 
         // An invalid name or number changes none of the books; unknown books are not created.
         let unknown = Uuid::new_v4().to_string();
-        for bad in [
-            vec![
-                rename(&ids[2], Some("Fine"), None, None),
-                rename(&ids[0], Some(" "), None, None),
-            ],
-            vec![rename(&ids[2], Some("Fine"), Some(f64::NAN), None)],
-            vec![rename(&ids[2], Some("Fine"), Some(-1.0), None)],
-            vec![rename(&ids[2], None, None, Some("  "))],
-            vec![rename("../path", Some("Fine"), None, None)],
-            vec![],
+        // Each refusal the reader can act on is a failure code, shown in the interface language.
+        for (bad, refusal) in [
+            (
+                vec![
+                    rename(&ids[2], Some("Fine"), None, None),
+                    rename(&ids[0], Some(" "), None, None),
+                ],
+                Some(failure::SERIES_INVALID),
+            ),
+            (
+                vec![rename(&ids[2], Some("Fine"), Some(f64::NAN), None)],
+                Some(failure::VOLUME_INVALID),
+            ),
+            (
+                vec![rename(&ids[2], Some("Fine"), Some(-1.0), None)],
+                Some(failure::VOLUME_INVALID),
+            ),
+            (
+                vec![rename(&ids[2], None, None, Some("  "))],
+                Some(failure::AUTHOR_INVALID),
+            ),
+            (vec![rename("../path", Some("Fine"), None, None)], None),
+            (vec![], Some(failure::BOOK_COUNT)),
         ] {
-            assert!(rename_group(&mut connection, &bad).is_err());
+            let error = rename_group(&mut connection, &bad).unwrap_err();
+            if let Some(refusal) = refusal {
+                assert_eq!(error, refusal);
+            }
         }
         assert_eq!(listed(&connection)[2]["series"], Value::Null);
         assert!(

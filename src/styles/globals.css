@@ -159,7 +159,7 @@ textarea,
 
 :where(button, input, select, textarea):disabled {
   cursor: not-allowed;
-  opacity: 0.52;
+  opacity: var(--opacity-disabled);
 }
 
 /* Kept for assistive technology, not shown. */
@@ -339,9 +339,6 @@ textarea,
   color: var(--text-secondary);
   font-size: var(--font-size-2);
 }
-.anki-save-bar .button {
-  flex-shrink: 0;
-}
 .anki-save-bar[data-state="failed"] p,
 .anki-save-bar[data-state="invalid"] p {
   color: var(--danger-ink);
@@ -437,9 +434,6 @@ textarea,
   }
   .anki-template-editor {
     grid-column: 1 / -1;
-  }
-  .anki-save-bar {
-    flex-wrap: wrap;
   }
 }
 /* Card tags share the field table's name/content columns. */

@@ -35,12 +35,12 @@ describe("Startup choices", () => {
         <GeneralSettings />
       </AppearanceProvider>,
     );
-    const launch = screen.getByRole("button", { name: "Launch at startup" });
-    await waitFor(() => expect(launch).toBeEnabled());
+    const launch = screen.getByRole("switch", { name: "Launch at startup" });
+    await waitFor(() => expect(launch).not.toHaveAttribute("aria-disabled"));
     await user.click(launch);
     expect(saveStartupPreferences).toHaveBeenCalledWith({ launchAtStartup: true });
-    await waitFor(() => expect(launch).toBeEnabled());
-    expect(launch).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(launch).not.toHaveAttribute("aria-disabled"));
+    expect(launch).toHaveAttribute("aria-checked", "false");
   });
 
   it("opens General by URL and saves every choice by keyboard, reading the native result on reopen", async () => {
@@ -60,7 +60,9 @@ describe("Startup choices", () => {
     );
     expect(screen.getByRole("button", { name: "General" })).toHaveAttribute("aria-current", "page");
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Launch at startup" })).toBeEnabled(),
+      expect(screen.getByRole("switch", { name: "Launch at startup" })).not.toHaveAttribute(
+        "aria-disabled",
+      ),
     );
     for (const [key, label, description] of [
       // A label that says what the switch does has no hint under it.
@@ -71,12 +73,12 @@ describe("Startup choices", () => {
       ["startInTray", "Start in tray", ""],
       ["checkForUpdates", "Check for updates automatically", ""],
     ] as const) {
-      const toggle = screen.getByRole("button", { name: label });
+      const toggle = screen.getByRole("switch", { name: label });
       expect(toggle).toHaveAccessibleDescription(description);
       toggle.focus();
       await user.keyboard(" ");
       await waitFor(() =>
-        expect(toggle).toHaveAttribute("aria-pressed", String(!defaultStartupPreferences[key])),
+        expect(toggle).toHaveAttribute("aria-checked", String(!defaultStartupPreferences[key])),
       );
       expect(saveStartupPreferences).toHaveBeenLastCalledWith({
         [key]: !defaultStartupPreferences[key],
@@ -89,14 +91,14 @@ describe("Startup choices", () => {
       </AppearanceProvider>,
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Minimize to tray" })).toHaveAttribute(
-        "aria-pressed",
+      expect(screen.getByRole("switch", { name: "Minimize to tray" })).toHaveAttribute(
+        "aria-checked",
         "true",
       ),
     );
     expect(
-      screen.getByRole("button", { name: "Remember window size and position" }),
-    ).toHaveAttribute("aria-pressed", "false");
+      screen.getByRole("switch", { name: "Remember window size and position" }),
+    ).toHaveAttribute("aria-checked", "false");
   });
 
   it("keeps choices disabled during load/write and reports a failed write without claiming it saved", async () => {
@@ -112,10 +114,10 @@ describe("Startup choices", () => {
         <GeneralSettings />
       </AppearanceProvider>,
     );
-    const toggle = screen.getByRole("button", { name: "Launch at startup" });
-    expect(toggle).toBeDisabled();
+    const toggle = screen.getByRole("switch", { name: "Launch at startup" });
+    expect(toggle).toHaveAttribute("aria-disabled", "true");
     finish(defaultStartupPreferences);
-    await waitFor(() => expect(toggle).toBeEnabled());
+    await waitFor(() => expect(toggle).not.toHaveAttribute("aria-disabled"));
     let reject!: (error: Error) => void;
     vi.mocked(saveStartupPreferences).mockReturnValue(
       new Promise((_, fail) => {
@@ -123,12 +125,15 @@ describe("Startup choices", () => {
       }),
     );
     await user.click(toggle);
-    expect(toggle).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Restore last book" })).toBeDisabled();
+    expect(toggle).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("switch", { name: "Restore last book" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     reject(Error("registry denied"));
     expect(await screen.findByRole("alert")).toHaveTextContent("could not save");
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(toggle).toBeEnabled();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).not.toHaveAttribute("aria-disabled");
   });
 
   it("retries a failed native load and reflects the actual startup entry", async () => {
@@ -141,10 +146,14 @@ describe("Startup choices", () => {
       </AppearanceProvider>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("could not read");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    // One row of the card's list stands for the unread choices, Try again on its right.
+    expect(screen.queryByRole("switch", { name: "Launch at startup" })).not.toBeInTheDocument();
+    const retry = screen.getByRole("button", { name: "Try again" });
+    expect(retry.closest(".settings-list > .settings-row")).not.toBeNull();
+    await userEvent.setup().click(retry);
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Launch at startup" })).toHaveAttribute(
-        "aria-pressed",
+      expect(screen.getByRole("switch", { name: "Launch at startup" })).toHaveAttribute(
+        "aria-checked",
         "true",
       ),
     );

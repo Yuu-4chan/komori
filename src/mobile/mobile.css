@@ -760,18 +760,9 @@
   overflow-wrap: normal;
 }
 
-.mobile-settings .anki-lapis-offer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-.mobile-settings .anki-lapis-offer p {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
+/* The Lapis notice keeps its sentence on the phone: it is the row's whole point. */
+.mobile-settings .anki-settings .anki-lapis-offer > div > span {
+  display: block;
 }
 
 .mobile-settings .app-theme-grid {

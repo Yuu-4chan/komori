@@ -824,6 +824,30 @@ describe("Anki setup", () => {
     expect(select).toHaveValue("Other");
   });
 
+  it("reads a failed load again from one row, and offers Lapis as a row of its list", async () => {
+    vi.mocked(api.loadAnki).mockRejectedValueOnce(new Error("locked"));
+    const first = view(<AnkiSettings />);
+    // The card's list holds one row: the failure, with Try again on its right.
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(retry.closest(".settings-list > .settings-row")).not.toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+    expect(api.loadAnki).toHaveBeenCalledTimes(2);
+    // As when the card opens: it connects by itself, and saves nothing it only read.
+    await screen.findByText("Connected to Anki");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(api.saveAnki).not.toHaveBeenCalled();
+    first.unmount();
+
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    const offer = screen.getByRole("button", { name: "Create Lapis…" });
+    expect(offer.closest(".settings-list > .settings-row")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Use another note type" }).parentElement).toBe(
+      offer.parentElement,
+    );
+  });
+
   it("asks no one to accept fields while a newly chosen note type is tested", async () => {
     const saved = structuredClone(prefs);
     saved.mappings.Other = {

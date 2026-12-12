@@ -76,10 +76,10 @@ describe("Reader paragraph choices", () => {
       const result = render(tree());
       await screen.findByText("Reader ready");
       await user.click(screen.getByRole("button", { name: "Reader appearance" }));
-      const justify = screen.getByRole("button", { name: "Text justification" });
-      const pretty = screen.getByRole("button", { name: "Pretty text wrap" });
-      expect(justify).toHaveAttribute("aria-pressed", "false");
-      expect(pretty).toHaveAttribute("aria-pressed", "false");
+      const justify = screen.getByRole("switch", { name: "Text justification" });
+      const pretty = screen.getByRole("switch", { name: "Pretty text wrap" });
+      expect(justify).toHaveAttribute("aria-checked", "false");
+      expect(pretty).toHaveAttribute("aria-checked", "false");
       await user.click(justify);
       pretty.focus();
       await user.keyboard(" ");
@@ -118,11 +118,11 @@ describe("Reader paragraph choices", () => {
         prettyTextWrap: true,
       });
       await user.click(screen.getByRole("button", { name: "Reader appearance" }));
-      await user.click(screen.getByRole("button", { name: "Pretty text wrap" }));
+      await user.click(screen.getByRole("switch", { name: "Pretty text wrap" }));
       await waitFor(() =>
         expect(saved).toMatchObject({ readerTextJustification: true, readerPrettyTextWrap: false }),
       );
-      const toggle = screen.getByRole("button", { name: "Text justification" });
+      const toggle = screen.getByRole("switch", { name: "Text justification" });
       toggle.focus();
       await user.keyboard("{Enter}");
       await waitFor(() =>
@@ -150,8 +150,8 @@ describe("Reader paragraph choices", () => {
     expect(screen.getByText(/Pretty text wrap is unsupported/)).toHaveTextContent(
       "Your choice is saved",
     );
-    expect(screen.getByRole("button", { name: "Pretty text wrap" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("switch", { name: "Pretty text wrap" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
   });

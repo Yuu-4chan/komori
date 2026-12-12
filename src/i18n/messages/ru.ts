@@ -42,7 +42,6 @@ export const ru: MessageCatalog = {
   "settings.shortcuts": "Сочетания клавиш",
   "settings.shortcutsDescription": "Клавиши и доступность",
   "settings.popup": "Всплывающее окно",
-  "settings.popupLink": "всплывающее окно",
   "settings.popupDescription": "Оформление, источники и вызов поиска",
   "settings.dictionary": "Словарь",
   "settings.dictionaryDescription": "Импортированные источники",
@@ -59,8 +58,6 @@ export const ru: MessageCatalog = {
   "settings.released": "Выпущена {date}",
   "settings.about": "О приложении",
   "settings.sectionTitle": "Настройки: {section}",
-  "settings.dictionarySourcesNote":
-    "Источники для поиска при чтении выбираются в разделе {link}. Отдельный словарь ищет во всех импортированных источниках.",
   "appearance.title": "Внешний вид",
   "appearance.description":
     "Язык Komori и тема его страниц, карточек, боковой панели и всплывающего окна поиска. У книг остаётся своя тема чтения.",
@@ -207,6 +204,7 @@ export const ru: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} книги в библиотеке",
   "folders.removeFolder": "Убрать {path}",
   "folders.empty": "Папок с книгами пока нет.",
+  "folders.readFailed": "Komori не удалось прочитать папки с книгами.",
   "storage.title": "Место на диске",
   "storage.description":
     "Komori хранит библиотеку и словари на этом компьютере и освобождает место, как только вы что-то удаляете. Ваши файлы остаются на месте.",
@@ -300,6 +298,7 @@ export const ru: MessageCatalog = {
   "backup.snapshotsCount_other": "{count} снимка на этом компьютере, сначала новые.",
   "backup.snapshotsEmptyHint": "Здесь появятся ваши и автоматические снимки.",
   "backup.noSnapshots": "Снимков пока нет.",
+  "backup.snapshotsFailed": "Komori не удалось прочитать снимки.",
   "backup.restoreSnapshot": "Восстановить снимок от {time}",
   "backup.deleteSnapshot": "Удалить снимок от {time}",
   "backup.restore": "Восстановить",
@@ -617,7 +616,6 @@ export const ru: MessageCatalog = {
     "Lapis доступен. Выберите его и примените его текстовые поля по умолчанию или выберите другой тип записи.",
   "ankiSettings.lapisRetry": "Повторите обнаружение, прежде чем снова создавать Lapis.",
   "ankiSettings.testToContinue": "Проверьте подключение, чтобы продолжить.",
-  "ankiSettings.retryLoading": "Повторить загрузку",
   "ankiSettings.testBeforeSaving": "Проверьте подключение перед сохранением.",
   "ankiSettings.choose": "Выбрать…",
   "ankiSettings.unavailable": "Недоступно: {name}",
@@ -804,6 +802,7 @@ export const ru: MessageCatalog = {
     "Шрифт заголовочных слов, чтений и определений в окне. Zen Old Mincho входит в Komori.",
   "popupSettings.readingPositionDictionary":
     "Стиль «Словарь» всегда показывает чтения над словами.",
+  "popupSettings.dictionaryStyleHides": "Стиль «Словарь» это не показывает.",
   "popupSettings.title": "Всплывающее окно поиска в режиме чтения",
   "popupSettings.description": "Показывать результаты словаря, не покидая книгу.",
   "popupSettings.enable": "Включить всплывающее окно",
@@ -895,7 +894,6 @@ export const ru: MessageCatalog = {
     "Выберите источники отдельно для терминов, частотности, ударения и произношения. Порядок поиска задаётся в настройках словаря.",
   "popupSources.loading": "Загрузка источников словаря…",
   "popupSources.loadFailed": "Не удалось загрузить источники словаря.",
-  "popupSources.retry": "Повторить",
   "popupSources.choose": "Выбрать…",
   "popupSources.select": "Выбрать словари",
   "popupSources.unavailable": "Источники недоступны",
@@ -2030,6 +2028,11 @@ export const ru: MessageCatalog = {
   "failure.folderUnopenable": "Komori не может открыть эту папку.",
   "failure.folderDuplicate": "Эта папка уже входит в ваши папки с книгами.",
   "failure.folderLimit": "Komori хранит не более 64 папок с книгами.",
+  "failure.titleInvalid": "Введите название длиной до 500 символов.",
+  "failure.authorInvalid": "Введите автора длиной до 500 символов.",
+  "failure.seriesInvalid": "Введите название серии длиной до 200 символов.",
+  "failure.volumeInvalid": "Не удалось прочитать номер тома.",
+  "failure.bookCount": "Выберите от 1 до 10 000 книг.",
   "failure.libraryNewer": "Ваша библиотека сохранена более новой версией Komori.",
   "failure.dictionaryNewer": "Ваши словари сохранены более новой версией Komori.",
   "failure.updateCheck":

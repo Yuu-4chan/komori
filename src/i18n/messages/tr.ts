@@ -42,7 +42,6 @@ export const tr: MessageCatalog = {
   "settings.shortcuts": "Kısayollar",
   "settings.shortcutsDescription": "Tuşlar ve kullanılabilirlik",
   "settings.popup": "Okuyucu açılır penceresi",
-  "settings.popupLink": "okuyucu açılır penceresi",
   "settings.popupDescription": "Arama tasarımı, kaynaklar ve tetikleyiciler",
   "settings.dictionary": "Sözlük",
   "settings.dictionaryDescription": "İçe aktarılan kaynaklar",
@@ -59,8 +58,6 @@ export const tr: MessageCatalog = {
   "settings.released": "Yayın tarihi: {date}",
   "settings.about": "Hakkında",
   "settings.sectionTitle": "{section} ayarları",
-  "settings.dictionarySourcesNote":
-    "Okuyucu aramalarının kaynaklarını şuradan seçin: {link}. Bağımsız sözlük, içe aktarılan tüm kaynaklarda arar.",
   "appearance.title": "Görünüm",
   "appearance.description":
     "Komori’nin dili ve sayfaları, kartları, kenar çubuğu ile arama açılır penceresi için teması. Kitaplar kendi okuyucu temalarını korur.",
@@ -203,6 +200,7 @@ export const tr: MessageCatalog = {
   "folders.booksInLibrary_other": "Kitaplığınızda {count} kitap",
   "folders.removeFolder": "Kaldır: {path}",
   "folders.empty": "Henüz kitap klasörü yok.",
+  "folders.readFailed": "Komori kitap klasörlerinizi okuyamadı.",
   "storage.title": "Disk alanı",
   "storage.description":
     "Komori kitaplığını ve sözlüklerini bu bilgisayarda tutar ve bir şeyi kaldırdığınız anda alanı geri verir. Dosyalarınız oldukları yerde kalır.",
@@ -281,6 +279,7 @@ export const tr: MessageCatalog = {
   "backup.snapshotsCount_other": "Bu bilgisayarda {count} anlık görüntü, en yenisi önce.",
   "backup.snapshotsEmptyHint": "Aldığınız ve otomatik anlık görüntüler burada görünür.",
   "backup.noSnapshots": "Henüz anlık görüntü yok.",
+  "backup.snapshotsFailed": "Komori anlık görüntülerinizi okuyamadı.",
   "backup.restoreSnapshot": "Anlık görüntüyü geri yükle: {time}",
   "backup.deleteSnapshot": "Anlık görüntüyü sil: {time}",
   "backup.restore": "Geri yükle",
@@ -565,7 +564,6 @@ export const tr: MessageCatalog = {
     "Lapis kullanılabilir. Seçip metin alanı varsayılanlarını uygulayın veya başka bir not türü seçin.",
   "ankiSettings.lapisRetry": "Lapis oluşturmayı yeniden denemeden önce bulmayı tekrar sınayın.",
   "ankiSettings.testToContinue": "Devam etmek için bağlantıyı sınayın.",
-  "ankiSettings.retryLoading": "Yeniden yükle",
   "ankiSettings.testBeforeSaving": "Kaydetmeden önce bağlantıyı sınayın.",
   "ankiSettings.choose": "Seçin…",
   "ankiSettings.unavailable": "Kullanılamıyor: {name}",
@@ -748,6 +746,7 @@ export const tr: MessageCatalog = {
     "Açılır penceredeki madde başlarının, okunuşların ve tanımların yazı tipi. Zen Old Mincho, Komori ile birlikte gelir.",
   "popupSettings.readingPositionDictionary":
     "Sözlük stili okunuşları her zaman kelimelerin üstünde gösterir.",
+  "popupSettings.dictionaryStyleHides": "Sözlük stili bunu göstermez.",
   "popupSettings.title": "Okuyucu arama açılır penceresi",
   "popupSettings.description": "Kitaptan ayrılmadan sözlük sonuçlarını gösterin.",
   "popupSettings.enable": "Okuyucu açılır penceresini etkinleştir",
@@ -839,7 +838,6 @@ export const tr: MessageCatalog = {
     "Terim, Sıklık, Perde ve Telaffuz için kaynakları ayrı ayrı seçin. Arama sırası sözlük ayarlarında belirlenir.",
   "popupSources.loading": "Sözlük kaynakları yükleniyor…",
   "popupSources.loadFailed": "Sözlük kaynakları yüklenemedi.",
-  "popupSources.retry": "Yeniden dene",
   "popupSources.choose": "Seçin…",
   "popupSources.select": "Sözlükleri seç",
   "popupSources.unavailable": "Kaynaklar kullanılamıyor",
@@ -1908,6 +1906,11 @@ export const tr: MessageCatalog = {
   "failure.folderUnopenable": "Komori bu klasörü açamıyor.",
   "failure.folderDuplicate": "Bu klasör zaten kitap klasörlerinizden biri.",
   "failure.folderLimit": "Komori en fazla 64 kitap klasörü tutar.",
+  "failure.titleInvalid": "En fazla 500 karakterlik bir başlık girin.",
+  "failure.authorInvalid": "En fazla 500 karakterlik bir yazar girin.",
+  "failure.seriesInvalid": "En fazla 200 karakterlik bir seri adı girin.",
+  "failure.volumeInvalid": "Bir cilt numarası okunamadı.",
+  "failure.bookCount": "1 ile 10.000 arasında kitap seçin.",
   "failure.libraryNewer": "Kitaplığınız Komori’nin daha yeni bir sürümüyle kaydedilmiş.",
   "failure.dictionaryNewer": "Sözlükleriniz Komori’nin daha yeni bir sürümüyle kaydedilmiş.",
   "failure.updateCheck":

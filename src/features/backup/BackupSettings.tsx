@@ -3,7 +3,6 @@ import {
   ClockCounterClockwiseIcon,
   DownloadIcon,
   HardDriveIcon,
-  TrashIcon,
   UploadIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
@@ -37,6 +36,8 @@ import {
   type PreviewStatus,
   type Snapshot,
 } from "./backupApi";
+import { RemoveButton } from "../../components/ui/RemoveButton";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const keepValues = backupKeepChoices.map((keep) => String(keep) as `${typeof keep}`);
 const kindLabel: Record<Snapshot["kind"], MessageKey> = {
@@ -82,7 +83,8 @@ export function BackupSettings() {
   // Until the saved settings are read, the rows are disabled: a change would save the
   // defaults shown for every other row over the reader's own choices.
   const [settingsState, setSettingsState] = useState<"loading" | "loaded" | "failed">("loading");
-  const [snapshots, setSnapshots] = useState<Snapshot[] | null>(null);
+  // Null until read; "failed" when they could not be, which is not the same as none.
+  const [snapshots, setSnapshots] = useState<Snapshot[] | "failed" | null>(null);
   const [busy, setBusy] = useState<"export" | "import" | "snapshot" | "restore" | null>(null);
   const [preview, setPreview] = useState<{
     value: BackupPreview;
@@ -90,6 +92,8 @@ export function BackupSettings() {
     opener: HTMLElement | null;
   } | null>(null);
   const [deleting, setDeleting] = useState<Snapshot | null>(null);
+  // A delete in progress: a second confirm is ignored rather than sent again.
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const [dialogError, setDialogError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<Message | null>(null);
   const [error, setError] = useState<Message | null>(null);
@@ -98,7 +102,7 @@ export function BackupSettings() {
     try {
       setSnapshots(await listSnapshots());
     } catch {
-      setSnapshots([]);
+      setSnapshots("failed");
     }
   }, []);
 
@@ -245,7 +249,9 @@ export function BackupSettings() {
   }
 
   async function confirmDelete() {
-    if (!deleting) return;
+    if (!deleting || deletingBusy) return;
+    setDeletingBusy(true);
+    setDialogError(null);
     try {
       if (!(await deleteSnapshot(deleting.id))) throw new Error("failed");
       const { createdAt } = deleting;
@@ -254,6 +260,8 @@ export function BackupSettings() {
       await readSnapshots();
     } catch {
       setDialogError("backup.snapshotDeleteFailed");
+    } finally {
+      setDeletingBusy(false);
     }
   }
 
@@ -271,6 +279,12 @@ export function BackupSettings() {
           </div>
         </div>
         <div className="settings-list">
+          {settingsState === "failed" ? (
+            <SettingsLoadError
+              message={t("backup.loadSettingsFailed")}
+              onRetry={() => void loadSettings()}
+            />
+          ) : null}
           <ToggleSetting
             label={t("backup.automatic")}
             description={t("backup.automaticHint")}
@@ -303,15 +317,6 @@ export function BackupSettings() {
           </div>
         </div>
 
-        {settingsState === "failed" ? (
-          <div className="library-notice library-notice--error" role="alert">
-            <WarningCircleIcon aria-hidden="true" weight="duotone" />
-            <span>{t("backup.loadSettingsFailed")}</span>
-            <Button tone="quiet" onClick={() => void loadSettings()}>
-              {t("common.tryAgain")}
-            </Button>
-          </div>
-        ) : null}
         {error ? (
           <div className="library-notice library-notice--error" role="alert">
             <WarningCircleIcon aria-hidden="true" weight="duotone" />
@@ -363,13 +368,20 @@ export function BackupSettings() {
           <div>
             <h2 id="snapshots-title">{t("backup.snapshotsTitle")}</h2>
             <p>
-              {snapshots && snapshots.length > 0
+              {Array.isArray(snapshots) && snapshots.length > 0
                 ? tp("backup.snapshotsCount", snapshots.length)
                 : t("backup.snapshotsEmptyHint")}
             </p>
           </div>
         </div>
-        {snapshots === null ? null : snapshots.length === 0 ? (
+        {snapshots === "failed" ? (
+          <div className="settings-list">
+            <SettingsLoadError
+              message={t("backup.snapshotsFailed")}
+              onRetry={() => void readSnapshots()}
+            />
+          </div>
+        ) : snapshots === null ? null : snapshots.length === 0 ? (
           <p className="settings-rows__empty">{t("backup.noSnapshots")}</p>
         ) : (
           <ul className="settings-rows">
@@ -389,18 +401,16 @@ export function BackupSettings() {
                 >
                   {t("backup.restore")}
                 </Button>
-                <Button
+                <RemoveButton
                   disabled={busy !== null}
-                  icon={<TrashIcon aria-hidden="true" weight="bold" />}
                   onClick={() => {
                     setDialogError(null);
                     setDeleting(snapshot);
                   }}
-                  tone="quiet"
                   aria-label={t("backup.deleteSnapshot", { time: formatTime(snapshot.createdAt) })}
                 >
                   {t("common.delete")}
-                </Button>
+                </RemoveButton>
               </li>
             ))}
           </ul>
@@ -484,6 +494,7 @@ export function BackupSettings() {
       </ConfirmDialog>
 
       <ConfirmDialog
+        busy={deletingBusy}
         confirmLabel={t("common.delete")}
         description={
           deleting ? t("backup.deleteDescription", { time: formatTime(deleting.createdAt) }) : ""

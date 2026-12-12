@@ -17,16 +17,35 @@ export function autoscrollSpeed(offset: number): number {
   return Math.sign(offset) * distance * distance * 0.12;
 }
 
-export function scrollableAncestor(element: Element, boundary: HTMLElement): HTMLElement {
-  for (let node: Element | null = element; node && node !== boundary; node = node.parentElement) {
+/**
+ * What middle-click autoscroll started on `element` moves: each axis scrolls the nearest
+ * ancestor (up to `boundary`) that scrolls that way, so a sideways row passes the up and down
+ * part to the page around it.
+ */
+export function autoscrollTarget(element: Element, boundary: HTMLElement): AutoscrollTarget {
+  let across: HTMLElement | null = null;
+  let down: HTMLElement | null = null;
+  for (
+    let node: Element | null = element;
+    node && node !== boundary && !(across && down);
+    node = node.parentElement
+  ) {
     const style = node.ownerDocument.defaultView!.getComputedStyle(node);
-    if (
-      (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) ||
-      (/(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth)
-    )
-      return node as HTMLElement;
+    if (!down && /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight)
+      down = node as HTMLElement;
+    if (!across && /(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth)
+      across = node as HTMLElement;
   }
-  return boundary;
+  const x = across ?? boundary;
+  const y = down ?? boundary;
+  return {
+    axes: "both",
+    move: (dx, dy) => {
+      if (x === y) return x.scrollBy(dx, dy);
+      if (dx) x.scrollBy(dx, 0);
+      if (dy) y.scrollBy(0, dy);
+    },
+  };
 }
 
 export class AutoscrollController {

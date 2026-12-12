@@ -6,7 +6,13 @@ interface ToggleSettingProps {
   description?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  /**
+   * Refuses changes. The switch stays focusable, so a save in progress never drops keyboard
+   * focus, and a pointer resting on it still shows its `title`.
+   */
   disabled?: boolean;
+  /** Its tooltip: why a disabled switch cannot change. */
+  title?: string;
 }
 
 /**
@@ -19,18 +25,23 @@ export function ToggleSetting({
   checked,
   onChange,
   disabled,
+  title,
 }: ToggleSettingProps) {
   const labelId = useId();
   const descriptionId = useId();
   return (
     <button
       type="button"
-      disabled={disabled}
+      role="switch"
+      aria-checked={checked}
+      aria-disabled={disabled || undefined}
       className={checked ? "toggle-setting toggle-setting--on" : "toggle-setting"}
-      aria-pressed={checked}
       aria-labelledby={labelId}
       aria-describedby={description ? descriptionId : undefined}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        if (!disabled) onChange(!checked);
+      }}
+      title={title}
     >
       <span className="toggle-setting__text">
         <strong id={labelId}>{label}</strong>

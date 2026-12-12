@@ -109,6 +109,7 @@ export function ReaderPopupSettings({
             checked={readerPopupAnkiAction}
             onChange={setReaderPopupAnkiAction}
             disabled={dictionaryStyle}
+            title={dictionaryStyle ? t("popupSettings.dictionaryStyleHides") : undefined}
           />
           <ToggleSetting
             label={t("popupSettings.voice")}
@@ -116,6 +117,7 @@ export function ReaderPopupSettings({
             checked={readerPopupVoiceAction}
             onChange={setReaderPopupVoiceAction}
             disabled={dictionaryStyle}
+            title={dictionaryStyle ? t("popupSettings.dictionaryStyleHides") : undefined}
           />
           <ToggleSetting
             label={t("popupSettings.pitch")}
@@ -123,6 +125,7 @@ export function ReaderPopupSettings({
             checked={readerPopupShowPitch}
             onChange={setReaderPopupShowPitch}
             disabled={dictionaryStyle}
+            title={dictionaryStyle ? t("popupSettings.dictionaryStyleHides") : undefined}
           />
           <ToggleSetting
             label={t("popupSettings.frequency")}
@@ -130,6 +133,7 @@ export function ReaderPopupSettings({
             checked={readerPopupShowFrequency}
             onChange={setReaderPopupShowFrequency}
             disabled={dictionaryStyle}
+            title={dictionaryStyle ? t("popupSettings.dictionaryStyleHides") : undefined}
           />
         </div>
       </Card>

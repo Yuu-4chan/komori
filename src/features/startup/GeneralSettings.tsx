@@ -1,7 +1,6 @@
 import { PowerIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Card } from "../../components/ui/Card";
-import { Button } from "../../components/ui/Button";
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { AutoscrollSetting } from "../appearance/AutoscrollSetting";
 import { UpdateSetting } from "../updates/UpdateSetting";
@@ -12,6 +11,7 @@ import {
   saveStartupPreferences,
   type StartupPreferences,
 } from "./startupApi";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const choices = [
   "launchAtStartup",
@@ -75,31 +75,34 @@ export function GeneralSettings() {
           <p>{t("startup.description")}</p>
         </div>
       </div>
-      {error && (
+      {error === "save" && (
         <p className="library-notice library-notice--error" role="alert">
-          {t(error === "read" ? "startup.readError" : "startup.saveError")}
+          {t("startup.saveError")}
         </p>
       )}
       <div className="settings-list">
-        {choices.map((key) => (
-          <ToggleSetting
-            key={key}
-            label={t(`startup.${key}`)}
-            // Only Minimize to tray needs a word on what it does; the other labels say it.
-            description={key === "minimizeToTray" ? t("startup.minimizeToTrayHint") : undefined}
-            checked={preferences[key]}
-            disabled={!loaded || busy}
-            onChange={(value) => void change(key, value)}
+        {/* The startup choices could not be read; the rows after them load by themselves. */}
+        {!loaded && error === "read" ? (
+          <SettingsLoadError
+            message={t("startup.readError")}
+            onRetry={() => setAttempt((value) => value + 1)}
           />
-        ))}
+        ) : (
+          choices.map((key) => (
+            <ToggleSetting
+              key={key}
+              label={t(`startup.${key}`)}
+              // Only Minimize to tray needs a word on what it does; the other labels say it.
+              description={key === "minimizeToTray" ? t("startup.minimizeToTrayHint") : undefined}
+              checked={preferences[key]}
+              disabled={!loaded || busy}
+              onChange={(value) => void change(key, value)}
+            />
+          ))
+        )}
         <AutoscrollSetting />
         <UpdateSetting />
       </div>
-      {!loaded && error && (
-        <Button tone="secondary" onClick={() => setAttempt((value) => value + 1)}>
-          {t("common.tryAgain")}
-        </Button>
-      )}
     </Card>
   );
 }

@@ -61,8 +61,8 @@ describe("saved scrolling choices", () => {
         <Probe />
       </AppearanceProvider>,
     );
-    const toggle = await screen.findByRole("button", { name: "Middle-click autoscroll" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    const toggle = await screen.findByRole("switch", { name: "Middle-click autoscroll" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
     const user = userEvent.setup();
     await user.click(toggle);
     await user.click(screen.getByText("Choose seven"));
@@ -80,8 +80,8 @@ describe("saved scrolling choices", () => {
         </AppearanceProvider>,
       );
     });
-    expect(screen.getByRole("button", { name: "Middle-click autoscroll" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("switch", { name: "Middle-click autoscroll" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
     expect(screen.getByText("threshold 7")).toBeInTheDocument();

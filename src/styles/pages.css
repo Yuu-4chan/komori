@@ -285,7 +285,7 @@
   border-color: var(--border-accent);
   box-shadow: var(--shadow-xs);
 }
-.lookup-theme-card[aria-pressed="true"] {
+.lookup-theme-card[aria-checked="true"] {
   border-color: var(--accent-ink);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -1039,33 +1039,6 @@
 }
 
 /* Settings > Storage: each store's size on disk. */
-.storage-sizes {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--space-3);
-}
-
-.storage-sizes div {
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
-}
-
-.storage-sizes dt {
-  color: var(--text-secondary);
-  font-size: var(--font-size-2);
-}
-
-.storage-sizes dd {
-  margin: 0.2rem 0 0;
-  color: var(--text-primary);
-  font-size: var(--font-size-4);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
 /* A list of things (folders, snapshots) is one grouped box with a row per item, divided by
    hairlines like the settings rows; inside a settings list it is part of that box. */
 .settings-rows,

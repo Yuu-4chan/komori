@@ -91,7 +91,7 @@ describe("Backup settings", () => {
       frequency: "weekly",
       keep: 30,
     });
-    await user.click(screen.getByRole("button", { name: "Automatic local backups" }));
+    await user.click(screen.getByRole("switch", { name: "Automatic local backups" }));
     expect(saveBackupSettings).toHaveBeenLastCalledWith({
       automatic: false,
       frequency: "weekly",
@@ -113,8 +113,11 @@ describe("Backup settings", () => {
     const keep = screen.getByLabelText("Keep");
     expect(keep).toBeDisabled();
     expect(screen.getByLabelText("Frequency")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Automatic local backups" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Automatic local backups" }));
+    expect(screen.getByRole("switch", { name: "Automatic local backups" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await user.click(screen.getByRole("switch", { name: "Automatic local backups" }));
     expect(saveBackupSettings).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -299,6 +302,30 @@ describe("Backup settings", () => {
     const confirm = await screen.findByRole("alertdialog", { name: "Delete this snapshot?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
     expect(deleteSnapshot).toHaveBeenCalledWith(snapshot.id);
+  });
+
+  it("says when the snapshots could not be read, and deletes one only once however often Delete is pressed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listSnapshots).mockRejectedValueOnce(new Error("locked"));
+    renderBackup();
+    // A failed listing is not "no snapshots": it says so, with Try again in the card's list.
+    const failure = await screen.findByText("Komori could not read your snapshots.");
+    expect(screen.queryByText("No snapshots yet.")).not.toBeInTheDocument();
+    const retry = within(failure.closest(".settings-list")!).getByRole("button", {
+      name: "Try again",
+    });
+    await user.click(retry);
+    await user.click(await screen.findByRole("button", { name: /Delete the snapshot of/ }));
+
+    let deleted!: (done: boolean) => void;
+    vi.mocked(deleteSnapshot).mockReturnValue(new Promise((resolve) => (deleted = resolve)));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete this snapshot?" });
+    const button = within(confirm).getByRole("button", { name: "Delete" });
+    await user.dblClick(button);
+    await act(async () => deleted(true));
+    expect(deleteSnapshot).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.queryByText("Komori could not delete this snapshot.")).not.toBeInTheDocument();
   });
 
   it("returns focus to the button that opened a restore preview when it is cancelled", async () => {

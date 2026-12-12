@@ -42,7 +42,6 @@ export const sv: MessageCatalog = {
   "settings.shortcuts": "Kortkommandon",
   "settings.shortcutsDescription": "Tangenter och tillgänglighet",
   "settings.popup": "Läsarens popup",
-  "settings.popupLink": "läsarens popup",
   "settings.popupDescription": "Uppslagets utseende, källor och utlösare",
   "settings.dictionary": "Ordbok",
   "settings.dictionaryDescription": "Importerade källor",
@@ -59,8 +58,6 @@ export const sv: MessageCatalog = {
   "settings.released": "Släppt {date}",
   "settings.about": "Om",
   "settings.sectionTitle": "Inställningar för {section}",
-  "settings.dictionarySourcesNote":
-    "Välj källor för uppslag i läsaren under {link}. Den fristående ordboken söker i alla importerade källor.",
   "appearance.title": "Utseende",
   "appearance.description":
     "Komoris språk och tema för sidor, kort, sidofält och uppslagspopupen. Böckerna behåller sitt eget lästema.",
@@ -199,6 +196,7 @@ export const sv: MessageCatalog = {
   "folders.booksInLibrary_other": "{count} böcker i ditt bibliotek",
   "folders.removeFolder": "Ta bort {path}",
   "folders.empty": "Inga bokmappar än.",
+  "folders.readFailed": "Komori kunde inte läsa dina bokmappar.",
   "storage.title": "Diskutrymme",
   "storage.description":
     "Komori sparar sitt bibliotek och sina ordböcker på den här datorn och frigör utrymme så fort du tar bort något. Dina filer stannar där de är.",
@@ -279,6 +277,7 @@ export const sv: MessageCatalog = {
   "backup.snapshotsCount_other": "{count} ögonblicksbilder på den här datorn, nyaste först.",
   "backup.snapshotsEmptyHint": "Ögonblicksbilder du tar och automatiska visas här.",
   "backup.noSnapshots": "Inga ögonblicksbilder än.",
+  "backup.snapshotsFailed": "Komori kunde inte läsa dina ögonblicksbilder.",
   "backup.restoreSnapshot": "Återställ ögonblicksbilden från {time}",
   "backup.deleteSnapshot": "Ta bort ögonblicksbilden från {time}",
   "backup.restore": "Återställ",
@@ -570,7 +569,6 @@ export const sv: MessageCatalog = {
     "Lapis är tillgänglig. Välj den och tillämpa dess standardvärden för textfält, eller välj en annan anteckningstyp.",
   "ankiSettings.lapisRetry": "Testa identifieringen igen innan du försöker skapa Lapis på nytt.",
   "ankiSettings.testToContinue": "Testa anslutningen för att fortsätta.",
-  "ankiSettings.retryLoading": "Försök läsa in igen",
   "ankiSettings.testBeforeSaving": "Testa anslutningen innan du sparar.",
   "ankiSettings.choose": "Välj…",
   "ankiSettings.unavailable": "Inte tillgänglig: {name}",
@@ -754,6 +752,7 @@ export const sv: MessageCatalog = {
   "popupSettings.fontHint":
     "Typsnittet för popupens uppslagsord, läsningar och definitioner. Zen Old Mincho följer med Komori.",
   "popupSettings.readingPositionDictionary": "Stilen Ordbok visar alltid läsningar ovanför orden.",
+  "popupSettings.dictionaryStyleHides": "Stilen Ordbok visar inte detta.",
   "popupSettings.title": "Läsarens uppslagspopup",
   "popupSettings.description": "Visa ordboksresultat utan att lämna boken.",
   "popupSettings.enable": "Aktivera läsarens popup",
@@ -844,7 +843,6 @@ export const sv: MessageCatalog = {
     "Välj källor separat för Term, Frekvens, Tonhöjd och Uttal. Uppslagsordningen ställs in i ordboksinställningarna.",
   "popupSources.loading": "Läser in ordbokskällor…",
   "popupSources.loadFailed": "Ordbokskällorna kunde inte läsas in.",
-  "popupSources.retry": "Försök igen",
   "popupSources.choose": "Välj…",
   "popupSources.select": "Välj ordböcker",
   "popupSources.unavailable": "Källor otillgängliga",
@@ -1917,6 +1915,11 @@ export const sv: MessageCatalog = {
   "failure.folderUnopenable": "Komori kan inte öppna mappen.",
   "failure.folderDuplicate": "Mappen är redan en av dina bokmappar.",
   "failure.folderLimit": "Komori hanterar högst 64 bokmappar.",
+  "failure.titleInvalid": "Ange en titel på högst 500 tecken.",
+  "failure.authorInvalid": "Ange en författare på högst 500 tecken.",
+  "failure.seriesInvalid": "Ange ett serienamn på högst 200 tecken.",
+  "failure.volumeInvalid": "Ett volymnummer kunde inte läsas.",
+  "failure.bookCount": "Välj mellan 1 och 10 000 böcker.",
   "failure.libraryNewer": "Ditt bibliotek sparades av en nyare version av Komori.",
   "failure.dictionaryNewer": "Dina ordböcker sparades av en nyare version av Komori.",
   "failure.updateCheck":

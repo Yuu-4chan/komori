@@ -1,5 +1,5 @@
 import { DeviceMobileIcon, DevicesIcon } from "@phosphor-icons/react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -17,6 +17,9 @@ import {
   setDevicesPort,
   type DevicesView,
 } from "./devicesApi";
+import { TextField } from "../../components/ui/TextField";
+import { RemoveButton } from "../../components/ui/RemoveButton";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const validPort = (port: number) => Number.isInteger(port) && port >= 1024 && port <= 65535;
 
@@ -26,7 +29,6 @@ const validPort = (port: number) => Number.isInteger(port) && port >= 1024 && po
  */
 export function DevicesSettings() {
   const { t } = useI18n();
-  const portId = useId();
   const [view, setView] = useState<DevicesView | null>(null);
   const [port, setPort] = useState("");
   // The phone whose removal waits for confirmation.
@@ -61,23 +63,38 @@ export function DevicesSettings() {
     if (savedPort !== undefined) setPort(String(savedPort));
   }, [savedPort]);
 
+  /** Runs a change and shows native's answer; whether it was saved. */
   async function change(action: () => Promise<DevicesView>) {
     setBusy(true);
     setError(null);
     try {
       setView(await action());
+      return true;
     } catch {
       setError("save");
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  function commitPort() {
+  /**
+   * Saves a typed port. Enter on the same port tries it again while phones are allowed and
+   * nothing listens (it was in use); a port that is refused or not saved shows the saved one.
+   */
+  function commitPort(retry: boolean) {
+    if (!view) return;
     const value = Number(port);
-    if (!view || value === view.port) return;
-    if (validPort(value)) void change(() => setDevicesPort(value));
-    else setPort(String(view.port));
+    const stopped = view.allowed && view.status !== "listening";
+    if (value === view.port && !(retry && stopped)) return;
+    const saved = String(view.port);
+    if (!validPort(value)) {
+      setPort(saved);
+      return;
+    }
+    void change(() => setDevicesPort(value)).then((ok) => {
+      if (!ok) setPort(saved);
+    });
   }
 
   const listening = view?.status === "listening";
@@ -93,110 +110,106 @@ export function DevicesSettings() {
           <p>{t("devices.description")}</p>
         </div>
       </div>
-      {error && (
+      {error === "save" && (
         <p className="library-notice library-notice--error" role="alert">
-          {t(error === "read" ? "devices.readError" : "devices.saveError")}
+          {t("devices.saveError")}
         </p>
       )}
-      <div className="settings-list">
-        <ToggleSetting
-          label={t("devices.allow")}
-          checked={view?.allowed ?? false}
-          disabled={!view || busy}
-          onChange={(allowed) => void change(() => setDevicesAllowed(allowed))}
-        />
-        <div className="settings-row">
-          <div>
-            <strong>{t("devices.address")}</strong>
-          </div>
-          <span className="devices-value">{view?.address ?? t("devices.noNetwork")}</span>
+      {!view && error === "read" ? (
+        <div className="settings-list">
+          <SettingsLoadError
+            message={t("devices.readError")}
+            onRetry={() => setAttempt((value) => value + 1)}
+          />
         </div>
-        <div className="settings-field">
-          <div className="text-field">
-            <label className="text-field__label" htmlFor={portId}>
-              {t("devices.port")}
-            </label>
-            <input
-              id={portId}
-              className="text-field__input"
-              type="number"
-              min="1024"
-              max="65535"
-              spellCheck={false}
-              value={port}
+      ) : (
+        <>
+          <div className="settings-list">
+            <ToggleSetting
+              label={t("devices.allow")}
+              checked={view?.allowed ?? false}
               disabled={!view || busy}
-              onChange={(event) => setPort(event.target.value)}
-              onBlur={commitPort}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") commitPort();
-              }}
+              onChange={(allowed) => void change(() => setDevicesAllowed(allowed))}
             />
-          </div>
-          {problem && (
-            <p className="settings-field__hint devices-problem" role="status">
-              {t(problem === "portInUse" ? "devices.portInUse" : "devices.failed", {
-                port: String(view?.port ?? ""),
-              })}
-            </p>
-          )}
-        </div>
-        <div className="settings-row">
-          <div>
-            <strong>{t("devices.code")}</strong>
-            {listening && view?.pairingLocked && (
-              <span role="status">{t("devices.pairingLocked")}</span>
-            )}
-          </div>
-          <span className="devices-code">
-            <span className="devices-value devices-value--code" aria-live="polite">
-              {listening && view?.code ? groupedCode(view.code) : "––– –––"}
-            </span>
-            <Button
-              tone="secondary"
-              disabled={!listening || busy}
-              onClick={() => void change(newPairingCode)}
-            >
-              {t("devices.newCode")}
-            </Button>
-          </span>
-        </div>
-      </div>
-      <h3 className="devices-heading">{t("devices.paired")}</h3>
-      <div className="settings-list">
-        {view && view.devices.length === 0 && (
-          <p className="settings-rows__empty">{t("devices.none")}</p>
-        )}
-        {view?.devices.map((device) => {
-          const seen = timeAgo(device.lastSeenAt);
-          const synced = timeAgo(device.lastSyncedAt);
-          return (
-            <div className="settings-row devices-device" key={device.id}>
+            <div className="settings-row">
               <div>
-                <strong>
-                  <DeviceMobileIcon aria-hidden="true" className="devices-device__icon" />
-                  {device.name}
-                </strong>
-                {synced ? (
-                  <span>{t("devices.lastSynced", { time: synced })}</span>
-                ) : (
-                  seen && <span>{t("devices.lastConnected", { time: seen })}</span>
+                <strong>{t("devices.address")}</strong>
+              </div>
+              <span className="devices-value">{view?.address ?? t("devices.noNetwork")}</span>
+            </div>
+            <div className="settings-field">
+              <TextField
+                label={t("devices.port")}
+                type="number"
+                min={1024}
+                max={65535}
+                value={port}
+                disabled={!view || busy}
+                onChange={setPort}
+                onBlur={() => commitPort(false)}
+                onEnter={() => commitPort(true)}
+              />
+              {problem && (
+                <p className="settings-field__hint devices-problem" role="status">
+                  {t(problem === "portInUse" ? "devices.portInUse" : "devices.failed", {
+                    port: String(view?.port ?? ""),
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="settings-row">
+              <div>
+                <strong>{t("devices.code")}</strong>
+                {listening && view?.pairingLocked && (
+                  <span role="status">{t("devices.pairingLocked")}</span>
                 )}
               </div>
-              <Button
-                tone="danger"
-                disabled={busy}
-                onClick={() => setRemoving({ id: device.id, name: device.name })}
-              >
-                {t("devices.remove")}
-              </Button>
+              <span className="devices-code">
+                <span className="devices-value devices-value--code" aria-live="polite">
+                  {listening && view?.code ? groupedCode(view.code) : "––– –––"}
+                </span>
+                <Button
+                  tone="secondary"
+                  disabled={!listening || busy}
+                  onClick={() => void change(newPairingCode)}
+                >
+                  {t("devices.newCode")}
+                </Button>
+              </span>
             </div>
-          );
-        })}
-      </div>
-      {!view && error && (
-        <Button tone="secondary" onClick={() => setAttempt((value) => value + 1)}>
-          {t("common.tryAgain")}
-        </Button>
+          </div>
+          <h3 className="devices-heading">{t("devices.paired")}</h3>
+          <div className="settings-list">
+            {view && view.devices.length === 0 && (
+              <p className="settings-rows__empty">{t("devices.none")}</p>
+            )}
+            {view?.devices.map((device) => {
+              const seen = timeAgo(device.lastSeenAt);
+              const synced = timeAgo(device.lastSyncedAt);
+              return (
+                <div className="settings-row devices-device" key={device.id}>
+                  <div>
+                    <strong>
+                      <DeviceMobileIcon aria-hidden="true" className="devices-device__icon" />
+                      {device.name}
+                    </strong>
+                    {synced ? (
+                      <span>{t("devices.lastSynced", { time: synced })}</span>
+                    ) : (
+                      seen && <span>{t("devices.lastConnected", { time: seen })}</span>
+                    )}
+                  </div>
+                  <RemoveButton
+                    disabled={busy}
+                    onClick={() => setRemoving({ id: device.id, name: device.name })}
+                  >
+                    {t("devices.remove")}
+                  </RemoveButton>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
       <ConfirmDialog
         busy={busy}

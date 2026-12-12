@@ -3,7 +3,7 @@ import {
   acceptsAutoscroll,
   AutoscrollController,
   autoscrollSpeed,
-  scrollableAncestor,
+  autoscrollTarget,
 } from "./autoscroll";
 
 afterEach(() => {
@@ -15,7 +15,7 @@ const pointer = (type: string, target: Element, values: MouseEventInit = {}) =>
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...values }));
 
 describe("middle-click autoscroll", () => {
-  it("excludes controls across document realms and selects the nearest scrollable axis", () => {
+  it("excludes controls across document realms and scrolls each axis on its nearest scroller", () => {
     const frame = document.createElement("iframe");
     document.body.append(frame);
     const doc = frame.contentDocument!;
@@ -31,7 +31,30 @@ describe("middle-click autoscroll", () => {
     panel.append(child);
     boundary.append(panel);
     Object.defineProperties(panel, { scrollWidth: { value: 500 }, clientWidth: { value: 100 } });
-    expect(scrollableAncestor(child, boundary)).toBe(panel);
+    // A row that scrolls only sideways takes the sideways part; the page takes the rest.
+    panel.scrollBy = vi.fn();
+    boundary.scrollBy = vi.fn();
+    const target = autoscrollTarget(child, boundary);
+    expect(target.axes).toBe("both");
+    target.move(5, 7);
+    expect(panel.scrollBy).toHaveBeenCalledWith(5, 0);
+    expect(boundary.scrollBy).toHaveBeenCalledWith(0, 7);
+    // A panel that scrolls both ways takes both.
+    const both = document.createElement("div");
+    both.style.overflowX = "auto";
+    both.style.overflowY = "auto";
+    const inner = document.createElement("span");
+    both.append(inner);
+    boundary.append(both);
+    Object.defineProperties(both, {
+      scrollWidth: { value: 500 },
+      clientWidth: { value: 100 },
+      scrollHeight: { value: 500 },
+      clientHeight: { value: 100 },
+    });
+    both.scrollBy = vi.fn();
+    autoscrollTarget(inner, boundary).move(3, 4);
+    expect(both.scrollBy).toHaveBeenCalledWith(3, 4);
     expect(autoscrollSpeed(10)).toBe(0);
     expect(autoscrollSpeed(-100)).toBeLessThan(0);
     // Farther from the origin is always faster, with no ceiling.

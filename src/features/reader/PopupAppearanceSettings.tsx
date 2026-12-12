@@ -17,6 +17,7 @@ import { readingPositions } from "./lookupTriggers";
 import { FontPicker } from "./ReaderFontControls";
 import { popupPaletteFields, popupThemes } from "./popupThemes";
 import { resolveReaderTheme } from "./readerThemes";
+import { radioGroupKeyDown, radioTabIndex } from "../../components/ui/radioGroup";
 
 /**
  * Everything that shapes how the lookup popup looks, in Settings > Reader popup: its palette and
@@ -60,7 +61,12 @@ export function PopupAppearanceSettings() {
           <p>{t("popupSettings.appearanceDescription")}</p>
         </div>
       </div>
-      <div className="lookup-theme-grid" role="group" aria-label={t("popupSettings.theme")}>
+      <div
+        className="lookup-theme-grid"
+        role="radiogroup"
+        aria-label={t("popupSettings.theme")}
+        onKeyDown={radioGroupKeyDown}
+      >
         {popupThemes.map(({ id, label, description }) => (
           <button
             key={id}
@@ -68,7 +74,9 @@ export function PopupAppearanceSettings() {
             aria-label={t(label)}
             aria-description={t(description)}
             className="lookup-theme-card"
-            aria-pressed={readerPopupTheme === id}
+            role="radio"
+            aria-checked={readerPopupTheme === id}
+            tabIndex={radioTabIndex(readerPopupTheme === id)}
             onClick={() => setReaderPopupTheme(id)}
           >
             <span

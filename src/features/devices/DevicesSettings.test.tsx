@@ -105,10 +105,11 @@ describe("Settings > Devices", () => {
       code: null,
       status: "portInUse",
     });
-    vi.mocked(api.setDevicesPort).mockResolvedValue(listening);
+    // Native answers with the port it saved and now listens on.
+    vi.mocked(api.setDevicesPort).mockResolvedValue({ ...listening, port: 40_000 });
     render(<DevicesSettings />);
 
-    const allow = await screen.findByRole("button", { name: "Allow phones to connect" });
+    const allow = await screen.findByRole("switch", { name: "Allow phones to connect" });
     expect(screen.getByText("––– –––")).toBeTruthy();
     expect((screen.getByRole("button", { name: "New code" }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -124,6 +125,33 @@ describe("Settings > Devices", () => {
     await userEvent.type(port, "40000{Enter}");
     expect(api.setDevicesPort).toHaveBeenCalledWith(40_000);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(port).toHaveValue(40_000);
+  });
+
+  it("tries a port in use again on Enter, and shows the saved port after a failed save", async () => {
+    const inUse = { ...listening, code: null, status: "portInUse" as const };
+    vi.mocked(api.getDevices).mockResolvedValue(inUse);
+    vi.mocked(api.setDevicesPort)
+      .mockResolvedValueOnce(listening)
+      .mockRejectedValueOnce(new Error("busy"));
+    render(<DevicesSettings />);
+    const port = await screen.findByLabelText("Port");
+    await waitFor(() => expect(port).toHaveValue(39_217));
+    // Leaving the field sends nothing; Enter on the same port starts listening again.
+    port.focus();
+    port.blur();
+    expect(api.setDevicesPort).not.toHaveBeenCalled();
+    await userEvent.type(port, "{Enter}");
+    expect(api.setDevicesPort).toHaveBeenCalledWith(39_217);
+    expect(await screen.findByText("482 913")).toBeTruthy();
+    // Listening, the same port is not sent again.
+    await userEvent.type(port, "{Enter}");
+    expect(api.setDevicesPort).toHaveBeenCalledOnce();
+    // A port native did not save goes back to the one it keeps.
+    await userEvent.clear(port);
+    await userEvent.type(port, "40000{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toBe("The change could not be saved.");
+    expect(port).toHaveValue(39_217);
   });
 
   it("shows a phone that pairs while the page is open, and stops listening on leaving", async () => {
@@ -160,7 +188,11 @@ describe("Settings > Devices", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe("Devices could not be loaded.");
     expect(screen.queryByText("Galaxy S24")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    // The card's list holds one row: the failure, with Try again on its right.
+    expect(screen.queryByRole("switch")).toBeNull();
+    const retry = screen.getByRole("button", { name: "Try again" });
+    expect(retry.closest(".settings-list > .settings-row")).not.toBeNull();
+    await userEvent.click(retry);
     expect(await screen.findByText("Galaxy S24")).toBeTruthy();
     expect(screen.getByText("Pixel 8")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -177,14 +209,14 @@ describe("Settings > Devices", () => {
     vi.mocked(api.setDevicesAllowed).mockRejectedValueOnce(new Error("save"));
     render(<DevicesSettings />);
 
-    const allow = await screen.findByRole("button", { name: "Allow phones to connect" });
-    await waitFor(() => expect((allow as HTMLButtonElement).disabled).toBe(false));
-    expect(allow.getAttribute("aria-pressed")).toBe("false");
+    const allow = await screen.findByRole("switch", { name: "Allow phones to connect" });
+    await waitFor(() => expect(allow).not.toHaveAttribute("aria-disabled"));
+    expect(allow.getAttribute("aria-checked")).toBe("false");
     await userEvent.click(allow);
     expect(api.setDevicesAllowed).toHaveBeenCalledWith(true);
     expect((await screen.findByRole("alert")).textContent).toBe("The change could not be saved.");
-    expect(allow.getAttribute("aria-pressed")).toBe("false");
-    expect((allow as HTMLButtonElement).disabled).toBe(false);
+    expect(allow.getAttribute("aria-checked")).toBe("false");
+    expect(allow).not.toHaveAttribute("aria-disabled");
     // The page still shows the devices it read; only a failed read offers Try again.
     expect(screen.getByText("Galaxy S24")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();

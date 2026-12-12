@@ -20,6 +20,7 @@ import {
   setSurfaceHost,
   type ListRequest,
   type MenuRequest,
+  type TooltipRequest,
 } from "../../app/nativeSurfaces";
 import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
 
@@ -32,7 +33,7 @@ const GUTTER = 8;
  * book section it shows.
  */
 export function NativeSurfaces() {
-  const [tip, setTip] = useState<{ text: string; rect: DOMRect } | null>(null);
+  const [tip, setTip] = useState<TooltipRequest | null>(null);
   const [menu, setMenu] = useState<MenuRequest | null>(null);
   const [list, setList] = useState<ListRequest | null>(null);
 
@@ -64,7 +65,7 @@ export function NativeSurfaces() {
 
   return (
     <>
-      {tip ? <Tooltip rect={tip.rect} text={tip.text} /> : null}
+      {tip ? <Tooltip rect={tip.rect} target={tip.target} text={tip.text} /> : null}
       {menu ? <TextMenu onClose={() => setMenu(null)} request={menu} /> : null}
       {list?.kind === "select" ? (
         <SelectList element={list.element} onClose={() => setList(null)} rect={list.rect} />
@@ -87,7 +88,8 @@ const containerFor = (element: Element | null) =>
 
 /**
  * Places a fixed popup below (or, without room, above) a rectangle in the window, kept inside
- * the window; it corrects for a container that moves fixed elements.
+ * the window; it corrects for a container that moves fixed elements. A popup aligned to the
+ * start begins at the rectangle's start edge, its right edge in the mirrored interface.
  */
 function usePlacement(
   ref: RefObject<HTMLElement | null>,
@@ -107,26 +109,31 @@ function usePlacement(
       below + height + GUTTER <= window.innerHeight || rect.top - height - 6 < GUTTER
         ? Math.min(below, window.innerHeight - height - GUTTER)
         : rect.top - height - 6;
-    const preferred = align === "center" ? rect.left + rect.width / 2 - width / 2 : rect.left;
+    const preferred =
+      align === "center"
+        ? rect.left + rect.width / 2 - width / 2
+        : document.documentElement.dir === "rtl"
+          ? rect.right - width
+          : rect.left;
     const left = Math.max(GUTTER, Math.min(preferred, window.innerWidth - width - GUTTER));
     popup.style.left = `${left - origin.left}px`;
     popup.style.top = `${Math.max(GUTTER, top) - origin.top}px`;
   }, [align, rect, ref]);
 }
 
-function Tooltip({ text, rect }: { text: string; rect: DOMRect }) {
+function Tooltip({ text, rect, target }: { text: string; rect: DOMRect; target: Element }) {
   const ref = useRef<HTMLDivElement>(null);
   usePlacement(ref, rect, "center");
   return createPortal(
     <div aria-hidden="true" className="app-tooltip" ref={ref}>
       {text}
     </div>,
-    containerFor(document.activeElement),
+    containerFor(target),
   );
 }
 
 function TextMenu({ request, onClose }: { request: MenuRequest; onClose: () => void }) {
-  const { field, selection } = request;
+  const { field, selection, target } = request;
   const { t } = useI18n();
   const start = field ? safeSelection(field, "start") : null;
   const end = field ? safeSelection(field, "end") : null;
@@ -191,7 +198,7 @@ function TextMenu({ request, onClose }: { request: MenuRequest; onClose: () => v
 
   return (
     <ContextMenu
-      container={containerFor(field)}
+      container={containerFor(field ?? target)}
       items={items}
       label={t("textMenu.label")}
       onClose={onClose}
@@ -354,9 +361,11 @@ function SuggestionList({
   }, [active, element, id]);
 
   useEffect(() => {
+    // The new value is set first: its input event would offer the suggestions that contain
+    // it again, and closing afterwards leaves the list closed.
     const choose = (value: string) => {
-      onClose();
       setControlValue(element, value);
+      onClose();
     };
     const key = (event: globalThis.KeyboardEvent) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -402,8 +411,8 @@ function SuggestionList({
           // Keeps focus (and the list) in the field until the click chooses.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            onClose();
             setControlValue(element, option);
+            onClose();
           }}
           role="option"
         >

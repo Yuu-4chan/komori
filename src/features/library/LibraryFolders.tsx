@@ -2,7 +2,6 @@ import {
   ArrowClockwiseIcon,
   FolderPlusIcon,
   SquaresFourIcon,
-  TrashIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,6 +21,8 @@ import {
   type AddFolderResult,
   type LibraryFolder,
 } from "./libraryApi";
+import { RemoveButton } from "../../components/ui/RemoveButton";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const availability: Record<LibraryFolder["availability"], MessageKey | null> = {
   available: null,
@@ -66,7 +67,8 @@ const errorOutcome = (text: string): Outcome => ({
 export function LibraryFolders({ children }: { children?: ReactNode }) {
   const operation = useBulkOperation("library");
   const { t, tp } = useI18n();
-  const [folders, setFolders] = useState<LibraryFolder[] | null>(null);
+  // Null until read; "failed" when they could not be, which is not the same as none.
+  const [folders, setFolders] = useState<LibraryFolder[] | "failed" | null>(null);
   const [busy, setBusy] = useState<"add" | "scan" | number | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const loadSequence = useRef(0);
@@ -82,10 +84,9 @@ export function LibraryFolders({ children }: { children?: ReactNode }) {
     try {
       const folders = await listLibraryFolders();
       if (sequence === loadSequence.current) setFolders(folders);
-    } catch (caught) {
+    } catch {
       if (sequence !== loadSequence.current) return;
-      setFolders([]);
-      setOutcome(errorOutcome(message(caught)));
+      setFolders("failed");
     }
   }, []);
 
@@ -171,7 +172,7 @@ export function LibraryFolders({ children }: { children?: ReactNode }) {
                   ? t("folders.adding")
                   : t("folders.add")}
             </Button>
-            {folders && folders.length > 0 ? (
+            {Array.isArray(folders) && folders.length > 0 ? (
               <Button
                 disabled={busy !== null || Boolean(operation?.active)}
                 icon={<ArrowClockwiseIcon aria-hidden="true" weight="bold" />}
@@ -187,7 +188,7 @@ export function LibraryFolders({ children }: { children?: ReactNode }) {
             ) : null}
           </div>
         </div>
-        {folders && folders.length > 0 ? (
+        {Array.isArray(folders) && folders.length > 0 ? (
           <ul className="settings-rows library-folders" aria-labelledby="library-folders-title">
             {folders.map((folder) => (
               <li key={folder.id}>
@@ -200,18 +201,18 @@ export function LibraryFolders({ children }: { children?: ReactNode }) {
                       : ""}
                   </span>
                 </div>
-                <Button
+                <RemoveButton
                   aria-label={t("folders.removeFolder", { path: folder.path })}
                   disabled={busy !== null || Boolean(operation?.active)}
-                  icon={<TrashIcon aria-hidden="true" weight="bold" />}
                   onClick={() => void remove(folder)}
-                  tone="quiet"
                 >
                   {t("common.remove")}
-                </Button>
+                </RemoveButton>
               </li>
             ))}
           </ul>
+        ) : folders === "failed" ? (
+          <SettingsLoadError message={t("folders.readFailed")} onRetry={() => void load()} />
         ) : folders ? (
           <p className="settings-rows__empty">{t("folders.empty")}</p>
         ) : null}

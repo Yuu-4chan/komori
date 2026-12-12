@@ -17,6 +17,7 @@ import {
   type AppThemeColors,
   type AppThemeId,
 } from "./appThemes";
+import { radioGroupKeyDown, radioTabIndex } from "../../components/ui/radioGroup";
 
 const appIconImages = new Map(
   appIcons.map(({ id }) => [
@@ -115,7 +116,12 @@ export function AppThemeSettings() {
               <span className="app-icon-field__label" id="app-icon-label">
                 {t("appearance.appIcon")}
               </span>
-              <div className="app-icon-grid" role="radiogroup" aria-labelledby="app-icon-label">
+              <div
+                className="app-icon-grid"
+                role="radiogroup"
+                aria-labelledby="app-icon-label"
+                onKeyDown={radioGroupKeyDown}
+              >
                 {appIcons.map(({ id }) => (
                   <button
                     aria-checked={appIcon === id}
@@ -124,6 +130,7 @@ export function AppThemeSettings() {
                     key={id}
                     onClick={() => setAppIcon(id)}
                     role="radio"
+                    tabIndex={radioTabIndex(appIcon === id)}
                     title={t(`appIcon.${id}`)}
                     type="button"
                   >
@@ -134,7 +141,12 @@ export function AppThemeSettings() {
             </div>
           )}
         </div>
-        <div className="app-theme-grid" role="radiogroup" aria-label={t("appearance.theme")}>
+        <div
+          className="app-theme-grid"
+          role="radiogroup"
+          aria-label={t("appearance.theme")}
+          onKeyDown={radioGroupKeyDown}
+        >
           {appPresetThemes.map((preset) => (
             <button
               aria-checked={theme === preset.id}
@@ -143,6 +155,7 @@ export function AppThemeSettings() {
               key={preset.id}
               onClick={() => setTheme(preset.id)}
               role="radio"
+              tabIndex={radioTabIndex(theme === preset.id)}
               type="button"
             >
               <ThemePreview accent={preset.accent} colors={preset} />
@@ -158,6 +171,7 @@ export function AppThemeSettings() {
             className="app-theme-option"
             onClick={() => setTheme("custom")}
             role="radio"
+            tabIndex={radioTabIndex(theme === "custom")}
             type="button"
           >
             <ThemePreview accent={accentColor} colors={appCustomTheme} />

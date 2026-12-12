@@ -801,7 +801,7 @@ describe("Reader shell", () => {
         name: "Middle-click autoscroll",
       }),
     ).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Middle-click autoscroll" }));
+    await user.click(screen.getByRole("switch", { name: "Middle-click autoscroll" }));
     await waitFor(() =>
       expect(save).toHaveBeenLastCalledWith(
         expect.objectContaining({ middleClickAutoscroll: false }),
@@ -1667,9 +1667,7 @@ describe("Reader shell", () => {
       "aria-valuenow",
       "11",
     );
-    expect(sidebar).toHaveTextContent(
-      `${(22104).toLocaleString()} / ${(189420).toLocaleString()} Ch. · 11%`,
-    );
+    expect(sidebar).toHaveTextContent(`22,104 / 189,420 Ch. · 11%`);
     expect(within(sidebar).getByLabelText("Chapter 5% read")).toBeInTheDocument();
 
     // The contents show by default; each tool opens its panel, which takes the whole sidebar
@@ -1738,14 +1736,10 @@ describe("Reader shell", () => {
       }),
     );
     const progress = screen.getByRole("group", { name: "Book progress" });
-    expect(progress).toHaveTextContent(
-      `${(12345).toLocaleString()} / ${(234567).toLocaleString()} Ch.`,
-    );
+    expect(progress).toHaveTextContent(`12,345 / 234,567 Ch.`);
     expect(progress).toHaveTextContent(/5%$/);
     const chapter = screen.getByRole("group", { name: "Chapter progress" });
-    expect(chapter).toHaveTextContent(
-      `${(2345).toLocaleString()} / ${(20000).toLocaleString()} Ch.Chapter 11%`,
-    );
+    expect(chapter).toHaveTextContent(`2,345 / 20,000 Ch.Chapter 11%`);
     // Book characters, book %, chapter characters, chapter %.
     expect(
       progress.compareDocumentPosition(chapter) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1786,9 +1780,7 @@ describe("Reader shell", () => {
     act(() =>
       publish({ unit: "words", current: 6500, total: 65000, chapter: { current: 50, total: 200 } }),
     );
-    expect(progress).toHaveTextContent(
-      `${(6500).toLocaleString()} / ${(65000).toLocaleString()} Wo.10%`,
-    );
+    expect(progress).toHaveTextContent(`6,500 / 65,000 Wo.10%`);
     expect(chapter).toHaveTextContent(`50 / 200 Wo.Chapter 25%`);
     expect(screen.queryByTitle("characters")).not.toBeInTheDocument();
   });
@@ -2391,11 +2383,11 @@ describe("Reader shell", () => {
       expect(pageFlow.compareDocumentPosition(textBehavior)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(
         within(textBehavior)
-          .getAllByRole("button")
+          .getAllByRole("switch")
           .map((button) => button.textContent),
       ).toEqual(["Text justification", "Pretty text wrap", "Hide furigana"]);
-      expect(within(textBehavior).getByRole("button", { name: "Hide furigana" })).toHaveAttribute(
-        "aria-pressed",
+      expect(within(textBehavior).getByRole("switch", { name: "Hide furigana" })).toHaveAttribute(
+        "aria-checked",
         "false",
       );
 
@@ -2405,11 +2397,11 @@ describe("Reader shell", () => {
       expect(images).not.toHaveTextContent("Spoiler-sensitive");
       expect(
         within(images)
-          .getAllByRole("button")
+          .getAllByRole("switch")
           .map((button) => button.textContent),
       ).toEqual(["Blur image"]);
-      expect(within(images).getByRole("button", { name: "Blur image" })).toHaveAttribute(
-        "aria-pressed",
+      expect(within(images).getByRole("switch", { name: "Blur image" })).toHaveAttribute(
+        "aria-checked",
         "false",
       );
       expect(screen.queryByRole("button", { name: /^Reset/ })).toBeNull();
@@ -2443,9 +2435,9 @@ describe("Reader shell", () => {
       const upright = screen.getByRole("button", { name: "Upright" });
       await user.click(upright);
       expect(upright).toHaveFocus();
-      const hideFurigana = screen.getByRole("button", { name: "Hide furigana" });
+      const hideFurigana = screen.getByRole("switch", { name: "Hide furigana" });
       await user.click(hideFurigana);
-      expect(hideFurigana).toHaveAttribute("aria-pressed", "true");
+      expect(hideFurigana).toHaveAttribute("aria-checked", "true");
       expect(hideFurigana).toHaveFocus();
       const furiganaStyle = screen.getByRole("combobox", { name: "Hide furigana style" });
       expect(
@@ -2461,9 +2453,9 @@ describe("Reader shell", () => {
           ),
         );
       }
-      const blurImage = screen.getByRole("button", { name: "Blur image" });
+      const blurImage = screen.getByRole("switch", { name: "Blur image" });
       await user.click(blurImage);
-      expect(blurImage).toHaveAttribute("aria-pressed", "true");
+      expect(blurImage).toHaveAttribute("aria-checked", "true");
       expect(blurImage).toHaveFocus();
       expect(screen.getByRole("group", { name: "Line height" })).toHaveTextContent("1.70");
       expect(screen.getByRole("group", { name: "Paragraph indentation" })).toHaveTextContent(
@@ -2494,12 +2486,12 @@ describe("Reader shell", () => {
       await user.click(screen.getByRole("button", { name: "Horizontal" }));
       expect(screen.queryByRole("button", { name: "Mixed" })).not.toBeInTheDocument();
       await user.click(hideFurigana);
-      expect(hideFurigana).toHaveAttribute("aria-pressed", "false");
+      expect(hideFurigana).toHaveAttribute("aria-checked", "false");
       expect(
         screen.queryByRole("combobox", { name: "Hide furigana style" }),
       ).not.toBeInTheDocument();
       await user.click(blurImage);
-      expect(blurImage).toHaveAttribute("aria-pressed", "false");
+      expect(blurImage).toHaveAttribute("aria-checked", "false");
       await waitFor(() =>
         expect(setPresentation).toHaveBeenLastCalledWith({
           ...shown,
@@ -2536,7 +2528,7 @@ describe("Reader shell", () => {
         await user.click(screen.getByRole("button", { name: "Reader appearance" }));
         // The blur's scope shows only while images blur.
         expect(screen.queryByRole("button", { name: "After ToC" })).not.toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Blur image" }));
+        await user.click(screen.getByRole("switch", { name: "Blur image" }));
         const mode = screen.getByRole("button", { name: "After ToC" });
         await user.click(mode);
         await waitFor(() =>
@@ -2883,12 +2875,12 @@ describe("Reader shell", () => {
         "aria-pressed",
         "true",
       );
-      expect(screen.getByRole("button", { name: "Hide furigana" })).toHaveAttribute(
-        "aria-pressed",
+      expect(screen.getByRole("switch", { name: "Hide furigana" })).toHaveAttribute(
+        "aria-checked",
         "true",
       );
-      expect(screen.getByRole("button", { name: "Blur image" })).toHaveAttribute(
-        "aria-pressed",
+      expect(screen.getByRole("switch", { name: "Blur image" })).toHaveAttribute(
+        "aria-checked",
         "true",
       );
     });

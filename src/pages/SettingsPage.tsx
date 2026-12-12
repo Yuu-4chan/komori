@@ -103,7 +103,7 @@ const movedSections: Record<string, SectionId> = {
 
 export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { t, rich } = useI18n();
+  const { t } = useI18n();
   const { lookupLanguage, setLookupLanguage, starterDefinitions, setStarterDefinitions } =
     useAppearance();
   const requested = searchParams.get("section") ?? "";
@@ -210,19 +210,6 @@ export function SettingsPage() {
           {section === "devices" && <DevicesSettings />}
           {section === "dictionary" && (
             <>
-              <p className="settings-note">
-                {rich("settings.dictionarySourcesNote", {
-                  link: (
-                    <button
-                      className="settings-inline-link"
-                      type="button"
-                      onClick={() => setSection("popup")}
-                    >
-                      {t("settings.popupLink")}
-                    </button>
-                  ),
-                })}
-              </p>
               <DictionarySources
                 lookupLanguage={lookupLanguage}
                 onLookupLanguageChange={setLookupLanguage}

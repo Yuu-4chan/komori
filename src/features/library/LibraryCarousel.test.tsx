@@ -78,6 +78,39 @@ describe("Library carousel", () => {
     expect(next()).toBeNull();
   });
 
+  it("hands focus on to the other arrow when the focused one goes at an end of the row", async () => {
+    render(
+      <MemoryRouter>
+        <LibraryCarousel
+          books={books}
+          gap={10}
+          heading={<h3>Series</h3>}
+          itemWidth={100}
+          renderBook={(book) => <article key={book.id}>{book.title}</article>}
+          seeAll="/library?group=series%3ASeries"
+          title="Series"
+          view="grid"
+        />
+      </MemoryRouter>,
+    );
+    const track = document.querySelector(".library-carousel__track") as HTMLElement;
+    const scrollTo = async (left: number) => {
+      track.scrollLeft = left;
+      fireEvent.scroll(track);
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    };
+    await scrollTo(300);
+    screen.getByRole("button", { name: "Next books in Series" }).focus();
+    await scrollTo(content - width);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Previous books in Series" }),
+    );
+    await scrollTo(0);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Next books in Series" }),
+    );
+  });
+
   it("is one Tab stop whose cards Left and Right move through, leaving Up and Down to the page", async () => {
     const user = userEvent.setup();
     const noop = () => undefined;

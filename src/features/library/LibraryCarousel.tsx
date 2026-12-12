@@ -1,6 +1,14 @@
 import { useI18n } from "../../i18n/i18n";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 
 import { CardTabStop, useCardRoving } from "./cardRoving";
@@ -119,6 +127,32 @@ export function LibraryCarousel({
 
   const cards = useCardRoving(trackRef, books, 0);
   const { t } = useI18n();
+
+  // An arrow goes once the row reaches that end; keyboard focus on it moves to the other arrow
+  // (or the row's card), not to the page.
+  const previousRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const arrowFocused = useRef(false);
+  useLayoutEffect(() => {
+    if (!arrowFocused.current) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const other = previousRef.current ?? nextRef.current;
+    const card = trackRef.current?.querySelector<HTMLElement>(
+      `.library-book[data-catalog-id="${CSS.escape(cards.stop.active ?? "")}"] .library-book__open`,
+    );
+    (other ?? card)?.focus();
+  }, [canPrevious, canNext, cards.stop]);
+  const arrowFocus = {
+    onFocus: () => (arrowFocused.current = true),
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      const from = event.currentTarget;
+      if (event.relatedTarget) arrowFocused.current = false;
+      else
+        queueMicrotask(() => {
+          if (from.isConnected) arrowFocused.current = false;
+        });
+    },
+  };
   function move(direction: 1 | -1) {
     trackRef.current?.scrollBy({
       left: direction * inlineSign() * perView * step,
@@ -159,6 +193,8 @@ export function LibraryCarousel({
             aria-label={t("libraryCarousel.previousIn", { title })}
             className="library-carousel__arrow library-carousel__arrow--previous"
             onClick={() => move(-1)}
+            ref={previousRef}
+            {...arrowFocus}
             title={t("libraryCarousel.previous")}
             type="button"
           >
@@ -170,6 +206,8 @@ export function LibraryCarousel({
             aria-label={t("libraryCarousel.nextIn", { title })}
             className="library-carousel__arrow library-carousel__arrow--next"
             onClick={() => move(1)}
+            ref={nextRef}
+            {...arrowFocus}
             title={t("libraryCarousel.next")}
             type="button"
           >

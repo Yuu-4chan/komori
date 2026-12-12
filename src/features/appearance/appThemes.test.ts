@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeAppearancePreferences } from "./appearancePreferences";
 import { contrast, mixColor } from "./colorContrast";
 import {
+  heatContrast,
   hueDistance,
   seriesContrast,
   seriesHueGap,
@@ -151,6 +152,26 @@ describe("Application themes", () => {
     expect(statisticsSeries("#3aa0c8")[3]).toBe("#54b788");
   });
 
+  it("keeps every read day's heat 3:1 on the card, rising to the accent ink, in every theme", () => {
+    const custom = { ...defaultAppCustomTheme, base: "light" as const };
+    const dark = { ...defaultAppCustomTheme, base: "dark" as const, surface: "#1d1f24" };
+    for (const [colors, accent] of [
+      ...appPresetThemes.map((theme) => [theme, theme.accent] as const),
+      [custom, "#ee88aa"] as const,
+      [custom, "#ffff00"] as const,
+      [dark, "#0000ff"] as const,
+    ]) {
+      const tokens = appThemeTokens(colors, accent);
+      const card = tokens["--surface-card"]!;
+      const levels = [1, 2, 3, 4].map((level) => contrast(tokens[`--stat-heat-${level}`]!, card));
+      expect(levels[0]).toBeGreaterThanOrEqual(heatContrast);
+      expect(levels[0]).toBeLessThan(heatContrast + 0.2);
+      for (const [index, level] of levels.slice(1).entries())
+        expect(level).toBeGreaterThan(levels[index]!);
+      expect(tokens["--stat-heat-4"]).toBe(tokens["--accent-ink"]);
+    }
+  });
+
   it("keeps a preset's own colours where they already read", () => {
     const tokens = appThemeTokens(resolveAppTheme("light", defaultAppCustomTheme), "#5874df");
     expect(tokens["--text-primary"]).toBe("#162340");
@@ -232,6 +253,10 @@ describe("Application themes", () => {
       "--stat-series-4",
       "--stat-series-5",
       "--stat-green-ink",
+      "--stat-heat-1",
+      "--stat-heat-2",
+      "--stat-heat-3",
+      "--stat-heat-4",
     ]);
     expect(tokens["--logo-base"]).toBe("#7aa2f7");
   });

@@ -10,7 +10,7 @@ import { LibrarySearch } from "../../features/library/LibraryToolbar";
 import { ShellSearchSlot } from "./shellSlots";
 import { WindowControls } from "./WindowControls";
 import { shortcutCommand } from "../../features/reader/shortcuts";
-import { AutoscrollController, scrollableAncestor } from "../../app/autoscroll";
+import { AutoscrollController, autoscrollTarget } from "../../app/autoscroll";
 import { useAppearance } from "../../features/appearance/AppearanceProvider";
 import { useI18n } from "../../i18n/i18n";
 
@@ -44,8 +44,7 @@ export function AppShell() {
         document.querySelector('dialog[open], [role="menu"]')
       )
         return null;
-      const target = scrollableAncestor(event.target as Element, boundary);
-      return { axes: "both", move: (x, y) => target.scrollBy(x, y) };
+      return autoscrollTarget(event.target as Element, boundary);
     });
     controller.addDocument(document);
     return () => controller.dispose();

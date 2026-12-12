@@ -50,20 +50,18 @@ export function StorageSettings() {
             <p>{t("storage.description")}</p>
           </div>
         </div>
-        <dl className="storage-sizes">
-          <div>
-            <dt>{t("storage.library")}</dt>
-            <dd>{sizes.library === null ? t("storage.unavailable") : formatSize(sizes.library)}</dd>
-          </div>
-          <div>
-            <dt>{t("storage.dictionaries")}</dt>
-            <dd>
-              {sizes.dictionaries === null
-                ? t("storage.unavailable")
-                : formatSize(sizes.dictionaries)}
-            </dd>
-          </div>
-        </dl>
+        <div className="settings-list">
+          {(["library", "dictionaries"] as const).map((store) => (
+            <div className="settings-row" key={store}>
+              <div>
+                <strong>{t(`storage.${store}`)}</strong>
+              </div>
+              <span className="settings-row__value">
+                {sizes[store] === null ? t("storage.unavailable") : formatSize(sizes[store])}
+              </span>
+            </div>
+          ))}
+        </div>
       </Card>
       <BackupSettings />
     </>

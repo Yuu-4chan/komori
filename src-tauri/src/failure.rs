@@ -23,6 +23,13 @@ pub(crate) const FOLDER_UNOPENABLE: &str = "failure.folderUnopenable";
 pub(crate) const FOLDER_DUPLICATE: &str = "failure.folderDuplicate";
 pub(crate) const FOLDER_LIMIT: &str = "failure.folderLimit";
 
+pub(crate) const TITLE_INVALID: &str = "failure.titleInvalid";
+pub(crate) const AUTHOR_INVALID: &str = "failure.authorInvalid";
+pub(crate) const SERIES_INVALID: &str = "failure.seriesInvalid";
+pub(crate) const VOLUME_INVALID: &str = "failure.volumeInvalid";
+/// More books chosen at once than one change takes (10,000), or none.
+pub(crate) const BOOK_COUNT: &str = "failure.bookCount";
+
 pub(crate) const LIBRARY_NEWER: &str = "failure.libraryNewer";
 pub(crate) const DICTIONARY_NEWER: &str = "failure.dictionaryNewer";
 

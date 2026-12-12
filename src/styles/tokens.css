@@ -108,6 +108,12 @@
   --stat-series-4: var(--stat-teal);
   --stat-series-5: var(--stat-gold);
   --stat-green-ink: var(--stat-green);
+  /* The calendar's heat for read days, at least 3:1 on the card and rising to the accent ink;
+     appThemes.ts derives them for each theme. */
+  --stat-heat-1: color-mix(in srgb, var(--accent-ink) 62%, var(--surface-card));
+  --stat-heat-2: color-mix(in srgb, var(--accent-ink) 74%, var(--surface-card));
+  --stat-heat-3: color-mix(in srgb, var(--accent-ink) 87%, var(--surface-card));
+  --stat-heat-4: var(--accent-ink);
   /* The Reader's page takes the Reader theme's colors in both application themes; the
      Reader sets them from the chosen theme. These are Paper's. */
   --reader-page: #fbfaf6;
@@ -160,6 +166,9 @@
   --popup-shadow-light: 0 24px 64px rgba(12, 16, 32, 0.2), 0 6px 18px rgba(12, 16, 32, 0.1);
   --popup-shadow-dark: 0 24px 64px rgba(0, 0, 0, 0.5);
   --popup-shadow: var(--popup-shadow-light);
+
+  /* Every disabled control, whether native or kept focusable with aria-disabled. */
+  --opacity-disabled: 0.52;
 
   --duration-fast: 120ms;
   --duration-normal: 190ms;

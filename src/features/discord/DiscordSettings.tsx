@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { useI18n } from "../../i18n/i18n";
@@ -10,6 +9,7 @@ import {
   saveDiscordPreferences,
   type DiscordPreferences,
 } from "./discordApi";
+import { SettingsLoadError } from "../../components/ui/SettingsLoadError";
 
 const parts = [
   "showBookTitle",
@@ -71,36 +71,42 @@ export function DiscordSettings() {
           <p>{t("discord.description")}</p>
         </div>
       </div>
-      {error && (
+      {error === "save" && (
         <p className="library-notice library-notice--error" role="alert">
-          {t(error === "read" ? "discord.readError" : "discord.saveError")}
+          {t("discord.saveError")}
         </p>
       )}
       <div className="settings-list">
-        <ToggleSetting
-          label={t("discord.enabled")}
-          description={t("discord.enabledHint")}
-          checked={preferences.enabled}
-          disabled={!loaded || busy}
-          onChange={(value) => void change("enabled", value)}
-        />
-        {parts.map((key) => (
-          <ToggleSetting
-            key={key}
-            label={t(`discord.${key}`)}
-            // The speed comes from reading statistics, so it needs a word on when it shows.
-            description={key === "showReadingSpeed" ? t("discord.showReadingSpeedHint") : undefined}
-            checked={preferences[key]}
-            disabled={!loaded || busy || !preferences.enabled}
-            onChange={(value) => void change(key, value)}
+        {!loaded && error === "read" ? (
+          <SettingsLoadError
+            message={t("discord.readError")}
+            onRetry={() => setAttempt((value) => value + 1)}
           />
-        ))}
+        ) : (
+          <>
+            <ToggleSetting
+              label={t("discord.enabled")}
+              description={t("discord.enabledHint")}
+              checked={preferences.enabled}
+              disabled={!loaded || busy}
+              onChange={(value) => void change("enabled", value)}
+            />
+            {parts.map((key) => (
+              <ToggleSetting
+                key={key}
+                label={t(`discord.${key}`)}
+                // The speed comes from reading statistics, so it needs a word on when it shows.
+                description={
+                  key === "showReadingSpeed" ? t("discord.showReadingSpeedHint") : undefined
+                }
+                checked={preferences[key]}
+                disabled={!loaded || busy || !preferences.enabled}
+                onChange={(value) => void change(key, value)}
+              />
+            ))}
+          </>
+        )}
       </div>
-      {!loaded && error && (
-        <Button tone="secondary" onClick={() => setAttempt((value) => value + 1)}>
-          {t("common.tryAgain")}
-        </Button>
-      )}
     </Card>
   );
 }

@@ -1391,14 +1391,10 @@ describe("Library page", () => {
         "500 / 2K characters",
       );
       expect(within(shelf).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
-      expect(
-        within(shelf).getByText(
-          `${(500).toLocaleString()} / ${(2000).toLocaleString()} characters`,
-        ),
-      ).toBeInTheDocument();
+      expect(within(shelf).getByText(`500 / 2,000 characters`)).toBeInTheDocument();
       expect(screen.getAllByText("Completed").length).toBeGreaterThan(0);
       // A CJK book not yet opened shows the characters Komori counted, as books in progress do.
-      expect(screen.getByText(`0 / ${(1500).toLocaleString()} characters`)).toBeInTheDocument();
+      expect(screen.getByText(`0 / 1,500 characters`)).toBeInTheDocument();
       expect(screen.queryByText("Not started")).not.toBeInTheDocument();
       // Searching counts only the books it shows.
       fireEvent.keyDown(document.body, { key: "f", ctrlKey: true });
@@ -1674,7 +1670,7 @@ describe("Library page", () => {
       ).toEqual(["Halfway Book"]);
     });
 
-    it("supports menu keyboard navigation and returns focus to its trigger", async () => {
+    it("supports menu keyboard navigation, opens on the choice made, and returns focus to its trigger", async () => {
       const user = userEvent.setup();
       listMock.mockResolvedValueOnce(shelfBooks);
       renderPage(
@@ -1691,7 +1687,12 @@ describe("Library page", () => {
       await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
       expect(titles()).toEqual(["Halfway Book"]);
       expect(trigger).toHaveFocus();
+      // Opened again, the menu starts on the choice made, as every menu button's does.
       await user.click(trigger);
+      expect(screen.getByRole("menuitemradio", { checked: true })).toHaveFocus();
+      expect(screen.getByRole("menuitemradio", { checked: true })).not.toHaveAccessibleName(
+        /All books/,
+      );
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
@@ -1748,7 +1749,7 @@ describe("Library page", () => {
         const first = screen.getAllByRole("article")[0];
         // The series chip names the series, never a number.
         expect(within(first).getByTitle("Series: Cat Tales")).toHaveTextContent(/^Cat Tales$/);
-        expect(within(first).getByTitle(`${(1700).toLocaleString()} unique kanji`)).toBeVisible();
+        expect(within(first).getByTitle(`1,700 unique kanji`)).toBeVisible();
         // Language and Unique kanji are on by default.
         expect(within(first).getByTitle("Language: Japanese")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Cards" }));
@@ -1901,6 +1902,33 @@ describe("Library page", () => {
         ]);
       });
 
+      it("follows an author group renamed to several authors to the group its books are under", async () => {
+        const user = userEvent.setup();
+        vi.mocked(renameBookGroup).mockReset().mockResolvedValue();
+        listMock.mockResolvedValue(detailed);
+        renderPage(
+          <MemoryRouter initialEntries={["/library?group=author%3AAn%20Author"]}>
+            <Routes>
+              <Route path="/library" element={<LibraryPage />} />
+            </Routes>
+          </MemoryRouter>,
+        );
+        const page = await screen.findByRole("region", { name: "An Author" });
+        listMock.mockResolvedValue(
+          detailed.map((book) =>
+            book.author === "An Author" ? { ...book, author: "Ann & Bo" } : book,
+          ),
+        );
+        await user.dblClick(within(page).getByRole("heading", { level: 2 }).firstElementChild!);
+        const field = screen.getByRole("textbox", { name: "Group name" });
+        await user.clear(field);
+        await user.type(field, "Ann & Bo{Enter}");
+        // The books are grouped under their first author.
+        const renamed = await screen.findByRole("region", { name: "Ann" });
+        expect(within(renamed).getAllByRole("article").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Group not found")).not.toBeInTheDocument();
+      });
+
       it("opens a group's own page from See all, with only its books and a way back", async () => {
         const user = userEvent.setup();
         listMock.mockResolvedValue(detailed);
@@ -2035,9 +2063,7 @@ describe("Library page", () => {
           "/library?group=language%3Aja",
         );
         // Unique kanji only shows.
-        expect(
-          card("Cat Tales 1").getByTitle(`${(1700).toLocaleString()} unique kanji`).closest("a"),
-        ).toBeNull();
+        expect(card("Cat Tales 1").getByTitle(`1,700 unique kanji`).closest("a")).toBeNull();
 
         await user.click(card("Cat Tales 1").getByRole("link", { name: "Cat Tales" }));
         const series = await screen.findByRole("region", { name: "Cat Tales" });

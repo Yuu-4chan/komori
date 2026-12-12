@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { guardDocument, setSurfaceHost, type ListRequest } from "../../app/nativeSurfaces";
 import { ColorField, hexToHsv, hsvToHex } from "../ui/ColorField";
 import { NativeSurfaces } from "./NativeSurfaces";
 
@@ -175,6 +176,186 @@ describe("Komori's own surfaces", () => {
     expect(within(second).getByRole("menuitem", { name: "Paste" })).toBeDisabled();
   });
 
+  it("runs Cut, Copy and Paste on the field the menu was opened in", async () => {
+    const commands: string[] = [];
+    const exec = vi.fn((command: string, _ui?: boolean, value?: string) => {
+      commands.push(value === undefined ? command : `${command}:${value}`);
+      return true;
+    });
+    const original = document.execCommand;
+    document.execCommand = exec as typeof document.execCommand;
+    try {
+      render(
+        <>
+          <input aria-label="Search" defaultValue="cats and dogs" />
+          <NativeSurfaces />
+        </>,
+      );
+      const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Search" });
+      const open = () => {
+        field.focus();
+        field.setSelectionRange(0, 4);
+        fireEvent.contextMenu(field, { clientX: 10, clientY: 10 });
+        return screen.getByRole("menu", { name: "Text" });
+      };
+      fireEvent.click(within(open()).getByRole("menuitem", { name: "Cut" }));
+      fireEvent.click(within(open()).getByRole("menuitem", { name: "Copy" }));
+      // Each command runs on the field with the selection the menu was opened on.
+      expect(commands).toEqual(["cut", "copy"]);
+      expect(field).toHaveFocus();
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4]);
+      const paste = within(open()).getByRole("menuitem", { name: "Paste" });
+      await act(async () => {
+        fireEvent.click(paste);
+      });
+      expect(commands).toEqual(["cut", "copy", "insertText:pasted"]);
+      expect(field).toHaveFocus();
+    } finally {
+      document.execCommand = original;
+    }
+  });
+
+  it("opens the menu for text selected in a modal dialog inside that dialog", () => {
+    render(
+      <>
+        <dialog open>
+          <p>Could not remove the book.</p>
+        </dialog>
+        <NativeSurfaces />
+      </>,
+    );
+    const dialog = document.querySelector("dialog")!;
+    const text = dialog.querySelector("p")!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    fireEvent.contextMenu(text, { clientX: 10, clientY: 10 });
+    expect(screen.getByRole("menu", { name: "Text" }).parentElement).toBe(dialog);
+    document.getSelection()!.removeAllRanges();
+  });
+
+  it("puts a tooltip in the dialog of the control it names, wherever focus is", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <>
+          <dialog open>
+            <button title="Close" type="button">
+              ×
+            </button>
+          </dialog>
+          <NativeSurfaces />
+        </>,
+      );
+      (document.activeElement as HTMLElement | null)?.blur();
+      fireEvent.pointerOver(screen.getByRole("button"));
+      act(() => vi.advanceTimersByTime(700));
+      expect(document.querySelector(".app-tooltip")?.parentElement).toBe(
+        document.querySelector("dialog"),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes a field's suggestions once one is chosen, even one another contains", async () => {
+    const user = userEvent.setup();
+    function Series() {
+      const [value, setValue] = useState("");
+      return (
+        <>
+          <input
+            aria-label="Series"
+            list="series"
+            onChange={(e) => setValue(e.target.value)}
+            value={value}
+          />
+          <datalist id="series">
+            <option value="Cat" />
+            <option value="Cat Tales" />
+          </datalist>
+        </>
+      );
+    }
+    render(
+      <>
+        <Series />
+        <NativeSurfaces />
+      </>,
+    );
+    const field = screen.getByRole("combobox", { name: "Series" });
+    await user.click(field);
+    await user.click(screen.getByRole("option", { name: "Cat" }));
+    expect(field).toHaveValue("Cat");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.clear(field);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(field).toHaveValue("Cat");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("places a book section's select list in the window, under the select", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const book = frame.contentDocument!;
+    book.body.innerHTML =
+      '<select><option>One</option></select><input list="l"><datalist id="l"><option value="Two"></option></datalist>';
+    vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 200, 400, 400));
+    vi.spyOn(book.querySelector("select")!, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, 20, 100, 30),
+    );
+    vi.spyOn(book.querySelector("input")!, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, 60, 100, 30),
+    );
+    const lists: (ListRequest | null)[] = [];
+    const release = setSurfaceHost({
+      tooltip: vi.fn(),
+      menu: vi.fn(),
+      list: (request) => lists.push(request),
+    });
+    const unguard = guardDocument(book);
+    try {
+      fireEvent.mouseDown(book.querySelector("select")!, { button: 0 });
+      fireEvent.focusIn(book.querySelector("input")!);
+      const rects = lists.map((request) => request && [request.rect.x, request.rect.y]);
+      expect(rects).toEqual([
+        [310, 220],
+        [310, 260],
+      ]);
+    } finally {
+      unguard();
+      release();
+      frame.remove();
+    }
+  });
+
+  it("opens a select's list from the select's start edge in the mirrored interface", async () => {
+    const user = userEvent.setup();
+    document.documentElement.dir = "rtl";
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === "SELECT"
+          ? new DOMRect(400, 100, 300, 30)
+          : new DOMRect(0, 0, 200, 90);
+      });
+    try {
+      render(
+        <>
+          <Choice />
+          <NativeSurfaces />
+        </>,
+      );
+      await user.click(screen.getByRole("combobox", { name: "Frequency" }));
+      // The select's right edge is at 700; a 200-wide list starts there and runs leftward.
+      expect(screen.getByRole("listbox")).toHaveStyle({ left: "500px", top: "136px" });
+    } finally {
+      document.documentElement.dir = "";
+      rect.mockRestore();
+    }
+  });
+
   it("shows a title in Komori's tooltip", () => {
     vi.useFakeTimers();
     try {
@@ -222,7 +403,7 @@ describe("Color field", () => {
     }
     render(<Field />);
     expect(document.querySelector('input[type="color"]')).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Choose accent color" }));
+    await user.click(screen.getByRole("button", { name: "Choose Accent color" }));
     const picker = screen.getByRole("dialog", { name: "Accent color" });
     const area = within(picker).getByRole("slider", { name: "Accent saturation and brightness" });
     expect(area).toHaveFocus();
@@ -237,6 +418,6 @@ describe("Color field", () => {
     expect(Math.abs(hexToHsv(changes.at(-1)!).h - hexToHsv(changes[0]).h - 36)).toBeLessThan(2);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose accent color" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Choose Accent color" })).toHaveFocus();
   });
 });

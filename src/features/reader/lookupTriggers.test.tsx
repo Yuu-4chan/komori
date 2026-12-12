@@ -85,7 +85,7 @@ describe("Lookup trigger preferences", () => {
       );
       await screen.findByText("Scanning and results");
       expect(
-        screen.queryByRole("button", { name: "Only look up Japanese/CJK text" }) !== null,
+        screen.queryByRole("switch", { name: "Only look up Japanese/CJK text" }) !== null,
       ).toBe(shown);
       cleanup();
     }
@@ -154,7 +154,7 @@ describe("Lookup trigger preferences", () => {
       "Shift lookup",
       "Only look up Japanese/CJK text",
     ])
-      fireEvent.click(screen.getByRole("button", { name: label }));
+      fireEvent.click(screen.getByRole("switch", { name: label }));
     fireEvent.change(screen.getByLabelText("Shortcut preset"), { target: { value: "ctrl-space" } });
     fireEvent.change(screen.getByLabelText("Mouse trigger"), { target: { value: "shift-right" } });
     fireEvent.change(screen.getByLabelText("Popup close behavior"), {
@@ -191,8 +191,8 @@ describe("Lookup trigger preferences", () => {
     });
     view.unmount();
     mount();
-    expect(await screen.findByRole("button", { name: "Shift lookup" })).toHaveAttribute(
-      "aria-pressed",
+    expect(await screen.findByRole("switch", { name: "Shift lookup" })).toHaveAttribute(
+      "aria-checked",
       "false",
     );
     expect(screen.getByLabelText("Shortcut preset")).toHaveValue("ctrl-space");
@@ -203,8 +203,8 @@ describe("Lookup trigger preferences", () => {
     expect(screen.getByRole("textbox", { name: "Maximum results" })).toHaveValue("10");
     expect(screen.getByRole("textbox", { name: "Child popup levels" })).toHaveValue("Off");
     expect(screen.getByLabelText("Reading position")).toHaveValue("above");
-    expect(screen.getByRole("button", { name: "Only look up Japanese/CJK text" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("switch", { name: "Only look up Japanese/CJK text" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
   });
@@ -255,7 +255,7 @@ describe("Lookup trigger preferences", () => {
       const view = mount();
       // Settings > Dictionary chooses the language; this card only follows it.
       expect(
-        await screen.findByRole("button", { name: t("popupSettings.cjkOnly") }),
+        await screen.findByRole("switch", { name: t("popupSettings.cjkOnly") }),
       ).toBeInTheDocument();
       expect(screen.queryByLabelText(t("popupSettings.lookupLanguage"))).toBeNull();
       view.unmount();
