@@ -483,6 +483,10 @@ export const id: MessageCatalog = {
     "Permintaan sebelumnya masih belum pasti. Periksa permintaan terputus di Pengaturan → Anki sebelum membuat kartu ini lagi.",
   "ankiError.changed":
     "Dek, jenis catatan, atau bidang Anki Anda berubah. Tinjau dan simpan di Pengaturan → Anki.",
+  "ankiError.otherPort":
+    "Permintaan ini dikirim ke Anki di port lain. Atur port itu di Pengaturan → Anki untuk memeriksanya.",
+  "ankiError.otherProfile":
+    "Permintaan ini dikirim ke profil Anki lain. Buka profil itu di Anki untuk memeriksanya.",
   "ankiError.notSetUp": "Pilih dek dan jenis catatan di Pengaturan → Anki untuk menambah kartu.",
   "ankiError.invalid":
     "Periksa port, templat bidang, dan panjang bidang. Bidang pertama harus berisi teks.",
@@ -566,7 +570,7 @@ export const id: MessageCatalog = {
   "ankiSettings.testingButton": "Menguji…",
   "ankiSettings.lapisSource": "Sumber dan lisensi Lapis bawaan",
   "ankiSettings.lapisCredits":
-    "Lapis oleh Ruri, itokatsu, kuri, dan kontributor upstream. GPL-3.0, tanpa jaminan. Disematkan pada f4eb29bd4129ae1dde068c64cf6557b7603462dc. Templat dan gaya aslinya dibundel terpisah dari bahasa pemetaan Komori.",
+    "Lapis oleh Ruri, itokatsu, kuri, dan kontributor upstream. GPL-3.0, tanpa jaminan. Disematkan pada {commit}. Templat dan gaya aslinya dibundel terpisah dari bahasa pemetaan Komori.",
   "ankiSettings.cardTitle": "Konfigurasi kartu",
   "ankiSettings.cardDescription":
     "Tombol + di popup langsung membuat kartu dari pilihan ini; edit nanti di Browser Anki.",
@@ -626,19 +630,19 @@ export const id: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nama kamus)",
   "ankiSettings.unavailableDictionaryId": "Kamus tidak tersedia #{id}",
   "ankiSettings.removeTag": "Hapus tag {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Kamus frekuensi menambahkan nilai yang dikembalikannya (seperti tingkat kosakata) sebagai tag. Kamus definisi menambahkan namanya. Spasi menjadi garis bawah; sumber yang tidak ada di pencarian tidak menambahkan apa pun.",
   "ankiSettings.requestsFailed": "Permintaan terputus tidak dapat dimuat.",
   "ankiSettings.confirmed": "Catatan {id} terkonfirmasi di Anki.",
   "ankiSettings.stillUncertain":
     "Masih belum pasti. Periksa tag permintaan di profil Anki asli. Komori tidak akan mengirim ulang catatan ini.",
   "ankiSettings.requestsTitle": "Permintaan terputus",
-  "ankiSettings.requestsDescription":
-    "Biarkan profil Anki asli terbuka saat memeriksa. Catatan yang hilang tetap belum pasti; tidak ada permintaan yang dikirim ulang.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Periksa hasil untuk {expression}",
   "ankiSettings.forgetRequest": "Lupakan {expression}",
   "ankiSettings.forgotten": "Permintaan dilupakan.",
+  "ankiSettings.otherPort":
+    "Permintaan ini dikirim ke Anki di port {port}. Atur port lokal ke {port} untuk memeriksanya.",
+  "ankiSettings.otherProfile":
+    "Permintaan ini dikirim ke profil Anki {profile}. Buka profil itu di Anki untuk memeriksanya.",
   "ankiContent.expression": "Ekspresi",
   "ankiContent.reading": "Bacaan",
   "ankiContent.expressionFurigana": "Ekspresi dengan furigana",

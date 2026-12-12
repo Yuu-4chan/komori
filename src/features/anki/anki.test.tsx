@@ -491,6 +491,19 @@ describe("One-click Anki actions", () => {
     expect(button).toBeDisabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+  it("names a storage error on Add as the problem, with nothing to check", async () => {
+    vi.mocked(api.createNote).mockRejectedValueOnce("storage");
+    view(<AnkiAction sources={sources} />);
+    const button = await screen.findByRole("button", { name: "Add 読む to Anki" });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Add 読む to Anki" })).toHaveAttribute(
+        "aria-description",
+        expect.stringMatching(/request record could not be read or saved/),
+      ),
+    );
+    expect(api.checkNote).not.toHaveBeenCalled();
+  });
   it("keeps the action usable while a focus recheck runs, so the first click adds", async () => {
     vi.mocked(api.createNote).mockResolvedValue({ status: "created", id: 9 });
     view(<AnkiAction sources={sources} />);
@@ -803,17 +816,41 @@ describe("Anki setup", () => {
     let answer: (value: api.AnkiDiscovery) => void = () => {};
     vi.mocked(api.discoverAnki).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     fireEvent.change(select, { target: { value: "Other" } });
+    // The card stays while the note type is tested: the same select, the deck beside it.
+    expect(screen.getByRole("combobox", { name: "Note type" })).toBe(select);
+    expect(screen.getByRole("combobox", { name: "Deck" })).toBeInTheDocument();
     await act(async () => answer(structuredClone(discovery)));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Note type" })),
-    );
-    expect(screen.getByRole("combobox", { name: "Note type" })).toHaveValue("Other");
+    await waitFor(() => expect(document.activeElement).toBe(select));
+    expect(select).toHaveValue("Other");
+  });
+
+  it("asks no one to accept fields while a newly chosen note type is tested", async () => {
+    const saved = structuredClone(prefs);
+    saved.mappings.Other = {
+      modelId: 5,
+      fields: ["Word", "Meaning"],
+      templates: { Word: "{{expression}}", Meaning: "{{definition}}" },
+    };
+    vi.mocked(api.loadAnki).mockResolvedValue(saved);
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    let answer: (value: api.AnkiDiscovery) => void = () => {};
+    vi.mocked(api.discoverAnki).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.change(screen.getByRole("combobox", { name: "Note type" }), {
+      target: { value: "Other" },
+    });
+    // The card still shows Basic's fields, which are no reason to accept Other's again.
+    expect(screen.getByText("Checking…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept current fields" })).toBeNull();
+    await act(async () => answer({ ...structuredClone(discovery), fields: ["Word", "Meaning"] }));
+    await screen.findByText("Connected to Anki");
+    expect(screen.queryByRole("button", { name: "Accept current fields" })).toBeNull();
   });
 
   it("lists interrupted requests, confirms a checked one and forgets one Anki never wrote", async () => {
     vi.mocked(api.pendingRequests).mockResolvedValue([
-      { requestId: "a", model: "Basic", expression: "読む" },
-      { requestId: "b", model: "Basic", expression: "書く" },
+      { requestId: "a", port: 8765, profile: "User 1", model: "Basic", expression: "読む" },
+      { requestId: "b", port: 8765, profile: "User 1", model: "Basic", expression: "書く" },
     ]);
     vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "uncertain" });
     vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "created", id: 77 });
@@ -822,6 +859,14 @@ describe("Anki setup", () => {
     view(<AnkiSettings />);
     expect(await screen.findByText("Basic · 読む")).toBeInTheDocument();
     expect(screen.getByText("Tag: komori_request_a")).toBeInTheDocument();
+    // Rows of the connection card's list, not a card of their own with a heading and a note.
+    const group = screen.getByRole("group", { name: "Interrupted requests" });
+    expect(group).toHaveClass("settings-list");
+    expect(group.closest(".settings-card")).toBe(
+      screen.getByText("Connected to Anki").closest(".settings-card"),
+    );
+    expect(screen.queryByRole("heading", { name: "Interrupted requests" })).toBeNull();
+    expect(screen.queryByText(/Keep the original Anki profile open/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
     expect(await screen.findByText(/^Still uncertain/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
@@ -835,6 +880,28 @@ describe("Anki setup", () => {
     expect(screen.queryByText("Basic · 書く")).toBeNull();
     expect(api.checkNote).toHaveBeenCalledWith("a");
     expect(api.forgetRequest).toHaveBeenCalledWith("b");
+  });
+
+  it.each([
+    [
+      "otherPort",
+      /^This request went to Anki on port 8765\. Set the local port to 8765 to check it\.$/,
+    ],
+    ["otherProfile", /^This request went to the Anki profile User 1\. Open that profile in Anki/],
+  ] as const)("says why Check refuses a request sent to %s, naming it", async (error, text) => {
+    vi.mocked(api.pendingRequests).mockResolvedValue([
+      { requestId: "a", port: 8765, profile: "User 1", model: "Basic", expression: "読む" },
+    ]);
+    vi.mocked(api.checkNote).mockRejectedValueOnce(error);
+    vi.mocked(api.forgetRequest).mockRejectedValueOnce(error);
+    view(<AnkiSettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check outcome for 読む" }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Basic · 読む")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Forget 読む" }));
+    await waitFor(() => expect(api.forgetRequest).toHaveBeenCalledWith("a"));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Basic · 読む")).toBeInTheDocument();
   });
 
   it.each([undefined, "deck"] as const)(
@@ -915,6 +982,7 @@ describe("Anki setup", () => {
     await user.type(screen.getByLabelText("Card tags"), "Japanese book");
     await user.selectOptions(screen.getByLabelText("Add dictionary tag"), "7");
     expect(screen.getByRole("button", { name: "Remove Imported dictionary tag" })).toBeVisible();
+    expect(screen.queryByText(/Frequency dictionaries add/)).toBeNull();
     await user.selectOptions(screen.getByLabelText("When the card already exists"), "overwrite");
     await waitFor(() => expect(api.saveAnki).toHaveBeenCalled());
     await waitFor(() =>
@@ -1045,6 +1113,24 @@ describe("Anki setup", () => {
     expect(vi.mocked(api.saveAnki).mock.lastCall![0].mappings.Basic.templates.Front).toBe(
       "{{expression}}",
     );
+  });
+  it("keeps the template edit button true to the editor it opens", async () => {
+    const user = userEvent.setup();
+    view(<AnkiSettings />);
+    await screen.findByText("Connected to Anki");
+    const edit = screen.getByRole("button", { name: "Edit Front template" });
+    const editor = () => screen.getByLabelText("Front template").closest(".anki-template-editor")!;
+    await user.selectOptions(screen.getByLabelText("Content for Front"), "{{expression}}");
+    expect(edit).toHaveAttribute("aria-expanded", "false");
+    expect(editor()).not.toBeVisible();
+    await user.click(edit);
+    expect(edit).toHaveAttribute("aria-expanded", "true");
+    expect(editor()).toBeVisible();
+    // A saved custom template lives in its editor: it stays open, and the button says so.
+    const back = screen.getByRole("button", { name: "Edit Back template" });
+    expect(back).toHaveAttribute("aria-expanded", "true");
+    expect(back).toBeDisabled();
+    expect(screen.getByLabelText("Back template")).toBeVisible();
   });
   it("normalizes independent text tags while keeping dictionary choices when switching note types", async () => {
     const saved = structuredClone(prefs);
@@ -1318,5 +1404,18 @@ it("persists the popup action independently with enabled legacy defaults", async
   );
   expect(normalizeAppearancePreferences({ readerPopupAnkiAction: "bad" })).not.toHaveProperty(
     "readerPopupAnkiAction",
+  );
+});
+
+it("names the pinned Lapis commit in its credits from the code, in every language", async () => {
+  const { catalogs, translatorFor } = await import("../../i18n/i18n");
+  const { lapisCommit } = await import("./AnkiSettings");
+  for (const [language, catalog] of Object.entries(catalogs)) {
+    const credits = (catalog as Record<string, string>)["ankiSettings.lapisCredits"];
+    expect(credits, language).toContain("{commit}");
+    expect(credits, language).not.toMatch(/[0-9a-f]{40}/);
+  }
+  expect(translatorFor("en").t("ankiSettings.lapisCredits", { commit: lapisCommit })).toContain(
+    `Pinned at ${lapisCommit}.`,
   );
 });

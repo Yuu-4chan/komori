@@ -505,6 +505,10 @@ export const tr: MessageCatalog = {
     "Önceki bir isteğin sonucu hâlâ belirsiz. Bu kartı yeniden oluşturmadan önce Ayarlar → Anki’de yarıda kalan istekleri denetleyin.",
   "ankiError.changed":
     "Anki destesi, not türü veya alanlarınız değişti. Ayarlar → Anki’de gözden geçirip kaydedin.",
+  "ankiError.otherPort":
+    "Bu istek başka bir bağlantı noktasındaki Anki’ye gitti. Denetlemek için Ayarlar → Anki’de o bağlantı noktasını ayarlayın.",
+  "ankiError.otherProfile":
+    "Bu istek başka bir Anki profiline gitti. Denetlemek için Anki’de o profili açın.",
   "ankiError.notSetUp": "Kart eklemek için Ayarlar → Anki’de bir deste ve not türü seçin.",
   "ankiError.invalid":
     "Bağlantı noktasını, alan şablonlarını ve alan uzunluklarını denetleyin. İlk alan metin içermelidir.",
@@ -589,7 +593,7 @@ export const tr: MessageCatalog = {
   "ankiSettings.testingButton": "Sınanıyor…",
   "ankiSettings.lapisSource": "Paketlenmiş Lapis kaynağı ve lisansı",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri ve kaynak projenin katkıda bulunanları. GPL-3.0, garanti yoktur. f4eb29bd4129ae1dde068c64cf6557b7603462dc sürümüne sabitlenmiştir. Özgün şablonları ve stili, Komori’nin eşleme dilinden ayrı olarak paketlenmiştir.",
+    "Lapis: Ruri, itokatsu, kuri ve kaynak projenin katkıda bulunanları. GPL-3.0, garanti yoktur. {commit} sürümüne sabitlenmiştir. Özgün şablonları ve stili, Komori’nin eşleme dilinden ayrı olarak paketlenmiştir.",
   "ankiSettings.cardTitle": "Kart yapılandırması",
   "ankiSettings.cardDescription":
     "Açılır penceredeki + düğmesi bu seçimlerle hemen bir kart oluşturur; kartı daha sonra Anki Tarayıcısı’nda düzenleyin.",
@@ -647,19 +651,19 @@ export const tr: MessageCatalog = {
   "ankiSettings.tagName": "{title} (sözlük adı)",
   "ankiSettings.unavailableDictionaryId": "Kullanılamayan sözlük #{id}",
   "ankiSettings.removeTag": "Etiketi kaldır: {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Sıklık sözlükleri döndürdükleri değerleri (kelime seviyeleri gibi) etiket olarak ekler. Tanım sözlükleri adlarını ekler. Boşluklar alt çizgiye dönüşür; aramada bulunmayan kaynaklar hiçbir şey eklemez.",
   "ankiSettings.requestsFailed": "Yarıda kalan istekler yüklenemedi.",
   "ankiSettings.confirmed": "Not {id} Anki’de onaylandı.",
   "ankiSettings.stillUncertain":
     "Hâlâ belirsiz. İstek etiketini özgün Anki profilinde inceleyin. Komori bu notu yeniden göndermeyecek.",
   "ankiSettings.requestsTitle": "Yarıda kalan istekler",
-  "ankiSettings.requestsDescription":
-    "Denetlerken özgün Anki profilini açık tutun. Eksik bir not belirsiz kalır; hiçbir istek yeniden gönderilmez.",
   "ankiSettings.requestTag": "Etiket: {tag}",
   "ankiSettings.checkOutcome": "Sonucu denetle: {expression}",
   "ankiSettings.forgetRequest": "{expression} isteğini unut",
   "ankiSettings.forgotten": "İstek unutuldu.",
+  "ankiSettings.otherPort":
+    "Bu istek {port} numaralı bağlantı noktasındaki Anki’ye gitti. Denetlemek için yerel bağlantı noktasını {port} olarak ayarlayın.",
+  "ankiSettings.otherProfile":
+    "Bu istek {profile} adlı Anki profiline gitti. Denetlemek için Anki’de o profili açın.",
   "ankiContent.expression": "İfade",
   "ankiContent.reading": "Okunuş",
   "ankiContent.expressionFurigana": "Furiganalı ifade",

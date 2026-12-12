@@ -507,6 +507,10 @@ export const nb: MessageCatalog = {
     "En tidligere forespørsel er fortsatt usikker. Sjekk avbrutte forespørsler i Innstillinger → Anki før du lager dette kortet igjen.",
   "ankiError.changed":
     "Kortstokken, notattypen eller feltene i Anki er endret. Se over og lagre dem i Innstillinger → Anki.",
+  "ankiError.otherPort":
+    "Denne forespørselen gikk til Anki på en annen port. Angi den porten i Innstillinger → Anki for å sjekke den.",
+  "ankiError.otherProfile":
+    "Denne forespørselen gikk til en annen Anki-profil. Åpne den profilen i Anki for å sjekke den.",
   "ankiError.notSetUp":
     "Velg en kortstokk og en notattype i Innstillinger → Anki for å legge til kort.",
   "ankiError.invalid":
@@ -590,7 +594,7 @@ export const nb: MessageCatalog = {
   "ankiSettings.testingButton": "Tester…",
   "ankiSettings.lapisSource": "Medfølgende Lapis-kildekode og lisens",
   "ankiSettings.lapisCredits":
-    "Lapis av Ruri, itokatsu, kuri og andre bidragsytere. GPL-3.0, ingen garanti. Låst til f4eb29bd4129ae1dde068c64cf6557b7603462dc. De opprinnelige malene og stilene følger med separat fra tilknytningsspråket til Komori.",
+    "Lapis av Ruri, itokatsu, kuri og andre bidragsytere. GPL-3.0, ingen garanti. Låst til {commit}. De opprinnelige malene og stilene følger med separat fra tilknytningsspråket til Komori.",
   "ankiSettings.cardTitle": "Kortoppsett",
   "ankiSettings.cardDescription":
     "+-knappen i popupen lager et kort fra disse valgene med en gang; rediger det senere i Anki-nettleseren.",
@@ -650,19 +654,19 @@ export const nb: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ordboknavn)",
   "ankiSettings.unavailableDictionaryId": "Ordbok ikke tilgjengelig #{id}",
   "ankiSettings.removeTag": "Fjern merket {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Frekvensordbøker legger til verdiene de returnerer (som ordforrådsnivåer) som merker. Definisjonsordbøker legger til navnet sitt. Mellomrom blir understreker; kilder som mangler i oppslaget, legger ikke til noe.",
   "ankiSettings.requestsFailed": "Avbrutte forespørsler kunne ikke lastes inn.",
   "ankiSettings.confirmed": "Bekreftet notat {id} i Anki.",
   "ankiSettings.stillUncertain":
     "Fortsatt usikker. Undersøk forespørselsmerket i den opprinnelige Anki-profilen. Komori sender ikke dette notatet på nytt.",
   "ankiSettings.requestsTitle": "Avbrutte forespørsler",
-  "ankiSettings.requestsDescription":
-    "Hold den opprinnelige Anki-profilen åpen når du sjekker. Et notat som mangler, forblir usikkert; ingen forespørsel sendes på nytt.",
   "ankiSettings.requestTag": "Merke: {tag}",
   "ankiSettings.checkOutcome": "Sjekk resultatet for {expression}",
   "ankiSettings.forgetRequest": "Glem {expression}",
   "ankiSettings.forgotten": "Forespørselen er glemt.",
+  "ankiSettings.otherPort":
+    "Denne forespørselen gikk til Anki på port {port}. Sett den lokale porten til {port} for å sjekke den.",
+  "ankiSettings.otherProfile":
+    "Denne forespørselen gikk til Anki-profilen {profile}. Åpne den profilen i Anki for å sjekke den.",
   "ankiContent.expression": "Uttrykk",
   "ankiContent.reading": "Lesemåte",
   "ankiContent.expressionFurigana": "Uttrykk med furigana",

@@ -542,6 +542,10 @@ export const it: MessageCatalog = {
     "Una richiesta precedente è ancora incerta. Controlla le richieste interrotte in Impostazioni → Anki prima di creare di nuovo questa carta.",
   "ankiError.changed":
     "Il mazzo, il tipo di nota o i campi di Anki sono cambiati. Controllali e salvali in Impostazioni → Anki.",
+  "ankiError.otherPort":
+    "Questa richiesta è andata ad Anki su un'altra porta. Imposta quella porta in Impostazioni → Anki per controllarla.",
+  "ankiError.otherProfile":
+    "Questa richiesta è andata a un altro profilo di Anki. Apri quel profilo in Anki per controllarla.",
   "ankiError.notSetUp":
     "Scegli un mazzo e un tipo di nota in Impostazioni → Anki per aggiungere carte.",
   "ankiError.invalid":
@@ -628,7 +632,7 @@ export const it: MessageCatalog = {
   "ankiSettings.testingButton": "Verifica…",
   "ankiSettings.lapisSource": "Sorgente e licenza di Lapis incluse",
   "ankiSettings.lapisCredits":
-    "Lapis di Ruri, itokatsu, kuri e dei contributori a monte. GPL-3.0, senza garanzia. Fissato a f4eb29bd4129ae1dde068c64cf6557b7603462dc. I suoi modelli e stili originali sono inclusi separatamente dal linguaggio di associazione di Komori.",
+    "Lapis di Ruri, itokatsu, kuri e dei contributori a monte. GPL-3.0, senza garanzia. Fissato a {commit}. I suoi modelli e stili originali sono inclusi separatamente dal linguaggio di associazione di Komori.",
   "ankiSettings.cardTitle": "Configurazione delle carte",
   "ankiSettings.cardDescription":
     "Il pulsante + del popup crea subito una carta con queste scelte; modificala poi nel browser di Anki.",
@@ -688,19 +692,19 @@ export const it: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nome del dizionario)",
   "ankiSettings.unavailableDictionaryId": "Dizionario non disponibile n. {id}",
   "ankiSettings.removeTag": "Rimuovi l’etichetta {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "I dizionari di frequenza aggiungono come etichette i valori restituiti (come i livelli di vocabolario). I dizionari di definizioni aggiungono il loro nome. Gli spazi diventano trattini bassi; le fonti assenti dalla ricerca non aggiungono nulla.",
   "ankiSettings.requestsFailed": "Impossibile caricare le richieste interrotte.",
   "ankiSettings.confirmed": "Nota {id} confermata in Anki.",
   "ankiSettings.stillUncertain":
     "Ancora incerto. Controlla l’etichetta della richiesta nel profilo Anki originale. Komori non invierà di nuovo questa nota.",
   "ankiSettings.requestsTitle": "Richieste interrotte",
-  "ankiSettings.requestsDescription":
-    "Tieni aperto il profilo Anki originale durante il controllo. Una nota mancante resta incerta; nessuna richiesta viene inviata di nuovo.",
   "ankiSettings.requestTag": "Etichetta: {tag}",
   "ankiSettings.checkOutcome": "Controlla l’esito per {expression}",
   "ankiSettings.forgetRequest": "Dimentica {expression}",
   "ankiSettings.forgotten": "Richiesta dimenticata.",
+  "ankiSettings.otherPort":
+    "Questa richiesta è andata ad Anki sulla porta {port}. Imposta la porta locale su {port} per controllarla.",
+  "ankiSettings.otherProfile":
+    "Questa richiesta è andata al profilo di Anki {profile}. Apri quel profilo in Anki per controllarla.",
   "ankiContent.expression": "Espressione",
   "ankiContent.reading": "Lettura",
   "ankiContent.expressionFurigana": "Espressione con furigana",

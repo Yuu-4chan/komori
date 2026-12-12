@@ -454,6 +454,9 @@ export const zhTW: MessageCatalog = {
   "ankiError.timeout": "Anki沒有及時響應。請關閉所有開啟的Anki對話方塊。",
   "ankiError.pending": "之前的請求結果仍不確定。再次建立此卡片前，請在設定→ Anki中檢查中斷的請求。",
   "ankiError.changed": "你的Anki牌組、筆記型別或欄位已更改。請在設定→ Anki中檢查並儲存。",
+  "ankiError.otherPort":
+    "此請求傳送到了另一個連接埠上的Anki。請在設定→ Anki中設定該連接埠後再檢查。",
+  "ankiError.otherProfile": "此請求傳送到了另一個Anki設定檔。請在Anki中開啟該設定檔後再檢查。",
   "ankiError.notSetUp": "請在設定→ Anki中選擇牌組和筆記型別以新增卡片。",
   "ankiError.invalid": "請檢查埠、欄位模板和欄位長度。第一個欄位必須包含文字。",
   "ankiError.contentTooLarge":
@@ -522,7 +525,7 @@ export const zhTW: MessageCatalog = {
   "ankiSettings.testingButton": "正在測試…",
   "ankiSettings.lapisSource": "內建Lapis的原始碼和許可證",
   "ankiSettings.lapisCredits":
-    "Lapis由Ruri、itokatsu、kuri及上游貢獻者製作。GPL-3.0，無擔保。固定於f4eb29bd4129ae1dde068c64cf6557b7603462dc。其原始模板和樣式與Komori的對映語言分開打包。",
+    "Lapis由Ruri、itokatsu、kuri及上游貢獻者製作。GPL-3.0，無擔保。固定於{commit}。其原始模板和樣式與Komori的對映語言分開打包。",
   "ankiSettings.cardTitle": "卡片設定",
   "ankiSettings.cardDescription":
     "彈窗中的+按鈕會立即按這些設定製作卡片；之後可在Anki瀏覽器中編輯。",
@@ -577,19 +580,18 @@ export const zhTW: MessageCatalog = {
   "ankiSettings.tagName": "{title}（詞典名稱）",
   "ankiSettings.unavailableDictionaryId": "不可用的詞典#{id}",
   "ankiSettings.removeTag": "移除{title}標籤",
-  "ankiSettings.dictionaryTagsHint":
-    "頻率詞典會將返回的值（如詞彙等級）新增為標籤，釋義詞典會新增其名稱。空格會變為下劃線；查詞結果中沒有的詞典不會新增任何內容。",
   "ankiSettings.requestsFailed": "無法載入中斷的請求。",
   "ankiSettings.confirmed": "已在Anki中確認筆記{id}。",
   "ankiSettings.stillUncertain":
     "仍不確定。請在原來的Anki配置檔案中檢查請求標籤。Komori不會重新提交此筆記。",
   "ankiSettings.requestsTitle": "中斷的請求",
-  "ankiSettings.requestsDescription":
-    "檢查時請保持原來的Anki配置檔案處於開啟狀態。找不到的筆記仍為不確定；不會重新提交任何請求。",
   "ankiSettings.requestTag": "標籤：{tag}",
   "ankiSettings.checkOutcome": "檢查{expression}的結果",
   "ankiSettings.forgetRequest": "忘記{expression}",
   "ankiSettings.forgotten": "已忘記該請求。",
+  "ankiSettings.otherPort": "此請求傳送到了連接埠{port}上的Anki。請將本地埠設為{port}後再檢查。",
+  "ankiSettings.otherProfile":
+    "此請求傳送到了Anki設定檔{profile}。請在Anki中開啟該設定檔後再檢查。",
   "ankiContent.expression": "詞條",
   "ankiContent.reading": "讀音",
   "ankiContent.expressionFurigana": "帶注音的詞條",

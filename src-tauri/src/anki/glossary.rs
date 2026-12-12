@@ -161,19 +161,12 @@ fn render(value: &Value) -> String {
     }
 }
 
-fn lengths(value: &str) -> bool {
-    let pieces: Vec<_> = value.split_whitespace().collect();
-    !pieces.is_empty()
-        && pieces.len() <= 4
-        && pieces.iter().all(|part| {
-            let number = ["rem", "em", "px", "%"]
-                .iter()
-                .find_map(|unit| part.strip_suffix(unit))
-                .unwrap_or(part);
-            number
-                .parse::<f64>()
-                .is_ok_and(|n| n.is_finite() && n.abs() <= 1000.0)
-        })
+/// Lengths within the bounds the popup's presentation keeps (`presentation::lengths`): a margin
+/// may pull back a little, a margin or padding is at most a quarter of the width, and sizes stay
+/// small, so a replayed glossary cannot push its card apart.
+fn lengths(value: &str, negative: bool, boxed: bool) -> bool {
+    let tokens: Vec<_> = value.split_whitespace().collect();
+    super::presentation::lengths(&tokens, negative, false, boxed)
 }
 fn color(value: &str) -> bool {
     (!value.is_empty() && value.bytes().all(|c| c.is_ascii_alphabetic()))
@@ -208,22 +201,7 @@ fn style_property(key: &str, value: &Value) -> Option<String> {
     let (property, allowed) = match key {
         "fontStyle" => ("font-style", matches!(value.as_str(), "normal" | "italic")),
         "fontWeight" => ("font-weight", matches!(value.as_str(), "normal" | "bold")),
-        "fontSize" => (
-            "font-size",
-            lengths(&value)
-                || matches!(
-                    value.as_str(),
-                    "xx-small"
-                        | "x-small"
-                        | "small"
-                        | "medium"
-                        | "large"
-                        | "x-large"
-                        | "xx-large"
-                        | "smaller"
-                        | "larger"
-                ),
-        ),
+        "fontSize" => ("font-size", super::presentation::font_size(&value)),
         "color" => ("color", color(&value)),
         "background" | "backgroundColor" => ("background-color", color(&value)),
         "borderColor" => ("border-color", color(&value)),
@@ -234,18 +212,18 @@ fn style_property(key: &str, value: &Value) -> Option<String> {
                 "none" | "solid" | "dashed" | "dotted" | "double"
             ),
         ),
-        "borderWidth" => ("border-width", lengths(&value)),
-        "borderRadius" => ("border-radius", lengths(&value)),
-        "margin" => ("margin", lengths(&value)),
-        "marginTop" => ("margin-top", lengths(&value)),
-        "marginBottom" => ("margin-bottom", lengths(&value)),
-        "marginLeft" => ("margin-left", lengths(&value)),
-        "marginRight" => ("margin-right", lengths(&value)),
-        "padding" => ("padding", lengths(&value)),
-        "paddingTop" => ("padding-top", lengths(&value)),
-        "paddingBottom" => ("padding-bottom", lengths(&value)),
-        "paddingLeft" => ("padding-left", lengths(&value)),
-        "paddingRight" => ("padding-right", lengths(&value)),
+        "borderWidth" => ("border-width", lengths(&value, false, false)),
+        "borderRadius" => ("border-radius", lengths(&value, false, false)),
+        "margin" => ("margin", lengths(&value, true, true)),
+        "marginTop" => ("margin-top", lengths(&value, true, true)),
+        "marginBottom" => ("margin-bottom", lengths(&value, true, true)),
+        "marginLeft" => ("margin-left", lengths(&value, true, true)),
+        "marginRight" => ("margin-right", lengths(&value, true, true)),
+        "padding" => ("padding", lengths(&value, false, true)),
+        "paddingTop" => ("padding-top", lengths(&value, false, true)),
+        "paddingBottom" => ("padding-bottom", lengths(&value, false, true)),
+        "paddingLeft" => ("padding-left", lengths(&value, false, true)),
+        "paddingRight" => ("padding-right", lengths(&value, false, true)),
         "textAlign" => (
             "text-align",
             matches!(
@@ -348,5 +326,19 @@ mod tests {
         assert!(style_property("color", &json!("red;display:none")).is_none());
         assert!(style_property("margin", &json!("calc(1px)")).is_none());
         assert!(style_property("fontSize", &json!("99999em")).is_none());
+        // The replay keeps the presentation's bounds: no huge padding or far negative margin.
+        assert!(style_property("paddingLeft", &json!("1000px")).is_none());
+        assert!(style_property("padding", &json!("50%")).is_none());
+        assert!(style_property("marginTop", &json!(-8)).is_none());
+        assert!(style_property("margin", &json!("0 0 0 -96px")).is_none());
+        assert!(style_property("fontSize", &json!("900%")).is_none());
+        assert_eq!(
+            style_property("marginLeft", &json!("-1.5em")).as_deref(),
+            Some("margin-left:-1.5em;")
+        );
+        assert_eq!(
+            style_property("paddingLeft", &json!("25%")).as_deref(),
+            Some("padding-left:25%;")
+        );
     }
 }

@@ -482,6 +482,10 @@ export const ja: MessageCatalog = {
     "以前のリクエストの結果がまだ不明です。このカードをもう一度作る前に、設定→ Ankiの中断されたリクエストを確認してください。",
   "ankiError.changed":
     "Ankiのデッキ、ノートタイプ、またはフィールドが変わりました。設定→ Ankiで確認して保存してください。",
+  "ankiError.otherPort":
+    "このリクエストは別のポートのAnkiに送られました。確認するには、設定→ Ankiでそのポートを設定してください。",
+  "ankiError.otherProfile":
+    "このリクエストは別のAnkiプロファイルに送られました。確認するには、Ankiでそのプロファイルを開いてください。",
   "ankiError.notSetUp": "カードを追加するには、設定→ Ankiでデッキとノートタイプを選んでください。",
   "ankiError.invalid":
     "ポート、フィールドのテンプレート、フィールドの長さを確認してください。最初のフィールドには文字が必要です。",
@@ -566,7 +570,7 @@ export const ja: MessageCatalog = {
   "ankiSettings.testingButton": "テスト中…",
   "ankiSettings.lapisSource": "同梱のLapisのソースとライセンス",
   "ankiSettings.lapisCredits":
-    "Lapis：Ruri、itokatsu、kuriおよびアップストリームの貢献者。GPL-3.0、無保証。f4eb29bd4129ae1dde068c64cf6557b7603462dcに固定。元のテンプレートとスタイルはKomoriの対応付けとは別に同梱されています。",
+    "Lapis：Ruri、itokatsu、kuriおよびアップストリームの貢献者。GPL-3.0、無保証。{commit}に固定。元のテンプレートとスタイルはKomoriの対応付けとは別に同梱されています。",
   "ankiSettings.cardTitle": "カードの設定",
   "ankiSettings.cardDescription":
     "ポップアップの+ボタンは、これらの設定でカードをすぐに作ります。後からAnkiのブラウザで編集できます。",
@@ -626,19 +630,19 @@ export const ja: MessageCatalog = {
   "ankiSettings.tagName": "{title}（辞書名）",
   "ankiSettings.unavailableDictionaryId": "使用できない辞書#{id}",
   "ankiSettings.removeTag": "{title}のタグを削除",
-  "ankiSettings.dictionaryTagsHint":
-    "頻度辞書は返された値（語彙レベルなど）をタグとして追加し、語釈の辞書は辞書名を追加します。空白はアンダースコアになり、辞書引きにない辞書は何も追加しません。",
   "ankiSettings.requestsFailed": "中断されたリクエストを読み込めませんでした。",
   "ankiSettings.confirmed": "Ankiでノート{id}を確認しました。",
   "ankiSettings.stillUncertain":
     "まだ不明です。元のAnkiプロファイルでリクエストのタグを確認してください。Komoriはこのノートを再送信しません。",
   "ankiSettings.requestsTitle": "中断されたリクエスト",
-  "ankiSettings.requestsDescription":
-    "確認するときは元のAnkiプロファイルを開いておいてください。見つからないノートは不明のまま残り、リクエストは再送信されません。",
   "ankiSettings.requestTag": "タグ：{tag}",
   "ankiSettings.checkOutcome": "{expression}の結果を確認",
   "ankiSettings.forgetRequest": "{expression}を破棄",
   "ankiSettings.forgotten": "リクエストを破棄しました。",
+  "ankiSettings.otherPort":
+    "このリクエストはポート{port}のAnkiに送られました。確認するには、ローカルポートを{port}に設定してください。",
+  "ankiSettings.otherProfile":
+    "このリクエストはAnkiプロファイル{profile}に送られました。確認するには、Ankiでそのプロファイルを開いてください。",
   "ankiContent.expression": "見出し語",
   "ankiContent.reading": "読み",
   "ankiContent.expressionFurigana": "ふりがな付きの見出し語",

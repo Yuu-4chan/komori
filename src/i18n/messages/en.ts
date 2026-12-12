@@ -523,6 +523,10 @@ export const en = {
     "An earlier request is still uncertain. Check interrupted requests in Settings → Anki before creating this card again.",
   "ankiError.changed":
     "Your Anki deck, note type or fields changed. Review and save them in Settings → Anki.",
+  "ankiError.otherPort":
+    "This request went to Anki on another port. Set that port in Settings → Anki to check it.",
+  "ankiError.otherProfile":
+    "This request went to another Anki profile. Open that profile in Anki to check it.",
   "ankiError.notSetUp": "Choose a deck and note type in Settings → Anki to add cards.",
   "ankiError.invalid":
     "Check the port, field templates and field lengths. The first field must contain text.",
@@ -610,7 +614,7 @@ export const en = {
   "ankiSettings.testingButton": "Testing…",
   "ankiSettings.lapisSource": "Bundled Lapis source and license",
   "ankiSettings.lapisCredits":
-    "Lapis by Ruri, itokatsu, kuri and upstream contributors. GPL-3.0, no warranty. Pinned at f4eb29bd4129ae1dde068c64cf6557b7603462dc. Its original templates and styling are bundled separately from Komori's mapping language.",
+    "Lapis by Ruri, itokatsu, kuri and upstream contributors. GPL-3.0, no warranty. Pinned at {commit}. Its original templates and styling are bundled separately from Komori's mapping language.",
   "ankiSettings.cardTitle": "Card configuration",
   "ankiSettings.cardDescription":
     "The popup's + button creates a card from these choices at once; edit it later in the Anki Browser.",
@@ -669,19 +673,19 @@ export const en = {
   "ankiSettings.tagName": "{title} (dictionary name)",
   "ankiSettings.unavailableDictionaryId": "Unavailable dictionary #{id}",
   "ankiSettings.removeTag": "Remove {title} tag",
-  "ankiSettings.dictionaryTagsHint":
-    "Frequency dictionaries add their returned values (such as vocabulary tiers) as tags. Definition dictionaries add their names. Spaces become underscores; sources absent from the lookup add nothing.",
   "ankiSettings.requestsFailed": "Interrupted requests could not be loaded.",
   "ankiSettings.confirmed": "Confirmed note {id} in Anki.",
   "ankiSettings.stillUncertain":
     "Still uncertain. Inspect the request tag in the original Anki profile. Komori will not resubmit this note.",
   "ankiSettings.requestsTitle": "Interrupted requests",
-  "ankiSettings.requestsDescription":
-    "Keep the original Anki profile open when checking. A missing note stays uncertain; no request is resubmitted.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Check outcome for {expression}",
   "ankiSettings.forgetRequest": "Forget {expression}",
   "ankiSettings.forgotten": "Request forgotten.",
+  "ankiSettings.otherPort":
+    "This request went to Anki on port {port}. Set the local port to {port} to check it.",
+  "ankiSettings.otherProfile":
+    "This request went to the Anki profile {profile}. Open that profile in Anki to check it.",
   "ankiContent.expression": "Expression",
   "ankiContent.reading": "Reading",
   "ankiContent.expressionFurigana": "Expression with furigana",

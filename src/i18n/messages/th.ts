@@ -474,6 +474,9 @@ export const th: MessageCatalog = {
     "คำขอก่อนหน้ายังไม่ทราบผล ตรวจสอบคำขอที่ถูกขัดจังหวะในการตั้งค่า → Anki ก่อนสร้างการ์ดนี้อีกครั้ง",
   "ankiError.changed":
     "สำรับ ชนิดโน้ต หรือฟิลด์ใน Anki ของคุณเปลี่ยนไป ตรวจสอบและบันทึกในการตั้งค่า → Anki",
+  "ankiError.otherPort":
+    "คำขอนี้ส่งไปยัง Anki บนพอร์ตอื่น ตั้งพอร์ตนั้นในการตั้งค่า → Anki เพื่อตรวจสอบ",
+  "ankiError.otherProfile": "คำขอนี้ส่งไปยังโปรไฟล์ Anki อื่น เปิดโปรไฟล์นั้นใน Anki เพื่อตรวจสอบ",
   "ankiError.notSetUp": "เลือกสำรับและชนิดโน้ตในการตั้งค่า → Anki เพื่อเพิ่มการ์ด",
   "ankiError.invalid": "ตรวจสอบพอร์ต เทมเพลตฟิลด์ และความยาวฟิลด์ ฟิลด์แรกต้องมีข้อความ",
   "ankiError.contentTooLarge":
@@ -555,7 +558,7 @@ export const th: MessageCatalog = {
   "ankiSettings.testingButton": "กำลังทดสอบ…",
   "ankiSettings.lapisSource": "ซอร์สและสัญญาอนุญาตของ Lapis ที่รวมมา",
   "ankiSettings.lapisCredits":
-    "Lapis โดย Ruri, itokatsu, kuri และผู้ร่วมพัฒนาต้นทาง GPL-3.0 ไม่มีการรับประกัน ตรึงไว้ที่ f4eb29bd4129ae1dde068c64cf6557b7603462dc เทมเพลตและสไตล์ต้นฉบับรวมมาแยกจากภาษาการจับคู่ของ Komori",
+    "Lapis โดย Ruri, itokatsu, kuri และผู้ร่วมพัฒนาต้นทาง GPL-3.0 ไม่มีการรับประกัน ตรึงไว้ที่ {commit} เทมเพลตและสไตล์ต้นฉบับรวมมาแยกจากภาษาการจับคู่ของ Komori",
   "ankiSettings.cardTitle": "การตั้งค่าการ์ด",
   "ankiSettings.cardDescription":
     "ปุ่ม + ในป๊อปอัปจะสร้างการ์ดจากตัวเลือกเหล่านี้ทันที แก้ไขภายหลังได้ในเบราว์เซอร์ของ Anki",
@@ -611,19 +614,19 @@ export const th: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ชื่อพจนานุกรม)",
   "ankiSettings.unavailableDictionaryId": "พจนานุกรม #{id} ที่ไม่พร้อมใช้งาน",
   "ankiSettings.removeTag": "นำแท็ก {title} ออก",
-  "ankiSettings.dictionaryTagsHint":
-    "พจนานุกรมความถี่จะเพิ่มค่าที่ได้ (เช่น ระดับคำศัพท์) เป็นแท็ก พจนานุกรมคำจำกัดความจะเพิ่มชื่อของตน ช่องว่างจะกลายเป็นขีดล่าง แหล่งที่ไม่มีในผลการค้นคำจะไม่เพิ่มอะไร",
   "ankiSettings.requestsFailed": "โหลดคำขอที่ถูกขัดจังหวะไม่ได้",
   "ankiSettings.confirmed": "ยืนยันโน้ต {id} ใน Anki แล้ว",
   "ankiSettings.stillUncertain":
     "ยังไม่ทราบผล ตรวจสอบแท็กคำขอในโปรไฟล์ Anki เดิม Komori จะไม่ส่งโน้ตนี้ซ้ำ",
   "ankiSettings.requestsTitle": "คำขอที่ถูกขัดจังหวะ",
-  "ankiSettings.requestsDescription":
-    "เปิดโปรไฟล์ Anki เดิมไว้ขณะตรวจสอบ โน้ตที่หายไปจะยังคงไม่ทราบผล และจะไม่มีการส่งคำขอซ้ำ",
   "ankiSettings.requestTag": "แท็ก: {tag}",
   "ankiSettings.checkOutcome": "ตรวจสอบผลของ {expression}",
   "ankiSettings.forgetRequest": "ลืม {expression}",
   "ankiSettings.forgotten": "ลืมคำขอแล้ว",
+  "ankiSettings.otherPort":
+    "คำขอนี้ส่งไปยัง Anki บนพอร์ต {port} ตั้งพอร์ตในเครื่องเป็น {port} เพื่อตรวจสอบ",
+  "ankiSettings.otherProfile":
+    "คำขอนี้ส่งไปยังโปรไฟล์ Anki {profile} เปิดโปรไฟล์นั้นใน Anki เพื่อตรวจสอบ",
   "ankiContent.expression": "คำศัพท์",
   "ankiContent.reading": "คำอ่าน",
   "ankiContent.expressionFurigana": "คำศัพท์พร้อมฟุริงานะ",

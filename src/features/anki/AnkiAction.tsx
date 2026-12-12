@@ -316,6 +316,8 @@ function CardAction({ sources }: { sources: CardSource[] }) {
         [
           "invalid",
           "contentTooLarge",
+          // Native journals nothing before a storage error, so there is nothing to check.
+          "storage",
           "changed",
           "unavailable",
           "protocol",

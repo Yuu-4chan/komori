@@ -110,7 +110,7 @@ describe("Anki on the phone", () => {
     document.head.append(style);
     try {
       vi.mocked(api.pendingRequests).mockResolvedValueOnce([
-        { requestId: "r1", model: "Lapis", expression: "猫" },
+        { requestId: "r1", port: 8765, profile: null, model: "Lapis", expression: "猫" },
       ]);
       vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "uncertain" } as never);
       settings("anki");

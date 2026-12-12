@@ -556,6 +556,10 @@ export const ru: MessageCatalog = {
     "Результат предыдущего запроса ещё не ясен. Проверьте прерванные запросы в «Настройки → Anki», прежде чем снова создавать эту карточку.",
   "ankiError.changed":
     "Колода, тип записи или поля Anki изменились. Проверьте и сохраните их в «Настройки → Anki».",
+  "ankiError.otherPort":
+    "Этот запрос ушёл в Anki на другом порту. Укажите этот порт в «Настройки → Anki», чтобы проверить его.",
+  "ankiError.otherProfile":
+    "Этот запрос ушёл в другой профиль Anki. Откройте этот профиль в Anki, чтобы проверить его.",
   "ankiError.notSetUp":
     "Чтобы добавлять карточки, выберите колоду и тип записи в «Настройки → Anki».",
   "ankiError.invalid":
@@ -641,7 +645,7 @@ export const ru: MessageCatalog = {
   "ankiSettings.testingButton": "Проверка…",
   "ankiSettings.lapisSource": "Встроенный исходный код и лицензия Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis от Ruri, itokatsu, kuri и авторов исходного проекта. GPL-3.0, без гарантий. Зафиксирован на f4eb29bd4129ae1dde068c64cf6557b7603462dc. Его исходные шаблоны и стили поставляются отдельно от языка сопоставления Komori.",
+    "Lapis от Ruri, itokatsu, kuri и авторов исходного проекта. GPL-3.0, без гарантий. Зафиксирован на {commit}. Его исходные шаблоны и стили поставляются отдельно от языка сопоставления Komori.",
   "ankiSettings.cardTitle": "Настройка карточек",
   "ankiSettings.cardDescription":
     "Кнопка + во всплывающем окне сразу создаёт карточку по этим настройкам; отредактируйте её позже в браузере Anki.",
@@ -700,19 +704,19 @@ export const ru: MessageCatalog = {
   "ankiSettings.tagName": "{title} (название словаря)",
   "ankiSettings.unavailableDictionaryId": "Недоступный словарь № {id}",
   "ankiSettings.removeTag": "Удалить метку {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Частотные словари добавляют возвращённые значения (например, уровни лексики) как метки. Толковые словари добавляют своё название. Пробелы заменяются подчёркиваниями; источники, которых нет в результатах поиска, ничего не добавляют.",
   "ankiSettings.requestsFailed": "Не удалось загрузить прерванные запросы.",
   "ankiSettings.confirmed": "Запись {id} подтверждена в Anki.",
   "ankiSettings.stillUncertain":
     "Всё ещё не подтверждено. Проверьте метку запроса в исходном профиле Anki. Komori не будет отправлять эту запись повторно.",
   "ankiSettings.requestsTitle": "Прерванные запросы",
-  "ankiSettings.requestsDescription":
-    "Во время проверки держите исходный профиль Anki открытым. Отсутствующая запись остаётся неподтверждённой; запросы повторно не отправляются.",
   "ankiSettings.requestTag": "Метка: {tag}",
   "ankiSettings.checkOutcome": "Проверить результат для {expression}",
   "ankiSettings.forgetRequest": "Забыть {expression}",
   "ankiSettings.forgotten": "Запрос забыт.",
+  "ankiSettings.otherPort":
+    "Этот запрос ушёл в Anki на порту {port}. Укажите локальный порт {port}, чтобы проверить его.",
+  "ankiSettings.otherProfile":
+    "Этот запрос ушёл в профиль Anki «{profile}». Откройте этот профиль в Anki, чтобы проверить его.",
   "ankiContent.expression": "Выражение",
   "ankiContent.reading": "Чтение",
   "ankiContent.expressionFurigana": "Выражение с фуриганой",

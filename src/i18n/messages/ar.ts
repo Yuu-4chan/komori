@@ -584,6 +584,10 @@ export const ar: MessageCatalog = {
     "لا يزال طلب سابق غير مؤكد. راجع الطلبات المنقطعة في الإعدادات ← Anki قبل إنشاء هذه البطاقة مجددًا.",
   "ankiError.changed":
     "تغيّرت رزمة Anki أو نوع الملاحظة أو الحقول. راجعها واحفظها في الإعدادات ← Anki.",
+  "ankiError.otherPort":
+    "أُرسل هذا الطلب إلى Anki على منفذ آخر. اضبط ذلك المنفذ في الإعدادات ← Anki للتحقق منه.",
+  "ankiError.otherProfile":
+    "أُرسل هذا الطلب إلى ملف تعريف آخر في Anki. افتح ذلك الملف في Anki للتحقق منه.",
   "ankiError.notSetUp": "اختر رزمة ونوع ملاحظة في الإعدادات ← Anki لإضافة البطاقات.",
   "ankiError.invalid": "تحقق من المنفذ وقوالب الحقول وأطوالها. يجب أن يحتوي الحقل الأول على نص.",
   "ankiError.contentTooLarge":
@@ -660,7 +664,7 @@ export const ar: MessageCatalog = {
   "ankiSettings.testingButton": "جارٍ الاختبار…",
   "ankiSettings.lapisSource": "مصدر Lapis المضمّن وترخيصه",
   "ankiSettings.lapisCredits":
-    "Lapis من تطوير Ruri وitokatsu وkuri والمساهمين في المشروع الأصلي. GPL-3.0، دون ضمان. مثبّت عند f4eb29bd4129ae1dde068c64cf6557b7603462dc. تُضمَّن قوالبه وتنسيقاته الأصلية بشكل منفصل عن لغة الربط في Komori.",
+    "Lapis من تطوير Ruri وitokatsu وkuri والمساهمين في المشروع الأصلي. GPL-3.0، دون ضمان. مثبّت عند {commit}. تُضمَّن قوالبه وتنسيقاته الأصلية بشكل منفصل عن لغة الربط في Komori.",
   "ankiSettings.cardTitle": "إعداد البطاقة",
   "ankiSettings.cardDescription":
     "ينشئ زر + في النافذة المنبثقة بطاقة من هذه الخيارات فورًا؛ عدّلها لاحقًا في متصفح Anki.",
@@ -718,19 +722,19 @@ export const ar: MessageCatalog = {
   "ankiSettings.tagName": "{title} (اسم القاموس)",
   "ankiSettings.unavailableDictionaryId": "قاموس غير متاح #{id}",
   "ankiSettings.removeTag": "إزالة وسم {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "تضيف قواميس التكرار القيم التي تعيدها (مثل مستويات المفردات) كوسوم. وتضيف قواميس التعريفات أسماءها. تصبح المسافات شرطات سفلية؛ ولا تضيف المصادر الغائبة عن البحث شيئًا.",
   "ankiSettings.requestsFailed": "تعذّر تحميل الطلبات المنقطعة.",
   "ankiSettings.confirmed": "تأكدت الملاحظة {id} في Anki.",
   "ankiSettings.stillUncertain":
     "لا يزال غير مؤكد. افحص وسم الطلب في ملف Anki الشخصي الأصلي. لن يعيد Komori إرسال هذه الملاحظة.",
   "ankiSettings.requestsTitle": "الطلبات المنقطعة",
-  "ankiSettings.requestsDescription":
-    "أبقِ ملف Anki الشخصي الأصلي مفتوحًا عند التحقق. تبقى الملاحظة المفقودة غير مؤكدة؛ لا يُعاد إرسال أي طلب.",
   "ankiSettings.requestTag": "الوسم: {tag}",
   "ankiSettings.checkOutcome": "التحقق من نتيجة {expression}",
   "ankiSettings.forgetRequest": "نسيان {expression}",
   "ankiSettings.forgotten": "تم نسيان الطلب.",
+  "ankiSettings.otherPort":
+    "أُرسل هذا الطلب إلى Anki على المنفذ {port}. اضبط المنفذ المحلي على {port} للتحقق منه.",
+  "ankiSettings.otherProfile":
+    "أُرسل هذا الطلب إلى ملف تعريف Anki المسمى {profile}. افتح ذلك الملف في Anki للتحقق منه.",
   "ankiContent.expression": "التعبير",
   "ankiContent.reading": "القراءة",
   "ankiContent.expressionFurigana": "التعبير مع الفوريغانا",

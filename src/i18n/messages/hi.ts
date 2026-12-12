@@ -512,6 +512,10 @@ export const hi: MessageCatalog = {
     "एक पिछला अनुरोध अभी अनिश्चित है। यह कार्ड फिर से बनाने से पहले सेटिंग्स → Anki में बाधित अनुरोध देखें।",
   "ankiError.changed":
     "आपका Anki डेक, नोट प्रकार या फ़ील्ड बदल गए हैं। सेटिंग्स → Anki में उन्हें देखकर सहेजें।",
+  "ankiError.otherPort":
+    "यह अनुरोध किसी दूसरे पोर्ट पर Anki को गया था। इसे जाँचने के लिए सेटिंग्स → Anki में वही पोर्ट सेट करें।",
+  "ankiError.otherProfile":
+    "यह अनुरोध किसी दूसरी Anki प्रोफ़ाइल को गया था। इसे जाँचने के लिए Anki में वही प्रोफ़ाइल खोलें।",
   "ankiError.notSetUp": "कार्ड जोड़ने के लिए सेटिंग्स → Anki में डेक और नोट प्रकार चुनें।",
   "ankiError.invalid":
     "पोर्ट, फ़ील्ड टेम्पलेट और फ़ील्ड की लंबाई जाँचें। पहले फ़ील्ड में टेक्स्ट होना चाहिए।",
@@ -597,7 +601,7 @@ export const hi: MessageCatalog = {
   "ankiSettings.testingButton": "जाँच हो रही है…",
   "ankiSettings.lapisSource": "शामिल Lapis का स्रोत और लाइसेंस",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri और अपस्ट्रीम योगदानकर्ता। GPL-3.0, कोई वारंटी नहीं। कमिट f4eb29bd4129ae1dde068c64cf6557b7603462dc पर स्थिर। इसके मूल टेम्पलेट और स्टाइलिंग Komori की मैपिंग भाषा से अलग शामिल हैं।",
+    "Lapis: Ruri, itokatsu, kuri और अपस्ट्रीम योगदानकर्ता। GPL-3.0, कोई वारंटी नहीं। कमिट {commit} पर स्थिर। इसके मूल टेम्पलेट और स्टाइलिंग Komori की मैपिंग भाषा से अलग शामिल हैं।",
   "ankiSettings.cardTitle": "कार्ड सेटिंग",
   "ankiSettings.cardDescription":
     "पॉपअप का + बटन इन विकल्पों से तुरंत कार्ड बनाता है; बाद में उसे Anki ब्राउज़र में संपादित करें।",
@@ -655,19 +659,19 @@ export const hi: MessageCatalog = {
   "ankiSettings.tagName": "{title} (शब्दकोश का नाम)",
   "ankiSettings.unavailableDictionaryId": "अनुपलब्ध शब्दकोश #{id}",
   "ankiSettings.removeTag": "{title} टैग निकालें",
-  "ankiSettings.dictionaryTagsHint":
-    "आवृत्ति शब्दकोश अपने लौटाए मान (जैसे शब्दावली स्तर) टैग के रूप में जोड़ते हैं। परिभाषा शब्दकोश अपने नाम जोड़ते हैं। स्पेस अंडरस्कोर बन जाते हैं; लुकअप में न आए स्रोत कुछ नहीं जोड़ते।",
   "ankiSettings.requestsFailed": "बाधित अनुरोध लोड नहीं हो सके।",
   "ankiSettings.confirmed": "Anki में नोट {id} की पुष्टि हुई।",
   "ankiSettings.stillUncertain":
     "अभी भी अनिश्चित। मूल Anki प्रोफ़ाइल में अनुरोध टैग देखें। Komori यह नोट दोबारा नहीं भेजेगा।",
   "ankiSettings.requestsTitle": "बाधित अनुरोध",
-  "ankiSettings.requestsDescription":
-    "जाँचते समय मूल Anki प्रोफ़ाइल खुली रखें। गायब नोट अनिश्चित रहता है; कोई अनुरोध दोबारा नहीं भेजा जाता।",
   "ankiSettings.requestTag": "टैग: {tag}",
   "ankiSettings.checkOutcome": "{expression} का नतीजा जाँचें",
   "ankiSettings.forgetRequest": "{expression} भूलें",
   "ankiSettings.forgotten": "अनुरोध भुला दिया गया।",
+  "ankiSettings.otherPort":
+    "यह अनुरोध पोर्ट {port} पर Anki को गया था। इसे जाँचने के लिए लोकल पोर्ट {port} पर सेट करें।",
+  "ankiSettings.otherProfile":
+    "यह अनुरोध Anki प्रोफ़ाइल {profile} को गया था। इसे जाँचने के लिए Anki में वही प्रोफ़ाइल खोलें।",
   "ankiContent.expression": "अभिव्यक्ति",
   "ankiContent.reading": "रीडिंग",
   "ankiContent.expressionFurigana": "फ़ुरिगाना के साथ अभिव्यक्ति",

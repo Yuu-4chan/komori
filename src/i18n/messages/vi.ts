@@ -482,6 +482,10 @@ export const vi: MessageCatalog = {
     "Một yêu cầu trước đó vẫn chưa rõ kết quả. Hãy kiểm tra yêu cầu bị gián đoạn trong Cài đặt → Anki trước khi tạo lại thẻ này.",
   "ankiError.changed":
     "Bộ thẻ, loại ghi chú hoặc trường Anki của bạn đã thay đổi. Hãy xem lại và lưu trong Cài đặt → Anki.",
+  "ankiError.otherPort":
+    "Yêu cầu này đã gửi tới Anki ở cổng khác. Hãy đặt cổng đó trong Cài đặt → Anki để kiểm tra.",
+  "ankiError.otherProfile":
+    "Yêu cầu này đã gửi tới hồ sơ Anki khác. Hãy mở hồ sơ đó trong Anki để kiểm tra.",
   "ankiError.notSetUp": "Chọn bộ thẻ và loại ghi chú trong Cài đặt → Anki để thêm thẻ.",
   "ankiError.invalid":
     "Hãy kiểm tra cổng, mẫu trường và độ dài trường. Trường đầu tiên phải có văn bản.",
@@ -565,7 +569,7 @@ export const vi: MessageCatalog = {
   "ankiSettings.testingButton": "Đang kiểm tra…",
   "ankiSettings.lapisSource": "Mã nguồn và giấy phép Lapis đi kèm",
   "ankiSettings.lapisCredits":
-    "Lapis của Ruri, itokatsu, kuri và những người đóng góp thượng nguồn. GPL-3.0, không bảo hành. Cố định tại f4eb29bd4129ae1dde068c64cf6557b7603462dc. Mẫu và kiểu dáng gốc của nó được đóng gói riêng với ngôn ngữ gán trường của Komori.",
+    "Lapis của Ruri, itokatsu, kuri và những người đóng góp thượng nguồn. GPL-3.0, không bảo hành. Cố định tại {commit}. Mẫu và kiểu dáng gốc của nó được đóng gói riêng với ngôn ngữ gán trường của Komori.",
   "ankiSettings.cardTitle": "Cấu hình thẻ",
   "ankiSettings.cardDescription":
     "Nút + trong cửa sổ tra cứu tạo thẻ ngay từ các lựa chọn này; bạn có thể sửa sau trong Anki Browser.",
@@ -624,19 +628,19 @@ export const vi: MessageCatalog = {
   "ankiSettings.tagName": "{title} (tên từ điển)",
   "ankiSettings.unavailableDictionaryId": "Từ điển không khả dụng #{id}",
   "ankiSettings.removeTag": "Gỡ nhãn {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Từ điển tần suất thêm các giá trị trả về (như cấp độ từ vựng) làm nhãn. Từ điển định nghĩa thêm tên của chúng. Dấu cách được đổi thành dấu gạch dưới; nguồn không có trong kết quả tra cứu sẽ không thêm gì.",
   "ankiSettings.requestsFailed": "Không thể tải các yêu cầu bị gián đoạn.",
   "ankiSettings.confirmed": "Đã xác nhận ghi chú {id} trong Anki.",
   "ankiSettings.stillUncertain":
     "Vẫn chưa rõ. Hãy xem nhãn yêu cầu trong hồ sơ Anki ban đầu. Komori sẽ không gửi lại ghi chú này.",
   "ankiSettings.requestsTitle": "Yêu cầu bị gián đoạn",
-  "ankiSettings.requestsDescription":
-    "Hãy giữ hồ sơ Anki ban đầu mở khi kiểm tra. Ghi chú bị thiếu vẫn ở trạng thái chưa rõ; không yêu cầu nào được gửi lại.",
   "ankiSettings.requestTag": "Nhãn: {tag}",
   "ankiSettings.checkOutcome": "Kiểm tra kết quả cho {expression}",
   "ankiSettings.forgetRequest": "Bỏ qua {expression}",
   "ankiSettings.forgotten": "Đã bỏ qua yêu cầu.",
+  "ankiSettings.otherPort":
+    "Yêu cầu này đã gửi tới Anki ở cổng {port}. Hãy đặt cổng cục bộ thành {port} để kiểm tra.",
+  "ankiSettings.otherProfile":
+    "Yêu cầu này đã gửi tới hồ sơ Anki {profile}. Hãy mở hồ sơ đó trong Anki để kiểm tra.",
   "ankiContent.expression": "Mục từ",
   "ankiContent.reading": "Cách đọc",
   "ankiContent.expressionFurigana": "Mục từ kèm furigana",

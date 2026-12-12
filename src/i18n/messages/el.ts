@@ -532,6 +532,10 @@ export const el: MessageCatalog = {
     "Ένα προηγούμενο αίτημα είναι ακόμη αβέβαιο. Ελέγξτε τα διακοπέντα αιτήματα στις Ρυθμίσεις → Anki πριν δημιουργήσετε ξανά αυτή την κάρτα.",
   "ankiError.changed":
     "Η τράπουλα, ο τύπος σημείωσης ή τα πεδία σας στο Anki άλλαξαν. Ελέγξτε τα και αποθηκεύστε τα στις Ρυθμίσεις → Anki.",
+  "ankiError.otherPort":
+    "Αυτό το αίτημα στάλθηκε στο Anki σε άλλη θύρα. Ορίστε εκείνη τη θύρα στις Ρυθμίσεις → Anki για να το ελέγξετε.",
+  "ankiError.otherProfile":
+    "Αυτό το αίτημα στάλθηκε σε άλλο προφίλ του Anki. Ανοίξτε εκείνο το προφίλ στο Anki για να το ελέγξετε.",
   "ankiError.notSetUp":
     "Επιλέξτε τράπουλα και τύπο σημείωσης στις Ρυθμίσεις → Anki για να προσθέτετε κάρτες.",
   "ankiError.invalid":
@@ -620,7 +624,7 @@ export const el: MessageCatalog = {
   "ankiSettings.testingButton": "Δοκιμή…",
   "ankiSettings.lapisSource": "Πηγαίος κώδικας και άδεια του ενσωματωμένου Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis από τους Ruri, itokatsu, kuri και τους συνεισφέροντες του upstream. GPL-3.0, χωρίς εγγύηση. Καρφιτσωμένο στο f4eb29bd4129ae1dde068c64cf6557b7603462dc. Τα αρχικά πρότυπα και η μορφοποίησή του ενσωματώνονται χωριστά από τη γλώσσα αντιστοίχισης του Komori.",
+    "Lapis από τους Ruri, itokatsu, kuri και τους συνεισφέροντες του upstream. GPL-3.0, χωρίς εγγύηση. Καρφιτσωμένο στο {commit}. Τα αρχικά πρότυπα και η μορφοποίησή του ενσωματώνονται χωριστά από τη γλώσσα αντιστοίχισης του Komori.",
   "ankiSettings.cardTitle": "Ρύθμιση κάρτας",
   "ankiSettings.cardDescription":
     "Το κουμπί + του αναδυόμενου παραθύρου δημιουργεί αμέσως κάρτα με αυτές τις επιλογές· επεξεργαστείτε τη αργότερα στην Περιήγηση του Anki.",
@@ -682,19 +686,19 @@ export const el: MessageCatalog = {
   "ankiSettings.tagName": "{title} (όνομα λεξικού)",
   "ankiSettings.unavailableDictionaryId": "Μη διαθέσιμο λεξικό #{id}",
   "ankiSettings.removeTag": "Κατάργηση ετικέτας {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Τα λεξικά συχνότητας προσθέτουν ως ετικέτες τις τιμές που επιστρέφουν (π.χ. επίπεδα λεξιλογίου). Τα λεξικά ορισμών προσθέτουν τα ονόματά τους. Τα κενά γίνονται κάτω παύλες· πηγές που απουσιάζουν από την αναζήτηση δεν προσθέτουν τίποτα.",
   "ankiSettings.requestsFailed": "Δεν ήταν δυνατή η φόρτωση των διακοπέντων αιτημάτων.",
   "ankiSettings.confirmed": "Επιβεβαιώθηκε η σημείωση {id} στο Anki.",
   "ankiSettings.stillUncertain":
     "Ακόμη αβέβαιο. Ελέγξτε την ετικέτα αιτήματος στο αρχικό προφίλ Anki. Το Komori δεν θα υποβάλει ξανά αυτή τη σημείωση.",
   "ankiSettings.requestsTitle": "Διακοπέντα αιτήματα",
-  "ankiSettings.requestsDescription":
-    "Κρατήστε ανοιχτό το αρχικό προφίλ Anki κατά τον έλεγχο. Μια σημείωση που λείπει παραμένει αβέβαιη· κανένα αίτημα δεν υποβάλλεται ξανά.",
   "ankiSettings.requestTag": "Ετικέτα: {tag}",
   "ankiSettings.checkOutcome": "Έλεγχος αποτελέσματος για {expression}",
   "ankiSettings.forgetRequest": "Παράβλεψη {expression}",
   "ankiSettings.forgotten": "Το αίτημα παραβλέφθηκε.",
+  "ankiSettings.otherPort":
+    "Αυτό το αίτημα στάλθηκε στο Anki στη θύρα {port}. Ορίστε την τοπική θύρα σε {port} για να το ελέγξετε.",
+  "ankiSettings.otherProfile":
+    "Αυτό το αίτημα στάλθηκε στο προφίλ {profile} του Anki. Ανοίξτε εκείνο το προφίλ στο Anki για να το ελέγξετε.",
   "ankiContent.expression": "Έκφραση",
   "ankiContent.reading": "Ανάγνωση",
   "ankiContent.expressionFurigana": "Έκφραση με furigana",

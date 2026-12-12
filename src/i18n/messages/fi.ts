@@ -514,6 +514,10 @@ export const fi: MessageCatalog = {
     "Aiemman pyynnön tila on yhä epävarma. Tarkista keskeytyneet pyynnöt kohdassa Asetukset → Anki ennen kuin luot tämän kortin uudelleen.",
   "ankiError.changed":
     "Anki-pakkasi, muistiinpanotyyppisi tai kenttäsi muuttuivat. Tarkista ja tallenna ne kohdassa Asetukset → Anki.",
+  "ankiError.otherPort":
+    "Tämä pyyntö lähti Ankille toisessa portissa. Aseta se portti kohdassa Asetukset → Anki tarkistaaksesi sen.",
+  "ankiError.otherProfile":
+    "Tämä pyyntö lähti toiseen Anki-profiiliin. Avaa se profiili Ankissa tarkistaaksesi sen.",
   "ankiError.notSetUp":
     "Valitse pakka ja muistiinpanotyyppi kohdassa Asetukset → Anki, jotta voit lisätä kortteja.",
   "ankiError.invalid":
@@ -599,7 +603,7 @@ export const fi: MessageCatalog = {
   "ankiSettings.testingButton": "Testataan…",
   "ankiSettings.lapisSource": "Mukana tulevan Lapisin lähdekoodi ja lisenssi",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri ja alkuperäisprojektin muut tekijät. GPL-3.0, ei takuuta. Kiinnitetty versioon f4eb29bd4129ae1dde068c64cf6557b7603462dc. Sen alkuperäiset mallit ja tyylit ovat mukana erillään Komorin liitoskielestä.",
+    "Lapis: Ruri, itokatsu, kuri ja alkuperäisprojektin muut tekijät. GPL-3.0, ei takuuta. Kiinnitetty versioon {commit}. Sen alkuperäiset mallit ja tyylit ovat mukana erillään Komorin liitoskielestä.",
   "ankiSettings.cardTitle": "Korttiasetukset",
   "ankiSettings.cardDescription":
     "Hakuikkunan +-painike luo kortin heti näillä valinnoilla; muokkaa sitä myöhemmin Ankin selaimessa.",
@@ -659,19 +663,19 @@ export const fi: MessageCatalog = {
   "ankiSettings.tagName": "{title} (sanakirjan nimi)",
   "ankiSettings.unavailableDictionaryId": "Sanakirja ei saatavilla #{id}",
   "ankiSettings.removeTag": "Poista tunniste {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Yleisyyssanakirjat lisäävät palauttamansa arvot (kuten sanastotasot) tunnisteiksi. Määritelmäsanakirjat lisäävät nimensä. Välilyönneistä tulee alaviivoja; haussa puuttuvat lähteet eivät lisää mitään.",
   "ankiSettings.requestsFailed": "Keskeytyneitä pyyntöjä ei voitu ladata.",
   "ankiSettings.confirmed": "Muistiinpano {id} vahvistettu Ankissa.",
   "ankiSettings.stillUncertain":
     "Yhä epävarma. Tarkista pyynnön tunniste alkuperäisessä Anki-profiilissa. Komori ei lähetä tätä muistiinpanoa uudelleen.",
   "ankiSettings.requestsTitle": "Keskeytyneet pyynnöt",
-  "ankiSettings.requestsDescription":
-    "Pidä alkuperäinen Anki-profiili auki tarkistaessasi. Puuttuva muistiinpano jää epävarmaksi; pyyntöjä ei lähetetä uudelleen.",
   "ankiSettings.requestTag": "Tunniste: {tag}",
   "ankiSettings.checkOutcome": "Tarkista tulos: {expression}",
   "ankiSettings.forgetRequest": "Unohda {expression}",
   "ankiSettings.forgotten": "Pyyntö unohdettu.",
+  "ankiSettings.otherPort":
+    "Tämä pyyntö lähti Ankille porttiin {port}. Aseta paikalliseksi portiksi {port} tarkistaaksesi sen.",
+  "ankiSettings.otherProfile":
+    "Tämä pyyntö lähti Anki-profiiliin {profile}. Avaa se profiili Ankissa tarkistaaksesi sen.",
   "ankiContent.expression": "Ilmaus",
   "ankiContent.reading": "Luenta",
   "ankiContent.expressionFurigana": "Ilmaus furiganalla",

@@ -594,6 +594,13 @@ export function GlossaryText({
 }
 
 /**
+ * Native refuses control characters other than tabs and line breaks anywhere in a card, so a
+ * stray one from a converted dictionary is left out of the card's text, its definition text
+ * included, rather than refusing the card.
+ */
+const withoutControls = (text: string) => text.replace(/[^\P{Cc}\t\n\r]/gu, "");
+
+/**
  * Use the popup's parser and exact inline joins, keeping only the styles, data, titles and
  * http(s) URLs that parser checked.
  */
@@ -603,7 +610,9 @@ export function glossaryCardContent(value: unknown): GlossaryCardNode[][] {
       const prefix: GlossaryCardNode[] = separates(nodes[index - 1], node, parent, joined)
         ? [{ kind: "text", value: " " }]
         : [];
-      if (node.kind === "text" || node.kind === "break") return [...prefix, node];
+      if (node.kind === "text")
+        return [...prefix, { kind: "text", value: withoutControls(node.value) }];
+      if (node.kind === "break") return [...prefix, node];
       if (node.kind === "link") {
         const children = content(node.children, "a", true);
         if (node.url) return [...prefix, { kind: "link", children, url: node.url }];
@@ -613,11 +622,19 @@ export function glossaryCardContent(value: unknown): GlossaryCardNode[][] {
       }
       // Stray ruby annotations become inline readings, as they do in the popup.
       const tag = (node.tag === "rt" || node.tag === "rp") && parent !== "ruby" ? "span" : node.tag;
-      const { children: nested, reading, presentation, ...attributes } = node;
+      const { children: nested, reading, presentation, title, data, ...attributes } = node;
       return [
         ...prefix,
         {
           ...attributes,
+          ...(title === undefined ? {} : { title: withoutControls(title) }),
+          ...(data
+            ? {
+                data: Object.fromEntries(
+                  Object.entries(data).map(([k, v]) => [k, withoutControls(v)]),
+                ),
+              }
+            : {}),
           kind: "element",
           tag,
           children: content(nested, node.tag, joined || node.tag === "ruby"),
@@ -668,7 +685,7 @@ export function glossaryPlainText(value: unknown): string {
       })
       .join("");
   }
-  return plain(parseGlossary(termGlossaries(value)))
+  return withoutControls(plain(parseGlossary(termGlossaries(value))))
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")

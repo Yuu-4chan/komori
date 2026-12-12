@@ -472,6 +472,10 @@ export const ko: MessageCatalog = {
     "이전 요청의 결과가 아직 불확실합니다. 이 카드를 다시 만들기 전에 설정 → Anki에서 중단된 요청을 확인하세요.",
   "ankiError.changed":
     "Anki 덱, 노트 유형 또는 필드가 바뀌었습니다. 설정 → Anki에서 확인하고 저장하세요.",
+  "ankiError.otherPort":
+    "이 요청은 다른 포트의 Anki로 보내졌습니다. 확인하려면 설정 → Anki에서 그 포트를 지정하세요.",
+  "ankiError.otherProfile":
+    "이 요청은 다른 Anki 프로필로 보내졌습니다. 확인하려면 Anki에서 그 프로필을 여세요.",
   "ankiError.notSetUp": "카드를 추가하려면 설정 → Anki에서 덱과 노트 유형을 선택하세요.",
   "ankiError.invalid":
     "포트, 필드 템플릿, 필드 길이를 확인하세요. 첫 필드에는 글자가 있어야 합니다.",
@@ -554,7 +558,7 @@ export const ko: MessageCatalog = {
   "ankiSettings.testingButton": "테스트하는 중…",
   "ankiSettings.lapisSource": "포함된 Lapis 소스와 라이선스",
   "ankiSettings.lapisCredits":
-    "Lapis 제작: Ruri, itokatsu, kuri 및 업스트림 기여자. GPL-3.0, 보증 없음. f4eb29bd4129ae1dde068c64cf6557b7603462dc에 고정. 원래 템플릿과 스타일은 Komori의 연결 언어와 별도로 포함되어 있습니다.",
+    "Lapis 제작: Ruri, itokatsu, kuri 및 업스트림 기여자. GPL-3.0, 보증 없음. {commit}에 고정. 원래 템플릿과 스타일은 Komori의 연결 언어와 별도로 포함되어 있습니다.",
   "ankiSettings.cardTitle": "카드 설정",
   "ankiSettings.cardDescription":
     "팝업의 + 버튼은 이 설정으로 바로 카드를 만듭니다. 나중에 Anki 브라우저에서 편집하세요.",
@@ -613,19 +617,19 @@ export const ko: MessageCatalog = {
   "ankiSettings.tagName": "{title} (사전 이름)",
   "ankiSettings.unavailableDictionaryId": "사용할 수 없는 사전 #{id}",
   "ankiSettings.removeTag": "{title} 태그 제거",
-  "ankiSettings.dictionaryTagsHint":
-    "빈도 사전은 반환된 값(어휘 등급 등)을 태그로 추가하고, 뜻풀이 사전은 이름을 추가합니다. 공백은 밑줄이 되며, 사전 찾기에 없는 사전은 아무것도 추가하지 않습니다.",
   "ankiSettings.requestsFailed": "중단된 요청을 불러오지 못했습니다.",
   "ankiSettings.confirmed": "Anki에서 노트 {id}을(를) 확인했습니다.",
   "ankiSettings.stillUncertain":
     "아직 불확실합니다. 원래 Anki 프로필에서 요청 태그를 확인하세요. Komori는 이 노트를 다시 보내지 않습니다.",
   "ankiSettings.requestsTitle": "중단된 요청",
-  "ankiSettings.requestsDescription":
-    "확인할 때는 원래 Anki 프로필을 열어 두세요. 찾지 못한 노트는 불확실한 상태로 남으며, 요청을 다시 보내지 않습니다.",
   "ankiSettings.requestTag": "태그: {tag}",
   "ankiSettings.checkOutcome": "{expression} 결과 확인",
-  "ankiSettings.forgetRequest": "{expression} 삭제",
-  "ankiSettings.forgotten": "요청을 삭제했습니다.",
+  "ankiSettings.forgetRequest": "{expression} 요청 잊기",
+  "ankiSettings.forgotten": "요청을 잊었습니다.",
+  "ankiSettings.otherPort":
+    "이 요청은 {port}번 포트의 Anki로 보내졌습니다. 확인하려면 로컬 포트를 {port}번으로 지정하세요.",
+  "ankiSettings.otherProfile":
+    "이 요청은 Anki 프로필 {profile}(으)로 보내졌습니다. 확인하려면 Anki에서 그 프로필을 여세요.",
   "ankiContent.expression": "표제어",
   "ankiContent.reading": "읽기",
   "ankiContent.expressionFurigana": "후리가나가 붙은 표제어",

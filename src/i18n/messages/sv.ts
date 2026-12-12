@@ -509,6 +509,10 @@ export const sv: MessageCatalog = {
     "En tidigare begäran är fortfarande osäker. Kontrollera avbrutna begäranden i Inställningar → Anki innan du skapar kortet igen.",
   "ankiError.changed":
     "Din kortlek, anteckningstyp eller dina fält i Anki har ändrats. Granska och spara dem i Inställningar → Anki.",
+  "ankiError.otherPort":
+    "Den här begäran gick till Anki på en annan port. Ange den porten i Inställningar → Anki för att kontrollera den.",
+  "ankiError.otherProfile":
+    "Den här begäran gick till en annan Anki-profil. Öppna den profilen i Anki för att kontrollera den.",
   "ankiError.notSetUp":
     "Välj en kortlek och anteckningstyp i Inställningar → Anki för att lägga till kort.",
   "ankiError.invalid":
@@ -594,7 +598,7 @@ export const sv: MessageCatalog = {
   "ankiSettings.testingButton": "Testar…",
   "ankiSettings.lapisSource": "Medföljande Lapis-källkod och licens",
   "ankiSettings.lapisCredits":
-    "Lapis av Ruri, itokatsu, kuri och uppströmsbidragsgivare. GPL-3.0, ingen garanti. Fäst vid f4eb29bd4129ae1dde068c64cf6557b7603462dc. Dess ursprungliga mallar och formatering medföljer separat från Komoris kopplingsspråk.",
+    "Lapis av Ruri, itokatsu, kuri och uppströmsbidragsgivare. GPL-3.0, ingen garanti. Fäst vid {commit}. Dess ursprungliga mallar och formatering medföljer separat från Komoris kopplingsspråk.",
   "ankiSettings.cardTitle": "Kortkonfiguration",
   "ankiSettings.cardDescription":
     "Popupens +-knapp skapar direkt ett kort utifrån de här valen; redigera det senare i Ankis bläddrare.",
@@ -653,19 +657,19 @@ export const sv: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ordbokens namn)",
   "ankiSettings.unavailableDictionaryId": "Otillgänglig ordbok #{id}",
   "ankiSettings.removeTag": "Ta bort taggen {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Frekvensordböcker lägger till sina returnerade värden (som ordförrådsnivåer) som taggar. Definitionsordböcker lägger till sina namn. Mellanslag blir understreck; källor som saknas i uppslaget lägger inte till något.",
   "ankiSettings.requestsFailed": "Avbrutna begäranden kunde inte läsas in.",
   "ankiSettings.confirmed": "Bekräftade anteckning {id} i Anki.",
   "ankiSettings.stillUncertain":
     "Fortfarande osäkert. Granska begärandetaggen i den ursprungliga Anki-profilen. Komori skickar inte anteckningen igen.",
   "ankiSettings.requestsTitle": "Avbrutna begäranden",
-  "ankiSettings.requestsDescription":
-    "Håll den ursprungliga Anki-profilen öppen vid kontrollen. En saknad anteckning förblir osäker; ingen begäran skickas igen.",
   "ankiSettings.requestTag": "Tagg: {tag}",
   "ankiSettings.checkOutcome": "Kontrollera resultatet för {expression}",
   "ankiSettings.forgetRequest": "Glöm {expression}",
   "ankiSettings.forgotten": "Begäran är glömd.",
+  "ankiSettings.otherPort":
+    "Den här begäran gick till Anki på port {port}. Ställ in den lokala porten på {port} för att kontrollera den.",
+  "ankiSettings.otherProfile":
+    "Den här begäran gick till Anki-profilen {profile}. Öppna den profilen i Anki för att kontrollera den.",
   "ankiContent.expression": "Uttryck",
   "ankiContent.reading": "Läsning",
   "ankiContent.expressionFurigana": "Uttryck med furigana",

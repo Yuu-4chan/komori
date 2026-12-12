@@ -554,6 +554,10 @@ export const pl: MessageCatalog = {
     "Wynik wcześniejszego żądania jest niepewny. Sprawdź przerwane żądania w Ustawienia → Anki, zanim ponownie utworzysz tę kartę.",
   "ankiError.changed":
     "Talia, typ notatki lub pola Anki uległy zmianie. Sprawdź je i zapisz w Ustawienia → Anki.",
+  "ankiError.otherPort":
+    "To żądanie trafiło do Anki na innym porcie. Ustaw ten port w Ustawienia → Anki, aby je sprawdzić.",
+  "ankiError.otherProfile":
+    "To żądanie trafiło do innego profilu Anki. Otwórz ten profil w Anki, aby je sprawdzić.",
   "ankiError.notSetUp": "Wybierz talię i typ notatki w Ustawienia → Anki, aby dodawać karty.",
   "ankiError.invalid":
     "Sprawdź port, szablony pól i długości pól. Pierwsze pole musi zawierać tekst.",
@@ -636,7 +640,7 @@ export const pl: MessageCatalog = {
   "ankiSettings.testingButton": "Testowanie…",
   "ankiSettings.lapisSource": "Źródło i licencja dołączonego Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis autorstwa Ruri, itokatsu, kuri i innych współtwórców. GPL-3.0, bez gwarancji. Przypięty w wersji f4eb29bd4129ae1dde068c64cf6557b7603462dc. Jego oryginalne szablony i style są dołączone osobno od języka przypisań Komori.",
+    "Lapis autorstwa Ruri, itokatsu, kuri i innych współtwórców. GPL-3.0, bez gwarancji. Przypięty w wersji {commit}. Jego oryginalne szablony i style są dołączone osobno od języka przypisań Komori.",
   "ankiSettings.cardTitle": "Konfiguracja karty",
   "ankiSettings.cardDescription":
     "Przycisk + w okienku od razu tworzy kartę z tych ustawień; edytujesz ją później w przeglądarce Anki.",
@@ -695,19 +699,19 @@ export const pl: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nazwa słownika)",
   "ankiSettings.unavailableDictionaryId": "Niedostępny słownik #{id}",
   "ankiSettings.removeTag": "Usuń etykietę {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Słowniki frekwencyjne dodają jako etykiety zwrócone wartości (np. poziomy słownictwa). Słowniki definicji dodają swoje nazwy. Spacje stają się podkreśleniami; źródła nieobecne w wyszukiwaniu nic nie dodają.",
   "ankiSettings.requestsFailed": "Nie udało się wczytać przerwanych żądań.",
   "ankiSettings.confirmed": "Potwierdzono notatkę {id} w Anki.",
   "ankiSettings.stillUncertain":
     "Nadal niepewne. Sprawdź etykietę żądania w oryginalnym profilu Anki. Komori nie wyśle tej notatki ponownie.",
   "ankiSettings.requestsTitle": "Przerwane żądania",
-  "ankiSettings.requestsDescription":
-    "Podczas sprawdzania miej otwarty oryginalny profil Anki. Brakująca notatka pozostaje niepewna; żadne żądanie nie jest wysyłane ponownie.",
   "ankiSettings.requestTag": "Etykieta: {tag}",
   "ankiSettings.checkOutcome": "Sprawdź wynik dla {expression}",
   "ankiSettings.forgetRequest": "Zapomnij {expression}",
   "ankiSettings.forgotten": "Żądanie zapomniane.",
+  "ankiSettings.otherPort":
+    "To żądanie trafiło do Anki na porcie {port}. Ustaw port lokalny na {port}, aby je sprawdzić.",
+  "ankiSettings.otherProfile":
+    "To żądanie trafiło do profilu Anki {profile}. Otwórz ten profil w Anki, aby je sprawdzić.",
   "ankiContent.expression": "Wyrażenie",
   "ankiContent.reading": "Odczyt",
   "ankiContent.expressionFurigana": "Wyrażenie z furiganą",

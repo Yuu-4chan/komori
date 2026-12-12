@@ -506,6 +506,10 @@ export const da: MessageCatalog = {
     "En tidligere anmodning er stadig uafklaret. Tjek afbrudte anmodninger under Indstillinger → Anki, før du opretter dette kort igen.",
   "ankiError.changed":
     "Dit Anki-kortsæt, din notetype eller dine felter er ændret. Gennemgå og gem dem under Indstillinger → Anki.",
+  "ankiError.otherPort":
+    "Denne anmodning gik til Anki på en anden port. Indstil den port under Indstillinger → Anki for at kontrollere den.",
+  "ankiError.otherProfile":
+    "Denne anmodning gik til en anden Anki-profil. Åbn den profil i Anki for at kontrollere den.",
   "ankiError.notSetUp":
     "Vælg et kortsæt og en notetype under Indstillinger → Anki for at tilføje kort.",
   "ankiError.invalid":
@@ -591,7 +595,7 @@ export const da: MessageCatalog = {
   "ankiSettings.testingButton": "Tester…",
   "ankiSettings.lapisSource": "Medfølgende Lapis-kildekode og licens",
   "ankiSettings.lapisCredits":
-    "Lapis af Ruri, itokatsu, kuri og upstream-bidragydere. GPL-3.0, ingen garanti. Fastlåst ved f4eb29bd4129ae1dde068c64cf6557b7603462dc. De originale skabeloner og stilarter følger med adskilt fra Komoris tilknytningssprog.",
+    "Lapis af Ruri, itokatsu, kuri og upstream-bidragydere. GPL-3.0, ingen garanti. Fastlåst ved {commit}. De originale skabeloner og stilarter følger med adskilt fra Komoris tilknytningssprog.",
   "ankiSettings.cardTitle": "Kortopsætning",
   "ankiSettings.cardDescription":
     "Opslagsvinduets +-knap opretter straks et kort ud fra disse valg; rediger det senere i Ankis browser.",
@@ -650,19 +654,19 @@ export const da: MessageCatalog = {
   "ankiSettings.tagName": "{title} (ordbogens navn)",
   "ankiSettings.unavailableDictionaryId": "Utilgængelig ordbog nr. {id}",
   "ankiSettings.removeTag": "Fjern mærket {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Frekvensordbøger tilføjer deres returnerede værdier (som ordforrådsniveauer) som mærker. Definitionsordbøger tilføjer deres navne. Mellemrum bliver til understregninger; kilder, der ikke indgår i opslaget, tilføjer intet.",
   "ankiSettings.requestsFailed": "Afbrudte anmodninger kunne ikke indlæses.",
   "ankiSettings.confirmed": "Note {id} er bekræftet i Anki.",
   "ankiSettings.stillUncertain":
     "Stadig uafklaret. Undersøg anmodningsmærket i den oprindelige Anki-profil. Komori sender ikke denne note igen.",
   "ankiSettings.requestsTitle": "Afbrudte anmodninger",
-  "ankiSettings.requestsDescription":
-    "Hold den oprindelige Anki-profil åben, når du tjekker. En manglende note forbliver uafklaret; ingen anmodning sendes igen.",
   "ankiSettings.requestTag": "Mærke: {tag}",
   "ankiSettings.checkOutcome": "Tjek resultatet for {expression}",
   "ankiSettings.forgetRequest": "Glem {expression}",
   "ankiSettings.forgotten": "Anmodningen er glemt.",
+  "ankiSettings.otherPort":
+    "Denne anmodning gik til Anki på port {port}. Sæt den lokale port til {port} for at kontrollere den.",
+  "ankiSettings.otherProfile":
+    "Denne anmodning gik til Anki-profilen {profile}. Åbn den profil i Anki for at kontrollere den.",
   "ankiContent.expression": "Udtryk",
   "ankiContent.reading": "Læsning",
   "ankiContent.expressionFurigana": "Udtryk med furigana",

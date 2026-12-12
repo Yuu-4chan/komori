@@ -523,6 +523,10 @@ export const nl: MessageCatalog = {
     "Een eerder verzoek is nog onzeker. Controleer onderbroken verzoeken in Instellingen → Anki voordat je deze kaart opnieuw maakt.",
   "ankiError.changed":
     "Je Anki-stapel, notitietype of velden zijn gewijzigd. Controleer en sla ze op in Instellingen → Anki.",
+  "ankiError.otherPort":
+    "Dit verzoek ging naar Anki op een andere poort. Stel die poort in bij Instellingen → Anki om het te controleren.",
+  "ankiError.otherProfile":
+    "Dit verzoek ging naar een ander Anki-profiel. Open dat profiel in Anki om het te controleren.",
   "ankiError.notSetUp":
     "Kies een stapel en notitietype in Instellingen → Anki om kaarten toe te voegen.",
   "ankiError.invalid":
@@ -611,7 +615,7 @@ export const nl: MessageCatalog = {
   "ankiSettings.testingButton": "Testen…",
   "ankiSettings.lapisSource": "Meegeleverde Lapis-bron en licentie",
   "ankiSettings.lapisCredits":
-    "Lapis door Ruri, itokatsu, kuri en upstream-bijdragers. GPL-3.0, zonder garantie. Vastgezet op f4eb29bd4129ae1dde068c64cf6557b7603462dc. De originele sjablonen en opmaak worden los van de koppeltaal van Komori meegeleverd.",
+    "Lapis door Ruri, itokatsu, kuri en upstream-bijdragers. GPL-3.0, zonder garantie. Vastgezet op {commit}. De originele sjablonen en opmaak worden los van de koppeltaal van Komori meegeleverd.",
   "ankiSettings.cardTitle": "Kaartconfiguratie",
   "ankiSettings.cardDescription":
     "De knop + in de pop-up maakt direct een kaart met deze keuzes; bewerk die later in de Anki-browser.",
@@ -671,19 +675,19 @@ export const nl: MessageCatalog = {
   "ankiSettings.tagName": "{title} (woordenboeknaam)",
   "ankiSettings.unavailableDictionaryId": "Niet-beschikbaar woordenboek #{id}",
   "ankiSettings.removeTag": "Tag {title} verwijderen",
-  "ankiSettings.dictionaryTagsHint":
-    "Frequentiewoordenboeken voegen hun waarden (zoals woordenschatniveaus) als tags toe. Definitiewoordenboeken voegen hun naam toe. Spaties worden underscores; bronnen die niet in de opzoeking voorkomen voegen niets toe.",
   "ankiSettings.requestsFailed": "Onderbroken verzoeken konden niet worden geladen.",
   "ankiSettings.confirmed": "Notitie {id} bevestigd in Anki.",
   "ankiSettings.stillUncertain":
     "Nog steeds onzeker. Bekijk de verzoektag in het oorspronkelijke Anki-profiel. Komori dient deze notitie niet opnieuw in.",
   "ankiSettings.requestsTitle": "Onderbroken verzoeken",
-  "ankiSettings.requestsDescription":
-    "Houd het oorspronkelijke Anki-profiel open tijdens het controleren. Een ontbrekende notitie blijft onzeker; er wordt geen verzoek opnieuw ingediend.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Resultaat controleren voor {expression}",
   "ankiSettings.forgetRequest": "{expression} vergeten",
   "ankiSettings.forgotten": "Verzoek vergeten.",
+  "ankiSettings.otherPort":
+    "Dit verzoek ging naar Anki op poort {port}. Stel de lokale poort in op {port} om het te controleren.",
+  "ankiSettings.otherProfile":
+    "Dit verzoek ging naar het Anki-profiel {profile}. Open dat profiel in Anki om het te controleren.",
   "ankiContent.expression": "Uitdrukking",
   "ankiContent.reading": "Lezing",
   "ankiContent.expressionFurigana": "Uitdrukking met furigana",

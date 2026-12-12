@@ -7,7 +7,6 @@ import {
   CircleNotchIcon,
   PencilSimpleIcon,
   PlugsConnectedIcon,
-  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { registerWindowFlush } from "../../app/windowLifecycle";
@@ -71,6 +70,9 @@ export function AnkiSettings({
   const { t } = useI18n();
   const [prefs, setPrefs] = useState<AnkiPreferences | null>(null);
   const [discovery, setDiscovery] = useState<AnkiDiscovery | null>(null);
+  // A newly chosen note type is being tested: the card stays on the last discovery, and nothing
+  // is saved until the new one answers.
+  const [stale, setStale] = useState(false);
   const [connection, setConnection] = useState<
     "checking" | "connected" | "disconnected" | "unchecked" | AnkiDroidProblem
   >("checking");
@@ -135,7 +137,7 @@ export function AnkiSettings({
     };
   }, [writePending]);
   useEffect(() => {
-    if (!prefs || !discovery || configurationProblem(prefs, discovery)) {
+    if (!prefs || !discovery || stale || configurationProblem(prefs, discovery)) {
       pending.current = null;
       clearTimeout(pause.current);
       return;
@@ -144,7 +146,7 @@ export function AnkiSettings({
     pending.current = prefs;
     clearTimeout(pause.current);
     pause.current = setTimeout(() => void writePending(), AUTOSAVE_PAUSE_MS);
-  }, [prefs, discovery, writePending]);
+  }, [prefs, discovery, stale, writePending]);
   useEffect(() => {
     operation.current = false;
     const id = ++revision.current;
@@ -188,7 +190,7 @@ export function AnkiSettings({
       window.removeEventListener(dictionariesChanged, reload);
     };
   }, []);
-  // A new note type is tested, which rebuilds the card under the select: focus goes back to it.
+  // The fields are disabled while a new note type is tested, which takes focus: it goes back.
   const modelField = useRef<HTMLDivElement>(null);
   const refocusModel = useRef(false);
   useEffect(() => {
@@ -209,25 +211,29 @@ export function AnkiSettings({
       setDeclined(false);
     }
   }
-  async function test(next: AnkiPreferences) {
+  async function test(next: AnkiPreferences, keepCard = false) {
     if (operation.current) return;
     operation.current = true;
     const id = ++revision.current;
     setBusy(true);
     setConnection("checking");
-    setDiscovery(null);
+    if (keepCard) setStale(true);
+    else setDiscovery(null);
     // The connection pill says it is checking, then connected; only what it cannot say is shown.
     setMessage(() => () => "");
     try {
       const data = await discoverAnki(next);
       if (revision.current !== id) return;
       setDiscovery(data);
+      setStale(false);
       setConnection("connected");
       setMessage(() =>
         data.decks.length && data.models.length ? () => "" : say("ankiSettings.connectedEmpty"),
       );
     } catch (error) {
       if (revision.current === id) {
+        setDiscovery(null);
+        setStale(false);
         // The phone's status says what AnkiDroid lacks, and its button what to do.
         const problem = isAndroid && isAnkiDroidProblem(error) ? error : null;
         setConnection(problem ?? "disconnected");
@@ -363,7 +369,7 @@ export function AnkiSettings({
     : t("ankiSettings.testBeforeSaving");
   // A deck or note type not chosen yet only keeps Save disabled; the problem text is for a
   // saved one Anki no longer has, or for anything wrong once both are chosen.
-  const shownProblem = discovery && (!prefs.deck || !prefs.model) ? null : problem;
+  const shownProblem = stale || (discovery && (!prefs.deck || !prefs.model)) ? null : problem;
   const options = (items: string[], saved: string) => [
     { value: "", label: t("ankiSettings.choose") },
     ...(!items.includes(saved) && saved
@@ -378,7 +384,7 @@ export function AnkiSettings({
         {t("ankiSettings.lapisSource")}
       </summary>
       <div className="settings-disclosure__body">
-        <p>{t("ankiSettings.lapisCredits")}</p>
+        <p>{t("ankiSettings.lapisCredits", { commit: lapisCommit })}</p>
         <pre>{lapisLicense}</pre>
       </div>
     </details>
@@ -394,8 +400,6 @@ export function AnkiSettings({
   };
   return (
     <div className="settings-popup anki-settings">
-      <InterruptedRequests />
-
       {isAndroid ? (
         <Card className="settings-card settings-card--wide">
           <div className="anki-heading">
@@ -430,6 +434,7 @@ export function AnkiSettings({
           <p className={message() ? "anki-status" : "visually-hidden"} role="status">
             {message()}
           </p>
+          <InterruptedRequests />
           {lapisSource}
         </Card>
       ) : (
@@ -516,6 +521,7 @@ export function AnkiSettings({
           <p className={message() ? "anki-status" : "visually-hidden"} role="status">
             {message()}
           </p>
+          <InterruptedRequests />
           {lapisSource}
         </Card>
       )}
@@ -577,9 +583,10 @@ export function AnkiSettings({
                   options={options(discovery.models, prefs.model)}
                   onChange={(model) => {
                     const next = { ...prefs, model };
-                    update(next, true);
+                    update(next);
+                    setDeclined(false);
                     refocusModel.current = true;
-                    void test(next);
+                    void test(next, true);
                   }}
                 />
                 <p className="settings-field__hint">{t("ankiSettings.modelHint")}</p>
@@ -603,27 +610,29 @@ export function AnkiSettings({
                   <h3>{t("ankiSettings.fieldContents")}</h3>
                   <p className="settings-note">{t("ankiSettings.fieldContentsHint")}</p>
                 </div>
-                {(!mapping ||
-                  mapping.modelId !== discovery.modelIds[prefs.model] ||
-                  JSON.stringify(mapping.fields) !== JSON.stringify(discovery.fields)) && (
-                  <Button
-                    onClick={() =>
-                      update({
-                        ...prefs,
-                        mappings: {
-                          ...prefs.mappings,
-                          [prefs.model]: currentMapping(
-                            discovery.fields,
-                            mapping,
-                            discovery.modelIds[prefs.model],
-                          ),
-                        },
-                      })
-                    }
-                  >
-                    {t("ankiSettings.acceptFields")}
-                  </Button>
-                )}
+                {/* While a new note type is tested, the fields shown are still the last one's. */}
+                {!stale &&
+                  (!mapping ||
+                    mapping.modelId !== discovery.modelIds[prefs.model] ||
+                    JSON.stringify(mapping.fields) !== JSON.stringify(discovery.fields)) && (
+                    <Button
+                      onClick={() =>
+                        update({
+                          ...prefs,
+                          mappings: {
+                            ...prefs.mappings,
+                            [prefs.model]: currentMapping(
+                              discovery.fields,
+                              mapping,
+                              discovery.modelIds[prefs.model],
+                            ),
+                          },
+                        })
+                      }
+                    >
+                      {t("ankiSettings.acceptFields")}
+                    </Button>
+                  )}
                 {prefs.model === "Lapis" && discovery.lapis === "compatible" && (
                   <Button
                     tone="secondary"
@@ -844,7 +853,10 @@ function TemplateField({
   ];
   if (/^\{\{dictionary:\d+\}\}$/.test(value) && !choices.some((c) => c.value === value))
     choices.push({ value, label: t("ankiSettings.unavailableDictionary") });
-  const selected = writing ? "custom" : choices.some((c) => c.value === value) ? value : "custom";
+  // A custom template is only shown in its editor, which stays open while the field holds one.
+  const custom = !choices.some((c) => c.value === value);
+  const open = writing || custom;
+  const selected = open ? "custom" : value;
   return (
     <div className={`anki-mapping-row${value ? "" : " anki-mapping-row--empty"}`}>
       <span aria-hidden="true" className="anki-mapping-row__field" title={field}>
@@ -871,15 +883,13 @@ function TemplateField({
       <IconButton
         className="anki-mapping-row__edit"
         label={t("ankiSettings.editTemplate", { field })}
-        aria-expanded={writing}
+        aria-expanded={open}
+        disabled={custom}
         onClick={() => setWriting(!writing)}
       >
         <PencilSimpleIcon aria-hidden="true" size={16} />
       </IconButton>
-      <div
-        className="anki-field anki-template-editor"
-        hidden={!writing && choices.some((c) => c.value === value)}
-      >
+      <div className="anki-field anki-template-editor" hidden={!open}>
         <label htmlFor={id}>{t("ankiSettings.template", { field })}</label>
         <textarea
           id={id}
@@ -972,10 +982,17 @@ function TagsField({
             })}
           </ul>
         )}
-        <small>{t("ankiSettings.dictionaryTagsHint")}</small>
       </div>
     </div>
   );
+}
+/** Why Check or Forget refused a request; another port or profile is named. */
+function refusal(error: unknown, request: PendingRequest): Message {
+  // A string, so the port is never grouped like an amount.
+  if (error === "otherPort") return say("ankiSettings.otherPort", { port: String(request.port) });
+  if (error === "otherProfile" && request.profile)
+    return say("ankiSettings.otherProfile", { profile: request.profile });
+  return () => ankiError(error);
 }
 function InterruptedRequests() {
   const [requests, setRequests] = useState<PendingRequest[]>([]);
@@ -1012,26 +1029,20 @@ function InterruptedRequests() {
       else if (result.status === "uncertain") setMessage(() => say("ankiSettings.stillUncertain"));
       else setMessage(() => say("ankiSettings.forgotten"));
     } catch (error) {
-      if (active.current) setMessage(() => () => ankiError(error));
+      if (active.current) setMessage(() => refusal(error, request));
     } finally {
       checking.current = false;
       if (active.current) setBusy(false);
     }
   }
-  if (!requests.length && !message()) return null;
   return (
-    <Card className="settings-card settings-card--wide">
-      <div className="settings-card__heading">
-        <span className="settings-card__icon">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
-        </span>
-        <div>
-          <h2>{t("ankiSettings.requestsTitle")}</h2>
-          <p>{t("ankiSettings.requestsDescription")}</p>
-        </div>
-      </div>
+    <>
       {requests.length > 0 && (
-        <div className="settings-list">
+        <div
+          className="settings-list anki-requests"
+          role="group"
+          aria-label={t("ankiSettings.requestsTitle")}
+        >
           {requests.map((request) => (
             <div className="settings-row" key={request.requestId}>
               <div>
@@ -1054,9 +1065,9 @@ function InterruptedRequests() {
           ))}
         </div>
       )}
-      <p className="settings-note" role="status">
+      <p className={message() ? "anki-status" : "visually-hidden"} role="status">
         {message()}
       </p>
-    </Card>
+    </>
   );
 }

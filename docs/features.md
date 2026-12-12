@@ -280,9 +280,8 @@ Nine categories in three groups (Application: General, Storage, Shortcuts; Readi
   (JapanesePod101, for Japanese only, and Wikimedia Commons, for every language, by default; audio URLs and audio list URLs with `{term}`,
   `{reading}` and `{language}`) with Move up/down and Remove, and adds new ones.
 - **Statistics.** Recording, session start, jump limit, Stop counting after and confirmed deletions.
-- **Anki.** New deck creates a deck in Anki named as you choose (the lookup language at first), with the Lapis note type, and selects it. Connection (port, key, Test connection, the bundled Lapis license), card
-  configuration (deck, note type, field contents table, tags, duplicates) and
-  interrupted requests, each with Check and Forget. Duplicate scope initially covers the entire collection.
+- **Anki.** New deck creates a deck in Anki named as you choose (the lookup language at first), with the Lapis note type, and selects it. Connection (port, key, Test connection, interrupted requests as rows each with Check and Forget, the bundled Lapis license) and card
+  configuration (deck, note type, field contents table, tags, duplicates). Duplicate scope initially covers the entire collection.
 - **Discord.** Discord status (off by default): shows the open book in Discord with its
   title, book progress as a percentage, chapter progress and reading speed, each of
   which can be hidden, while a book is open in the shown window. In the tray, elsewhere in

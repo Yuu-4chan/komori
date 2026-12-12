@@ -9,6 +9,29 @@ use std::{
 };
 use tempfile::tempdir;
 
+/// The JSON body of one HTTP request, or None for anything else.
+fn read_request(stream: &mut std::net::TcpStream) -> Option<Value> {
+    let mut data = vec![];
+    let mut buffer = [0; 8192];
+    loop {
+        let count = stream.read(&mut buffer).ok()?;
+        if count == 0 {
+            return None;
+        }
+        data.extend_from_slice(&buffer[..count]);
+        if let Some(split) = data.windows(4).position(|s| s == b"\r\n\r\n") {
+            let headers = std::str::from_utf8(&data[..split]).ok()?;
+            let length = headers
+                .lines()
+                .find_map(|s| s.strip_prefix("Content-Length: "))?
+                .parse::<usize>()
+                .ok()?;
+            if data.len() >= split + 4 + length {
+                return serde_json::from_slice(&data[split + 4..split + 4 + length]).ok();
+            }
+        }
+    }
+}
 struct Service {
     port: u16,
     log: Arc<Mutex<Vec<Value>>>,
@@ -41,29 +64,11 @@ impl Service {
                 stream
                     .set_read_timeout(Some(Duration::from_secs(5)))
                     .unwrap();
-                let mut data = vec![];
-                let mut buffer = [0; 8192];
-                loop {
-                    let count = stream.read(&mut buffer).unwrap();
-                    if count == 0 {
-                        break;
-                    }
-                    data.extend_from_slice(&buffer[..count]);
-                    if let Some(split) = data.windows(4).position(|s| s == b"\r\n\r\n") {
-                        let headers = std::str::from_utf8(&data[..split]).unwrap();
-                        let length = headers
-                            .lines()
-                            .find_map(|s| s.strip_prefix("Content-Length: "))
-                            .unwrap()
-                            .parse::<usize>()
-                            .unwrap();
-                        if data.len() >= split + 4 + length {
-                            break;
-                        }
-                    }
-                }
-                let split = data.windows(4).position(|s| s == b"\r\n\r\n").unwrap();
-                let request: Value = serde_json::from_slice(&data[split + 4..]).unwrap();
+                // Anything but a whole JSON request is a stray connection from another test
+                // (one that freed a port this fake then took): drop it and go on listening.
+                let Some(request) = read_request(&mut stream) else {
+                    continue;
+                };
                 recorded.lock().unwrap().push(request.clone());
                 let response = handler(&request).to_string();
                 // A timeout test deliberately disconnects before this response.
@@ -117,6 +122,7 @@ fn basic(request: &Value) -> Value {
         "deckNamesAndIds" => json!({"Study":1,"Other":3}),
         "modelNamesAndIds" => json!({"Basic":2}),
         "modelFieldNames" => json!(["Front", "Back"]),
+        "getActiveProfile" => json!("User 1"),
         "addNote" => json!(1234),
         "findCards" => json!([]),
         "removeTags" => Value::Null,
@@ -592,6 +598,16 @@ fn failed_tracking_cleanup_keeps_confirmed_outcome_and_retries_without_note_writ
             .unwrap(),
         0
     );
+    // Anki on another port is another Anki: browsing there never untags this request's note.
+    let other = Service::new(|r| match r["action"].as_str().unwrap() {
+        "guiBrowse" => response(json!([1])),
+        _ => basic(r),
+    });
+    save(&path, &self::prefs(other.port)).unwrap();
+    browse_note(&path, 1234).unwrap();
+    assert_eq!(other.calls("guiBrowse"), 1);
+    assert_eq!(other.calls("removeTags"), 0);
+    save(&path, &req.preferences).unwrap();
     assert_eq!(
         check_note(&path, &req.request_id).unwrap(),
         NoteOutcome::Created { id: 1234 }
@@ -620,6 +636,9 @@ fn existing_note_status_uses_saved_scope_and_cleans_legacy_confirmed_tags_only()
         "cardsToNotes" => response(json!([1234])),
         _ => basic(r),
     }));
+    // A stray connection from another test (one that freed a port this fake then took) sends
+    // nothing; the fake must go on answering this test's requests.
+    drop(std::net::TcpStream::connect(("127.0.0.1", service.port)).unwrap());
     let directory = tempdir().unwrap();
     let path = directory.path().join("catalog.sqlite3");
     let prefs = prefs(service.port);
@@ -903,6 +922,73 @@ fn overwrite_preserves_scheduling_and_tags_and_verifies_fields() {
     assert_eq!(service.calls("updateNoteFields"), 1);
     browse_note(&path, 101).unwrap();
     assert_eq!(service.calls("guiBrowse"), 1);
+}
+
+/// An overwrite whose answer was lost but whose fields reached the note is confirmed by Check.
+#[test]
+fn uncertain_overwrite_that_landed_is_confirmed_as_updated() {
+    let stored = Arc::new(Mutex::new(json!({"Front":"読む","Back":"unchanged"})));
+    let fields = stored.clone();
+    let mut busy = false;
+    let service = Service::new(move |request| match request["action"].as_str().unwrap() {
+        "findNotes" => response(json!([101])),
+        // The read right after the lost answer fails too, so the request stays uncertain.
+        "notesInfo" if std::mem::take(&mut busy) => {
+            json!({"result":null,"error":"collection is busy"})
+        }
+        "notesInfo" => {
+            let fields = fields.lock().unwrap();
+            let fields: serde_json::Map<String, Value> = fields
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(name, text)| (name.clone(), json!({ "value": text })))
+                .collect();
+            response(json!([{"noteId":101,"cards":[201],"fields":fields}]))
+        }
+        "findCards" => response(json!([201])),
+        "getDecks" => response(json!({"Study":[201]})),
+        "cardsToNotes" => response(json!([101])),
+        "addTags" => response(Value::Null),
+        "updateNoteFields" => {
+            // Anki writes the fields, and the answer is lost.
+            *fields.lock().unwrap() = request["params"]["note"]["fields"].clone();
+            busy = true;
+            thread::sleep(Duration::from_millis(5200));
+            response(Value::Null)
+        }
+        _ => basic(request),
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.duplicate_policy = DuplicatePolicy::Overwrite;
+    save(&path, &prefs).unwrap();
+    let req = request(prefs);
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Uncertain);
+    // The note holds the sent HTML, not the request's plain text.
+    assert_ne!(
+        stored.lock().unwrap()["Back"],
+        json!(req.fields["Back"].clone())
+    );
+    assert_eq!(
+        check_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Updated { id: 101 }
+    );
+    assert_eq!(
+        connection(&path)
+            .unwrap()
+            .query_row(
+                "SELECT outcome FROM anki_requests WHERE id=?1",
+                [&req.request_id],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+        serde_json::to_string(&NoteOutcome::Updated { id: 101 }).unwrap()
+    );
+    assert_eq!(service.calls("updateNoteFields"), 1);
+    assert_eq!(service.calls("removeTags"), 1);
+    assert!(pending_requests(&path).unwrap().is_empty());
 }
 
 #[test]
@@ -1204,6 +1290,67 @@ fn word_audio_is_stored_as_media_only_for_written_cards_and_missing_audio_leaves
     assert_eq!(service.calls("storeMediaFile"), 2);
 }
 #[test]
+fn word_audio_is_looked_up_without_the_anki_lock_and_the_card_is_checked_again() {
+    static LOCK: Mutex<()> = Mutex::new(());
+    let service = Service::new(|request| {
+        if request["action"] == "addNote" {
+            // The note is written under the lock.
+            assert!(matches!(LOCK.try_lock(), Err(TryLockError::WouldBlock)));
+        }
+        basic(request)
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let mut prefs = prefs(service.port);
+    prefs.mappings.get_mut("Basic").unwrap().templates = BTreeMap::from([
+        ("Front".into(), "{{expression}}".into()),
+        ("Back".into(), "{{audio}}".into()),
+    ]);
+    save(&path, &prefs).unwrap();
+    let mut req = request(prefs.clone());
+    req.fields = BTreeMap::from([
+        ("Front".into(), "読む".into()),
+        ("Back".into(), String::new()),
+    ]);
+    req.field_parts = BTreeMap::from([
+        (
+            "Front".into(),
+            vec![FieldPart::Text {
+                text: "読む".into(),
+            }],
+        ),
+        (
+            "Back".into(),
+            vec![FieldPart::Audio {
+                term: "読む".into(),
+                reading: "よむ".into(),
+            }],
+        ),
+    ]);
+    let checks_before_lookup = Mutex::new(None);
+    let found = |_: &[word_audio::AudioSource], _: &str, _: &str| {
+        // Another Anki command can take the lock while the recording is looked up.
+        let (sent, received) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            drop(LOCK.lock().unwrap_or_else(PoisonError::into_inner));
+            let _ = sent.send(());
+        });
+        assert!(received.recv_timeout(Duration::from_secs(10)).is_ok());
+        *checks_before_lookup.lock().unwrap() = Some(service.calls("modelFieldNames"));
+        assert_eq!(service.calls("addNote"), 0);
+        None
+    };
+    assert_eq!(
+        create_note_locked(&path, &req, &LOCK, &found).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    // The card was checked against Anki before the lookup, and again after it.
+    let before = checks_before_lookup.lock().unwrap().unwrap();
+    assert!(before > 0);
+    assert!(service.calls("modelFieldNames") > before);
+    assert_eq!(service.calls("addNote"), 1);
+}
+#[test]
 fn lapis_creation_uses_pinned_definition_and_never_overwrites_or_imports_notes() {
     let mut exists = false;
     let service = Service::new(move |request| match request["action"].as_str().unwrap() {
@@ -1377,7 +1524,7 @@ fn same_name_replacements_are_rejected_before_creation() {
 }
 
 #[test]
-fn configured_api_key_is_sent_only_to_loopback() {
+fn configured_api_key_is_sent_with_the_request() {
     let service = Service::new(|request| {
         assert_eq!(request["key"], "test-key");
         response(json!(6))
@@ -1775,6 +1922,38 @@ fn checks_batch_configuration_and_bound_the_whole_network_operation() {
     assert_eq!(CHECK_DEADLINE.with(Cell::get), None);
 }
 
+/// The 5 s deadline covers the whole check, not each request: two answers of 3.5 s, each within
+/// a request's own 5 s, still run past it.
+#[test]
+fn the_check_deadline_spans_every_request_of_the_check() {
+    let mut answer = multi_aware(|r| match r["action"].as_str().unwrap() {
+        "findCards" => response(json!([11])),
+        "getDecks" => response(json!({"Study":[11]})),
+        "cardsToNotes" => response(json!([1234])),
+        _ => basic(r),
+    });
+    let service = Service::new(move |r| {
+        if r["action"] == "multi" || r["action"] == "getDecks" {
+            thread::sleep(Duration::from_millis(3500));
+        }
+        answer(r)
+    });
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    assert_eq!(prefs.duplicate_scope, DuplicateScope::Deck);
+    save(&path, &prefs).unwrap();
+    let start = Instant::now();
+    assert_eq!(
+        note_status(&path, &request(prefs)),
+        Err(AnkiError::Unavailable)
+    );
+    // Both answers take 7 s; the check ends at its 5 s deadline, well before.
+    assert!(start.elapsed() < Duration::from_millis(6500));
+    assert_eq!(service.calls("multi"), 1);
+    assert_eq!(service.calls("getDecks"), 1);
+}
+
 #[test]
 fn length_delimited_http_does_not_wait_for_connection_close() {
     let service = Service::with_hold(basic, Duration::from_secs(1));
@@ -1860,6 +2039,72 @@ fn a_new_deck_needs_a_name_before_anything_reaches_anki() {
             "{name:?}"
         );
     }
+}
+
+/// AnkiDroid's stored media names are reused only when safe in field HTML, `[sound:]` and a search.
+#[test]
+fn stored_media_names_are_plain_file_names() {
+    for name in ["komori_ab12.mp3", "cover-1.webp", "a.b_c-d.png"] {
+        assert!(valid_media_name(name), "{name}");
+    }
+    let long = "a".repeat(256);
+    for name in [
+        "",
+        ".hidden.png",
+        "a b.png",
+        "a\"b.png",
+        "a]b.mp3",
+        "a/b.png",
+        "a\\b.png",
+        "読む.mp3",
+        long.as_str(),
+    ] {
+        assert!(!valid_media_name(name), "{name}");
+    }
+    assert!(valid_media_name(&"a".repeat(255)));
+}
+
+/// The interrupted-request list shows at most 128; at that many a new card is refused before
+/// anything is sent, so no request goes unlisted.
+#[test]
+fn a_full_list_of_interrupted_requests_refuses_a_new_card() {
+    let service = Service::new(basic);
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    let connection = connection(&path).unwrap();
+    journal(&connection).unwrap();
+    let uncertain = serde_json::to_string(&NoteOutcome::Uncertain).unwrap();
+    let insert = |index: usize| {
+        let mut saved = request(prefs.clone());
+        saved.fields.insert("Front".into(), format!("word {index}"));
+        connection
+            .execute(
+                "INSERT INTO anki_requests (id, payload, outcome, tag_cleaned, created_at)
+                 VALUES (?1, ?2, ?3, 0, 1)",
+                params![
+                    saved.request_id,
+                    serde_json::to_string(&saved).unwrap(),
+                    uncertain
+                ],
+            )
+            .unwrap();
+    };
+    for index in 0..127 {
+        insert(index);
+    }
+    assert_eq!(pending_requests(&path).unwrap().len(), 127);
+    assert_eq!(
+        create_note(&path, &request(prefs.clone())).unwrap(),
+        NoteOutcome::Created { id: 1234 }
+    );
+    insert(127);
+    assert_eq!(pending_requests(&path).unwrap().len(), 128);
+    let mut another = request(prefs);
+    another.fields.insert("Front".into(), "書く".into());
+    assert_eq!(create_note(&path, &another), Err(AnkiError::Pending));
+    assert_eq!(service.calls("addNote"), 1);
 }
 
 #[test]
@@ -1966,7 +2211,8 @@ fn refused_or_unsent_adds_fail_and_never_block_the_word() {
     );
     assert_eq!(service.calls("addNote"), 2);
 
-    // Anki closes while the word's recording is looked up, before addNote is sent.
+    // Anki closes while the word's recording is looked up: the card is checked again before
+    // anything is written, so nothing is journaled.
     let service = std::cell::RefCell::new(Some(Service::new(basic)));
     let port = service.borrow().as_ref().unwrap().port;
     let path = directory.path().join("closed.sqlite3");
@@ -2000,7 +2246,7 @@ fn refused_or_unsent_adds_fail_and_never_block_the_word() {
         drop(service.borrow_mut().take());
         None
     });
-    assert_eq!(outcome.unwrap(), NoteOutcome::Failed);
+    assert_eq!(outcome, Err(AnkiError::Unavailable));
     assert!(pending_requests(&path).unwrap().is_empty());
 }
 
@@ -2234,12 +2480,81 @@ fn check_and_forget_use_the_current_api_key_but_not_another_port() {
     save(&path, &prefs).unwrap();
     assert_eq!(
         check_note(&path, &again.request_id),
-        Err(AnkiError::Changed)
+        Err(AnkiError::OtherPort)
     );
     assert_eq!(
         forget_note(&path, &again.request_id),
-        Err(AnkiError::Changed)
+        Err(AnkiError::OtherPort)
     );
     assert_eq!(service.log.lock().unwrap().len(), calls);
     assert_eq!(pending_requests(&path).unwrap().len(), 1);
+}
+
+/// A request journaled in one Anki profile is never checked or forgotten in another.
+#[test]
+fn interrupted_requests_are_checked_only_in_their_anki_profile() {
+    let profile = Arc::new(Mutex::new(json!("A")));
+    let open = profile.clone();
+    let service = Service::new(multi_aware(move |request| {
+        match request["action"].as_str().unwrap() {
+            "getActiveProfile" => response(open.lock().unwrap().clone()),
+            "addNote" => response(json!("saved")),
+            "findNotes"
+                if request["params"]["query"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("tag:") =>
+            {
+                response(json!([]))
+            }
+            _ => basic(request),
+        }
+    }));
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("catalog.sqlite3");
+    let prefs = prefs(service.port);
+    save(&path, &prefs).unwrap();
+    let req = request(prefs.clone());
+    assert_eq!(create_note(&path, &req).unwrap(), NoteOutcome::Uncertain);
+    let listed = pending_requests(&path).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].profile.as_deref(), Some("A"));
+    assert_eq!(listed[0].port, prefs.port);
+
+    // Anki switches to profile B on the same port and key.
+    *profile.lock().unwrap() = json!("B");
+    let searches = service.calls("findNotes");
+    assert_eq!(
+        check_note(&path, &req.request_id),
+        Err(AnkiError::OtherProfile)
+    );
+    assert_eq!(
+        forget_note(&path, &req.request_id),
+        Err(AnkiError::OtherProfile)
+    );
+    assert_eq!(service.calls("findNotes"), searches);
+    assert_eq!(service.calls("removeTags"), 0);
+    assert_eq!(pending_requests(&path).unwrap().len(), 1);
+
+    // Back in profile A, the request is checked and forgotten as before.
+    *profile.lock().unwrap() = json!("A");
+    assert_eq!(
+        check_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Uncertain
+    );
+    assert_eq!(
+        forget_note(&path, &req.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
+    assert!(pending_requests(&path).unwrap().is_empty());
+
+    // An AnkiConnect without getActiveProfile records none, and Check compares none.
+    *profile.lock().unwrap() = Value::Null;
+    let older = request(prefs.clone());
+    assert_eq!(create_note(&path, &older).unwrap(), NoteOutcome::Uncertain);
+    assert_eq!(pending_requests(&path).unwrap()[0].profile, None);
+    assert_eq!(
+        forget_note(&path, &older.request_id).unwrap(),
+        NoteOutcome::Failed
+    );
 }

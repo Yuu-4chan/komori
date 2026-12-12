@@ -547,6 +547,10 @@ export const es: MessageCatalog = {
     "Una solicitud anterior sigue sin confirmarse. Revisa las solicitudes interrumpidas en Ajustes → Anki antes de volver a crear esta tarjeta.",
   "ankiError.changed":
     "Tu mazo, tipo de nota o campos de Anki cambiaron. Revísalos y guárdalos en Ajustes → Anki.",
+  "ankiError.otherPort":
+    "Esta solicitud se envió a Anki en otro puerto. Configura ese puerto en Ajustes → Anki para comprobarla.",
+  "ankiError.otherProfile":
+    "Esta solicitud se envió a otro perfil de Anki. Abre ese perfil en Anki para comprobarla.",
   "ankiError.notSetUp": "Elige un mazo y un tipo de nota en Ajustes → Anki para añadir tarjetas.",
   "ankiError.invalid":
     "Revisa el puerto, las plantillas de campos y su longitud. El primer campo debe contener texto.",
@@ -632,7 +636,7 @@ export const es: MessageCatalog = {
   "ankiSettings.testingButton": "Probando…",
   "ankiSettings.lapisSource": "Código fuente y licencia de Lapis incluidos",
   "ankiSettings.lapisCredits":
-    "Lapis de Ruri, itokatsu, kuri y los colaboradores originales. GPL-3.0, sin garantía. Fijado en f4eb29bd4129ae1dde068c64cf6557b7603462dc. Sus plantillas y estilos originales se incluyen por separado del lenguaje de asignación de Komori.",
+    "Lapis de Ruri, itokatsu, kuri y los colaboradores originales. GPL-3.0, sin garantía. Fijado en {commit}. Sus plantillas y estilos originales se incluyen por separado del lenguaje de asignación de Komori.",
   "ankiSettings.cardTitle": "Configuración de tarjetas",
   "ankiSettings.cardDescription":
     "El botón + de la ventana emergente crea al instante una tarjeta con estas opciones; edítala después en el explorador de Anki.",
@@ -692,19 +696,19 @@ export const es: MessageCatalog = {
   "ankiSettings.tagName": "{title} (nombre del diccionario)",
   "ankiSettings.unavailableDictionaryId": "Diccionario no disponible n.º {id}",
   "ankiSettings.removeTag": "Quitar la etiqueta {title}",
-  "ankiSettings.dictionaryTagsHint":
-    "Los diccionarios de frecuencia añaden como etiquetas los valores que devuelven (como niveles de vocabulario). Los diccionarios de definiciones añaden su nombre. Los espacios se convierten en guiones bajos; las fuentes ausentes de la búsqueda no añaden nada.",
   "ankiSettings.requestsFailed": "No se pudieron cargar las solicitudes interrumpidas.",
   "ankiSettings.confirmed": "Nota {id} confirmada en Anki.",
   "ankiSettings.stillUncertain":
     "Sigue sin confirmarse. Revisa la etiqueta de la solicitud en el perfil de Anki original. Komori no volverá a enviar esta nota.",
   "ankiSettings.requestsTitle": "Solicitudes interrumpidas",
-  "ankiSettings.requestsDescription":
-    "Mantén abierto el perfil de Anki original al comprobar. Una nota que falta sigue sin confirmarse; no se vuelve a enviar ninguna solicitud.",
   "ankiSettings.requestTag": "Etiqueta: {tag}",
   "ankiSettings.checkOutcome": "Comprobar el resultado de {expression}",
   "ankiSettings.forgetRequest": "Olvidar {expression}",
   "ankiSettings.forgotten": "Solicitud olvidada.",
+  "ankiSettings.otherPort":
+    "Esta solicitud se envió a Anki en el puerto {port}. Configura el puerto local en {port} para comprobarla.",
+  "ankiSettings.otherProfile":
+    "Esta solicitud se envió al perfil de Anki {profile}. Abre ese perfil en Anki para comprobarla.",
   "ankiContent.expression": "Expresión",
   "ankiContent.reading": "Lectura",
   "ankiContent.expressionFurigana": "Expresión con furigana",

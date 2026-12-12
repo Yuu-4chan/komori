@@ -520,6 +520,10 @@ export const de: MessageCatalog = {
     "Eine frühere Anfrage ist noch ungeklärt. Prüfe unterbrochene Anfragen unter Einstellungen → Anki, bevor du diese Karte erneut erstellst.",
   "ankiError.changed":
     "Dein Anki-Stapel, Notiztyp oder deine Felder haben sich geändert. Prüfe und speichere sie unter Einstellungen → Anki.",
+  "ankiError.otherPort":
+    "Diese Anfrage ging an Anki auf einem anderen Port. Stelle diesen Port unter Einstellungen → Anki ein, um sie zu prüfen.",
+  "ankiError.otherProfile":
+    "Diese Anfrage ging an ein anderes Anki-Profil. Öffne dieses Profil in Anki, um sie zu prüfen.",
   "ankiError.notSetUp":
     "Wähle unter Einstellungen → Anki einen Stapel und Notiztyp, um Karten hinzuzufügen.",
   "ankiError.invalid":
@@ -605,7 +609,7 @@ export const de: MessageCatalog = {
   "ankiSettings.testingButton": "Wird getestet…",
   "ankiSettings.lapisSource": "Mitgelieferter Lapis-Quellcode und Lizenz",
   "ankiSettings.lapisCredits":
-    "Lapis von Ruri, itokatsu, kuri und den Upstream-Mitwirkenden. GPL-3.0, ohne Gewährleistung. Festgelegt auf f4eb29bd4129ae1dde068c64cf6557b7603462dc. Seine Originalvorlagen und -stile werden getrennt von Komoris Zuordnungssprache mitgeliefert.",
+    "Lapis von Ruri, itokatsu, kuri und den Upstream-Mitwirkenden. GPL-3.0, ohne Gewährleistung. Festgelegt auf {commit}. Seine Originalvorlagen und -stile werden getrennt von Komoris Zuordnungssprache mitgeliefert.",
   "ankiSettings.cardTitle": "Kartenkonfiguration",
   "ankiSettings.cardDescription":
     "Die Schaltfläche + im Popup erstellt sofort eine Karte mit diesen Einstellungen; bearbeite sie später im Anki-Browser.",
@@ -666,19 +670,19 @@ export const de: MessageCatalog = {
   "ankiSettings.tagName": "{title} (Wörterbuchname)",
   "ankiSettings.unavailableDictionaryId": "Nicht verfügbares Wörterbuch Nr. {id}",
   "ankiSettings.removeTag": "Tag {title} entfernen",
-  "ankiSettings.dictionaryTagsHint":
-    "Häufigkeitswörterbücher fügen ihre zurückgegebenen Werte (etwa Wortschatzstufen) als Tags hinzu. Definitionswörterbücher fügen ihren Namen hinzu. Leerzeichen werden zu Unterstrichen; Quellen, die in der Suche fehlen, fügen nichts hinzu.",
   "ankiSettings.requestsFailed": "Unterbrochene Anfragen konnten nicht geladen werden.",
   "ankiSettings.confirmed": "Notiz {id} in Anki bestätigt.",
   "ankiSettings.stillUncertain":
     "Weiterhin unklar. Prüfe das Anfrage-Tag im ursprünglichen Anki-Profil. Komori sendet diese Notiz nicht erneut.",
   "ankiSettings.requestsTitle": "Unterbrochene Anfragen",
-  "ankiSettings.requestsDescription":
-    "Halte beim Prüfen das ursprüngliche Anki-Profil geöffnet. Eine fehlende Notiz bleibt unklar; es wird keine Anfrage erneut gesendet.",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Ergebnis für {expression} prüfen",
   "ankiSettings.forgetRequest": "{expression} vergessen",
   "ankiSettings.forgotten": "Anfrage vergessen.",
+  "ankiSettings.otherPort":
+    "Diese Anfrage ging an Anki auf Port {port}. Setze den lokalen Port auf {port}, um sie zu prüfen.",
+  "ankiSettings.otherProfile":
+    "Diese Anfrage ging an das Anki-Profil {profile}. Öffne dieses Profil in Anki, um sie zu prüfen.",
   "ankiContent.expression": "Ausdruck",
   "ankiContent.reading": "Lesung",
   "ankiContent.expressionFurigana": "Ausdruck mit Furigana",

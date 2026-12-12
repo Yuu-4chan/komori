@@ -9,6 +9,7 @@ import {
   termGlossaries,
 } from "./GlossaryText";
 import { openExternalLink } from "./dictionaryApi";
+import { fieldProblem, validText } from "../anki/templates";
 
 vi.mock("./dictionaryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./dictionaryApi")>()),
@@ -27,6 +28,39 @@ describe("GlossaryText", () => {
     // A definition that only contains the marker, or a list of definitions, stays as it is.
     expect(termGlossaries("▶ see also")).toEqual(["▶ see also"]);
     expect(termGlossaries([["a", "b"]])).toEqual([["a", "b"]]);
+  });
+
+  it("leaves stray control characters out of card content, which native would refuse", () => {
+    const cards = glossaryCardContent([
+      {
+        type: "structured-content",
+        content: {
+          tag: "span",
+          title: "a\u0085b",
+          data: { code: "n\u0085" },
+          content: [
+            { tag: "ruby", content: ["読", { tag: "rt", content: "よ\u0001む" }] },
+            "x\u007fy\tz",
+          ],
+        },
+      },
+    ]);
+    const json = JSON.stringify(cards);
+    expect(json).not.toMatch(/\\u00(0[0-8bcef]|1[0-9a-f]|7f|8[0-9a-f]|9[0-9a-f])/i);
+    expect(json).toContain('"title":"ab"');
+    expect(json).toContain('"code":"n"');
+    expect(json).toContain("よむ");
+    expect(json).toContain("xy\\tz");
+  });
+
+  it("leaves stray control characters out of a card's definition text too, so the card is added", () => {
+    const glossary = [
+      { type: "structured-content", content: { tag: "span", content: ["x\u0085y", "a\u0001b"] } },
+    ];
+    const text = glossaryPlainText(glossary);
+    expect(text).toBe("xy ab");
+    expect(validText(text)).toBe(true);
+    expect(fieldProblem({ Front: "読む", Back: text }, ["Front", "Back"])).toBeNull();
   });
 
   it("exports the popup's joins, separate glossaries and semantic roles with only checked styles and web links", () => {

@@ -64,6 +64,10 @@ pub enum AnkiError {
     Protocol,
     Rejected,
     Changed,
+    /// An interrupted request went to Anki on another port: Check and Forget ask nothing there.
+    OtherPort,
+    /// An interrupted request went to another Anki profile: Check and Forget ask nothing there.
+    OtherProfile,
     Incompatible,
     Duplicate,
     Pending,
@@ -257,11 +261,17 @@ struct DefinitionContent {
 struct WriteIntent {
     target: Option<i64>,
     fields: BTreeMap<String, String>,
+    /// The Anki profile the write went to; none from AnkiDroid, an AnkiConnect without
+    /// `getActiveProfile`, or a request journaled before profiles were recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile: Option<String>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingRequest {
     request_id: String,
+    port: u16,
+    profile: Option<String>,
     model: String,
     expression: String,
 }
@@ -1522,22 +1532,39 @@ fn prune_journal(connection: &Connection, cutoff: i64) -> Result<usize> {
         )
         .map_err(|_| AnkiError::Storage)
 }
+fn parse_intent(intent: Option<String>) -> Result<Option<WriteIntent>> {
+    intent
+        .map(|value| serde_json::from_str(&value).map_err(|_| AnkiError::Storage))
+        .transpose()
+}
+/// The Anki profile open in AnkiConnect. AnkiDroid has one collection and no profiles.
+fn active_profile(prefs: &Preferences) -> Result<Option<String>> {
+    if cfg!(target_os = "android") {
+        return Ok(None);
+    }
+    match call(prefs, "getActiveProfile", json!({}))? {
+        Value::String(name) if valid_text(&name, 256) => Ok(Some(name)),
+        _ => Err(AnkiError::Protocol),
+    }
+}
 fn pending_requests(path: &Path) -> Result<Vec<PendingRequest>> {
     let connection = connection(path)?;
     journal(&connection)?;
     let mut statement = connection
-        .prepare("SELECT payload FROM anki_requests WHERE outcome=?1 LIMIT 128")
+        .prepare("SELECT payload,intent FROM anki_requests WHERE outcome=?1 LIMIT 128")
         .map_err(|_| AnkiError::Storage)?;
     let rows = statement
         .query_map(
             [serde_json::to_string(&NoteOutcome::Uncertain).unwrap()],
-            |r| r.get::<_, String>(0),
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
         )
         .map_err(|_| AnkiError::Storage)?;
     let mut requests = vec![];
     for row in rows {
-        let request: NoteRequest = serde_json::from_str(&row.map_err(|_| AnkiError::Storage)?)
-            .map_err(|_| AnkiError::Storage)?;
+        let (payload, intent) = row.map_err(|_| AnkiError::Storage)?;
+        let request: NoteRequest =
+            serde_json::from_str(&payload).map_err(|_| AnkiError::Storage)?;
+        let profile = parse_intent(intent)?.and_then(|intent| intent.profile);
         let first = request
             .preferences
             .mappings
@@ -1549,6 +1576,8 @@ fn pending_requests(path: &Path) -> Result<Vec<PendingRequest>> {
             .unwrap_or_default();
         requests.push(PendingRequest {
             request_id: request.request_id,
+            port: request.preferences.port,
+            profile,
             model: request.preferences.model,
             expression,
         });
@@ -1651,7 +1680,18 @@ fn note_status(path: &Path, request: &NoteRequest) -> Result<NoteStatus> {
     };
     Ok(note_statuses(path, &batch)?.remove(0))
 }
+/// Tests check statuses under a lock of their own, so a parallel test never skips their cleanup.
+#[cfg(test)]
 fn note_statuses(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatus>> {
+    note_statuses_locked(path, batch, &Mutex::new(()))
+}
+/// Statuses, cleaning a confirmed note's request tag only while `lock` (the Anki operations
+/// lock) is free.
+fn note_statuses_locked(
+    path: &Path,
+    batch: &StatusBatch,
+    lock: &Mutex<()>,
+) -> Result<Vec<NoteStatus>> {
     struct Reset(Option<Instant>);
     impl Drop for Reset {
         fn drop(&mut self) {
@@ -1660,9 +1700,13 @@ fn note_statuses(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatus>> {
     }
     let _reset =
         Reset(CHECK_DEADLINE.with(|d| d.replace(Some(Instant::now() + Duration::from_secs(5)))));
-    note_statuses_inner(path, batch)
+    note_statuses_inner(path, batch, lock)
 }
-fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatus>> {
+fn note_statuses_inner(
+    path: &Path,
+    batch: &StatusBatch,
+    lock: &Mutex<()>,
+) -> Result<Vec<NoteStatus>> {
     if serde_json::to_vec(batch)
         .map_err(|_| AnkiError::Invalid)?
         .len()
@@ -1754,7 +1798,7 @@ fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatu
         if let Some(request_id) = pending_for_first(&connection, &prefs, Some(text))? {
             statuses.push(NoteStatus::Pending { request_id });
         } else if let Some(id) = ids.first() {
-            if let Some(_guard) = match OPERATIONS.try_lock() {
+            if let Some(_guard) = match lock.try_lock() {
                 Ok(guard) => Some(guard),
                 Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
                 Err(TryLockError::WouldBlock) => None,
@@ -1775,14 +1819,67 @@ fn note_statuses_inner(path: &Path, batch: &StatusBatch) -> Result<Vec<NoteStatu
 fn create_note(path: &Path, request: &NoteRequest) -> Result<NoteOutcome> {
     create_note_with(path, request, &|_, _, _| None)
 }
-/// The recording an `Audio` part asks for, from the given sources.
-type AudioFinder<'a> =
-    &'a dyn Fn(&[word_audio::AudioSource], &str, &str) -> Option<Arc<word_audio::Audio>>;
+/// Tests write each catalog under a lock of its own, so they never wait on one another.
+#[cfg(test)]
 fn create_note_with(
     path: &Path,
     request: &NoteRequest,
     find_audio: AudioFinder<'_>,
 ) -> Result<NoteOutcome> {
+    create_note_locked(path, request, &Mutex::new(()), find_audio)
+}
+/// The recording an `Audio` part asks for, from the given sources.
+type AudioFinder<'a> =
+    &'a dyn Fn(&[word_audio::AudioSource], &str, &str) -> Option<Arc<word_audio::Audio>>;
+/// The word an `Audio` part of the card asks a recording of.
+fn audio_word(request: &NoteRequest) -> Option<(&str, &str)> {
+    request
+        .field_parts
+        .values()
+        .flatten()
+        .find_map(|part| match part {
+            FieldPart::Audio { term, reading } => Some((term.as_str(), reading.as_str())),
+            _ => None,
+        })
+}
+/// A card's word audio while its write is prepared.
+enum WordAudio {
+    /// Not looked up yet: a card that will be written and has an `Audio` part stops for it.
+    Unasked,
+    Found(Option<Arc<word_audio::Audio>>),
+}
+enum Prepared {
+    Done(NoteOutcome),
+    /// The card will be written and needs its word audio first; nothing was written yet.
+    NeedsAudio,
+}
+/// Adds or overwrites a card under the Anki lock. The word audio lookup can take seconds on the
+/// network, so it runs with the lock released: the card is checked first, then checked again
+/// with the recording before anything is written.
+fn create_note_locked(
+    path: &Path,
+    request: &NoteRequest,
+    lock: &Mutex<()>,
+    find_audio: AudioFinder<'_>,
+) -> Result<NoteOutcome> {
+    // A panic in an earlier operation leaves nothing held: the lock stays usable.
+    let locked = || lock.lock().unwrap_or_else(PoisonError::into_inner);
+    let first = {
+        let _guard = locked();
+        write_note(path, request, WordAudio::Unasked)?
+    };
+    if let Prepared::Done(outcome) = first {
+        return Ok(outcome);
+    }
+    let audio = audio_word(request)
+        .and_then(|(term, reading)| find_audio(&word_audio::saved_sources(path), term, reading));
+    let _guard = locked();
+    match write_note(path, request, WordAudio::Found(audio))? {
+        Prepared::Done(outcome) => Ok(outcome),
+        Prepared::NeedsAudio => Err(AnkiError::Invalid),
+    }
+}
+fn write_note(path: &Path, request: &NoteRequest, audio: WordAudio) -> Result<Prepared> {
     let connection = connection(path)?;
     journal(&connection)?;
     let payload = serde_json::to_string(request).map_err(|_| AnkiError::Invalid)?;
@@ -1806,7 +1903,7 @@ fn create_note_with(
                     let _ = cleanup_note_tags(&connection, &prefs, *id);
                 }
             }
-            Ok(outcome)
+            Ok(Prepared::Done(outcome))
         } else {
             Err(AnkiError::Invalid)
         };
@@ -1857,20 +1954,16 @@ fn create_note_with(
                 ],
             )
             .map_err(|_| AnkiError::Storage)?;
-        return Ok(outcome);
+        return Ok(Prepared::Done(outcome));
     }
     let target = matches.first().copied();
-    let media = cover_media(&connection, request)?;
     // Only a card that is written asks the word audio sources; none having it leaves the field empty.
-    let audio = request
-        .field_parts
-        .values()
-        .flatten()
-        .find_map(|part| match part {
-            FieldPart::Audio { term, reading } => Some((term, reading)),
-            _ => None,
-        })
-        .and_then(|(term, reading)| find_audio(&word_audio::saved_sources(path), term, reading));
+    let audio = match audio {
+        WordAudio::Unasked if audio_word(request).is_some() => return Ok(Prepared::NeedsAudio),
+        WordAudio::Unasked => None,
+        WordAudio::Found(audio) => audio,
+    };
+    let media = cover_media(&connection, request)?;
     let audio = audio.map(|audio| (audio.file_name(), STANDARD.encode(&audio.bytes)));
     let tag = format!("komori_request_{}", request.request_id);
     let mut tags = card_tags(request, &prefs.mappings[&prefs.model]);
@@ -1916,9 +2009,11 @@ fn create_note_with(
     if stored != named {
         (fields, note) = draft(stored.0.as_deref(), stored.1.as_deref())?;
     }
+    // An AnkiConnect without the action records no profile, and Check then compares none.
     let intent = WriteIntent {
         target,
         fields: fields.clone(),
+        profile: active_profile(&prefs).ok().flatten(),
     };
     // Commit before note mutation. Overwrites additionally keep exact expected HTML for recovery.
     connection
@@ -1981,16 +2076,21 @@ fn create_note_with(
             Err(_) => NoteOutcome::Uncertain,
         }
     };
-    connection
+    // The journal already holds the request as uncertain, which Check resolves: a storage error
+    // from Add always means nothing was journaled.
+    if connection
         .execute(
             "UPDATE anki_requests SET outcome=?2 WHERE id=?1",
             params![request.request_id, serde_json::to_string(&outcome).unwrap()],
         )
-        .map_err(|_| AnkiError::Storage)?;
+        .is_err()
+    {
+        return Ok(Prepared::Done(NoteOutcome::Uncertain));
+    }
     if let NoteOutcome::Created { id } | NoteOutcome::Updated { id } = &outcome {
         let _ = cleanup_note_tags(&connection, &prefs, *id);
     }
-    Ok(outcome)
+    Ok(Prepared::Done(outcome))
 }
 /// Stores a cover or recording in Anki; the name its fields show it by. AnkiConnect keeps the
 /// given name. AnkiDroid renames every file it stores, so the phone remembers the name it gave
@@ -2056,7 +2156,7 @@ fn store_media(
     Ok(saved.to_owned())
 }
 /// A stored media name safe inside the fields' HTML and `[sound:]`, and as an Anki search.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", test))]
 fn valid_media_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 255
@@ -2114,11 +2214,25 @@ fn check_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
         return Ok(outcome);
     }
     let request: NoteRequest = serde_json::from_str(&payload).map_err(|_| AnkiError::Storage)?;
+    let intent: Option<String> = connection
+        .query_row(
+            "SELECT intent FROM anki_requests WHERE id=?1",
+            [request_id],
+            |r| r.get(0),
+        )
+        .map_err(|_| AnkiError::Storage)?;
+    let intent = parse_intent(intent)?;
     let prefs = load(path)?;
     // The port names the Anki that received the request, as it does for the words a request
     // blocks; the API key only lets Komori in, so a changed key is searched with the current one.
     if prefs.port != request.preferences.port {
-        return Err(AnkiError::Changed);
+        return Err(AnkiError::OtherPort);
+    }
+    // Another profile is another collection: its notes are never searched or untagged.
+    if let Some(profile) = intent.as_ref().and_then(|intent| intent.profile.as_ref()) {
+        if active_profile(&prefs)?.as_ref() != Some(profile) {
+            return Err(AnkiError::OtherProfile);
+        }
     }
     let found: Vec<i64> = serde_json::from_value(call(
         &prefs,
@@ -2127,16 +2241,6 @@ fn check_note(path: &Path, request_id: &str) -> Result<NoteOutcome> {
     )?)
     .map_err(|_| AnkiError::Protocol)?;
     if found.len() == 1 && valid_id(found[0]) {
-        let intent: Option<String> = connection
-            .query_row(
-                "SELECT intent FROM anki_requests WHERE id=?1",
-                [request_id],
-                |r| r.get(0),
-            )
-            .map_err(|_| AnkiError::Storage)?;
-        let intent: Option<WriteIntent> = intent
-            .map(|value| serde_json::from_str(&value).map_err(|_| AnkiError::Storage))
-            .transpose()?;
         let outcome = if let Some(intent) = intent.filter(|i| i.target.is_some()) {
             if intent.target != Some(found[0]) || !fields_match(&prefs, found[0], &intent.fields)? {
                 return Ok(NoteOutcome::Uncertain);
@@ -2252,10 +2356,8 @@ pub async fn create_anki_note(
 ) -> Result<NoteOutcome> {
     let path = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        // A panic in an earlier operation leaves nothing held: the lock stays usable.
-        let _guard = OPERATIONS.lock().unwrap_or_else(PoisonError::into_inner);
         let language = crate::appearance_preferences::lookup_language(&path);
-        create_note_with(&path, &request, &|sources, term, reading| {
+        create_note_locked(&path, &request, &OPERATIONS, &|sources, term, reading| {
             tauri::async_runtime::block_on(word_audio::find(sources, term, reading, language))
         })
     })
@@ -2310,7 +2412,7 @@ pub async fn get_anki_note_statuses(
     batch: StatusBatch,
 ) -> Result<Vec<NoteStatus>> {
     let path = catalog.database.clone();
-    tauri::async_runtime::spawn_blocking(move || note_statuses(&path, &batch))
+    tauri::async_runtime::spawn_blocking(move || note_statuses_locked(&path, &batch, &OPERATIONS))
         .await
         .map_err(|_| AnkiError::Storage)?
 }

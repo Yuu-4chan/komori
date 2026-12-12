@@ -2181,7 +2181,9 @@ independent of source disclosure/metadata visibility. Definition parts carry the
 popup's parsed, inert presentation nodes: each top-level glossary, Japanese inline
 joins, ruby/readings, lists, tables, details, recognized example, note,
 cross-reference, attribution and part-of-speech roles, allowlisted styles, short
-`data` values, titles, language tags and http(s) link addresses. Native
+`data` values, titles, language tags and http(s) link addresses. Control characters other
+than tabs and line breaks, which native refuses in a card, are left out of the parts and of the
+definition text (a stray one from a converted dictionary), so the card is still added. Native
 (`src-tauri/src/anki/presentation.rs`) writes the glossary markup card templates
 such as Lapis select on: `<div style="text-align: left;" class="yomitan-glossary">`
 (the class name is Lapis's own selector and script hook), an `ol` of
@@ -2328,7 +2330,10 @@ at most 8 MiB, use a native-generated SHA-256 filename and are sent as base64 to
 storeMediaFile before the note mutation; native inserts the local img reference.
 Word audio (`{{audio}}`, a structured `audio` part carrying the result's expression and
 reading) is found natively from the saved word audio sources only when a card is written,
-after the duplicate checks, stored as `komori_audio_<SHA-256>.<ext>` through
+after the duplicate checks. The lookup runs outside the Anki lock, so other Anki commands go on
+while it waits on the network; the card is then checked again (configuration, journal and
+duplicates) before anything is written, and an Anki closed meanwhile writes and journals
+nothing. The recording is stored as `komori_audio_<SHA-256>.<ext>` through
 storeMediaFile, and inserted as `[sound:…]`; when no source has the word the part is empty.
 No frontend-supplied URL or dictionary media is permitted. Media filenames are
 content-addressed and reused. Failed note creation can leave an unused derived cover in Anki media;
@@ -2380,9 +2385,12 @@ lookup or Browser handoff; the note stays confirmed and no content write is retr
 These paths also clean earlier confirmed records for the encountered note (up to 128
 markers at a time), preserving user/dictionary tags and scheduling. Uncertain markers
 stay until recovery confirms the write. Cleanup and checks require the saved original port
-(with the current API key); Komori does not record or compare the Anki profile, so they run
-against whichever profile Anki has open, and a request's UUID marker is what keeps them to
-its own note. Completed records persist for replay protection.
+(with the current API key). Before a write is journaled, the intent records the Anki profile
+AnkiConnect has open (`getActiveProfile`; none from AnkiDroid or an AnkiConnect without the
+action). Check and Forget ask nothing of another port (`otherPort`) or, for a request with a
+recorded profile, of another open profile (`otherProfile`); the request stays listed, and
+Settings > Anki names the port or profile it went to (the listed request carries both). Tag cleanup of confirmed requests compares only the port, and a request's
+UUID marker is what keeps it to its own note. Completed records persist for replay protection.
 
 Lapis remains pinned at donkuri/lapis f4eb29bd4129ae1dde068c64cf6557b7603462dc,
 with upstream GPL-3.0 source/license bundled separately. Fresh discovery must
