@@ -1165,8 +1165,10 @@ in logical/CSS pixels (physical size divided by scale). Controls refresh on move
 resize and scale changes, rounding the monitor limit up to a 10 px step so it can
 be filled. When the monitor cannot be read, the steppers accept up to 1,000,000; fitting still works.
 The host centers a shorter height inside the existing footer clearance. Stepping
-height down from beyond the area's height jumps just below its current height;
-typed height applies directly and supersedes a pending measured step.
+height down from beyond the area's height jumps just below its current height, and
+stepping width down from beyond the width each page's text takes (the renderer's
+`readingTextWidth`: the reading area over its pages, less their margins) jumps just below that;
+a typed value applies directly and supersedes a pending measured step.
 
 Appearance records without maximum width convert a valid older
 `readerSideMargin` to `roundTo10(1200 - 2 * margin)` CSS px (1120 for the old
