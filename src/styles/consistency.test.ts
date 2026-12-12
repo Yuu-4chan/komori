@@ -550,3 +550,9 @@ describe("book text in the mirrored interface", () => {
     expect(rule).not.toContain(".reader-sidebar__title");
   });
 });
+
+it("sets search excerpts in the interface or lookup font, never a fixed Japanese one", () => {
+  const excerpt = reader.slice(reader.indexOf(".reader-search-result p {"));
+  expect(excerpt.slice(0, excerpt.indexOf("}"))).toContain("font-family: var(--font-interface)");
+  expect(reader).not.toMatch(/reader-search-result[^{]*\{[^}]*Yu Mincho/);
+});

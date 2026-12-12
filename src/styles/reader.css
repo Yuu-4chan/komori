@@ -2098,10 +2098,15 @@
 .reader-search-result p {
   margin: var(--space-2) 0 0;
   color: var(--text-secondary);
-  font-family: "Yu Mincho", serif;
+  font-family: var(--font-interface);
   font-size: 14px;
   line-height: 1.65;
   overflow-wrap: anywhere;
+}
+/* Chinese, Japanese and Korean excerpts in their language's serif, as the lookup popup sets
+   them; other books' in the interface font, as note passages. */
+.reader-search-result p:is(:lang(ja), :lang(zh), :lang(ko)) {
+  font-family: var(--font-lookup);
 }
 .reader-search-result mark {
   color: var(--text-primary);

@@ -1739,6 +1739,7 @@ export function ReaderShell({
   };
   const searchPanel: ReaderSearchPanelProps = {
     searchFor: searchRequest,
+    language: bookLanguage,
     ready: status === "ready",
     navigationBusy: turning,
     session: rendererFactory,

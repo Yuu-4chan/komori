@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
+import { ReaderSearchPanel } from "./ReaderSearchPanel";
 import { ReaderShell } from "./ReaderShell";
 import type { ReaderRenderer, ReaderRendererFactory, ReaderSearchResults } from "./renderer";
 
@@ -54,6 +55,29 @@ async function search(query = "読む") {
 }
 
 describe("Reader find in book", () => {
+  it("sets the excerpts in the book's language, which picks their font", async () => {
+    for (const [language, lang] of [
+      ["yue-HK", "zh-Hant"],
+      ["ko", "ko"],
+      [null, null],
+    ] as const) {
+      const view = render(
+        <ReaderSearchPanel
+          language={language}
+          navigationBusy={false}
+          onJump={() => true}
+          onSearch={async () => results}
+          ready
+        />,
+      );
+      await search();
+      const excerpt = await screen.findByText("読む", { selector: "mark" });
+      if (lang) expect(excerpt.closest("p")).toHaveAttribute("lang", lang);
+      else expect(excerpt.closest("p")).not.toHaveAttribute("lang");
+      view.unmount();
+    }
+  });
+
   it.each([false, true])(
     "Escape releases search focus and keeps its results (pinned %s)",
     async (pinned) => {
