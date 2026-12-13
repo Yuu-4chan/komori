@@ -127,16 +127,16 @@ checks.push(
 );
 
 if (profile === "release") {
-  // Licences, sources and RustSec advisories of the Rust graph (`src-tauri/deny.toml`), where
-  // cargo-deny is installed; elsewhere, such as the release runner, the evidence says skipped.
+  // Licences, sources and RustSec advisories of the Rust graph (`src-tauri/deny.toml`). The
+  // release workflow installs cargo-deny, so there a missing one fails; elsewhere it is skipped.
   const cargoDeny = join(
-    homedir(),
-    ".cargo",
+    process.env.CARGO_HOME || join(homedir(), ".cargo"),
     "bin",
     process.platform === "win32" ? "cargo-deny.exe" : "cargo-deny",
   );
+  const cargoDenyRequired = process.env.GITHUB_ACTIONS === "true";
   checks.push(
-    existsSync(cargoDeny)
+    existsSync(cargoDeny) || cargoDenyRequired
       ? {
           name: "cargo-deny",
           command: cargoCommand,

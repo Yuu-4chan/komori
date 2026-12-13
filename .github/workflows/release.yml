@@ -63,6 +63,11 @@ jobs:
       # The notices test reads each crate's license from its source, so fetch them before the tests.
       - run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
 
+      # validate:release runs cargo deny (src-tauri/deny.toml) and fails on the release runner
+      # without it. An exact version, built from its locked dependency graph.
+      - name: Install cargo-deny 0.22.3
+        run: cargo install cargo-deny --version 0.22.3 --locked
+
       - run: pnpm validate:release
 
       # The build runs without the signing key: no build script, proc-macro or package step can

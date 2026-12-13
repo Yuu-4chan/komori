@@ -67,4 +67,16 @@ describe("release workflow", () => {
     expect(workflow).toMatch(/- run: pnpm tauri:build\n/u);
     expect(readFileSync("vite.config.ts", "utf8")).toMatch(/envPrefix: \["VITE_", "TAURI_ENV_"\]/u);
   });
+
+  it("installs an exact cargo-deny before validate:release, so cargo deny runs there", () => {
+    const install = workflow.indexOf("run: cargo install cargo-deny --version ");
+    expect(install).toBeGreaterThan(0);
+    expect(workflow.slice(install)).toMatch(
+      /^run: cargo install cargo-deny --version \d+\.\d+\.\d+ --locked\n/u,
+    );
+    expect(install).toBeLessThan(workflow.indexOf("- run: pnpm validate:release"));
+    expect(readFileSync("scripts/validate.mjs", "utf8")).toMatch(
+      /cargoDenyRequired = process\.env\.GITHUB_ACTIONS === "true"/u,
+    );
+  });
 });
