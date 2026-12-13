@@ -4427,8 +4427,19 @@ describe("EPUB.js renderer adapter", () => {
     const mountContinuous = async (
       sections: ReturnType<typeof section>[],
       writingMode?: "horizontal" | "vertical",
+      declared?: string,
     ) => {
       const mocked = mockBook(sections);
+      if (declared) {
+        const opf = new DOMParser().parseFromString(
+          `<package><metadata><meta name="primary-writing-mode" content="${declared}"/></metadata></package>`,
+          "application/xml",
+        );
+        const request = mocked.book.archive.request.getMockImplementation()!;
+        mocked.book.archive.request.mockImplementation(async (url?: string) =>
+          url === "/Nested/book.opf" ? opf : request(url),
+        );
+      }
       Object.assign(mocked.rendition.manager, {
         container: document.createElement("div"),
         views: { all: () => [], displayed: () => [], remove: vi.fn() },
@@ -4491,6 +4502,56 @@ describe("EPUB.js renderer adapter", () => {
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "continuous", sideMargin: 20 });
       expect(read()).toBe(1);
       serialize.mockRestore();
+      renderer.dispose();
+    });
+
+    it("takes a declared horizontal mode as the axis and reads no section for it", async () => {
+      const serialize = vi.spyOn(XMLSerializer.prototype, "serializeToString");
+      const { book, rendition, renderer, turns } = await mountContinuous(
+        [styled("Text/title.xhtml", "縦書きの扉です。", vertical, "vrtl")],
+        undefined,
+        "horizontal-tb",
+      );
+      expect(
+        serialize.mock.calls.filter(([node]) => (node as Node).nodeType === Node.DOCUMENT_NODE),
+      ).toHaveLength(0);
+      const { manager } = rendition;
+      manager.updateAxis("vertical");
+      manager.updateAxis("horizontal");
+      expect(manager.settings.axis).toBe("vertical");
+      const title = document.implementation.createHTMLDocument();
+      title.documentElement.className = "vrtl";
+      await sectionHook(book)(title);
+      expect(title.documentElement.style.getPropertyValue("writing-mode")).toBe("horizontal-tb");
+      expect(turns).toHaveBeenLastCalledWith(
+        expect.objectContaining({ forwardArrow: "ArrowRight" }),
+      );
+      serialize.mockRestore();
+      renderer.dispose();
+    });
+
+    it("applies the latest presentation when another comes while the axis is read", async () => {
+      const { book, renderer } = await mountContinuous(
+        [styled("Text/one.xhtml", "本文です。", vertical, "vrtl")],
+        "horizontal",
+      );
+      // The section read waits until both changes are made.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const load = book.load.getMockImplementation()!;
+      book.load.mockImplementation(async (target: string) => {
+        await held;
+        return load(target);
+      });
+      const first = renderer.setPresentation?.({ fontSize: 16, viewMode: "continuous" });
+      const second = renderer.setPresentation?.({ fontSize: 20, viewMode: "continuous" });
+      release();
+      await Promise.all([first, second]);
+      // The later change is the one in force, laid out in the axis read for the book.
+      const shown = document.implementation.createHTMLDocument();
+      await sectionHook(book)(shown);
+      expect(shown.documentElement.style.getPropertyValue("font-size")).toBe("20px");
+      expect(shown.documentElement.style.getPropertyValue("writing-mode")).toBe("vertical-rl");
       renderer.dispose();
     });
 

@@ -845,6 +845,10 @@ class EpubRenderer implements ReaderRenderer {
   private bookVertical = false;
   /** The book's axis is known: declared, read from its first text section, or fixed pages. */
   private bookAxisRead = false;
+  /** The read of the book's axis from its first text section, while it runs and after. */
+  private bookAxisReading: Promise<void> | undefined;
+  /** Counts presentation changes, so one waiting for the axis read yields to a later one. */
+  private presentationRequests = 0;
   /** A continuous turn has scrolled and waits for EPUB.js to settle before it publishes. */
   private scrolledTurn = false;
   /** The book's section hooks before any rendition added its own. */
@@ -1086,7 +1090,9 @@ class EpubRenderer implements ReaderRenderer {
       if (signal.aborted || this.disposed) return "error";
       if (!initial) throw new Error("No readable section");
 
-      const writingMode = await declaredWritingMode(book);
+      const declared = await declaredWritingMode(book);
+      // A declared vertical mode; a declared horizontal one only decides the axis below.
+      const writingMode = declared === "horizontal-tb" ? null : declared;
       const { package: opf, displayOptions } = book as unknown as {
         package?: { metadata?: { direction?: string; layout?: string } };
         displayOptions?: { fixedLayout?: string };
@@ -1105,7 +1111,7 @@ class EpubRenderer implements ReaderRenderer {
       // else its first text section's, read once, when no writing mode is chosen. Paged
       // views turn each section on its own axis and read nothing for it.
       this.bookVertical = !!writingMode;
-      this.bookAxisRead = !!writingMode || this.fixedLayout;
+      this.bookAxisRead = !!declared || this.fixedLayout;
       if (this.continuous && this.presentation.writingMode === undefined)
         await this.readBookAxis(book, host, signal);
       if (signal.aborted || this.disposed) return "error";
@@ -2281,9 +2287,11 @@ class EpubRenderer implements ReaderRenderer {
     this.requestedVn = presentation.viewMode === "vn";
     const next = this.normalize(presentation);
     if (!rendition || !book || !this.ready || this.disposed) return;
+    const request = ++this.presentationRequests;
     if (next.viewMode !== "paginated" && next.writingMode === undefined && this.host) {
       await this.readBookAxis(book, this.host);
-      if (this.disposed) return;
+      // A change made during the read is newer: it is the one applied.
+      if (this.disposed || request !== this.presentationRequests) return;
     }
     // A host reflow is the adapter's own work, so the hook cannot wait for it. The
     // latest choice made meanwhile is applied when it ends.
@@ -3150,19 +3158,23 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /**
-   * A continuous book showing a vertical section is a vertical book: its sections take
-   * the vertical mode, and it scrolls right to left. Sections already shown in the other
-   * axis are shown again once the current navigation completes.
+   * Reads the book's axis from its first text section, once, unless it is already known.
+   * Every caller meanwhile waits for the same read.
    */
-  /** Reads the book's axis from its first text section, once, unless it is already known. */
-  private async readBookAxis(book: Book, host: HTMLElement, signal?: AbortSignal): Promise<void> {
-    if (this.bookAxisRead) return;
+  private readBookAxis(book: Book, host: HTMLElement, signal?: AbortSignal): Promise<void> {
+    if (this.bookAxisRead) return this.bookAxisReading ?? Promise.resolve();
     this.bookAxisRead = true;
-    this.bookVertical = await firstTextSectionVertical(
+    this.bookAxisReading = firstTextSectionVertical(
       book,
       host,
       signal ?? new AbortController().signal,
+    ).then(
+      (vertical) => {
+        this.bookVertical = vertical;
+      },
+      () => undefined,
     );
+    return this.bookAxisReading;
   }
 
   /**
@@ -9181,11 +9193,14 @@ async function packageDocument(book: Book): Promise<Document | null> {
   }
 }
 
-async function declaredWritingMode(book: Book): Promise<"vertical-rl" | "vertical-lr" | null> {
+/** The package's declared `primary-writing-mode`, when it is one EPUB.js and Komori know. */
+async function declaredWritingMode(
+  book: Book,
+): Promise<"vertical-rl" | "vertical-lr" | "horizontal-tb" | null> {
   const mode = (await packageDocument(book))
     ?.querySelector('meta[name="primary-writing-mode"]')
     ?.getAttribute("content");
-  return mode === "vertical-rl" || mode === "vertical-lr" ? mode : null;
+  return mode === "vertical-rl" || mode === "vertical-lr" || mode === "horizontal-tb" ? mode : null;
 }
 
 /** Only authored ToC declarations identify the page; labels and filenames are not guesses. */

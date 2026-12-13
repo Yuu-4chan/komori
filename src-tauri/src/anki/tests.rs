@@ -1,9 +1,9 @@
 use super::*;
 use std::{
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc,
+        mpsc, Arc,
     },
     thread,
 };
@@ -54,19 +54,30 @@ impl Service {
         let stopped = stop.clone();
         let recorded = log.clone();
         let thread = thread::spawn(move || {
+            let (sender, requests) = mpsc::channel::<(TcpStream, Value)>();
             while !stopped.load(Ordering::Relaxed) {
-                let Ok((mut stream, _)) = listener.accept() else {
-                    thread::sleep(Duration::from_millis(2));
-                    continue;
-                };
-                // Windows can inherit the listener's nonblocking mode.
-                stream.set_nonblocking(false).unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(5)))
-                    .unwrap();
-                // Anything but a whole JSON request is a stray connection from another test
-                // (one that freed a port this fake then took): drop it and go on listening.
-                let Some(request) = read_request(&mut stream) else {
+                // Each connection is read on its own thread, so one that sends nothing (a stray
+                // connection from another test, which freed a port this fake then took) never
+                // holds the requests behind it; they are still answered one at a time, in order.
+                if let Ok((mut stream, _)) = listener.accept() {
+                    let sender = sender.clone();
+                    thread::spawn(move || {
+                        // Windows can inherit the listener's nonblocking mode.
+                        if stream.set_nonblocking(false).is_err()
+                            || stream
+                                .set_read_timeout(Some(Duration::from_secs(5)))
+                                .is_err()
+                        {
+                            return;
+                        }
+                        // Anything but a whole JSON request is dropped.
+                        if let Some(request) = read_request(&mut stream) {
+                            let _ = sender.send((stream, request));
+                        }
+                    });
+                }
+                let Ok((mut stream, request)) = requests.recv_timeout(Duration::from_millis(2))
+                else {
                     continue;
                 };
                 recorded.lock().unwrap().push(request.clone());
@@ -1956,6 +1967,23 @@ fn the_check_deadline_spans_every_request_of_the_check() {
     assert!(start.elapsed() < Duration::from_millis(6500));
     assert_eq!(service.calls("multi"), 1);
     assert_eq!(service.calls("getDecks"), 1);
+}
+
+/// A connection that sends nothing, such as another test's client on a port this fake took
+/// over, does not hold a request that arrives after it until its read times out.
+#[test]
+fn the_fake_answers_past_a_silent_connection() {
+    let service = Service::new(basic);
+    let silent = TcpStream::connect(("127.0.0.1", service.port)).unwrap();
+    thread::sleep(Duration::from_millis(50));
+    let start = Instant::now();
+    assert_eq!(
+        call(&prefs(service.port), "version", json!({})).unwrap(),
+        json!(6)
+    );
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert_eq!(service.calls("version"), 1);
+    drop(silent);
 }
 
 #[test]
