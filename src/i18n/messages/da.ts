@@ -1446,6 +1446,7 @@ export const da: MessageCatalog = {
   "inflection.stem": "stamme",
   "inflection.pluperfect": "pluskvamperfektum",
   "inflection.futureSubjunctive": "futurum konjunktiv",
+  "inflection.perfective": "perfektiv",
   "inflection.case": "kasus",
   "inflection.shortForm": "kort form",
   "dictionaryResults.play": "Afspil udtale af {expression}",

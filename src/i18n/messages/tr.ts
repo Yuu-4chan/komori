@@ -1442,6 +1442,7 @@ export const tr: MessageCatalog = {
   "inflection.stem": "gövde",
   "inflection.pluperfect": "geçmişin geçmişi",
   "inflection.futureSubjunctive": "dilek kipi gelecek zaman",
+  "inflection.perfective": "bitmişlik",
   "inflection.case": "hâl",
   "inflection.shortForm": "kısa biçim",
   "dictionaryResults.play": "Telaffuzu çal: {expression}",

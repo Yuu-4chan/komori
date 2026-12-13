@@ -1386,6 +1386,7 @@ export const vi: MessageCatalog = {
   "inflection.stem": "gốc từ",
   "inflection.pluperfect": "quá khứ hoàn thành",
   "inflection.futureSubjunctive": "giả định tương lai",
+  "inflection.perfective": "thể hoàn thành",
   "inflection.case": "cách",
   "inflection.shortForm": "dạng ngắn",
   "dictionaryResults.play": "Phát âm {expression}",

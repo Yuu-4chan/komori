@@ -1375,6 +1375,7 @@ export const ko: MessageCatalog = {
   "inflection.stem": "어간",
   "inflection.pluperfect": "대과거",
   "inflection.futureSubjunctive": "접속법 미래",
+  "inflection.perfective": "완료상",
   "inflection.case": "격",
   "inflection.shortForm": "짧은 형태",
   "dictionaryResults.play": "{expression} 발음 재생",

@@ -1599,6 +1599,7 @@ export const ar: MessageCatalog = {
   "inflection.stem": "جذع",
   "inflection.pluperfect": "ماضٍ بعيد",
   "inflection.futureSubjunctive": "مستقبل شرطي",
+  "inflection.perfective": "تام",
   "inflection.case": "حالة إعرابية",
   "inflection.shortForm": "صيغة قصيرة",
   "dictionaryResults.play": "تشغيل نطق {expression}",

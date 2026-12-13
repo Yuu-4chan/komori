@@ -1535,6 +1535,7 @@ export const fr: MessageCatalog = {
   "inflection.stem": "radical",
   "inflection.pluperfect": "plus-que-parfait",
   "inflection.futureSubjunctive": "subjonctif futur",
+  "inflection.perfective": "perfectif",
   "inflection.case": "cas",
   "inflection.shortForm": "forme courte",
   "dictionaryResults.play": "Écouter la prononciation de {expression}",

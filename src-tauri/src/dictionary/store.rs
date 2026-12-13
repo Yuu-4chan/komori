@@ -5434,6 +5434,66 @@ mod tests {
         );
     }
 
+    /// Greek perfectives and Arabic defective plurals reach their verbs through a real store, and
+    /// a two-letter stem without a plural reaches no defective verb (قلت: قال, never قلى).
+    #[test]
+    fn greek_perfectives_and_arabic_defective_plurals_reach_their_verbs() {
+        let directory = tempdir().unwrap();
+        let mut connection = open_store(&directory.path().join(DATABASE_FILE_NAME)).unwrap();
+        for (file, language, terms) in [
+            (
+                "el.zip",
+                "el",
+                r#"[["γράφω","","v","",0,["to write"],1,""],
+                    ["διαβάζω","","v","",0,["to read"],2,""],
+                    ["αγαπώ","","v","",0,["to love"],3,""]]"#,
+            ),
+            (
+                "ar.zip",
+                "ar",
+                r#"[["أتى","","v","",0,["to come"],1,""],
+                    ["مشى","","v","",0,["to walk"],2,""],
+                    ["قال","","v","",0,["to say"],3,""],
+                    ["قلى","","v","",0,["to fry"],4,""]]"#,
+            ),
+        ] {
+            let index = format!(
+                r#"{{"title":"{language}","revision":"1","format":3,"sourceLanguage":"{language}"}}"#
+            );
+            let archive = fixture_with(
+                directory.path(),
+                file,
+                &[("index.json", index.as_str()), ("term_bank_1.json", terms)],
+            );
+            import_one_into(&mut connection, &archive, Language::Japanese);
+        }
+        let look = |query: &str, language: Language| {
+            let sources =
+                language_sources(&connection, &SourcePolicy::default(), language).unwrap();
+            lookup_longest_start_in(
+                &connection,
+                query,
+                &sources,
+                language,
+                None,
+                GLOSSARY_LIMITS,
+            )
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|group| group.expression)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(look("γράψω", Language::Greek), ["γράφω"]);
+        assert_eq!(look("διαβάσει", Language::Greek), ["διαβάζω"]);
+        assert_eq!(look("αγαπήσουμε", Language::Greek), ["αγαπώ"]);
+        assert_eq!(look("έγραψα", Language::Greek), ["γράφω"]);
+        assert_eq!(look("يأتون", Language::Arabic), ["أتى"]);
+        assert_eq!(look("مشوا", Language::Arabic), ["مشى"]);
+        assert_eq!(look("قلت", Language::Arabic), ["قال"]);
+        assert_eq!(look("يأتي", Language::Arabic), ["أتى"]);
+    }
+
     #[test]
     fn a_rule_candidate_never_leads_to_its_aspect_partner() {
         let directory = tempdir().unwrap();

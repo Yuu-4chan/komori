@@ -1458,6 +1458,7 @@ export const hi: MessageCatalog = {
   "inflection.stem": "धातु",
   "inflection.pluperfect": "पूर्ण भूत",
   "inflection.futureSubjunctive": "भविष्य संभावनार्थ",
+  "inflection.perfective": "पूर्ण पक्ष",
   "inflection.case": "कारक",
   "inflection.shortForm": "संक्षिप्त रूप",
   "dictionaryResults.play": "{expression} का उच्चारण चलाएँ",

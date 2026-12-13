@@ -1305,6 +1305,7 @@ export const zhTW: MessageCatalog = {
   "inflection.stem": "詞幹",
   "inflection.pluperfect": "過去完成式",
   "inflection.futureSubjunctive": "虛擬式未來式",
+  "inflection.perfective": "完成體",
   "inflection.case": "格",
   "inflection.shortForm": "短尾形式",
   "dictionaryResults.play": "播放{expression}的發音",

@@ -1549,6 +1549,7 @@ export const pl: MessageCatalog = {
   "inflection.stem": "temat",
   "inflection.pluperfect": "zaprzeszły",
   "inflection.futureSubjunctive": "subjunktiw przyszły",
+  "inflection.perfective": "dokonany",
   "inflection.case": "przypadek",
   "inflection.shortForm": "forma krótka",
   "dictionaryResults.play": "Odtwórz wymowę: {expression}",

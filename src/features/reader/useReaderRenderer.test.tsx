@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ReaderRendererFactory, ReaderSelection } from "./renderer";
 import { useReaderRenderer } from "./useReaderRenderer";
+import { waitUntil } from "../../test/wait";
 
 function Reader({
   factory,
@@ -55,7 +56,7 @@ describe("useReaderRenderer", () => {
     });
     const first = { onContentDocument: vi.fn(), onSelectionChanged: vi.fn() };
     const view = render(<Reader factory={factory} {...first} />);
-    await vi.waitFor(() => expect(mount).toHaveBeenCalledOnce());
+    await waitUntil(() => expect(mount).toHaveBeenCalledOnce());
     // A lookup popup resized gives the Reader new callbacks.
     const second = { onContentDocument: vi.fn(), onSelectionChanged: vi.fn() };
     view.rerender(<Reader factory={factory} {...second} />);
@@ -87,7 +88,7 @@ describe("useReaderRenderer", () => {
       <Reader factory={factory} onContentDocument={vi.fn()} onSelectionChanged={vi.fn()} />,
     );
     const host = view.container.firstElementChild!;
-    await vi.waitFor(() => expect(layout).toBeDefined());
+    await waitUntil(() => expect(layout).toBeDefined());
     expect(host.getAttribute("data-reflowing")).toBe("false");
     act(() => layout(true));
     expect(host.getAttribute("data-reflowing")).toBe("true");

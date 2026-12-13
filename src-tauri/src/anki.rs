@@ -519,22 +519,26 @@ fn deliver(_prefs: &Preferences, body: &[u8]) -> std::result::Result<Value, Fail
     let action = envelope["action"]
         .as_str()
         .ok_or(Failure::unsent(AnkiError::Invalid))?;
-    crate::android::anki(action, envelope["params"].clone()).map_err(|code| {
-        let error = match code.as_str() {
-            "notInstalled" => AnkiError::NotInstalled,
-            "notAllowed" => AnkiError::NotAllowed,
-            "notReady" => AnkiError::NotReady,
-            "duplicate" => AnkiError::Duplicate,
-            "rejected" => AnkiError::Rejected,
-            _ => AnkiError::Unavailable,
-        };
-        // AnkiDroid was never asked when it is missing, not allowed, or not set up.
-        let reached = !matches!(
-            error,
-            AnkiError::NotInstalled | AnkiError::NotAllowed | AnkiError::NotReady
-        );
-        Failure { error, reached }
-    })
+    crate::android::anki(action, envelope["params"].clone())
+        .map_err(|code| ankidroid_failure(&code))
+}
+/// The failure behind an error code of Komori's AnkiDroid plugin, and whether AnkiDroid was asked.
+#[cfg(any(target_os = "android", test))]
+fn ankidroid_failure(code: &str) -> Failure {
+    let error = match code {
+        "notInstalled" => AnkiError::NotInstalled,
+        "notAllowed" => AnkiError::NotAllowed,
+        "notReady" => AnkiError::NotReady,
+        "duplicate" => AnkiError::Duplicate,
+        "rejected" => AnkiError::Rejected,
+        _ => AnkiError::Unavailable,
+    };
+    // AnkiDroid was never asked when it is missing, not allowed, or not set up.
+    let reached = !matches!(
+        error,
+        AnkiError::NotInstalled | AnkiError::NotAllowed | AnkiError::NotReady
+    );
+    Failure { error, reached }
 }
 #[cfg(not(target_os = "android"))]
 fn deliver(prefs: &Preferences, body: &[u8]) -> std::result::Result<Value, Failure> {
@@ -2116,16 +2120,10 @@ fn store_media(
             )
             .optional()
             .map_err(|_| AnkiError::Storage)?;
-        if let Some(stored) = remembered.filter(|stored| valid_media_name(stored)) {
-            let shown: Vec<i64> = serde_json::from_value(call(
-                prefs,
-                "findNotes",
-                json!({ "query": format!("\"{stored}\"") }),
-            )?)
-            .map_err(|_| AnkiError::Protocol)?;
-            if !shown.is_empty() {
-                return Ok(stored);
-            }
+        if let Some(stored) =
+            remembered_media_in_use(remembered, |query| call(prefs, "findNotes", query))?
+        {
+            return Ok(stored);
         }
     }
     let saved = call(
@@ -2143,9 +2141,7 @@ fn store_media(
     }
     #[cfg(target_os = "android")]
     {
-        if !valid_media_name(saved) {
-            return Err(AnkiError::Protocol);
-        }
+        let saved = ankidroid_stored_name(saved)?;
         connection
             .execute(
                 "INSERT INTO anki_media (name,stored) VALUES (?1,?2) ON CONFLICT(name) DO UPDATE SET stored=excluded.stored",
@@ -2154,6 +2150,30 @@ fn store_media(
             .map_err(|_| AnkiError::Storage)?;
     }
     Ok(saved.to_owned())
+}
+/// The name AnkiDroid stored a file by before, when a note still shows it: the file is reused
+/// rather than stored again. `find_notes` runs AnkiConnect's findNotes with the given parameters.
+#[cfg(any(target_os = "android", test))]
+fn remembered_media_in_use(
+    remembered: Option<String>,
+    find_notes: impl FnOnce(Value) -> Result<Value>,
+) -> Result<Option<String>> {
+    let Some(stored) = remembered.filter(|stored| valid_media_name(stored)) else {
+        return Ok(None);
+    };
+    let shown: Vec<i64> =
+        serde_json::from_value(find_notes(json!({ "query": format!("\"{stored}\"") }))?)
+            .map_err(|_| AnkiError::Protocol)?;
+    Ok((!shown.is_empty()).then_some(stored))
+}
+/// The name AnkiDroid gave a stored file, refused unless it is safe to show and search for.
+#[cfg(any(target_os = "android", test))]
+fn ankidroid_stored_name(saved: &str) -> Result<&str> {
+    if valid_media_name(saved) {
+        Ok(saved)
+    } else {
+        Err(AnkiError::Protocol)
+    }
 }
 /// A stored media name safe inside the fields' HTML and `[sound:]`, and as an Anki search.
 #[cfg(any(target_os = "android", test))]

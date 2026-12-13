@@ -6,6 +6,7 @@ import {
   registerWindowFlush,
   watchWindowVisibility,
 } from "./windowLifecycle";
+import { waitUntil } from "../test/wait";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn(async () => true) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
@@ -85,7 +86,7 @@ describe("Native close handshake", () => {
       .mock.calls.find(([event]) => event === "komori-window-visible")![1];
     const visibility = vi.fn();
     const stopVisibility = watchWindowVisibility(visibility);
-    await vi.waitFor(() => expect(visibility).toHaveBeenLastCalledWith(false));
+    await waitUntil(() => expect(visibility).toHaveBeenLastCalledWith(false));
     shown({ payload: true } as never);
     expect(visibility).toHaveBeenLastCalledWith(true);
     stopVisibility();

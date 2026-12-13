@@ -1503,6 +1503,7 @@ export const el: MessageCatalog = {
   "inflection.stem": "θέμα",
   "inflection.pluperfect": "υπερσυντέλικος",
   "inflection.futureSubjunctive": "υποτακτική μέλλοντα",
+  "inflection.perfective": "συνοπτικός",
   "inflection.case": "πτώση",
   "inflection.shortForm": "σύντομος τύπος",
   "dictionaryResults.play": "Αναπαραγωγή προφοράς για {expression}",

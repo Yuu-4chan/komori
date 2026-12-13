@@ -843,10 +843,14 @@ class EpubRenderer implements ReaderRenderer {
    * rendered vertically. A continuous book scrolls along one axis for all its sections.
    */
   private bookVertical = false;
+  /** The book's axis is known: declared, read from its first text section, or fixed pages. */
+  private bookAxisRead = false;
+  /** The read of the book's axis from its first text section, while it runs and after. */
+  private bookAxisReading: Promise<void> | undefined;
+  /** Counts presentation changes, so one waiting for the axis read yields to a later one. */
+  private presentationRequests = 0;
   /** A continuous turn has scrolled and waits for EPUB.js to settle before it publishes. */
   private scrolledTurn = false;
-  /** Continuous sections of both axes were shown before the book was found vertical. */
-  private axisConflict = false;
   /** The book's section hooks before any rendition added its own. */
   private sectionHooks: unknown[] = [];
   /** The last published reading point, which a scroll keeping it in view does not change. */
@@ -1086,7 +1090,9 @@ class EpubRenderer implements ReaderRenderer {
       if (signal.aborted || this.disposed) return "error";
       if (!initial) throw new Error("No readable section");
 
-      const writingMode = await declaredWritingMode(book);
+      const declared = await declaredWritingMode(book);
+      // A declared vertical mode; a declared horizontal one only decides the axis below.
+      const writingMode = declared === "horizontal-tb" ? null : declared;
       const { package: opf, displayOptions } = book as unknown as {
         package?: { metadata?: { direction?: string; layout?: string } };
         displayOptions?: { fixedLayout?: string };
@@ -1101,7 +1107,13 @@ class EpubRenderer implements ReaderRenderer {
       this.presentation = this.normalize(presentation);
       this.continuous = this.presentation.viewMode !== "paginated";
       this.chapterView = this.presentation.viewMode === "semi-continuous" || this.vnView;
+      // Continuous view scrolls the whole book along one axis: the package's declared mode's,
+      // else its first text section's, read once, when no writing mode is chosen. Paged
+      // views turn each section on its own axis and read nothing for it.
       this.bookVertical = !!writingMode;
+      this.bookAxisRead = !!declared || this.fixedLayout;
+      if (this.continuous && this.presentation.writingMode === undefined)
+        await this.readBookAxis(book, host, signal);
       if (signal.aborted || this.disposed) return "error";
       if (writingMode) {
         // EPUB.js measures <html> rather than a vertically styled <body> for
@@ -1164,7 +1176,6 @@ class EpubRenderer implements ReaderRenderer {
       const saved = normalizeReaderLocator(await position?.initial.catch(() => null));
       if (signal.aborted || this.disposed) return "error";
       // A missing, stale, or unresolvable position quietly opens the authored start.
-      let opening: ReflowAnchor | undefined = saved ?? undefined;
       if (saved) await this.limitOpening(book, saved.spineIndex);
       if (!saved || !(await this.restore(rendition, book, saved))) {
         if (signal.aborted || this.disposed) return "error";
@@ -1172,11 +1183,8 @@ class EpubRenderer implements ReaderRenderer {
         await this.limitOpening(book, index);
         if (signal.aborted || this.disposed) return "error";
         await rendition.display(initial);
-        opening = index === undefined ? undefined : { spineIndex: index, progress: 0 };
         if (this.continuous && index !== undefined) await this.showSectionStart(rendition, index);
       }
-      // The book was found vertical only after sections of the other axis were shown.
-      if (this.axisConflict && opening) await this.redisplay(rendition, book, opening);
       if (signal.aborted || this.disposed) return "error";
       this.registerContentDocuments();
       if (signal.aborted || this.disposed) return "error";
@@ -2279,6 +2287,12 @@ class EpubRenderer implements ReaderRenderer {
     this.requestedVn = presentation.viewMode === "vn";
     const next = this.normalize(presentation);
     if (!rendition || !book || !this.ready || this.disposed) return;
+    const request = ++this.presentationRequests;
+    if (next.viewMode !== "paginated" && next.writingMode === undefined && this.host) {
+      await this.readBookAxis(book, this.host);
+      // A change made during the read is newer: it is the one applied.
+      if (this.disposed || request !== this.presentationRequests) return;
+    }
     // A host reflow is the adapter's own work, so the hook cannot wait for it. The
     // latest choice made meanwhile is applied when it ends.
     if (this.turnPending) {
@@ -2389,8 +2403,6 @@ class EpubRenderer implements ReaderRenderer {
         }
         if (!anchor && this.continuous && shownIndex !== undefined)
           await this.showSectionStart(shown, shownIndex);
-        // A continuous book found vertical only now shows its sections again in one axis.
-        if (this.axisConflict && anchor) await this.redisplay(shown, book, anchor);
         if (this.disposed) return;
       } else if (modeChanged) {
         // EPUB.js takes a section's axis from its root's writing mode only as it renders
@@ -2635,14 +2647,17 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /**
-   * How each section is styled. A continuous book scrolls along one axis, so once it is
-   * found vertical every section's root takes the vertical mode, and its left and right
-   * margins lie at the reading area's sides rather than at each section's ends.
+   * How each section is styled. A continuous book scrolls along one axis, so every
+   * section's root takes the book's mode, and a vertical book's left and right margins lie
+   * at the reading area's sides rather than at each section's ends.
    */
   private sectionPresentation(): NormalizedPresentation {
     const shown =
-      this.continuous && this.presentation.writingMode === undefined && this.bookVertical
-        ? { ...this.presentation, rootWritingMode: "vertical" as const }
+      this.continuous && this.presentation.writingMode === undefined
+        ? {
+            ...this.presentation,
+            rootWritingMode: this.bookVertical ? ("vertical" as const) : ("horizontal" as const),
+          }
         : this.presentation;
     return this.scrollsHorizontally() ? { ...shown, sideMargin: undefined } : shown;
   }
@@ -2823,19 +2838,6 @@ class EpubRenderer implements ReaderRenderer {
     const width = view.lockedWidth;
     if (width === undefined || !contents.textHeight) return undefined;
     return { width, height: contents.textHeight() };
-  }
-
-  /** Show a section afresh, such as in another axis, then the page of a reading point. */
-  private async redisplay(rendition: Rendition, book: Book, anchor: ReflowAnchor) {
-    this.axisConflict = false;
-    const href = (book.spine.get(anchor.spineIndex) as { href?: string } | null)?.href;
-    if (!href) return;
-    this.manager()?.clear?.();
-    this.followWritingMode();
-    this.applyHostInset();
-    await rendition.display(href);
-    if (this.disposed) return;
-    await this.displayAnchor(rendition, book, anchor);
   }
 
   /** Show the page holding a reflow's reading point, which later reflows keep too. */
@@ -3104,15 +3106,14 @@ class EpubRenderer implements ReaderRenderer {
       this.restoreAxis = undefined;
     };
     manager.updateAxis = (axis, forceUpdate) => {
-      // A continuous section of vertical text scrolls horizontally.
-      if (this.continuous && this.presentation.writingMode === undefined) {
-        if (axis === "horizontal" && !this.bookVertical) this.foundVertical(manager);
-        else if (axis === "vertical" && this.bookVertical) {
-          // A section rendered before the book was found vertical is shown again.
-          this.axisConflict = true;
-          return;
-        }
-      }
+      // A continuous book keeps its own axis, whatever one section's text: vertical text
+      // scrolls horizontally.
+      if (
+        this.continuous &&
+        this.presentation.writingMode === undefined &&
+        axis !== (this.bookVertical ? "horizontal" : "vertical")
+      )
+        return;
       const changed = axis !== manager.settings?.axis;
       const spread = manager.layout?._spread;
       updateAxis(axis, forceUpdate);
@@ -3157,17 +3158,23 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /**
-   * A continuous book showing a vertical section is a vertical book: its sections take
-   * the vertical mode, and it scrolls right to left. Sections already shown in the other
-   * axis are shown again once the current navigation completes.
+   * Reads the book's axis from its first text section, once, unless it is already known.
+   * Every caller meanwhile waits for the same read.
    */
-  private foundVertical(manager: EpubManager): void {
-    this.bookVertical = true;
-    this.followWritingMode();
-    this.applyHostInset();
-    if (this.book && this.rendition) this.restyleSections(this.book, this.rendition);
-    if (manager.views?.all().some((view) => view.settings?.axis === "vertical"))
-      this.axisConflict = true;
+  private readBookAxis(book: Book, host: HTMLElement, signal?: AbortSignal): Promise<void> {
+    if (this.bookAxisRead) return this.bookAxisReading ?? Promise.resolve();
+    this.bookAxisRead = true;
+    this.bookAxisReading = firstTextSectionVertical(
+      book,
+      host,
+      signal ?? new AbortController().signal,
+    ).then(
+      (vertical) => {
+        this.bookVertical = vertical;
+      },
+      () => undefined,
+    );
+    return this.bookAxisReading;
   }
 
   /**
@@ -4396,23 +4403,6 @@ class EpubRenderer implements ReaderRenderer {
     // and the reading point is the one kept from before, which that reflow publishes.
     if (this.reflowPending()) return;
     const settled = this.continuousPosition();
-    if (this.axisConflict) {
-      if (!settled) return;
-      this.turnPending = true;
-      this.ownWork = true;
-      this.onPageTurnsChanged?.(unavailable);
-      try {
-        await this.redisplay(rendition, book, anchorAt(settled));
-        if (this.disposed) return;
-        await this.publishLocation();
-      } finally {
-        this.turnPending = false;
-        this.ownWork = false;
-        if (!this.disposed) await this.refreshPageTurns();
-        if (!this.disposed) await this.applySkippedPresentation();
-      }
-      return;
-    }
     const kept =
       settled &&
       this.published?.spineIndex === settled.locator.spineIndex &&
@@ -9203,11 +9193,14 @@ async function packageDocument(book: Book): Promise<Document | null> {
   }
 }
 
-async function declaredWritingMode(book: Book): Promise<"vertical-rl" | "vertical-lr" | null> {
+/** The package's declared `primary-writing-mode`, when it is one EPUB.js and Komori know. */
+async function declaredWritingMode(
+  book: Book,
+): Promise<"vertical-rl" | "vertical-lr" | "horizontal-tb" | null> {
   const mode = (await packageDocument(book))
     ?.querySelector('meta[name="primary-writing-mode"]')
     ?.getAttribute("content");
-  return mode === "vertical-rl" || mode === "vertical-lr" ? mode : null;
+  return mode === "vertical-rl" || mode === "vertical-lr" || mode === "horizontal-tb" ? mode : null;
 }
 
 /** Only authored ToC declarations identify the page; labels and filenames are not guesses. */
@@ -9328,6 +9321,89 @@ async function firstDisplayableSection(book: Book, signal: AbortSignal): Promise
     }
   }
   return null;
+}
+
+/** The most linear sections read for a book's first text section. */
+const WRITING_MODE_SECTIONS = 8;
+
+/**
+ * Whether a book's first linear section with text is set vertical, read as EPUB.js reads a
+ * section's axis: from its root's computed writing mode. The section is read from the archive,
+ * with its resources' URLs as EPUB.js gives them, and written into a hidden sandboxed frame that
+ * runs none of its scripts; the book's own section documents are left alone.
+ */
+async function firstTextSectionVertical(
+  book: Book,
+  host: HTMLElement,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const urls: string[] = [];
+  book.spine.each((section: { linear?: boolean; url?: string }) => {
+    if (section.linear && section.url && urls.length < WRITING_MODE_SECTIONS)
+      urls.push(section.url);
+  });
+  const resources = (
+    book as unknown as { resources?: { substitute?(content: string, url?: string): string } }
+  ).resources;
+  for (const url of urls) {
+    if (signal.aborted) return false;
+    let markup: string;
+    try {
+      const document = (await book.load(url)) as Document | undefined;
+      if (!document?.body?.textContent?.trim()) continue;
+      markup = new XMLSerializer().serializeToString(document);
+      markup = resources?.substitute?.(markup, url) ?? markup;
+    } catch {
+      continue;
+    }
+    if (signal.aborted) return false;
+    return (await renderedWritingMode(markup, host)).startsWith("vertical");
+  }
+  return false;
+}
+
+/** The computed writing mode of a document's root, laid out in a hidden frame beside the host. */
+async function renderedWritingMode(markup: string, host: HTMLElement): Promise<string> {
+  const owner = host.ownerDocument;
+  const frame = owner.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-same-origin");
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText =
+    "position: fixed; left: -100000px; top: 0; border: 0; visibility: hidden; pointer-events: none;" +
+    ` width: ${host.clientWidth || 1000}px; height: ${host.clientHeight || 800}px;`;
+  (owner.body ?? owner.documentElement).append(frame);
+  try {
+    const view = frame.contentWindow;
+    const document = frame.contentDocument;
+    if (!view || !document) return "";
+    document.open();
+    document.write(markup);
+    document.close();
+    // Its stylesheets decide; one that hangs is waited for no longer than 2 s.
+    const pending = Array.from(document.querySelectorAll<HTMLLinkElement>("link")).filter(
+      (link) => /(?:^|\s)stylesheet(?:\s|$)/i.test(link.rel) && !link.sheet,
+    );
+    if (pending.length)
+      await Promise.race([
+        Promise.all(
+          pending.map(
+            (link) =>
+              new Promise<void>((resolve) => {
+                link.addEventListener("load", () => resolve(), { once: true });
+                link.addEventListener("error", () => resolve(), { once: true });
+              }),
+          ),
+        ),
+        new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+      ]);
+    const root = document.documentElement;
+    return root ? (view.getComputedStyle(root).writingMode ?? "") : "";
+  } catch {
+    return "";
+  } finally {
+    frame.remove();
+  }
 }
 
 /** Overflow values that clip what runs past an element's box. */

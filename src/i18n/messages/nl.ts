@@ -1492,6 +1492,7 @@ export const nl: MessageCatalog = {
   "inflection.stem": "stam",
   "inflection.pluperfect": "plusquamperfectum",
   "inflection.futureSubjunctive": "aanvoegende wijs, toekomende tijd",
+  "inflection.perfective": "perfectief",
   "inflection.case": "naamval",
   "inflection.shortForm": "korte vorm",
   "dictionaryResults.play": "Uitspraak van {expression} afspelen",
