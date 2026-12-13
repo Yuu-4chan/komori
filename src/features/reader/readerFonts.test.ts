@@ -10,6 +10,7 @@ import {
 } from "./readerFonts";
 import { googleFontUrl } from "./fontChoices";
 import { act, renderHook } from "@testing-library/react";
+import { waitUntil } from "../../test/wait";
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 it("subscribes before native download, keeps one action pending, cleans failed listeners and can retry/remove", async () => {
@@ -23,7 +24,7 @@ it("subscribes before native download, keeps one action pending, cleans failed l
       }),
   );
   const pending = changeDownloadedFont("zen-old-mincho-700", "download");
-  await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+  await waitUntil(() => expect(invoke).toHaveBeenCalledOnce());
   expect(vi.mocked(listen).mock.invocationCallOrder[0]).toBeLessThan(
     vi.mocked(invoke).mock.invocationCallOrder[0],
   );
@@ -108,7 +109,7 @@ it("checks a book's font again when a font is downloaded, imported or removed", 
   answers.push(false, true);
   const font = { source: "system" as const, family: "Old Mincho" };
   const { result } = renderHook(() => useBookFontSupport(font, "book"));
-  await vi.waitFor(() => expect(result.current).toBe(false));
+  await waitUntil(() => expect(result.current).toBe(false));
   // The font list changes as the font arrives: the same choice is checked again.
   vi.mocked(invoke).mockImplementation(async (command) => {
     if (command === "font_supports_book") return answers.shift() ?? true;
@@ -125,7 +126,7 @@ it("checks a book's font again when a font is downloaded, imported or removed", 
     return undefined;
   });
   await act(() => refreshReaderFonts());
-  await vi.waitFor(() => expect(result.current).toBe(true));
+  await waitUntil(() => expect(result.current).toBe(true));
   expect(
     vi.mocked(invoke).mock.calls.filter(([command]) => command === "font_supports_book"),
   ).toHaveLength(2);

@@ -1161,8 +1161,9 @@ function SelectionToolbar({
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef(onAct);
   latest.current = onAct;
-  // A touch on the toolbar must not clear the selection it acts on, as a tap would.
-  useEffect(() => {
+  // A touch on the toolbar must not clear the selection it acts on, as a tap would. The
+  // listeners are added as the toolbar is put in the page, before anything can touch it.
+  useLayoutEffect(() => {
     const toolbar = ref.current;
     if (!toolbar) return;
     const press = (event: TouchEvent) => event.preventDefault();

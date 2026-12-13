@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { watchKeyboard, watchSafeArea } from "./system";
+import { waitUntil } from "../test/wait";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
@@ -63,7 +64,7 @@ describe("the phone's safe area", () => {
       stable: { top: 24.25, bottom: 48 },
     });
     const stop = watchSafeArea();
-    await vi.waitFor(() =>
+    await waitUntil(() =>
       expect(rule()).toBe(
         ":root:root { --safe-area-top: 24.3px; --safe-area-right: 0px; --safe-area-bottom: 48px; " +
           "--safe-area-left: 0px; --stable-area-top: 24.3px; --stable-area-bottom: 48px; }",

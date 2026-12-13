@@ -17,6 +17,8 @@ small change → implementation → automated validation → real/manual validat
 
 Manual failures with real files outrank green synthetic tests: reproduce the problem, then improve both the implementation and its coverage.
 
+Frontend tests wait with Testing Library's `findBy` and `waitFor`, or with `waitUntil` (`src/test/wait.ts`) where they wait on something other than the screen; all three share one 5 s budget, set in `src/test/setup.ts`, and a test checks that no test uses a bare `vi.waitFor`.
+
 ## Build and validation commands
 
 - `pnpm install` installs the pinned dependencies.

@@ -6,6 +6,7 @@ import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { googleFontUrl } from "./fontChoices";
 import { ReaderShell } from "./ReaderShell";
 import type { ReaderPresentation, ReaderRendererFactory } from "./renderer";
+import { waitUntil } from "../../test/wait";
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -37,7 +38,7 @@ function answers() {
     (command) => new Promise((resolve) => pending.set(command, resolve)),
   );
   return async (command: string, value: unknown) => {
-    await vi.waitFor(() => expect(pending.has(command)).toBe(true));
+    await waitUntil(() => expect(pending.has(command)).toBe(true));
     await act(async () => pending.get(command)!(value));
   };
 }
@@ -106,7 +107,7 @@ describe("Reader fonts as a book opens", () => {
         available: true,
         faces: [georgiaBold],
       });
-      await vi.waitFor(() => expect(book.setPresentation).toHaveBeenCalledOnce());
+      await waitUntil(() => expect(book.setPresentation).toHaveBeenCalledOnce());
       expect(book.setPresentation.mock.calls[0][0].fontPair?.systemFaces).toEqual([georgiaBold]);
       // The open book takes the late fonts; it is not opened again.
       expect(book.mount).toHaveBeenCalledOnce();

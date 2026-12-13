@@ -1099,6 +1099,30 @@ describe("the Reader by touch", () => {
     expect(onSelectionAction).toHaveBeenCalledTimes(1);
   });
 
+  it("cancels a touch on the selection toolbar from the moment it shows", async () => {
+    const { selectionRef, onSelectionAction } = reader();
+    const { page } = selectingPage("羅生門");
+    // A touch as soon as the toolbar is in the page, before React's passive effects run.
+    const touched: boolean[] = [];
+    const watch = new MutationObserver(() => {
+      const icon = document
+        .querySelector('[role="toolbar"][aria-label="Text"] [aria-label="Highlight"]')
+        ?.querySelector("svg");
+      if (!icon || touched.length) return;
+      touched.push(fireEvent.touchStart(icon, { touches: [{ clientX: 1, clientY: 1 }] }));
+      touched.push(fireEvent.touchEnd(icon, { changedTouches: [{ clientX: 1, clientY: 1 }] }));
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    try {
+      act(() => selectionRef.current(page));
+      await waitFor(() => expect(touched).toHaveLength(2));
+    } finally {
+      watch.disconnect();
+    }
+    expect(touched).toEqual([false, false]);
+    expect(onSelectionAction).toHaveBeenCalledWith("highlight", page, undefined);
+  });
+
   it("offers Edit note and Delete on a saved passage a long press selects", async () => {
     const { selectionRef, onSelectionAction } = reader();
     const { page } = selectingPage("羅生門", "note-1");
