@@ -439,7 +439,7 @@ pub(crate) fn deinflect(text: &str) -> Vec<Candidate> {
             if candidate.classes & V != 0 {
                 let classes = candidate.classes & V;
                 changed.extend(
-                    weak_roots(&candidate.text)
+                    weak_roots(text, &candidate.text)
                         .into_iter()
                         .map(|t| (t, classes)),
                 );
@@ -489,22 +489,24 @@ fn noun_ending(stem: &str) -> Option<String> {
 /// doubled (ردد → رد). Only stems of two or three root letters after nothing, أ (form IV) or است
 /// (form X) are changed, so few candidates are added; the dictionary decides which exist. A stem
 /// is read after each of them it may begin with: the أ of أتي is a root letter (يأتي → أتى), that
-/// of أريد form IV's.
-fn weak_roots(stem: &str) -> Vec<String> {
+/// of أريد form IV's. A defective verb's masculine plural drops its last root letter (يأتون, مشوا),
+/// so a two-letter stem followed by the plural's و in `text` also gets ى, ا and ي (أتى, مشى, دعا,
+/// نسي); other two-letter stems do not (قلت stays قال).
+fn weak_roots(text: &str, stem: &str) -> Vec<String> {
     let mut forms = Vec::new();
     for prefix in ["است", "أ", ""] {
         if let Some(root) = stem
             .strip_prefix(prefix)
             .filter(|root| matches!(root.chars().count(), 2 | 3))
         {
-            weak_root_forms(stem, prefix, root, &mut forms);
+            weak_root_forms(text, stem, prefix, root, &mut forms);
         }
     }
     forms
 }
 
 /// `weak_roots` for a stem read as `prefix` and `root`.
-fn weak_root_forms(stem: &str, prefix: &str, root: &str, forms: &mut Vec<String>) {
+fn weak_root_forms(text: &str, stem: &str, prefix: &str, root: &str, forms: &mut Vec<String>) {
     let letters: Vec<char> = root.chars().collect();
     let mut add = |letters: &[char]| {
         let form: String = prefix.chars().chain(letters.iter().copied()).collect();
@@ -516,6 +518,12 @@ fn weak_root_forms(stem: &str, prefix: &str, root: &str, forms: &mut Vec<String>
         [first, second] => {
             // A hollow verb's perfect before a consonant suffix, or its jussive: كن → كان.
             add(&[first, 'ا', second]);
+            // A defective verb's masculine plural, ـون or ـوا: يأتون, مشوا → أتى, مشى; يدعون → دعا.
+            if text.contains(&format!("{first}{second}و")) {
+                for last in ['ى', 'ا', 'ي'] {
+                    add(&[first, second, last]);
+                }
+            }
             if prefix.is_empty() {
                 // An assimilated verb's imperfect drops its و: جد → وجد.
                 add(&['و', first, second]);
@@ -634,6 +642,16 @@ mod tests {
             // A root's own hamza is not form IV's أ.
             ("يأتي", "أتى"),
             ("أتيت", "أتى"),
+            // A defective verb's masculine plural drops its last root letter.
+            ("يأتون", "أتى"),
+            ("أتوا", "أتى"),
+            ("يمشون", "مشى"),
+            ("مشوا", "مشى"),
+            ("يمشوا", "مشى"),
+            ("ويأتونه", "أتى"),
+            ("يدعون", "دعا"),
+            ("نسوا", "نسي"),
+            ("يعطون", "أعطى"),
         ] {
             assert!(finds(text, base, V), "{text}: {:?}", forms(text));
         }
@@ -643,6 +661,15 @@ mod tests {
             .find(|candidate| candidate.text == "كان")
             .unwrap();
         assert_eq!(kana.inflections, vec![PRESENT]);
+        // Only a masculine plural's stem gets a defective ending: قلت stays قال.
+        for (text, base) in [
+            ("قلت", "قلى"),
+            ("كنت", "كنى"),
+            ("يجد", "جدى"),
+            ("رددت", "ردى"),
+        ] {
+            assert!(!finds(text, base, V), "{text}: {:?}", forms(text));
+        }
         // Nouns and the text as written get no weak forms.
         assert!(!finds("قول", "قال", V));
         assert!(!forms("كتابه").iter().any(|(form, _)| form == "كتاا"));

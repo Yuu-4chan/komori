@@ -1483,6 +1483,7 @@ export const de: MessageCatalog = {
   "inflection.stem": "Stamm",
   "inflection.pluperfect": "Plusquamperfekt",
   "inflection.futureSubjunctive": "Konjunktiv Futur",
+  "inflection.perfective": "perfektiv",
   "inflection.case": "Kasus",
   "inflection.shortForm": "Kurzform",
   "dictionaryResults.play": "Aussprache von {expression} abspielen",

@@ -14,8 +14,11 @@
 //! of verbs in -ω, -ώ/-άω and -ομαι. Regular past tenses come off in `past_tenses`, which moves the
 //! accent back: the imperfect and aorist of -ω verbs with their augment (έγραφα, έγραψα, διάβασα,
 //! έπαιξα, πλήρωσα → γράφω, διαβάζω, παίζω, πληρώνω), of -ώ verbs (αγαπούσα, αγάπησα, μπόρεσα →
-//! αγαπώ, μπορώ) and of -ομαι verbs (ερχόμουν → έρχομαι). Irregular past tenses, passive aorists
-//! and nouns' other declensions are left to the dictionaries' own form entries.
+//! αγαπώ, μπορώ) and of -ομαι verbs (ερχόμουν → έρχομαι). The perfective non-past after θα or να
+//! comes off in `perfectives`: the aorist stem with the present endings and no augment (γράψω,
+//! διαβάσει, αγαπήσουμε → γράφω, διαβάζω, αγαπώ). Irregular past tenses and perfectives (πω, δω,
+//! βρω, πάρω), passive aorists and nouns' other declensions are left to the dictionaries' own form
+//! entries.
 
 use std::sync::LazyLock;
 
@@ -97,14 +100,18 @@ pub(crate) fn deinflect(text: &str) -> Vec<Candidate> {
             .map(|candidate| (candidate.text.clone(), candidate.inflections.clone())),
     );
     for (source, outer) in sources {
-        for verb in past_tenses(&source) {
+        let pasts = past_tenses(&source).into_iter().map(|verb| (verb, PAST));
+        let perfectives = perfectives(&source)
+            .into_iter()
+            .map(|verb| (verb, PERFECTIVE));
+        for (verb, name) in pasts.chain(perfectives) {
             if candidates
                 .iter()
                 .any(|candidate| candidate.text == verb && candidate.classes == V)
             {
                 continue;
             }
-            let mut inflections = vec![PAST];
+            let mut inflections = vec![name];
             inflections.extend(outer.iter().copied());
             candidates.push(Candidate {
                 text: verb,
@@ -117,6 +124,7 @@ pub(crate) fn deinflect(text: &str) -> Vec<Candidate> {
 }
 
 const PAST: &str = "past";
+const PERFECTIVE: &str = "perfective";
 
 /// Past endings, unaccented, and the verb ending each comes from: the active imperfect and
 /// aorist, the -ώ verbs' imperfect in -ούσα, and the -ομαι verbs' imperfect.
@@ -228,13 +236,7 @@ fn past_tenses(text: &str) -> Vec<String> {
                 }
                 let mut presents = vec![stem.clone()];
                 if base == "ω" {
-                    for &(aorist, present_endings) in AORIST_STEMS {
-                        if let Some(root) = stem.strip_suffix(aorist) {
-                            for present in present_endings {
-                                presents.push(format!("{root}{present}"));
-                            }
-                        }
-                    }
+                    presents.extend(aorist_present_stems(&stem));
                     // αγάπησα: αγαπώ, αγαπάω; μπόρεσα: μπορώ; γέλασα: γελώ, γελάω.
                     for vowel in ["ησ", "εσ", "ασ"] {
                         if let Some(root) = stem.strip_suffix(vowel) {
@@ -249,6 +251,56 @@ fn past_tenses(text: &str) -> Vec<String> {
                         add(format!("{verb}{base}"));
                     }
                 }
+            }
+        }
+    }
+    verbs
+}
+
+/// The present stems an aorist stem may come from: γραψ gives γραφ, γραπ, γραβ...
+fn aorist_present_stems(stem: &str) -> Vec<String> {
+    let mut presents = Vec::new();
+    for &(aorist, present_endings) in AORIST_STEMS {
+        if let Some(root) = stem.strip_suffix(aorist) {
+            for present in present_endings {
+                presents.push(format!("{root}{present}"));
+            }
+        }
+    }
+    presents
+}
+
+/// The perfective non-past's endings, unaccented: the present's, on the aorist stem.
+const PERFECTIVE_ENDINGS: &[&str] = &["ω", "εις", "ει", "ουμε", "ετε", "ουν", "ουνε"];
+
+/// The verbs `text` may be a regular perfective non-past of (θα γράψω, να διαβάσει): an aorist
+/// stem without an augment, from `AORIST_STEMS` or a contracted verb's -ησ-, -εσ- and -ασ-
+/// (να αγαπήσω: αγαπώ, αγαπάω), with the accent put back as in `past_tenses`.
+fn perfectives(text: &str) -> Vec<String> {
+    let word: String = text.chars().map(unaccented).collect();
+    let mut verbs: Vec<String> = Vec::new();
+    let mut add = |verb: String| {
+        if !verbs.contains(&verb) {
+            verbs.push(verb);
+        }
+    };
+    for ending in PERFECTIVE_ENDINGS {
+        let Some(stem) = word.strip_suffix(ending) else {
+            continue;
+        };
+        if stem.chars().count() < 2 {
+            continue;
+        }
+        for vowel in ["ησ", "εσ", "ασ"] {
+            if let Some(root) = stem.strip_suffix(vowel) {
+                if root.chars().count() >= 2 {
+                    contracted(root, &mut add);
+                }
+            }
+        }
+        for present in aorist_present_stems(stem) {
+            if let Some(verb) = accented_last_vowel(&present) {
+                add(format!("{verb}ω"));
             }
         }
     }
@@ -319,5 +371,45 @@ mod tests {
             .unwrap()
             .inflections;
         assert_eq!(names, [PAST, AGAIN]);
+    }
+
+    #[test]
+    fn perfective_non_past_gives_its_verb_from_the_aorist_stem() {
+        for (text, base) in [
+            ("γράψω", "γράφω"),
+            ("γράψει", "γράφω"),
+            ("γράψουμε", "γράφω"),
+            ("γράψετε", "γράφω"),
+            ("γράψουν", "γράφω"),
+            ("διαβάσω", "διαβάζω"),
+            ("διαβάσεις", "διαβάζω"),
+            ("αγαπήσω", "αγαπώ"),
+            ("αγαπήσει", "αγαπάω"),
+            ("μπορέσουμε", "μπορώ"),
+            ("παίξω", "παίζω"),
+            ("ακούσω", "ακούω"),
+            ("πληρώσουνε", "πληρώνω"),
+            ("δουλέψω", "δουλεύω"),
+            ("ξαναγράψω", "γράφω"),
+        ] {
+            assert!(finds(text, base, V), "{text}: {:?}", deinflect(text));
+        }
+        let names = |text: &str, base: &str| {
+            deinflect(text)
+                .into_iter()
+                .find(|candidate| candidate.text == base)
+                .unwrap()
+                .inflections
+        };
+        assert_eq!(names("γράψω", "γράφω"), [PERFECTIVE]);
+        assert_eq!(names("ξαναγράψω", "γράφω"), [PERFECTIVE, AGAIN]);
+        // The present itself, and the past with its augment, keep their own names.
+        assert_eq!(names("γράφει", "γράφω"), [PRESENT]);
+        assert_eq!(names("έγραψα", "γράφω"), [PAST]);
+        // No augment in the perfective; irregular ones stay with the dictionaries' form entries.
+        for (text, base) in [("έγραψω", "γράφω"), ("πω", "λέω"), ("δω", "βλέπω")]
+        {
+            assert!(!finds(text, base, V), "{text}: {:?}", deinflect(text));
+        }
     }
 }

@@ -1519,6 +1519,7 @@ export const ptBR: MessageCatalog = {
   "inflection.stem": "radical",
   "inflection.pluperfect": "mais-que-perfeito",
   "inflection.futureSubjunctive": "futuro do subjuntivo",
+  "inflection.perfective": "perfectivo",
   "inflection.case": "caso",
   "inflection.shortForm": "forma curta",
   "dictionaryResults.play": "Reproduzir a pronúncia de {expression}",

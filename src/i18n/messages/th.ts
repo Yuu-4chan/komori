@@ -1367,6 +1367,7 @@ export const th: MessageCatalog = {
   "inflection.stem": "รากคำ",
   "inflection.pluperfect": "อดีตสมบูรณ์",
   "inflection.futureSubjunctive": "สมมติมาลาอนาคต",
+  "inflection.perfective": "การณ์ลักษณะสมบูรณ์",
   "inflection.case": "การก",
   "inflection.shortForm": "รูปสั้น",
   "dictionaryResults.play": "เล่นการออกเสียงของ {expression}",

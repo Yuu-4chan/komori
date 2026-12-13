@@ -1450,6 +1450,7 @@ export const sv: MessageCatalog = {
   "inflection.stem": "stam",
   "inflection.pluperfect": "pluskvamperfekt",
   "inflection.futureSubjunctive": "futurum konjunktiv",
+  "inflection.perfective": "perfektiv",
   "inflection.case": "kasus",
   "inflection.shortForm": "kortform",
   "dictionaryResults.play": "Spela upp uttalet av {expression}",

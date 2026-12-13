@@ -1385,6 +1385,7 @@ export const ja: MessageCatalog = {
   "inflection.stem": "語幹",
   "inflection.pluperfect": "大過去",
   "inflection.futureSubjunctive": "接続法未来",
+  "inflection.perfective": "完了相",
   "inflection.case": "格",
   "inflection.shortForm": "短語尾",
   "dictionaryResults.play": "{expression}の発音を再生",

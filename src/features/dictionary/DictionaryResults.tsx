@@ -215,6 +215,7 @@ export const inflectionKeys: Record<string, MessageKey> = {
   stem: "inflection.stem",
   pluperfect: "inflection.pluperfect",
   "future subjunctive": "inflection.futureSubjunctive",
+  perfective: "inflection.perfective",
   case: "inflection.case",
   "short form": "inflection.shortForm",
 };

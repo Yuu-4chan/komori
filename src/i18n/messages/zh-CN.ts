@@ -1304,6 +1304,7 @@ export const zhCN: MessageCatalog = {
   "inflection.stem": "词干",
   "inflection.pluperfect": "过去完成时",
   "inflection.futureSubjunctive": "虚拟式将来时",
+  "inflection.perfective": "完成体",
   "inflection.case": "格",
   "inflection.shortForm": "短尾形式",
   "dictionaryResults.play": "播放{expression}的发音",

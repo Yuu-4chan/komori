@@ -1558,6 +1558,7 @@ export const ru: MessageCatalog = {
   "inflection.stem": "основа",
   "inflection.pluperfect": "плюсквамперфект",
   "inflection.futureSubjunctive": "будущее сослагательного наклонения",
+  "inflection.perfective": "совершенный вид",
   "inflection.case": "падеж",
   "inflection.shortForm": "краткая форма",
   "dictionaryResults.play": "Воспроизвести произношение {expression}",

@@ -1525,6 +1525,7 @@ export const it: MessageCatalog = {
   "inflection.stem": "radice",
   "inflection.pluperfect": "trapassato",
   "inflection.futureSubjunctive": "congiuntivo futuro",
+  "inflection.perfective": "perfettivo",
   "inflection.case": "caso",
   "inflection.shortForm": "forma breve",
   "dictionaryResults.play": "Riproduci la pronuncia di {expression}",

@@ -1492,6 +1492,7 @@ export const en = {
   "inflection.stem": "stem",
   "inflection.pluperfect": "pluperfect",
   "inflection.futureSubjunctive": "future subjunctive",
+  "inflection.perfective": "perfective",
   "inflection.case": "case",
   "inflection.shortForm": "short form",
   "dictionaryResults.play": "Play pronunciation for {expression}",

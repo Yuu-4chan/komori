@@ -1454,6 +1454,7 @@ export const nb: MessageCatalog = {
   "inflection.stem": "stamme",
   "inflection.pluperfect": "pluskvamperfektum",
   "inflection.futureSubjunctive": "futurum konjunktiv",
+  "inflection.perfective": "perfektiv",
   "inflection.case": "kasus",
   "inflection.shortForm": "kortform",
   "dictionaryResults.play": "Spill av uttalen av {expression}",

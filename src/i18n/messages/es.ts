@@ -1527,6 +1527,7 @@ export const es: MessageCatalog = {
   "inflection.stem": "raíz",
   "inflection.pluperfect": "pluscuamperfecto",
   "inflection.futureSubjunctive": "futuro de subjuntivo",
+  "inflection.perfective": "perfectivo",
   "inflection.case": "caso",
   "inflection.shortForm": "forma corta",
   "dictionaryResults.play": "Reproducir la pronunciación de {expression}",

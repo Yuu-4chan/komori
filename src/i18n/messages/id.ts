@@ -1401,6 +1401,7 @@ export const id: MessageCatalog = {
   "inflection.stem": "bentuk dasar",
   "inflection.pluperfect": "pluskuamperfek",
   "inflection.futureSubjunctive": "subjungtif futur",
+  "inflection.perfective": "perfektif",
   "inflection.case": "kasus",
   "inflection.shortForm": "bentuk pendek",
   "dictionaryResults.play": "Putar pelafalan {expression}",

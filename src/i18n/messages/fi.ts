@@ -1469,6 +1469,7 @@ export const fi: MessageCatalog = {
   "inflection.stem": "vartalo",
   "inflection.pluperfect": "pluskvamperfekti",
   "inflection.futureSubjunctive": "subjunktiivin futuuri",
+  "inflection.perfective": "perfektiivinen",
   "inflection.case": "sija",
   "inflection.shortForm": "lyhyt muoto",
   "dictionaryResults.play": "Toista ääntäminen: {expression}",
