@@ -2311,8 +2311,10 @@ only the current deck unless All decks is chosen there. AnkiDroid's permission i
 `com.ichi2.anki.permission.READ_WRITE_DATABASE`, asked for by Allow access (`allow_ankidroid`);
 once Android stops asking, Allow access opens Komori's app settings. Settings → Anki on the phone
 shows an AnkiDroid card in place of the port, key and Test connection: Connected, Not installed (Get
-AnkiDroid opens its store page), Not allowed (Allow access) or Not ready (AnkiDroid answers with no
-collection until its first run is done; Check again), and it checks again when Komori returns to the
+AnkiDroid opens its store page), Not allowed (Allow access) or Not ready (until its first run is done,
+AnkiDroid answers with no collection, or, in AnkiDroid 2.25, with its "AnkiDroid storage is not
+configured" `IllegalStateException`; any other `IllegalStateException` is AnkiDroid unavailable;
+Check again), and it checks again when Komori returns to the
 front. Deck, note type, fields, New deck and Lapis are the PC's. The same problems disable + with
 their reason, as on the PC. On the phone the headword row's actions are the same plain icons, each
 a 40 px touch target.

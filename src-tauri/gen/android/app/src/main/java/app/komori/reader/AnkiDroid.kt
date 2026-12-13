@@ -36,6 +36,8 @@ class AnkiDroid(private val context: Context) {
     private const val SEPARATOR = "\u001f"
     /** AnkiConnect's own words, which the native core recognizes. */
     private const val DUPLICATE = "cannot create note because it is a duplicate"
+    /** The one IllegalStateException AnkiDroid 2.25's provider throws: no first-run setup yet. */
+    private const val STORAGE_NOT_CONFIGURED = "AnkiDroid storage is not configured"
   }
 
   private val resolver get() = context.contentResolver
@@ -62,8 +64,12 @@ class AnkiDroid(private val context: Context) {
     } catch (error: SecurityException) {
       throw AnkiDroidException("notAllowed", error.message)
     } catch (error: IllegalStateException) {
-      // AnkiDroid has no collection open until its first-run setup is done.
-      throw AnkiDroidException("notReady", error.message)
+      // AnkiDroid 2.25's provider throws this one only until its first-run setup has chosen
+      // where the collection lives; any other is a failure of AnkiDroid's own.
+      throw AnkiDroidException(
+        if (error.message == STORAGE_NOT_CONFIGURED) "notReady" else "unavailable",
+        error.message,
+      )
     } catch (error: DeadObjectException) {
       throw AnkiDroidException("unavailable", error.message)
     } catch (error: Exception) {

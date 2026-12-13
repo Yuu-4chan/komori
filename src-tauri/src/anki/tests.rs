@@ -1932,9 +1932,13 @@ fn the_check_deadline_spans_every_request_of_the_check() {
         "cardsToNotes" => response(json!([1234])),
         _ => basic(r),
     });
+    // A short first answer and a long second one: the second request goes out with 3 s of the
+    // deadline to spare, even under load.
     let service = Service::new(move |r| {
-        if r["action"] == "multi" || r["action"] == "getDecks" {
-            thread::sleep(Duration::from_millis(3500));
+        match r["action"].as_str().unwrap() {
+            "multi" => thread::sleep(Duration::from_millis(2000)),
+            "getDecks" => thread::sleep(Duration::from_millis(5000)),
+            _ => {}
         }
         answer(r)
     });
@@ -1948,7 +1952,7 @@ fn the_check_deadline_spans_every_request_of_the_check() {
         note_status(&path, &request(prefs)),
         Err(AnkiError::Unavailable)
     );
-    // Both answers take 7 s; the check ends at its 5 s deadline, well before.
+    // Both answers together take 7 s; the check ends at its 5 s deadline, well before.
     assert!(start.elapsed() < Duration::from_millis(6500));
     assert_eq!(service.calls("multi"), 1);
     assert_eq!(service.calls("getDecks"), 1);
@@ -2062,6 +2066,64 @@ fn stored_media_names_are_plain_file_names() {
         assert!(!valid_media_name(name), "{name}");
     }
     assert!(valid_media_name(&"a".repeat(255)));
+}
+
+/// Komori's AnkiDroid plugin answers a failure with a code: each becomes its error, and only a
+/// missing, refused or unready AnkiDroid counts as never asked (nothing written).
+#[test]
+fn ankidroid_error_codes_map_to_errors_and_whether_ankidroid_was_asked() {
+    for (code, error, reached) in [
+        ("notInstalled", AnkiError::NotInstalled, false),
+        ("notAllowed", AnkiError::NotAllowed, false),
+        ("notReady", AnkiError::NotReady, false),
+        ("duplicate", AnkiError::Duplicate, true),
+        ("rejected", AnkiError::Rejected, true),
+        ("unavailable", AnkiError::Unavailable, true),
+        ("", AnkiError::Unavailable, true),
+        ("NotReady", AnkiError::Unavailable, true),
+    ] {
+        let failure = ankidroid_failure(code);
+        assert_eq!((failure.error, failure.reached), (error, reached), "{code}");
+    }
+    assert!(ankidroid_failure("notReady").written_nothing());
+    assert!(ankidroid_failure("rejected").written_nothing());
+    assert!(!ankidroid_failure("duplicate").written_nothing());
+    assert!(!ankidroid_failure("unavailable").written_nothing());
+}
+
+/// AnkiDroid renames what it stores: a remembered name is reused only while a note shows it, and
+/// only when it is a plain file name; otherwise the file is stored again.
+#[test]
+fn remembered_ankidroid_media_is_reused_only_while_a_note_shows_it() {
+    let mut queries = Vec::new();
+    assert_eq!(
+        remembered_media_in_use(Some("komori_ab12.mp3".into()), |query| {
+            queries.push(query);
+            Ok(json!([7]))
+        }),
+        Ok(Some("komori_ab12.mp3".into()))
+    );
+    assert_eq!(queries, [json!({"query": "\"komori_ab12.mp3\""})]);
+    assert_eq!(
+        remembered_media_in_use(Some("komori_ab12.mp3".into()), |_| Ok(json!([]))),
+        Ok(None)
+    );
+    for remembered in [None, Some("a\"b.mp3".into()), Some(String::new())] {
+        assert_eq!(
+            remembered_media_in_use(remembered, |_| panic!("no search for an unsafe name")),
+            Ok(None)
+        );
+    }
+    assert_eq!(
+        remembered_media_in_use(Some("a.png".into()), |_| Err(AnkiError::Unavailable)),
+        Err(AnkiError::Unavailable)
+    );
+    assert_eq!(
+        remembered_media_in_use(Some("a.png".into()), |_| Ok(json!({"notes": [1]}))),
+        Err(AnkiError::Protocol)
+    );
+    assert_eq!(ankidroid_stored_name("komori_1.png"), Ok("komori_1.png"));
+    assert_eq!(ankidroid_stored_name("a b.png"), Err(AnkiError::Protocol));
 }
 
 /// The interrupted-request list shows at most 128; at that many a new card is refused before
