@@ -2,6 +2,26 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.7.0
+
+- Open an EPUB from File Explorer with Open with > Komori. It opens in the Reader without being added to the Library. Explorer also shows EPUB covers as thumbnails.
+- Book's formatting, in the Reader's Typography settings, leaves fonts, spacing, indentation and alignment to each book.
+- Right-clicking in the Reader shows a row of icons just above the pointer: on selected text Look up, Find in book, Copy, Add note, Highlight and Wikipedia; on a saved passage Open in notes and Delete; on an image Copy and Save.
+- Wikipedia shows the page a selection names, with its introduction, in the lookup popup's colours.
+- Every colour follows the theme: progress bars, finished books, the character explorer, warnings, Remove and Delete use the theme's accent instead of fixed green, gold, violet and red, and Statistics' chart colours are made from the accent.
+- In a custom theme, Background colours the page and Surface colours cards and panels; light or dark follows Background. Custom themes made in earlier versions keep their colours.
+- With the Lapis note type, every field starts at Lapis's default, and a changed field has a button that puts its default back. Settings > Anki saves each change by itself, and an interrupted request can be forgotten.
+- Many more word forms are found in French, Spanish, Portuguese, Italian, Dutch, Russian, Greek, Arabic, Turkish, Hindi and Korean, and a hyphenated word is looked up whole from any of its parts.
+- Pressing Shift again over the word the popup already shows no longer looks it up again.
+- The character explorer counts each paragraph's kanji in its own language, so a Chinese afterword in a Japanese book counts as Chinese, and Chinese characters are drawn in a serif.
+- A reading session ends when the window is hidden, minimized or sent to the tray, and a new one starts when it comes back. Statistics moves on to the new day at midnight and keeps its range and script choices.
+- Long books open and jump faster: in a 600-section book, a Contents jump right after opening takes about a second instead of eight to ten.
+- Deleting a note, highlight, bookmark or Reader theme asks first.
+- On the phone, unpairing and pairing again keeps notes, bookmarks and places, sheets rise above the keyboard, and Back closes the last dialog or sheet opened. With the PC on 2.7.0 too, sync merges a note or bookmark changed on both sides and sends only the reading sessions that changed.
+- Backups keep each note's and bookmark's identity, and the Library shows a restored catalog at once.
+- Discord's activity clears after 60 minutes without reading instead of 20.
+- Many smaller fixes from a full review of the app, including safer handling of damaged books and dictionaries, saving at logoff and shutdown, and stricter limits on what the window can load.
+
 ## 2.6.0
 
 - Statistics can show one month or a custom range of days. Choose Month to pick any month since you started reading, or Custom range to choose the first and last days. Each is compared with the month or the days just before it.
