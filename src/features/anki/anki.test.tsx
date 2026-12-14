@@ -1274,12 +1274,93 @@ describe("Anki setup", () => {
       lapis: "compatible",
     });
     fireEvent.change(screen.getByLabelText("Note type"), { target: { value: "Lapis" } });
-    await screen.findByRole("button", { name: "Apply Lapis defaults" });
-    fireEvent.click(screen.getByRole("button", { name: "Apply Lapis defaults" }));
-    expect(screen.getByLabelText("Expression template")).toHaveValue("{{expression}}");
+    // Chosen in the list, Lapis's fields take its defaults at once, and are saved.
+    await waitFor(() =>
+      expect(screen.getByLabelText("Expression template")).toHaveValue("{{expression}}"),
+    );
     expect(screen.getByLabelText("Picture template")).toHaveValue("{{picture}}");
-    expect(api.saveAnki).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Lapis default" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.saveAnki).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          model: "Lapis",
+          mappings: expect.objectContaining({
+            Lapis: expect.objectContaining({
+              modelId: 4,
+              templates: {
+                Expression: "{{expression}}",
+                MainDefinition: "{{definition}}",
+                Sentence: "{{sentence}}",
+                Picture: "{{picture}}",
+              },
+            }),
+          }),
+        }),
+      ),
+    );
     expect(api.createNote).not.toHaveBeenCalled();
+  });
+
+  it("keeps a saved Lapis mapping's choices, fills the rest, and resets one field to its default", async () => {
+    vi.mocked(api.loadAnki).mockResolvedValue({
+      ...structuredClone(prefs),
+      model: "Lapis",
+      mappings: {
+        ...structuredClone(prefs.mappings),
+        Lapis: {
+          modelId: 4,
+          fields: ["Expression", "Sentence"],
+          templates: { Expression: "{{reading}}", Sentence: "" },
+          tags: ["mine"],
+        },
+      },
+    });
+    vi.mocked(api.discoverAnki).mockResolvedValue({
+      ...discovery,
+      models: ["Basic", "Lapis"],
+      fields: ["Expression", "Sentence", "Picture", "Notes"],
+      lapis: "compatible",
+    });
+    view(<AnkiSettings />);
+    // The new field takes its default; the saved choices stay, even an empty one.
+    await waitFor(() =>
+      expect(screen.getByLabelText("Picture template")).toHaveValue("{{picture}}"),
+    );
+    expect(screen.getByLabelText("Expression template")).toHaveValue("{{reading}}");
+    expect(screen.getByLabelText("Sentence template")).toHaveValue("");
+    expect(screen.getByLabelText("Notes template")).toHaveValue("");
+    // Each changed row, and only those, offers its default.
+    const resets = screen.getAllByRole("button", { name: "Lapis default" });
+    expect(resets).toHaveLength(2);
+    fireEvent.click(resets[0]!);
+    expect(screen.getByLabelText("Expression template")).toHaveValue("{{expression}}");
+    expect(screen.getByLabelText("Sentence template")).toHaveValue("");
+    expect(screen.getAllByRole("button", { name: "Lapis default" })).toHaveLength(1);
+    await waitFor(() =>
+      expect(api.saveAnki).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          mappings: expect.objectContaining({
+            Lapis: {
+              modelId: 4,
+              fields: ["Expression", "Sentence", "Picture", "Notes"],
+              templates: {
+                Expression: "{{expression}}",
+                Sentence: "",
+                Picture: "{{picture}}",
+                Notes: "",
+              },
+              tags: ["mine"],
+            },
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("offers no Lapis default on another note type", async () => {
+    view(<AnkiSettings />);
+    await screen.findByLabelText("Front template");
+    expect(screen.queryByRole("button", { name: "Lapis default" })).not.toBeInTheDocument();
   });
   it("creates a deck with Lapis, named for the lookup language, and saves the choice", async () => {
     vi.mocked(api.createDeck).mockResolvedValue(undefined);

@@ -190,16 +190,21 @@ describe("design tokens", () => {
     expect(same).toEqual([]);
   });
 
-  it("writes danger text in the readable danger ink, never the plain danger colour", () => {
-    const plain = Object.entries(sheets).flatMap(([name, css]) =>
+  it("colours every single-meaning state from the theme: no fixed green, gold, violet or red", () => {
+    // Progress, completion, warnings, Remove and Delete and errors take the accent's tokens.
+    const fixedTokens =
+      /--(?:danger|danger-ink|warning|progress-fill|stat-(?:green|green-ink|gold|violet|pink|teal|blue))\b/;
+    const found = Object.entries(sheets).flatMap(([name, css]) =>
       rules(css)
-        .filter(({ body }) =>
-          /(?:^|[;\s])color:\s*(?:var\(--danger\)|color-mix\([^;]*--danger)/.test(body),
-        )
+        .filter(({ body }) => fixedTokens.test(body))
         .map(({ selector }) => `${name}: ${selector}`),
     );
-    expect(plain).toEqual([]);
-    expect(tokens).toMatch(/--danger-ink:/);
+    expect(found).toEqual([]);
+    expect(tokens).not.toMatch(fixedTokens);
+    for (const selector of [".button--danger", ".button--secondary.button--remove"]) {
+      const body = rules(components).find((rule) => rule.selector === selector)?.body ?? "";
+      expect(body, selector).toMatch(/var\(--(?:text-on-accent|accent-ink)\)/);
+    }
   });
 
   it("marks a state in a readable accent token, never the decorative accent itself", () => {
@@ -700,4 +705,27 @@ it("keeps a long label inside its Reader Appearance segment", () => {
   expect(rule).toContain("min-width: 0");
   expect(rule).toContain("white-space: normal");
   expect(rule).toContain("overflow-wrap: anywhere");
+});
+
+describe("the phone's selection ring", () => {
+  it("draws a selected cover's ring whole in a row that scrolls sideways", () => {
+    const body = (selector: string) =>
+      rules(mobile).find((rule) => rule.selector === selector)?.body ?? "";
+    const ring = body(".mobile-tile.is-selected .library-book__cover");
+    expect(ring).toMatch(/outline:\s*var\(--mobile-ring\) solid/);
+    expect(ring).toMatch(/outline-offset:\s*var\(--mobile-ring-offset\);/);
+    expect(mobile).toMatch(
+      /--mobile-ring-room:\s*calc\(var\(--mobile-ring\) \+ var\(--mobile-ring-offset\)\);/,
+    );
+    // Scrolling sideways clips the track on every side: it leaves the ring's room at its start,
+    // top and bottom, and its negative margins keep the covers where they were.
+    const track = body(".mobile-carousel__track");
+    for (const side of ["padding-block", "padding-inline-start"])
+      expect(track).toMatch(new RegExp(`${side}:\\s*var\\(--mobile-ring-room\\);`));
+    for (const side of ["margin-block", "margin-inline-start"])
+      expect(track).toMatch(
+        new RegExp(`${side}:\\s*calc\\(-1 \\* var\\(--mobile-ring-room\\)\\);`),
+      );
+    expect(track).toMatch(/scroll-padding-inline:\s*var\(--mobile-ring-room\) 0;/);
+  });
 });

@@ -85,8 +85,6 @@ export const zhTW: MessageCatalog = {
   "appearance.custom": "自定義",
   "appearance.yourColors": "你的配色",
   "appearance.customColors": "自定義主題顏色",
-  "appearance.base": "基礎",
-  "appearance.customBase": "自定義主題的基礎",
   "appearance.background": "背景",
   "appearance.surface": "表面",
   "appearance.text": "文字",
@@ -543,7 +541,7 @@ export const zhTW: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "選擇每個欄位要填入的內容，或編寫模板。選擇詞典會使用查詞結果中的釋義；「圖書封面」使用書的封面。",
   "ankiSettings.acceptFields": "接受當前欄位",
-  "ankiSettings.applyLapis": "應用Lapis預設設定",
+  "ankiSettings.lapisDefault": "Lapis預設設定",
   "ankiSettings.dictionariesFailed": "無法載入詞典選項。已有對映保持不變。",
   "ankiSettings.duplicates": "重複",
   "ankiSettings.duplicatePolicy": "卡片已存在時",

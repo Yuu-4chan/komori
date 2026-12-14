@@ -85,8 +85,6 @@ export const nb: MessageCatalog = {
   "appearance.custom": "Egendefinert",
   "appearance.yourColors": "Dine farger",
   "appearance.customColors": "Farger for egendefinert tema",
-  "appearance.base": "Grunnlag",
-  "appearance.customBase": "Grunnlag for egendefinert tema",
   "appearance.background": "Bakgrunn",
   "appearance.surface": "Flate",
   "appearance.text": "Tekst",
@@ -613,7 +611,7 @@ export const nb: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Velg hva som fyller hvert felt, eller skriv en mal. Et ordbokvalg bruker definisjonene fra oppslaget; Bilde bruker bokomslaget.",
   "ankiSettings.acceptFields": "Godta gjeldende felt",
-  "ankiSettings.applyLapis": "Bruk Lapis-standarder",
+  "ankiSettings.lapisDefault": "Lapis-standard",
   "ankiSettings.dictionariesFailed":
     "Ordbokvalgene kunne ikke lastes inn. Eksisterende tilknytninger beholdes.",
   "ankiSettings.duplicates": "Duplikater",

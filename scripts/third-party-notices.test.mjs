@@ -50,6 +50,11 @@ describe("third-party notices", () => {
     expect(notices).toContain("SIL OPEN FONT LICENSE Version 1.1");
     expect(notices).toMatch(/^tauri \S+ \(crate\)/mu);
     expect(notices).toMatch(/^Lapis f4eb29b \(vendored\) — GPL-3\.0$/mu);
+    expect(notices).toMatch(
+      /^Font Awesome Free wikipedia-w icon 7\.3\.1 \(vendored\) — CC-BY-4\.0$/mu,
+    );
+    expect(notices).toContain("Copyright 2026 Fonticons, Inc.");
+    expect(notices).toContain("https://creativecommons.org/licenses/by/4.0/");
     expect(notices).toMatch(/^Yomitan Japanese transforms 67db60d \(adapted\)/mu);
     expect(notices).toMatch(
       /^Yomitan English transforms and language transformer d3c54c1 \(adapted\)/mu,

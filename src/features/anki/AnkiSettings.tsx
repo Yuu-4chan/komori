@@ -1,5 +1,6 @@
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import {
+  ArrowCounterClockwiseIcon,
   CardsIcon,
   CaretDownIcon,
   CaretUpDownIcon,
@@ -43,7 +44,10 @@ import { ExternalLink } from "../dictionary/ExternalLink";
 import {
   configurationProblem,
   currentMapping,
+  lapisDefault,
   lapisDefaults,
+  lapisMapping,
+  lapisMissingChoices,
   placeholders,
   tagProblem,
   validTemplate,
@@ -149,6 +153,20 @@ export function AnkiSettings({
     clearTimeout(pause.current);
     pause.current = setTimeout(() => void writePending(), AUTOSAVE_PAUSE_MS);
   }, [prefs, discovery, stale, writePending]);
+  // With Lapis, every field without a saved choice takes Lapis's default, saved like an edit. A
+  // Lapis created anew under the same name waits for Accept fields, as any note type does.
+  useEffect(() => {
+    if (!prefs || !discovery || stale || busy) return;
+    if (prefs.model !== "Lapis" || discovery.lapis !== "compatible") return;
+    const current = prefs.mappings.Lapis;
+    const modelId = discovery.modelIds.Lapis;
+    if (current && current.modelId !== modelId) return;
+    if (!lapisMissingChoices(discovery.fields, current)) return;
+    update({
+      ...prefs,
+      mappings: { ...prefs.mappings, Lapis: lapisMapping(discovery.fields, modelId, current) },
+    });
+  }, [prefs, discovery, stale, busy]);
   // Reads the saved configuration and tests the connection with it: when the card opens, and
   // from Try again after a failed read.
   function readSaved() {
@@ -379,6 +397,8 @@ export function AnkiSettings({
       </div>
     );
   const mapping = prefs.mappings[prefs.model];
+  // Lapis's own fields, each with a reset to its default.
+  const lapis = prefs.model === "Lapis" && discovery?.lapis === "compatible";
   const problem = discovery
     ? configurationProblem(prefs, discovery)
     : t("ankiSettings.testBeforeSaving");
@@ -634,11 +654,13 @@ export function AnkiSettings({
                           ...prefs,
                           mappings: {
                             ...prefs.mappings,
-                            [prefs.model]: currentMapping(
-                              discovery.fields,
-                              mapping,
-                              discovery.modelIds[prefs.model],
-                            ),
+                            [prefs.model]: lapis
+                              ? lapisMapping(discovery.fields, discovery.modelIds.Lapis, mapping)
+                              : currentMapping(
+                                  discovery.fields,
+                                  mapping,
+                                  discovery.modelIds[prefs.model],
+                                ),
                           },
                         })
                       }
@@ -646,28 +668,6 @@ export function AnkiSettings({
                       {t("ankiSettings.acceptFields")}
                     </Button>
                   )}
-                {prefs.model === "Lapis" && discovery.lapis === "compatible" && (
-                  <Button
-                    tone="secondary"
-                    onClick={() =>
-                      update({
-                        ...prefs,
-                        mappings: {
-                          ...prefs.mappings,
-                          Lapis: {
-                            ...lapisDefaults(discovery.fields, discovery.modelIds.Lapis),
-                            ...(mapping?.tags ? { tags: mapping.tags } : {}),
-                            ...(mapping?.tagDictionaries
-                              ? { tagDictionaries: mapping.tagDictionaries }
-                              : {}),
-                          },
-                        },
-                      })
-                    }
-                  >
-                    {t("ankiSettings.applyLapis")}
-                  </Button>
-                )}
               </div>
             )}
             {mapping && (
@@ -678,6 +678,7 @@ export function AnkiSettings({
                     key={field}
                     field={field}
                     value={mapping.templates[field] ?? ""}
+                    lapisDefault={lapis ? lapisDefault(field) : undefined}
                     dictionaries={dictionaries.filter((d) => d.hasDefinitions)}
                     onChange={(value) =>
                       update({
@@ -844,11 +845,14 @@ const contentLabels: Record<(typeof placeholders)[number], MessageKey> = {
 function TemplateField({
   field,
   value,
+  lapisDefault,
   dictionaries,
   onChange,
 }: {
   field: string;
   value: string;
+  /** With Lapis, the field's default: a row that differs from it offers a reset. */
+  lapisDefault?: string;
   dictionaries: DictionarySummary[];
   onChange: (value: string) => void;
 }) {
@@ -893,15 +897,31 @@ function TemplateField({
         </select>
         <CaretUpDownIcon aria-hidden="true" weight="bold" />
       </span>
-      <IconButton
-        className="anki-mapping-row__edit"
-        label={t("ankiSettings.editTemplate", { field })}
-        aria-expanded={open}
-        disabled={custom}
-        onClick={() => setWriting(!writing)}
-      >
-        <PencilSimpleIcon aria-hidden="true" size={16} />
-      </IconButton>
+      <span className="anki-mapping-row__actions">
+        {lapisDefault !== undefined && value !== lapisDefault && (
+          <IconButton
+            compact
+            label={t("ankiSettings.lapisDefault")}
+            onClick={() => {
+              setWriting(false);
+              onChange(lapisDefault);
+            }}
+            quiet
+            title={t("ankiSettings.lapisDefault")}
+          >
+            <ArrowCounterClockwiseIcon aria-hidden="true" size={16} />
+          </IconButton>
+        )}
+        <IconButton
+          className="anki-mapping-row__edit"
+          label={t("ankiSettings.editTemplate", { field })}
+          aria-expanded={open}
+          disabled={custom}
+          onClick={() => setWriting(!writing)}
+        >
+          <PencilSimpleIcon aria-hidden="true" size={16} />
+        </IconButton>
+      </span>
       <div className="anki-field anki-template-editor" hidden={!open}>
         <label htmlFor={id}>{t("ankiSettings.template", { field })}</label>
         <textarea

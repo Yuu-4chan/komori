@@ -1,15 +1,19 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 import { useI18n } from "../../i18n/i18n";
+import { useAppearance } from "../appearance/AppearanceProvider";
+import { popupThemeStyle } from "./popupThemes";
+import { resolveReaderTheme } from "./readerThemes";
 import { openExternalLink } from "../dictionary/dictionaryApi";
 import { getWikipediaSummary, type WikipediaSummary } from "./wikipedia";
 
 /**
  * The Wikipedia page a selection names, in a card where the text menu opened: its title,
- * description and introduction, with a button that opens the page in the browser. Escape, a
- * press outside or leaving the window closes it.
+ * description and introduction, with a button that opens the page in the browser. It wears the
+ * lookup popup's theme (the Popup theme setting, the book's page by default), radius and shadow.
+ * Escape, a press outside or leaving the window closes it.
  */
 export function ReaderWikipediaPopup({
   text,
@@ -24,6 +28,13 @@ export function ReaderWikipediaPopup({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const {
+    readerPopupTheme,
+    readerPopupCustomPalette,
+    readerPopupRadius,
+    readerTheme,
+    readerCustomThemes,
+  } = useAppearance();
   const [summary, setSummary] = useState<WikipediaSummary | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -83,8 +94,20 @@ export function ReaderWikipediaPopup({
       aria-busy={summary === null}
       aria-label={t("wikipedia.label")}
       className="reader-wikipedia"
+      data-popup-theme={readerPopupTheme}
       ref={card}
       role="dialog"
+      style={
+        {
+          ...popupThemeStyle(
+            readerPopupTheme,
+            readerPopupCustomPalette,
+            resolveReaderTheme(readerTheme, readerCustomThemes),
+          ),
+          borderRadius: `${readerPopupRadius}px`,
+          "--scroll-radius": `${readerPopupRadius}px`,
+        } as CSSProperties
+      }
       tabIndex={-1}
     >
       {summary === null ? (

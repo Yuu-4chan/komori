@@ -177,27 +177,14 @@
 }
 
 .statistics-metric__icon {
-  --stat-tone: var(--stat-blue);
   width: 2.45rem;
   height: 2.45rem;
   display: grid;
   place-items: center;
   flex: none;
-  color: color-mix(in srgb, var(--stat-tone) 78%, var(--text-primary));
-  background: color-mix(in srgb, var(--stat-tone) 13%, var(--stat-surface));
+  color: var(--accent-ink);
+  background: var(--accent-faint);
   border-radius: var(--radius-sm);
-}
-
-.statistics-metric__icon--green {
-  --stat-tone: var(--stat-green);
-}
-
-.statistics-metric__icon--gold {
-  --stat-tone: var(--stat-gold);
-}
-
-.statistics-metric__icon--violet {
-  --stat-tone: var(--stat-violet);
 }
 
 .statistics-metric__icon svg {
@@ -894,7 +881,7 @@ div.statistics-card__empty p {
 
 .statistics-book-dialog__finished small {
   flex-basis: 100%;
-  color: var(--danger-ink);
+  color: var(--accent-ink);
   font-size: var(--font-size-1);
 }
 
@@ -1085,15 +1072,15 @@ div.statistics-card__empty p {
 
 .completion-dot--completed,
 .completion-legend i.is-complete {
-  background: var(--stat-green-ink);
-  border-color: var(--stat-green-ink);
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
 }
 
-/* A ring in the same green: it stands out from the card as the completed dot does. */
+/* A ring in the same accent: it stands out from the card as the completed dot does. */
 .completion-dot--reading,
 .completion-legend i.is-progress {
-  background: color-mix(in srgb, var(--stat-green-ink) 22%, var(--stat-surface));
-  border-color: var(--stat-green-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent-ink);
 }
 
 .completion-legend {
@@ -1173,7 +1160,7 @@ div.statistics-card__empty p {
 }
 
 .character-card__legend i.is-completed {
-  background: var(--stat-green);
+  background: var(--accent-ink);
 }
 
 .character-grid {
@@ -1211,15 +1198,15 @@ div.statistics-card__empty p {
 }
 
 .character-tile--completed {
-  color: color-mix(in srgb, var(--stat-green) 62%, var(--text-primary));
-  background: color-mix(in srgb, var(--stat-green) 12%, var(--stat-surface));
-  border-color: color-mix(in srgb, var(--stat-green) 32%, var(--stat-surface));
+  color: var(--accent-ink);
+  background: var(--accent-faint);
+  border-color: color-mix(in srgb, var(--accent-ink) 32%, var(--stat-surface));
 }
 
 .character-tile--completed:hover {
-  color: color-mix(in srgb, var(--stat-green) 70%, var(--text-primary));
-  background: color-mix(in srgb, var(--stat-green) 18%, var(--stat-surface));
-  border-color: color-mix(in srgb, var(--stat-green) 50%, var(--stat-surface));
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-ink) 50%, var(--stat-surface));
 }
 
 .character-tile strong {

@@ -36,13 +36,9 @@ describe("Application themes", () => {
       primary: on(tokens["--text-primary"]!),
       secondary: on(tokens["--text-secondary"]!),
       muted: on(tokens["--text-muted"]!),
-      // Muted labels also sit on the Library hero's faint accent tint.
-      mutedOnTint: contrast(
-        tokens["--text-muted"]!,
-        mixColor(tokens["--surface-card"]!, accent, 0.09),
-      ),
+      // Muted labels also sit on the accent's tints: a selected row, a quiet button.
+      mutedOnTint: Math.min(...tints.map((tint) => contrast(tokens["--text-muted"]!, tint))),
       accentInk: on(tokens["--accent-ink"]!, tints),
-      dangerInk: on(tokens["--danger-ink"]!),
       onAction: Math.min(
         contrast(tokens["--text-on-accent"]!, tokens["--accent-action"]!),
         contrast(tokens["--text-on-accent"]!, tokens["--accent-action-hover"]!),
@@ -124,32 +120,35 @@ describe("Application themes", () => {
         readableEverywhere(colors, accent, `${name} + ${accent}`);
   });
 
-  it("keeps Statistics' series and completion colours apart and readable on the card in every theme", () => {
-    const custom = { ...defaultAppCustomTheme, base: "light" as const };
+  it("derives Statistics' series from the accent, apart and readable on the card in every theme", () => {
+    const custom = defaultAppCustomTheme;
     for (const [colors, accent] of [
       ...appPresetThemes.map((theme) => [theme, theme.accent] as const),
       [custom, "#ee88aa"] as const,
       [custom, "#33bbaa"] as const,
       [custom, "#3aa0c8"] as const,
+      // A grey accent's steps still tell apart.
+      [custom, "#7a7a7a"] as const,
     ]) {
       const tokens = appThemeTokens(colors, accent);
       const card = tokens["--surface-card"]!;
       const series = [1, 2, 3, 4, 5].map((index) => tokens[`--stat-series-${index}`]!);
-      for (const color of [...series, tokens["--stat-green-ink"]!])
+      for (const color of series)
         expect(contrast(color, card)).toBeGreaterThanOrEqual(seriesContrast);
-      const raw = statisticsSeries(accent);
-      expect(raw[0]).toBe(accent);
-      for (const [index, color] of raw.entries())
-        for (const other of raw.slice(index + 1))
-          expect(hueDistance(color, other)).toBeGreaterThanOrEqual(seriesHueGap);
+      for (const set of [statisticsSeries(accent), series])
+        for (const [index, color] of set.entries())
+          for (const other of set.slice(index + 1))
+            expect(
+              hueDistance(color, other),
+              `${accent}: ${color} ${other}`,
+            ).toBeGreaterThanOrEqual(seriesHueGap);
+      expect(statisticsSeries(accent)[0]).toBe(accent);
     }
-    // Sakura's pink accent: the donut's pink gives way to blue, not the completed books' green.
-    const sakura = appPresetThemes.find((theme) => theme.id === "sakura")!;
-    expect(statisticsSeries(sakura.accent)).not.toContain("#ef7f9e");
-    expect(statisticsSeries(sakura.accent)).toContain("#5b8def");
-    expect(statisticsSeries(sakura.accent)).not.toContain("#54b788");
-    // A sky-blue accent leaves no room for the blue beside teal's place: green, then.
-    expect(statisticsSeries("#3aa0c8")[3]).toBe("#54b788");
+    // The whole set follows the accent: no fixed pink, violet, teal, gold, blue or green.
+    const fixed = ["#ef7f9e", "#a77ddd", "#4fb3bf", "#e1a83b", "#5b8def", "#54b788"];
+    for (const theme of appPresetThemes)
+      for (const color of statisticsSeries(theme.accent)) expect(fixed).not.toContain(color);
+    expect(statisticsSeries("#e0606b")).not.toEqual(statisticsSeries("#4f9a62"));
   });
 
   it("keeps every read day's heat 3:1 on the card, rising to the accent ink, in every theme", () => {
@@ -213,8 +212,12 @@ describe("Application themes", () => {
       text: "#eeeeee",
       logo: "#f08a9b",
     };
-    expect(resolveAppTheme("custom", custom)).toBe(custom);
-    expect(resolveAppTheme("sakura", custom).surface).toBe("#fdf9f7");
+    expect(resolveAppTheme("custom", custom)).toEqual(custom);
+    expect(resolveAppTheme("sakura", custom).background).toBe("#fdf9f7");
+    expect(resolveAppTheme("sakura", custom).surface).toBe("#fefcfb");
+    // Light or dark follows the Background, whatever the saved base says.
+    expect(resolveAppTheme("custom", { ...custom, base: "light" }).base).toBe("dark");
+    expect(resolveAppTheme("custom", { ...custom, background: "#f4f4f4" }).base).toBe("light");
     expect(resolveAppTheme("gone", custom)).toEqual(resolveAppTheme("hojicha", custom));
   });
 
@@ -223,8 +226,11 @@ describe("Application themes", () => {
       resolveAppTheme("midnight", resolveAppTheme("light", {} as never)),
       "#7aa2f7",
     );
-    expect(tokens["--surface-app"]).toBe("#111219");
+    // Background is the page behind everything; Surface the cards and the Reader's side panel.
+    expect(tokens["--surface-app"]).toBe("#181a24");
     expect(tokens["--surface-main"]).toBe("#181a24");
+    expect(tokens["--surface-card"]).toBe("#21232e");
+    expect(tokens["--surface-sidebar"]).toBe("#21232e");
     expect(tokens["--text-primary"]).toBe("#c9d1f2");
     expect(Object.keys(tokens)).toEqual([
       "--surface-app",
@@ -239,7 +245,6 @@ describe("Application themes", () => {
       "--text-on-accent",
       "--border-soft",
       "--border-medium",
-      "--danger-ink",
       "--accent-base",
       "--accent-ink",
       "--accent-action",
@@ -252,7 +257,6 @@ describe("Application themes", () => {
       "--stat-series-3",
       "--stat-series-4",
       "--stat-series-5",
-      "--stat-green-ink",
       "--stat-heat-1",
       "--stat-heat-2",
       "--stat-heat-3",
@@ -275,54 +279,91 @@ describe("Application themes", () => {
   });
 
   it("keeps a saved custom theme only when every color is valid", () => {
-    expect(
-      normalizeAppCustomTheme({
-        base: "dark",
-        background: "#ABCDEF",
-        surface: "#111111",
-        text: "#eeeeee",
-      }),
-    ).toEqual({
-      base: "dark",
+    const saved = {
+      version: 2,
+      base: "light",
+      background: "#ABCDEF",
+      surface: "#111111",
+      text: "#eeeeee",
+    };
+    // Its base follows its Background, whatever was saved.
+    expect(normalizeAppCustomTheme(saved)).toEqual({
+      version: 2,
+      base: "light",
       background: "#abcdef",
       surface: "#111111",
       text: "#eeeeee",
       logo: "#b8743c",
     });
-    expect(
-      normalizeAppCustomTheme({
-        base: "dark",
-        background: "#abcdef",
-        surface: "#111111",
-        text: "#eeeeee",
-        logo: "#F08A9B",
-      })?.logo,
-    ).toBe("#f08a9b");
-    expect(
-      normalizeAppCustomTheme({
-        base: "dark",
-        background: "#abcdef",
-        surface: "#111111",
-        text: "#eeeeee",
-        logo: "pink",
-      }),
-    ).toBeUndefined();
-    expect(
-      normalizeAppCustomTheme({
-        base: "sepia",
-        background: "#abcdef",
-        surface: "#111111",
-        text: "#eeeeee",
-      }),
-    ).toBeUndefined();
-    expect(
-      normalizeAppCustomTheme({
-        base: "dark",
-        background: "red",
-        surface: "#111111",
-        text: "#eeeeee",
-      }),
-    ).toBeUndefined();
+    expect(normalizeAppCustomTheme({ ...saved, logo: "#F08A9B" })?.logo).toBe("#f08a9b");
+    expect(normalizeAppCustomTheme({ ...saved, fields: "#22AA33" })?.fields).toBe("#22aa33");
+    for (const invalid of [
+      { logo: "pink" },
+      { base: "sepia" },
+      { background: "red" },
+      { fields: "grey" },
+      { version: 3 },
+    ])
+      expect(normalizeAppCustomTheme({ ...saved, ...invalid }), JSON.stringify(invalid)).toBe(
+        undefined,
+      );
+    // Only a version 2 theme keeps a field tone of its own.
+    const { version: _, ...legacy } = saved;
+    expect(normalizeAppCustomTheme({ ...legacy, fields: "#22aa33" })).toBeUndefined();
+  });
+
+  it("migrates a custom theme saved before Background colored the page, keeping its look", () => {
+    // Saved when Background colored the window and Surface the page, cards mixed from them.
+    const legacy = {
+      base: "light",
+      background: "#e8d8f0",
+      surface: "#f4ecf8",
+      text: "#2a1030",
+      logo: "#b8743c",
+    };
+    const migrated = normalizeAppCustomTheme(legacy)!;
+    expect(migrated).toEqual({
+      version: 2,
+      base: "light",
+      background: "#f4ecf8",
+      surface: "#faf6fc",
+      fields: "#ede1f4",
+      text: "#2a1030",
+      logo: "#b8743c",
+    });
+    // The tokens it drew before, from the code that drew them.
+    const tokens = appThemeTokens(migrated, "#cc5588");
+    expect(tokens).toMatchObject({
+      "--surface-main": "#f4ecf8",
+      "--surface-card": "#faf6fc",
+      "--surface-subtle": "#ede1f4",
+    });
+    // Migrated once: a saved version 2 theme is read as it is.
+    expect(normalizeAppCustomTheme(migrated)).toEqual(migrated);
+    expect(normalizeAppCustomTheme(defaultAppCustomTheme)).toEqual(defaultAppCustomTheme);
+  });
+
+  it("colours the page from Background and cards from Surface, as picked, in a custom theme", () => {
+    const colors = {
+      ...defaultAppCustomTheme,
+      fields: undefined,
+      background: "#e6f0e8",
+      surface: "#fff4fa",
+    };
+    const tokens = appThemeTokens(colors, "#b8743c");
+    expect(tokens["--surface-main"]).toBe("#e6f0e8");
+    expect(tokens["--surface-app"]).toBe("#e6f0e8");
+    expect(tokens["--surface-card"]).toBe("#fff4fa");
+    expect(tokens["--surface-sidebar"]).toBe("#fff4fa");
+    // Fields and chips are mixed from Surface.
+    expect(tokens["--surface-subtle"]).toBe(mixColor("#fff4fa", "#34291f", 0.04));
+    // The same on a dark page.
+    const dark = appThemeTokens(
+      { ...colors, background: "#101418", surface: "#2a1f33", text: "#eeeeee" },
+      "#b8743c",
+    );
+    expect(dark["--surface-card"]).toBe("#2a1f33");
+    expect(dark["--surface-subtle"]).toBe(mixColor("#2a1f33", "#101418", 0.4));
   });
 
   it("loads each valid app theme and Library choice on its own", () => {
@@ -345,9 +386,11 @@ describe("Application themes", () => {
     ).toEqual({
       theme: "forest",
       appCustomTheme: {
+        version: 2,
         base: "light",
-        background: "#f0f0f0",
+        background: "#ffffff",
         surface: "#ffffff",
+        fields: "#f7f7f7",
         text: "#101010",
         logo: "#b8743c",
       },

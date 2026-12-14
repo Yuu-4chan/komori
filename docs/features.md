@@ -144,7 +144,9 @@ back. The search stays in the top bar even in an empty Library.
 - **Bookmarks and Notes.** Optional labels, B quick bookmarks, N notes from selected
   text, editing, removal after a confirmation, note search and order; saved passages use the theme's
   Highlight color with a little room around the letters, show the hand on hover, and
-  clicking one offers Open in notes or Delete. Right-clicking selected text
+  clicking one offers Open in notes or Delete. The Reader's right-click menus are rows of
+  icons, named by their tooltips, just above the pointer (above the selection from the Menu
+  key or Shift+F10). Right-clicking selected text
   offers Look up (the popup for the whole selection, whatever the lookup triggers, while the
   popup is on), Find in book (the Search panel finding the selection in the book, as the phone's
   toolbar's Search does), Copy (which says it copied), Add note, Highlight (a saved passage with no note) and Wikipedia (a
@@ -306,7 +308,8 @@ Pressing the open button again closes the menu without changing its choice.
 ## Anki
 
 Settings → Anki tests the connection on entry. Field rows map imported dictionaries,
-standard content or custom templates; Lapis defaults use ExpressionFurigana, formatted
+standard content or custom templates; with Lapis, a field without a saved choice takes its
+default, and a changed field offers a reset to it. Lapis defaults use ExpressionFurigana, formatted
 MainDefinition, all definitions in Glossary, the book cover in Picture, the word's recording in ExpressionAudio and the text
 selected in the popup when + is pressed in SelectionText, with Lapis's
 own glossary markup. Card tags include text tags and dictionary tags (frequency tiers or
@@ -317,7 +320,9 @@ the action itself, and Edit in Anki Browser hands off manual editing.
 ## Themes
 
 Application themes: Light, Dark, Sakura, Matcha, Hojicha, Midnight, Ember, Forest and one
-custom theme (Light/Dark base, Background, Surface, Text, Accent, Logo). Each preset draws the
+custom theme (Background for the page, Surface for cards and panels, Text, Accent, Logo; light or
+dark follows Background). Progress, completion, warnings, Remove and Delete follow the theme's
+accent, never a fixed green, gold or red. Each preset draws the
 logo in its accent; the custom theme's logo color is chosen. Reader themes are
 separate: Paper, Sepia, Night, Sakura, Matcha, Hojicha, Solarized, Nord, Gruvbox, Rosé
 Pine, Tokyo Night and Catppuccin Latte, Frappé, Macchiato and Mocha, plus named custom

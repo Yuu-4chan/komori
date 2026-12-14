@@ -38,6 +38,7 @@ export function watchTextSelection(
   report: (selection: ReaderSelection | null) => void,
   onPointerScan?: (ranges: Range[]) => number,
   settings: LookupTriggerPreferences = defaultLookupTriggers,
+  scanShown?: (scanId: number) => boolean,
 ): SelectionWatch {
   let selectionOwned = false;
   const stopScanning = watchPointerScan(
@@ -51,6 +52,7 @@ export function watchTextSelection(
     },
     onPointerScan,
     settings,
+    scanShown,
   );
   let reported: RangeBounds | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -207,16 +209,22 @@ export function selectionLookup(
   return range && text.trim() ? rangeReport(range, text, origin, readingArea, language) : null;
 }
 
-/** Modifier scans use detached ranges only; they never change the browser selection. */
+/**
+ * Modifier scans use detached ranges only; they never change the browser selection. A Shift
+ * press over the word the popup shows (`scanShown` of its scan) looks nothing up.
+ */
 function watchPointerScan(
   document: Document,
   readingArea: () => HTMLElement | undefined,
   report: (selection: ReaderSelection | null) => void,
   onPointerScan?: (ranges: Range[]) => number,
   settings: LookupTriggerPreferences = defaultLookupTriggers,
+  scanShown?: (scanId: number) => boolean,
 ): SelectionWatch {
   let pointer: { x: number; y: number } | null = null;
   let scanned: RangeBounds | null = null;
+  // The last scan reported, which its popup may still show.
+  let lastScan: { bounds: RangeBounds; id: number } | null = null;
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let clickTimer: ReturnType<typeof setTimeout> | undefined;
   let hovering: RangeBounds | null = null;
@@ -246,14 +254,25 @@ function watchPointerScan(
     }
     const bounds = { ...rangeBounds(range), part };
     if (deduplicate && scanned && sameBounds(scanned, bounds)) return false;
+    if (
+      origin === "shift" &&
+      lastScan &&
+      sameBounds(lastScan.bounds, bounds) &&
+      scanShown?.(lastScan.id)
+    ) {
+      scanned = bounds;
+      return false;
+    }
     // A scan from a hyphenated word's start reads the part under the pointer for the whole scan
     // length, past what comes before it (great-grandfather).
     const { text, ranges } = textFromCharacter(range, settings.readerPopupScanLength + (part ?? 0));
     if (!text.trim() || !lookupTextAllowed(settings, text)) return false;
     scanned = bounds;
+    const scanId = onPointerScan?.(ranges);
+    lastScan = scanId === undefined ? null : { bounds, id: scanId };
     report({
       origin,
-      ...(onPointerScan ? { scanId: onPointerScan(ranges) } : {}),
+      ...(scanId === undefined ? {} : { scanId }),
       text,
       ...(part !== undefined && part < [...text].length ? { part } : {}),
       sentence: sentenceAt(range, settings.lookupLanguage),

@@ -468,8 +468,8 @@ describe("Reader lookup popup", () => {
           new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
         ),
     );
-    const menu = await screen.findByRole("menu", { name: "Text" });
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Look up" }));
+    const menu = await screen.findByRole("toolbar", { name: "Text" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Look up" }));
     const popup = await screen.findByRole("dialog", { name: "Lookup: 読書" });
     await within(popup).findByText("reading books");
     iframe.remove();

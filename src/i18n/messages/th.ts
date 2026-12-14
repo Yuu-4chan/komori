@@ -85,8 +85,6 @@ export const th: MessageCatalog = {
   "appearance.custom": "กำหนดเอง",
   "appearance.yourColors": "สีของคุณ",
   "appearance.customColors": "สีของธีมกำหนดเอง",
-  "appearance.base": "พื้นฐาน",
-  "appearance.customBase": "พื้นฐานของธีมกำหนดเอง",
   "appearance.background": "พื้นหลัง",
   "appearance.surface": "พื้นผิว",
   "appearance.text": "ข้อความ",
@@ -576,7 +574,7 @@ export const th: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "เลือกสิ่งที่จะใส่ในแต่ละฟิลด์ หรือเขียนเทมเพลต ตัวเลือกพจนานุกรมใช้คำจำกัดความจากการค้นคำ ส่วนรูปภาพใช้ปกหนังสือ",
   "ankiSettings.acceptFields": "ยอมรับฟิลด์ปัจจุบัน",
-  "ankiSettings.applyLapis": "ใช้ค่าเริ่มต้นของ Lapis",
+  "ankiSettings.lapisDefault": "ค่าเริ่มต้นของ Lapis",
   "ankiSettings.dictionariesFailed": "โหลดตัวเลือกพจนานุกรมไม่ได้ การจับคู่ที่มีอยู่จะถูกเก็บไว้",
   "ankiSettings.duplicates": "รายการซ้ำ",
   "ankiSettings.duplicatePolicy": "เมื่อมีการ์ดอยู่แล้ว",

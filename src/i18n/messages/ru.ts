@@ -85,8 +85,6 @@ export const ru: MessageCatalog = {
   "appearance.custom": "Своя",
   "appearance.yourColors": "Ваши цвета",
   "appearance.customColors": "Цвета своей темы",
-  "appearance.base": "Основа",
-  "appearance.customBase": "Основа своей темы",
   "appearance.background": "Фон",
   "appearance.surface": "Поверхность",
   "appearance.text": "Текст",
@@ -664,7 +662,7 @@ export const ru: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Выберите, чем заполняется каждое поле, или напишите шаблон. Словарь подставляет свои определения из поиска; «Изображение» использует обложку книги.",
   "ankiSettings.acceptFields": "Принять текущие поля",
-  "ankiSettings.applyLapis": "Применить значения Lapis по умолчанию",
+  "ankiSettings.lapisDefault": "Значение Lapis по умолчанию",
   "ankiSettings.dictionariesFailed":
     "Не удалось загрузить варианты словарей. Существующие сопоставления сохранены.",
   "ankiSettings.duplicates": "Дубликаты",

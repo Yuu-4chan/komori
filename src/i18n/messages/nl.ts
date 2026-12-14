@@ -88,8 +88,6 @@ export const nl: MessageCatalog = {
   "appearance.custom": "Aangepast",
   "appearance.yourColors": "Je kleuren",
   "appearance.customColors": "Kleuren van aangepast thema",
-  "appearance.base": "Basis",
-  "appearance.customBase": "Basis van aangepast thema",
   "appearance.background": "Achtergrond",
   "appearance.surface": "Oppervlak",
   "appearance.text": "Tekst",
@@ -634,7 +632,7 @@ export const nl: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Kies wat elk veld vult, of schrijf een sjabloon. Een woordenboekkeuze gebruikt de definities uit de opzoeking; Afbeelding gebruikt de boekomslag.",
   "ankiSettings.acceptFields": "Huidige velden accepteren",
-  "ankiSettings.applyLapis": "Lapis-standaarden toepassen",
+  "ankiSettings.lapisDefault": "Lapis-standaard",
   "ankiSettings.dictionariesFailed":
     "Woordenboekkeuzes konden niet worden geladen. Bestaande koppelingen blijven bewaard.",
   "ankiSettings.duplicates": "Duplicaten",

@@ -88,8 +88,6 @@ export const hi: MessageCatalog = {
   "appearance.custom": "कस्टम",
   "appearance.yourColors": "आपके रंग",
   "appearance.customColors": "कस्टम थीम के रंग",
-  "appearance.base": "आधार",
-  "appearance.customBase": "कस्टम थीम का आधार",
   "appearance.background": "बैकग्राउंड",
   "appearance.surface": "सतह",
   "appearance.text": "टेक्स्ट",
@@ -620,7 +618,7 @@ export const hi: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "चुनें कि हर फ़ील्ड में क्या भरे, या टेम्पलेट लिखें। शब्दकोश चुनने पर लुकअप से उसकी परिभाषाएँ आती हैं; चित्र में किताब का कवर आता है।",
   "ankiSettings.acceptFields": "मौजूदा फ़ील्ड स्वीकार करें",
-  "ankiSettings.applyLapis": "Lapis डिफ़ॉल्ट लागू करें",
+  "ankiSettings.lapisDefault": "Lapis डिफ़ॉल्ट",
   "ankiSettings.dictionariesFailed": "शब्दकोश विकल्प लोड नहीं हो सके। मौजूदा मैपिंग रखी गई हैं।",
   "ankiSettings.duplicates": "डुप्लिकेट",
   "ankiSettings.duplicatePolicy": "जब कार्ड पहले से मौजूद हो",

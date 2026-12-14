@@ -1011,14 +1011,20 @@ describe("Komori foundation", () => {
     expect(root).toHaveAttribute("data-theme", "light");
     await user.click(within(editor).getByRole("button", { name: "Midnight" }));
     expect(root).toHaveAttribute("data-theme", "dark");
-    expect(root.style.getPropertyValue("--surface-app")).toBe("#111219");
+    // Background colours the page and Surface the cards; light or dark follows Background.
+    expect(root.style.getPropertyValue("--surface-app")).toBe("#181a24");
+    expect(root.style.getPropertyValue("--surface-card")).toBe("#21232e");
     const surface = within(editor).getByRole("textbox", { name: "Surface HEX" });
     await user.clear(surface);
     await user.type(surface, "#203040");
-    expect(root.style.getPropertyValue("--surface-main")).toBe("#203040");
-    const base = within(editor).getByRole("group", { name: "Custom theme base" });
-    await user.click(within(base).getByRole("button", { name: "Light" }));
+    expect(root.style.getPropertyValue("--surface-card")).toBe("#203040");
+    expect(root.style.getPropertyValue("--surface-app")).toBe("#181a24");
+    expect(within(editor).queryByRole("group", { name: "Custom theme base" })).toBeNull();
+    const background = within(editor).getByRole("textbox", { name: "Background HEX" });
+    await user.clear(background);
+    await user.type(background, "#f6f4ef");
     expect(root).toHaveAttribute("data-theme", "light");
+    expect(root.style.getPropertyValue("--surface-app")).toBe("#f6f4ef");
     expect(root).toHaveAttribute("data-app-theme", "custom");
   });
 });

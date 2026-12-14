@@ -85,8 +85,6 @@ export const el: MessageCatalog = {
   "appearance.custom": "Προσαρμογή",
   "appearance.yourColors": "Δικά σας",
   "appearance.customColors": "Χρώματα προσαρμοσμένου θέματος",
-  "appearance.base": "Βάση",
-  "appearance.customBase": "Βάση προσαρμοσμένου θέματος",
   "appearance.background": "Φόντο",
   "appearance.surface": "Επιφάνεια",
   "appearance.text": "Κείμενο",
@@ -644,7 +642,7 @@ export const el: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Επιλέξτε τι συμπληρώνει κάθε πεδίο ή γράψτε πρότυπο. Η επιλογή λεξικού χρησιμοποιεί τους ορισμούς του από την αναζήτηση· η Εικόνα χρησιμοποιεί το εξώφυλλο του βιβλίου.",
   "ankiSettings.acceptFields": "Αποδοχή τρεχόντων πεδίων",
-  "ankiSettings.applyLapis": "Εφαρμογή προεπιλογών Lapis",
+  "ankiSettings.lapisDefault": "Προεπιλογή Lapis",
   "ankiSettings.dictionariesFailed":
     "Δεν ήταν δυνατή η φόρτωση των επιλογών λεξικού. Οι υπάρχουσες αντιστοιχίσεις διατηρούνται.",
   "ankiSettings.duplicates": "Διπλότυπα",

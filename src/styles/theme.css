@@ -22,7 +22,6 @@
   --border-soft: #2c2e38;
   --border-medium: #373945;
   --border-accent: color-mix(in srgb, var(--accent-base) 52%, var(--border-soft));
-  --progress-fill: color-mix(in srgb, #3fbf86 80%, var(--accent-base));
 
   --popup-shadow: var(--popup-shadow-dark);
   --shadow-xs: 0 2px 6px rgba(0, 0, 0, 0.18);

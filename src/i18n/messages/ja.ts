@@ -85,8 +85,6 @@ export const ja: MessageCatalog = {
   "appearance.custom": "カスタム",
   "appearance.yourColors": "自分の配色",
   "appearance.customColors": "カスタムテーマの色",
-  "appearance.base": "ベース",
-  "appearance.customBase": "カスタムテーマのベース",
   "appearance.background": "背景",
   "appearance.surface": "表面",
   "appearance.text": "文字",
@@ -589,7 +587,7 @@ export const ja: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "各フィールドに入れる内容を選ぶか、テンプレートを書きます。辞書を選ぶと辞書引きの語釈が入り、「本の表紙」は本の表紙画像を使います。",
   "ankiSettings.acceptFields": "現在のフィールドを受け入れる",
-  "ankiSettings.applyLapis": "Lapisの既定値を適用",
+  "ankiSettings.lapisDefault": "Lapisの既定値",
   "ankiSettings.dictionariesFailed":
     "辞書の選択肢を読み込めませんでした。既存の対応付けは残ります。",
   "ankiSettings.duplicates": "重複",

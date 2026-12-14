@@ -85,8 +85,6 @@ export const tr: MessageCatalog = {
   "appearance.custom": "Özel",
   "appearance.yourColors": "Renkleriniz",
   "appearance.customColors": "Özel tema renkleri",
-  "appearance.base": "Temel",
-  "appearance.customBase": "Özel tema temeli",
   "appearance.background": "Arka plan",
   "appearance.surface": "Yüzey",
   "appearance.text": "Metin",
@@ -612,7 +610,7 @@ export const tr: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Her alanı neyin dolduracağını seçin veya bir şablon yazın. Bir sözlük seçimi aramadaki tanımlarını kullanır; Resim kitap kapağını kullanır.",
   "ankiSettings.acceptFields": "Geçerli alanları kabul et",
-  "ankiSettings.applyLapis": "Lapis varsayılanlarını uygula",
+  "ankiSettings.lapisDefault": "Lapis varsayılanı",
   "ankiSettings.dictionariesFailed": "Sözlük seçenekleri yüklenemedi. Var olan eşlemeler korunur.",
   "ankiSettings.duplicates": "Yinelenenler",
   "ankiSettings.duplicatePolicy": "Kart zaten varsa",

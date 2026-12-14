@@ -94,8 +94,6 @@ export const en = {
   "appearance.custom": "Custom",
   "appearance.yourColors": "Your colors",
   "appearance.customColors": "Custom theme colors",
-  "appearance.base": "Base",
-  "appearance.customBase": "Custom theme base",
   "appearance.background": "Background",
   "appearance.surface": "Surface",
   "appearance.text": "Text",
@@ -633,7 +631,7 @@ export const en = {
   "ankiSettings.fieldContentsHint":
     "Choose what fills each field, or write a template. A dictionary choice uses its definitions from the lookup; Picture uses the book cover.",
   "ankiSettings.acceptFields": "Accept current fields",
-  "ankiSettings.applyLapis": "Apply Lapis defaults",
+  "ankiSettings.lapisDefault": "Lapis default",
   "ankiSettings.dictionariesFailed":
     "Dictionary choices could not be loaded. Existing mappings are kept.",
   "ankiSettings.duplicates": "Duplicates",

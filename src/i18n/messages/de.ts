@@ -85,8 +85,6 @@ export const de: MessageCatalog = {
   "appearance.custom": "Eigenes",
   "appearance.yourColors": "Deine Farben",
   "appearance.customColors": "Farben des eigenen Designs",
-  "appearance.base": "Basis",
-  "appearance.customBase": "Basis des eigenen Designs",
   "appearance.background": "Hintergrund",
   "appearance.surface": "Fläche",
   "appearance.text": "Text",
@@ -628,7 +626,7 @@ export const de: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Wähle, was jedes Feld füllt, oder schreibe eine Vorlage. Ein Wörterbuch liefert seine Definitionen aus der Suche; Bild verwendet das Buchcover.",
   "ankiSettings.acceptFields": "Aktuelle Felder übernehmen",
-  "ankiSettings.applyLapis": "Lapis-Standardwerte anwenden",
+  "ankiSettings.lapisDefault": "Lapis-Standardwert",
   "ankiSettings.dictionariesFailed":
     "Die Wörterbuchauswahl konnte nicht geladen werden. Bestehende Zuordnungen bleiben erhalten.",
   "ankiSettings.duplicates": "Duplikate",

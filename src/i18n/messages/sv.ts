@@ -85,8 +85,6 @@ export const sv: MessageCatalog = {
   "appearance.custom": "Eget",
   "appearance.yourColors": "Dina färger",
   "appearance.customColors": "Färger för eget tema",
-  "appearance.base": "Bas",
-  "appearance.customBase": "Bas för eget tema",
   "appearance.background": "Bakgrund",
   "appearance.surface": "Yta",
   "appearance.text": "Text",
@@ -617,7 +615,7 @@ export const sv: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Välj vad som fyller varje fält, eller skriv en mall. Ett ordboksval använder dess definitioner från uppslaget; Bild använder bokens omslag.",
   "ankiSettings.acceptFields": "Godkänn nuvarande fält",
-  "ankiSettings.applyLapis": "Tillämpa Lapis standardvärden",
+  "ankiSettings.lapisDefault": "Lapis standardvärde",
   "ankiSettings.dictionariesFailed":
     "Ordboksvalen kunde inte läsas in. Befintliga kopplingar behålls.",
   "ankiSettings.duplicates": "Dubbletter",

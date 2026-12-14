@@ -73,8 +73,8 @@ describe("Wikipedia from selected book text", () => {
             new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
           ),
     );
-    const menu = await screen.findByRole("menu");
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Wikipedia" }));
+    const menu = await screen.findByRole("toolbar");
+    await userEvent.click(within(menu).getByRole("button", { name: "Wikipedia" }));
   }
 
   async function chooseFromTextMenu(item: string) {
@@ -88,8 +88,8 @@ describe("Wikipedia from selected book text", () => {
             new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
           ),
     );
-    const menu = await screen.findByRole("menu");
-    await userEvent.click(within(menu).getByRole("menuitem", { name: item }));
+    const menu = await screen.findByRole("toolbar");
+    await userEvent.click(within(menu).getByRole("button", { name: item }));
   }
 
   it("says the text menu's Copy copied, as the phone does", async () => {

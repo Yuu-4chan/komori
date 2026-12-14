@@ -85,8 +85,6 @@ export const vi: MessageCatalog = {
   "appearance.custom": "Tùy chỉnh",
   "appearance.yourColors": "Màu của bạn",
   "appearance.customColors": "Màu chủ đề tùy chỉnh",
-  "appearance.base": "Nền tảng",
-  "appearance.customBase": "Nền tảng chủ đề tùy chỉnh",
   "appearance.background": "Nền",
   "appearance.surface": "Bề mặt",
   "appearance.text": "Chữ",
@@ -588,7 +586,7 @@ export const vi: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Chọn nội dung cho từng trường, hoặc viết mẫu. Lựa chọn từ điển dùng định nghĩa của từ điển đó trong kết quả tra cứu; Hình ảnh dùng bìa sách.",
   "ankiSettings.acceptFields": "Chấp nhận các trường hiện tại",
-  "ankiSettings.applyLapis": "Áp dụng mặc định Lapis",
+  "ankiSettings.lapisDefault": "Mặc định Lapis",
   "ankiSettings.dictionariesFailed":
     "Không thể tải lựa chọn từ điển. Cách gán hiện có vẫn được giữ.",
   "ankiSettings.duplicates": "Trùng lặp",

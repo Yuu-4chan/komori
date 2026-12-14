@@ -85,8 +85,6 @@ export const ko: MessageCatalog = {
   "appearance.custom": "사용자 지정",
   "appearance.yourColors": "내 색상",
   "appearance.customColors": "사용자 지정 테마 색상",
-  "appearance.base": "기본",
-  "appearance.customBase": "사용자 지정 테마의 기본",
   "appearance.background": "배경",
   "appearance.surface": "표면",
   "appearance.text": "글자",
@@ -577,7 +575,7 @@ export const ko: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "각 필드에 들어갈 내용을 고르거나 템플릿을 쓰세요. 사전을 고르면 사전 찾기의 뜻풀이가 들어가고, ‘책 표지’는 책 표지를 씁니다.",
   "ankiSettings.acceptFields": "현재 필드 수락",
-  "ankiSettings.applyLapis": "Lapis 기본값 적용",
+  "ankiSettings.lapisDefault": "Lapis 기본값",
   "ankiSettings.dictionariesFailed":
     "사전 선택 항목을 불러오지 못했습니다. 기존 연결은 유지됩니다.",
   "ankiSettings.duplicates": "중복",

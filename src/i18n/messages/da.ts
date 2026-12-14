@@ -85,8 +85,6 @@ export const da: MessageCatalog = {
   "appearance.custom": "Eget",
   "appearance.yourColors": "Dine farver",
   "appearance.customColors": "Farver i eget tema",
-  "appearance.base": "Grundlag",
-  "appearance.customBase": "Grundlag for eget tema",
   "appearance.background": "Baggrund",
   "appearance.surface": "Flade",
   "appearance.text": "Tekst",
@@ -614,7 +612,7 @@ export const da: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Vælg, hvad der udfylder hvert felt, eller skriv en skabelon. Et ordbogsvalg bruger dens definitioner fra opslaget; Billede bruger bogens omslag.",
   "ankiSettings.acceptFields": "Accepter nuværende felter",
-  "ankiSettings.applyLapis": "Anvend Lapis-standarder",
+  "ankiSettings.lapisDefault": "Lapis-standard",
   "ankiSettings.dictionariesFailed":
     "Ordbogsvalgene kunne ikke indlæses. Eksisterende tilknytninger bevares.",
   "ankiSettings.duplicates": "Dubletter",

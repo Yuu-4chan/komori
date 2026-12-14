@@ -374,7 +374,7 @@
 }
 
 .reader-sidebar p.reader-sidebar__availability {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
   font-weight: 700;
 }
 
@@ -414,7 +414,7 @@
 }
 
 .reader-sidebar__error {
-  color: var(--danger-ink) !important;
+  color: var(--accent-ink) !important;
 }
 
 .reader-bookmarks,
@@ -486,8 +486,8 @@
   height: 36px;
   display: grid;
   place-items: center;
-  color: color-mix(in srgb, var(--warning) 60%, var(--text-primary));
-  background: color-mix(in srgb, var(--warning) 12%, var(--surface-card));
+  color: var(--accent-ink);
+  background: var(--accent-faint);
   border-radius: var(--radius-sm);
 }
 
@@ -1068,7 +1068,7 @@
 }
 
 .reader-viewport__message[role="alert"] > svg {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 
 .reader-viewport__message h2 {
@@ -2731,11 +2731,11 @@ blockquote.reader-note-passage {
   max-height: min(28rem, calc(100vh - 16px));
   overflow-y: auto;
   padding: 0.9rem 1rem 1rem;
+  /* The lookup popup's sheet: its theme, radius (set inline) and shadow, with no perimeter ring. */
   color: var(--text-primary);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-shell);
+  background: var(--surface-card);
+  border: 0;
+  box-shadow: var(--popup-shadow);
   outline: none;
   animation: reader-lookup-in 140ms var(--ease-out);
 }

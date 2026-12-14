@@ -85,8 +85,6 @@ export const ptBR: MessageCatalog = {
   "appearance.custom": "Personalizado",
   "appearance.yourColors": "Suas cores",
   "appearance.customColors": "Cores do tema personalizado",
-  "appearance.base": "Base",
-  "appearance.customBase": "Base do tema personalizado",
   "appearance.background": "Fundo",
   "appearance.surface": "Superfície",
   "appearance.text": "Texto",
@@ -646,7 +644,7 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Escolha o que preenche cada campo ou escreva um modelo. Um dicionário usa as definições dele da consulta; Capa do livro usa a capa do livro.",
   "ankiSettings.acceptFields": "Aceitar os campos atuais",
-  "ankiSettings.applyLapis": "Aplicar os padrões do Lapis",
+  "ankiSettings.lapisDefault": "Padrão do Lapis",
   "ankiSettings.dictionariesFailed":
     "Não foi possível carregar as opções de dicionário. As associações existentes são mantidas.",
   "ankiSettings.duplicates": "Duplicatas",

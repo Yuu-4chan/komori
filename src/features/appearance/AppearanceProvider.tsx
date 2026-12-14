@@ -712,7 +712,12 @@ export function AppearanceProvider({
       appCustomTheme,
       updateAppCustomTheme: (patch: Partial<AppThemeColors>) =>
         update((current) => {
-          const next = normalizeAppCustomTheme({ ...current.appCustomTheme, ...patch });
+          // A kept field tone belongs to the Background and Surface it was made with.
+          const next = normalizeAppCustomTheme({
+            ...current.appCustomTheme,
+            ...("background" in patch || "surface" in patch ? { fields: undefined } : {}),
+            ...patch,
+          });
           return next ? { appCustomTheme: next } : null;
         }),
       library: {

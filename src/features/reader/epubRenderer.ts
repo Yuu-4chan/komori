@@ -6306,6 +6306,8 @@ class EpubRenderer implements ReaderRenderer {
           return id;
         },
         this.lookupTriggers,
+        // The shell drops the scan (`highlightPointerMatch(null)`) when its popup closes.
+        (scanId) => this.pointerScan?.id === scanId,
       ),
     );
   }

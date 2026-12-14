@@ -63,14 +63,14 @@
 .library-notice--error {
   color: var(--text-primary);
   background: var(--surface-subtle);
-  border-color: var(--danger);
+  border-color: var(--accent-ink);
 }
 
 .library-notice > svg {
   width: 1.25rem;
   height: 1.25rem;
   flex: none;
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 
 .library-notice ul {
@@ -714,8 +714,8 @@
 }
 
 .settings-source-row__remove.icon-button:not(:disabled):hover {
-  color: var(--danger-ink);
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface-card));
+  color: var(--accent-ink);
+  background: var(--accent-faint);
 }
 
 .settings-source-empty {
@@ -1238,5 +1238,5 @@
 }
 
 .devices-problem {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }

@@ -85,8 +85,6 @@ export const pl: MessageCatalog = {
   "appearance.custom": "Własny",
   "appearance.yourColors": "Twoje kolory",
   "appearance.customColors": "Kolory motywu własnego",
-  "appearance.base": "Podstawa",
-  "appearance.customBase": "Podstawa motywu własnego",
   "appearance.background": "Tło",
   "appearance.surface": "Powierzchnia",
   "appearance.text": "Tekst",
@@ -659,7 +657,7 @@ export const pl: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Wybierz, co wypełnia każde pole, lub napisz szablon. Wybór słownika używa jego definicji z wyszukiwania; Obraz używa okładki książki.",
   "ankiSettings.acceptFields": "Akceptuj bieżące pola",
-  "ankiSettings.applyLapis": "Zastosuj domyślne Lapis",
+  "ankiSettings.lapisDefault": "Domyślne Lapis",
   "ankiSettings.dictionariesFailed":
     "Nie udało się wczytać listy słowników. Istniejące przypisania są zachowane.",
   "ankiSettings.duplicates": "Duplikaty",

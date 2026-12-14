@@ -11,6 +11,10 @@
   --stable-area-bottom: var(--safe-area-bottom);
   --stable-area-left: var(--safe-area-left);
   --mobile-gutter: 1.25rem;
+  /* A selected cover's ring, and the room it takes outside the cover. */
+  --mobile-ring: 3px;
+  --mobile-ring-offset: 2px;
+  --mobile-ring-room: calc(var(--mobile-ring) + var(--mobile-ring-offset));
   --mobile-control: 2.75rem;
   --mobile-dock-height: 3.75rem;
   --mobile-dock-gap: 1.25rem;
@@ -341,7 +345,7 @@
 .mobile-progress__bar > span {
   height: 100%;
   display: block;
-  background: var(--progress-fill);
+  background: var(--accent-action);
   border-radius: inherit;
 }
 
@@ -424,7 +428,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--warning);
+  color: var(--accent-ink);
   font-size: 1.75rem;
 }
 
@@ -543,7 +547,7 @@
 }
 
 .mobile-sheet-row--danger {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 
 .mobile-sheet-row:disabled {
@@ -1353,7 +1357,7 @@
 
 .mobile-sync__problem {
   margin: 0;
-  color: var(--danger-ink);
+  color: var(--accent-ink);
   font-size: 0.8125rem;
 }
 
@@ -1423,12 +1427,12 @@
   width: 0.5rem;
   height: 0.5rem;
   flex: none;
-  background: var(--progress-fill);
+  background: var(--accent-action);
   border-radius: 50%;
 }
 
 .mobile-sync__dot--disconnected {
-  background: var(--danger);
+  background: var(--text-muted);
 }
 
 .mobile-sync__dictionaries {
@@ -1497,7 +1501,7 @@
 
 .mobile-sync__unpair {
   min-height: 3.25rem;
-  color: var(--danger-ink);
+  color: var(--accent-ink);
   background: var(--surface-card);
   border: 1px solid var(--border-soft);
   border-radius: 1rem;
@@ -1672,8 +1676,8 @@
 }
 
 .mobile-tile.is-selected .library-book__cover {
-  outline: 3px solid var(--accent-action);
-  outline-offset: 2px;
+  outline: var(--mobile-ring) solid var(--accent-action);
+  outline-offset: var(--mobile-ring-offset);
 }
 
 .mobile-book-row.is-selected {
@@ -1748,14 +1752,20 @@ button.mobile-group-heading {
   gap: 0.625rem;
 }
 
+/* Scrolling sideways clips the row on every side: its padding leaves room for a selected cover's
+   ring, and its negative margins keep the covers in line with the heading. */
 .mobile-carousel__track {
+  margin-block: calc(-1 * var(--mobile-ring-room));
+  margin-inline-start: calc(-1 * var(--mobile-ring-room));
   margin-inline-end: calc(-1 * (var(--safe-area-right) + var(--mobile-gutter)));
+  padding-block: var(--mobile-ring-room);
+  padding-inline-start: var(--mobile-ring-room);
   padding-inline-end: calc(var(--safe-area-right) + var(--mobile-gutter));
   display: flex;
   gap: 0.75rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-padding-inline: 0;
+  scroll-padding-inline: var(--mobile-ring-room) 0;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
@@ -1949,7 +1959,7 @@ button.mobile-group-heading .mobile-select-mark {
 }
 
 .mobile-selection-bar__action--danger {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 
 /* Controls drawn smaller than the phone's own (--mobile-control) take a touch that size, so

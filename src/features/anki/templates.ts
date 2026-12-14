@@ -149,26 +149,59 @@ export function currentMapping(
     ...(previous?.tagDictionaries ? { tagDictionaries: previous.tagDictionaries } : {}),
   };
 }
+/** What Komori puts in each field of the Lapis note type it bundles; other fields stay empty. */
+const lapisTemplates: Record<string, string> = {
+  Expression: "{{expression}}",
+  ExpressionFurigana: "{{expressionFurigana}}",
+  MainDefinition: "{{definition}}",
+  Glossary: "{{glossary}}",
+  Picture: "{{picture}}",
+  Sentence: "{{sentence}}",
+  SelectionText: "{{selectionText}}",
+  ExpressionAudio: "{{audio}}",
+  Frequency: "{{frequency}}",
+  FreqSort: "{{frequencyHarmonic}}",
+  PitchPosition: "{{pitch}}",
+  MiscInfo: "{{bookTitle}}",
+};
+/** Lapis's default for one field: empty for a field Komori does not fill. */
+export function lapisDefault(field: string): string {
+  return Object.hasOwn(lapisTemplates, field) ? lapisTemplates[field]! : "";
+}
 export function lapisDefaults(fields: string[], modelId?: number): AnkiMapping {
-  const templates: Record<string, string> = {
-    Expression: "{{expression}}",
-    ExpressionFurigana: "{{expressionFurigana}}",
-    MainDefinition: "{{definition}}",
-    Glossary: "{{glossary}}",
-    Picture: "{{picture}}",
-    Sentence: "{{sentence}}",
-    SelectionText: "{{selectionText}}",
-    ExpressionAudio: "{{audio}}",
-    Frequency: "{{frequency}}",
-    FreqSort: "{{frequencyHarmonic}}",
-    PitchPosition: "{{pitch}}",
-    MiscInfo: "{{bookTitle}}",
-  };
   return {
     modelId,
     fields,
-    templates: Object.fromEntries(fields.map((field) => [field, templates[field] ?? ""])),
+    templates: Object.fromEntries(fields.map((field) => [field, lapisDefault(field)])),
   };
+}
+/**
+ * A Lapis mapping for these fields: each keeps its saved choice, and a field without one takes
+ * Lapis's default. Tags and tag dictionaries are kept.
+ */
+export function lapisMapping(
+  fields: string[],
+  modelId?: number,
+  previous?: AnkiMapping,
+): AnkiMapping {
+  return {
+    modelId,
+    fields,
+    templates: Object.fromEntries(
+      fields.map((field) => [
+        field,
+        previous && Object.hasOwn(previous.templates, field)
+          ? (previous.templates[field] ?? "")
+          : lapisDefault(field),
+      ]),
+    ),
+    ...(previous?.tags ? { tags: previous.tags } : {}),
+    ...(previous?.tagDictionaries ? { tagDictionaries: previous.tagDictionaries } : {}),
+  };
+}
+/** Whether a Lapis mapping lacks a choice for any of these fields. */
+export function lapisMissingChoices(fields: string[], mapping?: AnkiMapping): boolean {
+  return !mapping || fields.some((field) => !Object.hasOwn(mapping.templates, field));
 }
 
 /** Anki's plain furigana syntax, keeping shared kana outside the annotation. */

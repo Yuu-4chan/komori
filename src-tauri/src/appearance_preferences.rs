@@ -212,26 +212,45 @@ pub struct ReaderCustomTheme {
     footer_text: String,
 }
 
-/// The application's custom theme: a light or dark base and `#rrggbb` colors, never CSS. The
-/// logo's color is absent from themes saved before it had one.
+/// The version a custom theme is saved with since Background colors the page and Surface the
+/// cards (`appCustomThemeVersion` in `appThemes.ts`). A theme saved without it is migrated once by
+/// the frontend when it loads.
+const APP_CUSTOM_THEME_VERSION: u32 = 2;
+
+/// The application's custom theme: a light or dark base (written from the Background's lightness,
+/// so older versions can read it) and `#rrggbb` colors, never CSS. The logo's color is absent from
+/// themes saved before it had one; the version and a kept field tone from themes saved before
+/// version 2.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppCustomTheme {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    version: Option<u32>,
     base: String,
     background: String,
     surface: String,
     text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     logo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fields: Option<String>,
 }
 
 impl AppCustomTheme {
     fn is_valid(&self) -> bool {
         matches!(self.base.as_str(), "light" | "dark")
+            && self
+                .version
+                .is_none_or(|version| version == APP_CUSTOM_THEME_VERSION)
             && [&self.background, &self.surface, &self.text]
                 .iter()
                 .all(|color| valid_accent(color))
             && self.logo.as_deref().is_none_or(valid_accent)
+            // Only a version 2 theme keeps a field tone of its own.
+            && self
+                .fields
+                .as_deref()
+                .is_none_or(|fields| self.version.is_some() && valid_accent(fields))
     }
 }
 
@@ -3325,11 +3344,13 @@ mod tests {
         let directory = tempdir().unwrap();
         let connection = open_catalog(&directory.path().join("library.sqlite3")).unwrap();
         let custom = AppCustomTheme {
+            version: Some(2),
             base: "dark".into(),
             background: "#101820".into(),
             surface: "#18222c".into(),
             text: "#f0e6d2".into(),
             logo: Some("#f08a9b".into()),
+            fields: Some("#141d26".into()),
         };
         let chosen = AppearancePreferences {
             app_custom_theme: Some(custom.clone()),
@@ -3382,6 +3403,27 @@ mod tests {
             AppearancePreferences {
                 app_custom_theme: Some(AppCustomTheme {
                     logo: Some("pink".into()),
+                    ..custom.clone()
+                }),
+                ..chosen.clone()
+            },
+            AppearancePreferences {
+                app_custom_theme: Some(AppCustomTheme {
+                    version: Some(3),
+                    ..custom.clone()
+                }),
+                ..chosen.clone()
+            },
+            AppearancePreferences {
+                app_custom_theme: Some(AppCustomTheme {
+                    fields: Some("grey".into()),
+                    ..custom.clone()
+                }),
+                ..chosen.clone()
+            },
+            AppearancePreferences {
+                app_custom_theme: Some(AppCustomTheme {
+                    version: None,
                     ..custom.clone()
                 }),
                 ..chosen.clone()

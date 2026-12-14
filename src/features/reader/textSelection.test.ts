@@ -36,11 +36,18 @@ function book(patch: Partial<LookupTriggerPreferences> = {}) {
     },
   });
   const report = vi.fn();
-  const scans = vi.fn(() => 1);
-  const cleanup = watchTextSelection(doc, () => undefined, report, scans, {
-    ...selectionTriggers,
-    ...patch,
-  });
+  // The scan whose popup shows, as the renderer keeps it until the popup closes.
+  const popup = { shown: null as number | null };
+  let scanIds = 0;
+  const scans = vi.fn(() => (popup.shown = ++scanIds));
+  const cleanup = watchTextSelection(
+    doc,
+    () => undefined,
+    report,
+    scans,
+    { ...selectionTriggers, ...patch },
+    (scanId) => popup.shown === scanId,
+  );
   const pointer = (type: string, init: MouseEventInit = {}) =>
     doc.dispatchEvent(
       new MouseEvent(type, { clientX: 20, clientY: 20, bubbles: true, cancelable: true, ...init }),
@@ -61,6 +68,7 @@ function book(patch: Partial<LookupTriggerPreferences> = {}) {
   return {
     doc,
     iframe,
+    popup,
     report,
     scans,
     cleanup,
@@ -410,6 +418,34 @@ describe("Reader lookup gesture precedence and cancellation", () => {
     expect(view.report).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ origin: "shift" }),
     );
+    view.cleanup();
+  });
+
+  it("looks a word up once for repeated Shift presses while its popup shows it", () => {
+    const view = book();
+    view.hit();
+    view.pointer("pointermove");
+    const shift = () => {
+      view.key({ key: "Shift" });
+      view.doc.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", bubbles: true }));
+    };
+    shift();
+    shift();
+    // Moving within the word without Shift, then pressing it again, still does nothing.
+    view.pointer("pointermove", { clientX: 21 });
+    shift();
+    expect(view.report).toHaveBeenCalledOnce();
+
+    // Once the popup has closed, Shift looks the word up again.
+    view.popup.shown = null;
+    shift();
+    expect(view.report).toHaveBeenCalledTimes(2);
+
+    // So does a press over another word while the popup shows the first.
+    view.hit(view.doc.querySelector("ruby")!.firstChild!);
+    view.pointer("pointermove", { clientX: 12 });
+    shift();
+    expect(view.report).toHaveBeenCalledTimes(3);
     view.cleanup();
   });
 
