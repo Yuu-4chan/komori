@@ -257,6 +257,17 @@ async function startAt(id, spineIndex = 0) {
   });
 }
 
+/**
+ * Waits until the opened book shows, as the Reader's own Contents and links do before they
+ * jump. A slow machine can take over 20 s to lay out a 1000-section chapter; a jump sent to the
+ * adapter before then is one the app never makes.
+ */
+async function bookShown(timeout = 90000) {
+  for (const until = Date.now() + timeout; Date.now() < until; await delay(50))
+    if (await evaluate("!!__readerReal.adapter()?.ready")) return true;
+  return false;
+}
+
 const bookId = {};
 // No writing mode is chosen, so each book keeps its own.
 const DEFAULTS = {
@@ -1152,8 +1163,7 @@ scenario("many-sections", async () => {
     await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
     await startAt(bookId[book], 600);
     await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
-    for (let i = 0; i < 300 && !(await evaluate("!!__readerReal.adapter()?.ready")); i++)
-      await delay(50);
+    await bookShown();
     const jumpStarted = Date.now();
     const reached = await evaluate('__readerReal.adapter().goToContentsEntry("toc.1")');
     const jumpMs = Date.now() - jumpStarted;
@@ -1192,8 +1202,7 @@ scenario("many-sections", async () => {
       await setPreferences({ ...DEFAULTS, readerViewMode: viewMode });
       await startAt(bookId[book], 0);
       await evaluate(`__readerReal.open(${JSON.stringify(bookId[book])})`);
-      for (let i = 0; i < 300 && !(await evaluate("!!__readerReal.adapter()?.ready")); i++)
-        await delay(50);
+      await bookShown();
       const center = await evaluate(
         `(() => { const r = document.querySelector(".reader-viewport").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
       );
