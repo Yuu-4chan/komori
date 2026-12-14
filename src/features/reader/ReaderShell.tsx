@@ -100,19 +100,20 @@ import type { ReaderBookmarksPanelProps } from "./ReaderBookmarksPanel";
 import type { ReaderImagesPanelProps } from "./ReaderImagesPanel";
 import { NoteEditor, type ReaderNotesPanelProps } from "./ReaderNotesPanel";
 import type { ReaderSearchPanelProps } from "./ReaderSearchPanel";
-import { ContextMenu, type ContextMenuItem } from "../../components/ui/ContextMenu";
+import type { ContextMenuItem } from "../../components/ui/ContextMenu";
+import { ContextToolbar } from "../../components/ui/ContextToolbar";
 import { DeleteConfirm } from "./DeleteConfirm";
 import { copyBookImage, imageBlob, saveBookImage } from "./bookImageActions";
 import {
   CopyIcon,
   DownloadSimpleIcon,
-  GlobeIcon,
   HighlighterIcon,
-  ListMagnifyingGlassIcon,
   MagnifyingGlassIcon,
   NotePencilIcon,
+  TranslateIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
+import { WikipediaIcon } from "./WikipediaIcon";
 import { noteAtPoint, noteHoverCursor } from "./noteHighlights";
 import { ReaderWikipediaPopup } from "./ReaderWikipediaPopup";
 import type { NotePassage, NoteStore } from "./notes";
@@ -225,11 +226,14 @@ export function ReaderShell({
   const imageOpen = useRef(false);
   const bookImageRequest = useRef<AbortController | null>(null);
   const bookImageClick = useRef<(element: Element) => void>(() => {});
-  // The book's own right-click menu: selected text or an image.
+  // The book's own right-click toolbar: on selected text, a saved note or an image. It shows
+  // above `x, y` (the pointer, or the selection's start from the keyboard), or below `below`.
   const [bookMenu, setBookMenu] = useState<
-    | { x: number; y: number; kind: "text"; text: string; lookup: ReaderSelection | null }
-    | { x: number; y: number; kind: "image"; element: Element }
-    | { x: number; y: number; kind: "note"; id: string }
+    | ({ x: number; y: number; below?: number } & (
+        | { kind: "text"; text: string; lookup: ReaderSelection | null }
+        | { kind: "image"; element: Element }
+        | { kind: "note"; id: string }
+      ))
     | null
   >(null);
   // The Wikipedia page selected text names, shown where the text menu opened.
@@ -393,7 +397,7 @@ export function ReaderShell({
     (depth: number, request: ChildLookupRequest) => {
       const area = viewportRef.current?.getBoundingClientRect();
       const origin = readingAreaRef.current?.getBoundingClientRect();
-      if (!area || !origin || depth >= readerPopupChildLevels) return;
+      if (!area || !origin || depth >= readerPopupChildLevels) return undefined;
       const focused = document.activeElement;
       childOpeners.current[depth + 1] =
         focused instanceof HTMLElement && focused.closest(".reader-lookup") ? focused : null;
@@ -422,6 +426,7 @@ export function ReaderShell({
           },
         ];
       });
+      return id;
     },
     [readerPopupWidth, readerPopupHeight, readerPopupChildLevels],
   );
@@ -896,9 +901,11 @@ export function ReaderShell({
     );
   };
   bookContextMenu.current = (event, contentDocument) => {
+    // The Menu key and Shift+F10 open it with no pointer: the button is not the right one.
+    const keyboard = event.button !== 2;
     if (
       event.defaultPrevented ||
-      event.shiftKey ||
+      (event.shiftKey && !keyboard) ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
@@ -912,7 +919,8 @@ export function ReaderShell({
     const target = event.target as Element | null;
     let image = target?.closest?.("svg") ?? target?.closest?.("img");
     while (image?.parentElement?.closest("svg")) image = image.parentElement.closest("svg");
-    const text = contentDocument.getSelection()?.toString() ?? "";
+    const selection = contentDocument.getSelection();
+    const text = selection?.toString() ?? "";
     const note = text.trim() ? null : noteAtPoint(contentDocument, event.clientX, event.clientY);
     if (text.trim()) {
       event.preventDefault();
@@ -922,7 +930,19 @@ export function ReaderShell({
         "menu",
         triggersRef.current.lookupLanguage,
       );
-      setBookMenu({ x, y, kind: "text", text, lookup });
+      const start = keyboard && selection ? selectionStart(selection) : null;
+      setBookMenu(
+        start
+          ? {
+              x: (start.left + start.right) / 2 + (frame?.left ?? 0),
+              y: start.top + (frame?.top ?? 0),
+              below: start.bottom + (frame?.top ?? 0),
+              kind: "text",
+              text,
+              lookup,
+            }
+          : { x, y, kind: "text", text, lookup },
+      );
     } else if (note) {
       event.preventDefault();
       setBookMenu({ x, y, kind: "note", id: note });
@@ -949,6 +969,12 @@ export function ReaderShell({
     setBookMenu(null);
     setWikipedia(null);
   }
+  // A page turn closes the right-click toolbar.
+  const [menuPage, setMenuPage] = useState(progress?.current);
+  if (menuPage !== progress?.current) {
+    setMenuPage(progress?.current);
+    setBookMenu(null);
+  }
   /** The image a book element shows, as the viewer would show it. */
   async function bookImage(element: Element) {
     const controller = new AbortController();
@@ -972,7 +998,7 @@ export function ReaderShell({
           ? [
               {
                 label: t("textMenu.lookUp"),
-                icon: <MagnifyingGlassIcon aria-hidden="true" />,
+                icon: <TranslateIcon aria-hidden="true" />,
                 onSelect: () => onSelectionChanged(lookup),
               },
             ]
@@ -981,7 +1007,7 @@ export function ReaderShell({
           // The Search panel's own name, Find in book: in some languages its tile's Search is
           // Look up's word.
           label: t("sidebar.find"),
-          icon: <ListMagnifyingGlassIcon aria-hidden="true" />,
+          icon: <MagnifyingGlassIcon aria-hidden="true" />,
           onSelect: () => {
             setSearchRequest({ query: bookMenu.text.trim() });
             setSidebarHidden(false);
@@ -1009,7 +1035,7 @@ export function ReaderShell({
         },
         {
           label: t("textMenu.wikipedia"),
-          icon: <GlobeIcon aria-hidden="true" />,
+          icon: <WikipediaIcon aria-hidden="true" />,
           onSelect: () => setWikipedia({ x: bookMenu.x, y: bookMenu.y, text: bookMenu.text }),
         },
       ];
@@ -1446,6 +1472,8 @@ export function ReaderShell({
     },
     wheel: (event, content) => {
       clearEscape();
+      // A scroll or wheel page turn closes the right-click toolbar, as a press elsewhere does.
+      setBookMenu(null);
       if (imageOpen.current || document.querySelector("dialog[open]")) return;
       if (popupShortcut(event)) return;
       if (event.defaultPrevented || event.ctrlKey) return;
@@ -1701,6 +1729,7 @@ export function ReaderShell({
       onChildLookup={
         depth < readerPopupChildLevels ? (request) => openChildLookup(depth, request) : undefined
       }
+      childId={lookups[depth + 1]?.id}
       // A press in a parent popup closes the child popups above it.
       onPointerDown={() =>
         setLookups((current) =>
@@ -2260,7 +2289,7 @@ export function ReaderShell({
         />
       )}
       {bookMenu && (
-        <ContextMenu
+        <ContextToolbar
           items={bookMenuItems()}
           label={t(
             bookMenu.kind === "text"
@@ -2270,7 +2299,7 @@ export function ReaderShell({
                 : "imageActions.label",
           )}
           onClose={() => setBookMenu(null)}
-          position={{ x: bookMenu.x, y: bookMenu.y }}
+          position={{ x: bookMenu.x, y: bookMenu.y, below: bookMenu.below }}
         />
       )}
       {wikipedia && (
@@ -2431,6 +2460,22 @@ function ProgressValues({
 const touchTypes = ["touchstart", "touchend", "touchcancel"] as const;
 
 const narrowQuery = "(max-width: 1080px)";
+
+/**
+ * Where a selection starts, in its document's coordinates: the caret at its start, or its first
+ * line when the caret has no box.
+ */
+function selectionStart(selection: Selection): DOMRect | null {
+  if (selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  // Some engines draw no boxes for ranges; the pointer's place stands in.
+  if (typeof range.getClientRects !== "function") return null;
+  const caret = range.cloneRange();
+  caret.collapse(true);
+  const box = caret.getClientRects()[0];
+  if (box && (box.width || box.height)) return box;
+  return range.getClientRects()[0] ?? null;
+}
 
 function narrowLayout(): boolean {
   return window.matchMedia ? window.matchMedia(narrowQuery).matches : false;

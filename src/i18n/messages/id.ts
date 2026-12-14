@@ -85,8 +85,6 @@ export const id: MessageCatalog = {
   "appearance.custom": "Kustom",
   "appearance.yourColors": "Warna Anda",
   "appearance.customColors": "Warna tema kustom",
-  "appearance.base": "Dasar",
-  "appearance.customBase": "Dasar tema kustom",
   "appearance.background": "Latar",
   "appearance.surface": "Permukaan",
   "appearance.text": "Teks",
@@ -589,7 +587,7 @@ export const id: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Pilih isi setiap bidang, atau tulis templat. Pilihan kamus memakai definisinya dari pencarian; Gambar memakai sampul buku.",
   "ankiSettings.acceptFields": "Terima bidang saat ini",
-  "ankiSettings.applyLapis": "Terapkan bawaan Lapis",
+  "ankiSettings.lapisDefault": "Bawaan Lapis",
   "ankiSettings.dictionariesFailed":
     "Pilihan kamus tidak dapat dimuat. Pemetaan yang ada tetap disimpan.",
   "ankiSettings.duplicates": "Duplikat",

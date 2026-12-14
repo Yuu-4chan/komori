@@ -672,7 +672,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--danger-ink);
+  color: var(--accent-ink);
   font-size: var(--font-size-1);
   font-weight: 650;
 }
@@ -730,7 +730,7 @@
 .library-progress__bar span {
   display: block;
   height: 100%;
-  background: var(--progress-fill);
+  background: var(--accent-action);
   border-radius: inherit;
 }
 
@@ -960,11 +960,11 @@
 }
 
 .library-selection-bar__button--danger {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 
 .library-selection-bar__button--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  background: var(--accent-faint);
 }
 
 .library-selection-bar__close {

@@ -89,17 +89,15 @@ export function MetricCard({
   value,
   label,
   note,
-  tone,
 }: {
   icon: ReactNode;
   value: string;
   label: string;
   note: string;
-  tone: "blue" | "green" | "gold" | "violet";
 }) {
   return (
     <article className="statistics-metric">
-      <span className={`statistics-metric__icon statistics-metric__icon--${tone}`}>{icon}</span>
+      <span className="statistics-metric__icon">{icon}</span>
       <div>
         <strong>{value}</strong>
         <span>{label}</span>

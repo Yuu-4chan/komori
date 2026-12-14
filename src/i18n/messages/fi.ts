@@ -85,8 +85,6 @@ export const fi: MessageCatalog = {
   "appearance.custom": "Mukautettu",
   "appearance.yourColors": "Omat värisi",
   "appearance.customColors": "Mukautetun teeman värit",
-  "appearance.base": "Pohja",
-  "appearance.customBase": "Mukautetun teeman pohja",
   "appearance.background": "Tausta",
   "appearance.surface": "Pinta",
   "appearance.text": "Teksti",
@@ -622,7 +620,7 @@ export const fi: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Valitse, mikä täyttää kunkin kentän, tai kirjoita malli. Sanakirjavalinta käyttää haun määritelmiä; Kuva käyttää kirjan kantta.",
   "ankiSettings.acceptFields": "Hyväksy nykyiset kentät",
-  "ankiSettings.applyLapis": "Käytä Lapisin oletuksia",
+  "ankiSettings.lapisDefault": "Lapisin oletus",
   "ankiSettings.dictionariesFailed":
     "Sanakirjavalintoja ei voitu ladata. Nykyiset liitokset säilytetään.",
   "ankiSettings.duplicates": "Kaksoiskappaleet",

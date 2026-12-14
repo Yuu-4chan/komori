@@ -85,8 +85,6 @@ export const zhCN: MessageCatalog = {
   "appearance.custom": "自定义",
   "appearance.yourColors": "你的配色",
   "appearance.customColors": "自定义主题颜色",
-  "appearance.base": "基础",
-  "appearance.customBase": "自定义主题的基础",
   "appearance.background": "背景",
   "appearance.surface": "表面",
   "appearance.text": "文字",
@@ -542,7 +540,7 @@ export const zhCN: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "选择每个字段要填入的内容，或编写模板。选择词典会使用查词结果中的释义；“图书封面”使用书的封面。",
   "ankiSettings.acceptFields": "接受当前字段",
-  "ankiSettings.applyLapis": "应用Lapis默认设置",
+  "ankiSettings.lapisDefault": "Lapis默认设置",
   "ankiSettings.dictionariesFailed": "无法加载词典选项。已有映射保持不变。",
   "ankiSettings.duplicates": "重复",
   "ankiSettings.duplicatePolicy": "卡片已存在时",

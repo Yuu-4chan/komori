@@ -209,7 +209,7 @@ textarea,
   overflow: hidden;
 }
 .anki-field [aria-invalid="true"] {
-  border-color: var(--danger);
+  border-color: var(--accent-ink);
 }
 .anki-action {
   position: relative;
@@ -249,7 +249,7 @@ textarea,
   background: var(--accent-soft);
 }
 .anki-connection--disconnected {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 .anki-mapping-row {
   display: grid;
@@ -280,6 +280,12 @@ textarea,
 }
 .anki-mapping-row--empty .select-control select {
   color: var(--text-muted);
+}
+.anki-mapping-row__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
 }
 .anki-mapping-row__edit.icon-button {
   width: 2.25rem;
@@ -341,7 +347,7 @@ textarea,
 }
 .anki-save-bar[data-state="failed"] p,
 .anki-save-bar[data-state="invalid"] p {
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 .anki-save-bar[data-state="saved"] p {
   color: var(--accent-ink);
@@ -358,7 +364,7 @@ textarea,
 }
 .anki-mapping-row small {
   grid-column: 1 / -1;
-  color: var(--danger-ink);
+  color: var(--accent-ink);
 }
 .anki-tags small {
   color: var(--text-muted);

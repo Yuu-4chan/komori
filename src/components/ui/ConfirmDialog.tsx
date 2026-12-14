@@ -53,6 +53,10 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { t } = useI18n();
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  // The dialog Komori closed itself, whose queued `close` event is no Cancel: in dev, StrictMode
+  // runs the effect's cleanup and then the effect again, so a dialog that mounts open would
+  // otherwise cancel itself.
+  const selfClosedRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
   const backdrop = useBackdropDismiss(() => {
@@ -82,7 +86,10 @@ export function ConfirmDialog({
         )
         ?.focus();
     return () => {
-      if (dialog.open && typeof dialog.close === "function") dialog.close();
+      if (dialog.open && typeof dialog.close === "function") {
+        selfClosedRef.current = dialog;
+        dialog.close();
+      }
       returnFocusRef.current?.focus();
       returnFocusRef.current = null;
     };
@@ -109,6 +116,10 @@ export function ConfirmDialog({
       // though Cancel was refused: while busy, open it again so its result can still show.
       onClose={(event) => {
         const dialog = event.currentTarget;
+        if (selfClosedRef.current === dialog) {
+          selfClosedRef.current = null;
+          return;
+        }
         if (!busy) onCancel();
         else if (typeof dialog.showModal === "function") dialog.showModal();
         else dialog.setAttribute("open", "");

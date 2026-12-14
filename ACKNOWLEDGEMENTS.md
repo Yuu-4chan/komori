@@ -46,7 +46,9 @@ listed with its license in `THIRD-PARTY-NOTICES.txt`.
 
 ## Icons and fonts
 
-Icons are [Phosphor Icons](https://phosphoricons.com). The interface font is
+Icons are [Phosphor Icons](https://phosphoricons.com). Wikipedia's W is the `wikipedia-w` icon
+from [Font Awesome Free](https://fontawesome.com) 7.3.1 by Fonticons, Inc., under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The interface font is
 [Inter](https://rsms.me/inter/) by Rasmus Andersson, through
 [Fontsource](https://fontsource.org).
 

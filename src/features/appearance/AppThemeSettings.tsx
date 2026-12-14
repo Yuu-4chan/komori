@@ -6,17 +6,11 @@ import { appIcons, appIconSvg } from "../../brand/appIcons";
 import logo from "../../brand/komori.svg?raw";
 import { Card } from "../../components/ui/Card";
 import { ColorField } from "../../components/ui/ColorField";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Select } from "../../components/ui/Select";
 import { useI18n } from "../../i18n/i18n";
 import { interfaceLanguageNames, interfaceLanguages } from "../../i18n/languages";
 import { useAppearance } from "./AppearanceProvider";
-import {
-  appPresetThemes,
-  type AppThemeBase,
-  type AppThemeColors,
-  type AppThemeId,
-} from "./appThemes";
+import { appPresetThemes, type AppThemeColors, type AppThemeId } from "./appThemes";
 import { radioGroupKeyDown, radioTabIndex } from "../../components/ui/radioGroup";
 
 const appIconImages = new Map(
@@ -26,13 +20,12 @@ const appIconImages = new Map(
   ]),
 );
 
-/** A small drawing of the theme: sidebar, page, a card, text lines, and the accent. */
+/** A theme drawn small: its page (Background) holding a panel and cards (Surface). */
 function ThemePreview({ colors, accent }: { colors: AppThemeColors; accent: string }) {
-  const light = colors.base === "light";
   const style = {
-    "--preview-background": colors.background,
-    "--preview-surface": colors.surface,
-    "--preview-card": `color-mix(in srgb, ${colors.surface} ${light ? 45 : 94}%, ${light ? "#ffffff" : colors.text})`,
+    "--preview-background": colors.surface,
+    "--preview-surface": colors.background,
+    "--preview-card": colors.surface,
     "--preview-text": colors.text,
     "--preview-muted": `color-mix(in srgb, ${colors.text} 35%, ${colors.surface})`,
     "--preview-accent": accent,
@@ -81,8 +74,8 @@ export function AppThemeSettings() {
   function startFrom(id: AppThemeId) {
     const preset = appPresetThemes.find((candidate) => candidate.id === id);
     if (!preset) return;
-    const { base, background, surface, text, logo } = preset;
-    updateAppCustomTheme({ base, background, surface, text, logo });
+    const { background, surface, text, logo, fields } = preset;
+    updateAppCustomTheme({ background, surface, text, logo, fields });
     setAccentColor(preset.accent);
   }
 
@@ -184,18 +177,6 @@ export function AppThemeSettings() {
 
         {theme === "custom" ? (
           <div className="app-theme-editor" aria-label={t("appearance.customColors")} role="group">
-            <div className="app-theme-editor__row">
-              <span className="app-theme-editor__label">{t("appearance.base")}</span>
-              <SegmentedControl<AppThemeBase>
-                label={t("appearance.customBase")}
-                onChange={(base) => updateAppCustomTheme({ base })}
-                options={[
-                  { label: t("common.light"), value: "light" },
-                  { label: t("common.dark"), value: "dark" },
-                ]}
-                value={appCustomTheme.base}
-              />
-            </div>
             <div className="app-theme-editor__colors">
               <ColorField
                 label={t("appearance.background")}

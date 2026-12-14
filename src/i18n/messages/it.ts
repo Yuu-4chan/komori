@@ -85,8 +85,6 @@ export const it: MessageCatalog = {
   "appearance.custom": "Personalizzato",
   "appearance.yourColors": "I tuoi colori",
   "appearance.customColors": "Colori del tema personalizzato",
-  "appearance.base": "Base",
-  "appearance.customBase": "Base del tema personalizzato",
   "appearance.background": "Sfondo",
   "appearance.surface": "Superficie",
   "appearance.text": "Testo",
@@ -651,7 +649,7 @@ export const it: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "Scegli cosa riempie ogni campo o scrivi un modello. Un dizionario usa le sue definizioni dalla ricerca; Immagine usa la copertina del libro.",
   "ankiSettings.acceptFields": "Accetta i campi attuali",
-  "ankiSettings.applyLapis": "Applica i valori predefiniti di Lapis",
+  "ankiSettings.lapisDefault": "Valore predefinito di Lapis",
   "ankiSettings.dictionariesFailed":
     "Impossibile caricare le scelte dei dizionari. Le associazioni esistenti vengono mantenute.",
   "ankiSettings.duplicates": "Duplicati",

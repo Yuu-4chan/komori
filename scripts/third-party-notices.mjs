@@ -253,6 +253,18 @@ function extraEntries(root, crates, platform) {
       texts: [gpl],
     },
     {
+      kind: "vendored",
+      name: "Font Awesome Free wikipedia-w icon",
+      version: "7.3.1",
+      license: "CC-BY-4.0",
+      source: "https://fontawesome.com",
+      note: "unmodified, drawn in the current colour as the Reader's Wikipedia icon",
+      // CC BY 4.0 lets the credit point to the licence's address (section 3(a)(1)(C)).
+      texts: [
+        "Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com\nLicense - https://fontawesome.com/license/free\nCopyright 2026 Fonticons, Inc.\n\nLicensed under the Creative Commons Attribution 4.0 International License:\nhttps://creativecommons.org/licenses/by/4.0/",
+      ],
+    },
+    {
       kind: "runtime",
       name: "Rust standard library",
       version: "",

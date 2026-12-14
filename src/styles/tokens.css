@@ -86,28 +86,15 @@
   --border-soft: #e4e7ee;
   --border-medium: #d5dae4;
   --border-accent: color-mix(in srgb, var(--accent-base) 38%, var(--border-soft));
-  /* Positive progress in the Library: green bars. */
-  --progress-fill: color-mix(in srgb, #2f9b69 82%, var(--accent-base));
-
-  --warning: #d79624;
-  --danger: #d65e6a;
-  /* Danger as text: leans toward the text color to read on any surface (appThemes.ts clamps it). */
-  --danger-ink: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
-  /* Statistics series colors (languages, units, metric icons), readable on light and dark. */
-  --stat-blue: var(--accent-base);
-  --stat-green: #54b788;
-  --stat-gold: #e1a83b;
-  --stat-pink: #ef7f9e;
-  --stat-violet: #a77ddd;
-  --stat-teal: #4fb3bf;
-  /* The series (the accent, then the donut's languages, then other languages) and the
-     completion green, readable on the card; appThemes.ts derives them for each theme. */
-  --stat-series-1: var(--stat-blue);
-  --stat-series-2: var(--stat-pink);
-  --stat-series-3: var(--stat-violet);
-  --stat-series-4: var(--stat-teal);
-  --stat-series-5: var(--stat-gold);
-  --stat-green-ink: var(--stat-green);
+  /* Every single-meaning colour (progress, completion, warnings, Remove and Delete, errors)
+     follows the theme's accent: no fixed green, gold, violet or red. */
+  /* Statistics' series (the accent, then hue steps from it for the donut's languages and the
+     other languages), readable on the card; appThemes.ts derives them for each theme. */
+  --stat-series-1: var(--accent-ink);
+  --stat-series-2: var(--accent-ink);
+  --stat-series-3: var(--accent-ink);
+  --stat-series-4: var(--accent-ink);
+  --stat-series-5: var(--accent-ink);
   /* The calendar's heat for read days, at least 3:1 on the card and rising to the accent ink;
      appThemes.ts derives them for each theme. */
   --stat-heat-1: color-mix(in srgb, var(--accent-ink) 62%, var(--surface-card));

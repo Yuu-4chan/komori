@@ -160,6 +160,47 @@ describe("Reader notes through real actions", () => {
     await waitFor(() => expect(reader.setNoteHighlights).toHaveBeenLastCalledWith([]));
     expect(reader.mount).toHaveBeenCalledOnce();
   });
+  it("opens the text toolbar from the keyboard above the selection's start, and closes it on a wheel", async () => {
+    const reader = adapter();
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const book = frame.contentDocument!;
+    book.body.innerHTML = '<p id="text">Selected 本文</p>';
+    vi.mocked(reader.mount).mockImplementation(async (...args) => {
+      args[2]({ canAdvance: true, canRetreat: true });
+      args[3]?.(book);
+      return "ready";
+    });
+    const range = (frame.contentWindow as unknown as typeof globalThis).Range.prototype;
+    const rects = vi.fn(
+      () => [{ left: 120, right: 120, top: 200, bottom: 220, width: 0, height: 20 }] as never,
+    );
+    Object.defineProperty(range, "getClientRects", { configurable: true, value: rects });
+    render(shell(reader, store()));
+    await screen.findByText("Reader ready");
+    book.getSelection()!.selectAllChildren(book.getElementById("text")!);
+    // Shift+F10 and the Menu key send a context menu from no mouse button, wherever the pointer is.
+    act(
+      () =>
+        void book.getElementById("text")!.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            shiftKey: true,
+            clientX: 600,
+            clientY: 500,
+          }),
+        ),
+    );
+    const toolbar = await screen.findByRole("toolbar", { name: "Text" });
+    expect(toolbar).toHaveStyle({ left: "120px", top: `${200 - 8}px` });
+    expect(screen.getByRole("button", { name: "Look up" })).toHaveFocus();
+    act(() => void book.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 100 })));
+    await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
+    Reflect.deleteProperty(range, "getClientRects");
+    frame.remove();
+  });
   it("offers Look up, Find in book, Copy, Add note, Highlight and Wikipedia for selected book text, and image actions on an image", async () => {
     const reader = adapter();
     const notes = store();
@@ -191,16 +232,16 @@ describe("Reader notes through real actions", () => {
       );
     // Without a selection, text keeps no menu of its own.
     rightClick(book.getElementById("text")!);
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
     book.getSelection()!.selectAllChildren(book.getElementById("text")!);
     act(() => void rightClick(book.getElementById("text")!));
-    const menu = await screen.findByRole("menu");
+    const menu = await screen.findByRole("toolbar");
     expect(
       within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
+        .getAllByRole("button")
+        .map((item) => item.getAttribute("aria-label")),
     ).toEqual(["Look up", "Find in book", "Copy", "Add note", "Highlight", "Wikipedia"]);
-    await user.click(within(menu).getByRole("menuitem", { name: "Highlight" }));
+    await user.click(within(menu).getByRole("button", { name: "Highlight" }));
     // A highlight is the passage saved without a note, marked in the book at once.
     await waitFor(() => expect(notes.create).toHaveBeenCalledWith(place, ""));
     expect(await screen.findByText("Highlight saved.")).toBeInTheDocument();
@@ -211,11 +252,11 @@ describe("Reader notes through real actions", () => {
     );
     book.getSelection()!.removeAllRanges();
     act(() => void rightClick(book.getElementById("art")!));
-    const imageMenu = await screen.findByRole("menu", { name: "Image" });
+    const imageMenu = await screen.findByRole("toolbar", { name: "Image" });
     expect(
       within(imageMenu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
+        .getAllByRole("button")
+        .map((item) => item.getAttribute("aria-label")),
     ).toEqual(["Copy image", "Save image"]);
     // The image is copied from the renderer's own bytes: the page may not fetch its blob URLs.
     const write = vi.fn(async () => {});
@@ -228,7 +269,7 @@ describe("Reader notes through real actions", () => {
       },
     );
     const fetching = vi.spyOn(globalThis, "fetch");
-    await user.click(within(imageMenu).getByRole("menuitem", { name: "Copy image" }));
+    await user.click(within(imageMenu).getByRole("button", { name: "Copy image" }));
     expect(await screen.findByText("Image copied.")).toBeInTheDocument();
     expect(write).toHaveBeenCalledWith([{ items: { "image/png": png } }]);
     expect(fetching).not.toHaveBeenCalled();
@@ -268,7 +309,7 @@ describe("Reader notes through real actions", () => {
               new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
             ),
       );
-      await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name }));
+      await user.click(within(await screen.findByRole("toolbar")).getByRole("button", { name }));
     };
     await menuItem("Highlight");
     await waitFor(() => expect(notes.create).toHaveBeenCalledOnce());
@@ -312,21 +353,21 @@ describe("Reader notes through real actions", () => {
         );
     // Outside the passage, a click stays the book's.
     act(() => void click(300));
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
     act(() => void click(50));
-    const menu = await screen.findByRole("menu", { name: "Saved passage" });
+    const menu = await screen.findByRole("toolbar", { name: "Saved passage" });
     expect(
       within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
+        .getAllByRole("button")
+        .map((item) => item.getAttribute("aria-label")),
     ).toEqual(["Open in notes", "Delete"]);
-    await user.click(within(menu).getByRole("menuitem", { name: "Open in notes" }));
+    await user.click(within(menu).getByRole("button", { name: "Open in notes" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Jump to note 1" })).toHaveFocus(),
     );
     act(() => void click(50));
     await user.click(
-      within(await screen.findByRole("menu", { name: "Saved passage" })).getByRole("menuitem", {
+      within(await screen.findByRole("toolbar", { name: "Saved passage" })).getByRole("button", {
         name: "Delete",
       }),
     );

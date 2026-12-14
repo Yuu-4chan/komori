@@ -395,7 +395,6 @@ export function StatisticsPage() {
             icon={<ClockIcon />}
             label={t("statistics.readingTime")}
             note={comparison(summary.activeMs, previous?.activeMs, range) ?? daysRead(summary)}
-            tone="blue"
             value={formatDuration(summary.activeMs)}
           />
           <MetricCard
@@ -409,14 +408,12 @@ export function StatisticsPage() {
                   : "statistics.recordedSessions",
               )
             }
-            tone="blue"
             value={numbers.format(summary.sessions)}
           />
           <MetricCard
             icon={<TextAaIcon />}
             label={t("statistics.charactersRead")}
             note={t("statistics.cjkNote")}
-            tone="green"
             value={numbers.format(summary.characters)}
           />
           {wordBased ? (
@@ -424,7 +421,6 @@ export function StatisticsPage() {
               icon={<FileTextIcon />}
               label={t("statistics.wordsRead")}
               note={t("statistics.wordBooks")}
-              tone="gold"
               value={numbers.format(summary.words)}
             />
           ) : null}
@@ -433,7 +429,6 @@ export function StatisticsPage() {
             icon={<CheckCircleIcon />}
             label={t("statistics.finished")}
             note={t("statistics.startedFromBeginning", { count: summary.started })}
-            tone="green"
             value={numbers.format(summary.finished)}
           />
         </div>
@@ -631,7 +626,6 @@ function SpeedCard({
         characters === null && words !== null ? "statistics.avgWords" : "statistics.avgChars",
       )}
       note={note}
-      tone="violet"
       value={
         characters !== null
           ? numbers.format(characters)

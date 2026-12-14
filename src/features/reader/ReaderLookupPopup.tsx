@@ -78,7 +78,9 @@ interface ReaderLookupPopupProps {
    * Look up text from inside this popup (a scan, a selection, a headword kanji or glossary link)
    * in a child popup. Without it, kanji and links search the Dictionary page.
    */
-  onChildLookup?: (request: ChildLookupRequest) => void;
+  onChildLookup?: (request: ChildLookupRequest) => number | undefined;
+  /** The child popup open above this one, by the id `onChildLookup` returned for it. */
+  childId?: number;
   /** Pointer presses inside this popup (a child popup's parent closes its children). */
   onPointerDown?: () => void;
   ref?: Ref<HTMLElement>;
@@ -110,6 +112,7 @@ export function ReaderLookupPopup({
   onMatch,
   onSearchTerm,
   onChildLookup,
+  childId,
   onPointerDown,
   ref,
   preview = false,
@@ -196,7 +199,7 @@ export function ReaderLookupPopup({
     };
   }, [query, part, onMatch, policyKey, revision, retry, readerPopupMaxResults, lookupLanguage]);
 
-  usePopupScanning(root, onChildLookup, appearance);
+  usePopupScanning(root, onChildLookup, appearance, childId);
 
   // Inside the Reader, kanji and glossary links open a child popup beside the link.
   const searchTerm = onChildLookup
@@ -399,17 +402,24 @@ const tapControls = "a, button, summary, input, select, textarea, [role='button'
 
 function usePopupScanning(
   root: { current: HTMLElement | null },
-  onScan: ((request: ChildLookupRequest) => void) | undefined,
+  onScan: ((request: ChildLookupRequest) => number | undefined) | undefined,
   settings: LookupTriggerPreferences,
+  childId: number | undefined,
 ) {
-  const latest = useRef({ onScan, settings });
-  latest.current = { onScan, settings };
+  const latest = useRef({ onScan, settings, childId });
+  latest.current = { onScan, settings, childId };
   const enabled = !!onScan;
   useEffect(() => {
     const element = root.current;
     if (!enabled || !element) return;
     let pointer: { x: number; y: number } | null = null;
-    let scanned: { node: Node; offset: number; part?: number } | null = null;
+    type Scanned = { node: Node; offset: number; part?: number };
+    let scanned: Scanned | null = null;
+    // The last scan and the child popup it opened: a Shift press over the word that child still
+    // shows looks nothing up.
+    let lastScan: (Scanned & { id: number }) | null = null;
+    const same = (a: Scanned | null, b: Scanned) =>
+      !!a && a.node === b.node && a.offset === b.offset && a.part === b.part;
     let hoverTimer: ReturnType<typeof setTimeout> | undefined;
     const body = () => element.querySelector(".reader-lookup__body");
     let touch: { id: number; x: number; y: number; at: number } | null = null;
@@ -421,24 +431,22 @@ function usePopupScanning(
         settings,
       );
       if (!range || !body()?.contains(range.startContainer)) return;
-      if (
-        scanned &&
-        scanned.node === range.startContainer &&
-        scanned.offset === range.startOffset &&
-        scanned.part === part
-      )
+      const here = { node: range.startContainer, offset: range.startOffset, part };
+      if (same(scanned, here)) return;
+      scanned = here;
+      if (origin === "shift" && same(lastScan, here) && lastScan!.id === latest.current.childId)
         return;
-      scanned = { node: range.startContainer, offset: range.startOffset, part };
       // A hyphenated word's later part is read for the whole scan length (see `wordAt`).
       const query = lookupQuery(
         textFromCharacter(range, settings.readerPopupScanLength + (part ?? 0)).text,
       );
-      if (query && lookupTextAllowed(settings, query))
-        onScan({
-          query,
-          ...(part !== undefined && part < [...query].length ? { part } : {}),
-          rect: (partRange ?? range).getBoundingClientRect(),
-        });
+      if (!query || !lookupTextAllowed(settings, query)) return;
+      const id = onScan({
+        query,
+        ...(part !== undefined && part < [...query].length ? { part } : {}),
+        rect: (partRange ?? range).getBoundingClientRect(),
+      });
+      lastScan = id === undefined ? null : { ...here, id };
     };
     const cancelHover = () => clearTimeout(hoverTimer);
     const move = (event: PointerEvent) => {
@@ -459,6 +467,9 @@ function usePopupScanning(
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Shift" && !event.repeat && pointer) scan("shift");
+    };
+    const keyUp = (event: KeyboardEvent) => {
+      if (event.key === "Shift") scanned = null;
     };
     const release = (event: PointerEvent) => {
       if (event.button !== 0) return;
@@ -498,6 +509,7 @@ function usePopupScanning(
     element.addEventListener("pointerleave", leave);
     element.addEventListener("pointerup", release);
     window.addEventListener("keydown", key);
+    window.addEventListener("keyup", keyUp);
     if (isAndroid) {
       element.addEventListener("pointerdown", touchStart);
       element.addEventListener("pointerup", touchEnd);
@@ -508,6 +520,7 @@ function usePopupScanning(
       element.removeEventListener("pointerleave", leave);
       element.removeEventListener("pointerup", release);
       window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", keyUp);
       element.removeEventListener("pointerdown", touchStart);
       element.removeEventListener("pointerup", touchEnd);
     };

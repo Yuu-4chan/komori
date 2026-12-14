@@ -5,9 +5,11 @@ const chosenDefaults = {
   theme: "hojicha",
   appCustomTheme: {
     base: "light",
-    background: "#f1eadf",
-    surface: "#fbf7f1",
+    background: "#fbf7f1",
+    surface: "#fdfbf9",
+    fields: "#f6f0e7",
     text: "#34291f",
+    version: 2,
   },
   accentColor: "#b8743c",
   librarySort: "title",
@@ -65,11 +67,21 @@ describe("User-chosen install defaults", () => {
       readerShowChapterPercentage: true,
       readerVnTextSpeed: 0,
     };
-    // A custom theme saved before the logo had its own color takes the default one.
-    expect(normalizeAppearancePreferences(saved)).toEqual({
+    // A custom theme saved before the logo had its own color takes the default one; one saved
+    // before Background colored the page is migrated to the same look (Light's colors).
+    const appCustomTheme = {
+      base: "light",
+      background: "#fbfcfe",
+      surface: "#fdfeff",
+      fields: "#f4f7fb",
+      text: "#162340",
+      logo: "#b8743c",
+      version: 2,
+    };
+    expect(normalizeAppearancePreferences(saved)).toEqual({ ...saved, appCustomTheme });
+    expect({ ...defaultAppearance, ...normalizeAppearancePreferences(saved) }).toMatchObject({
       ...saved,
-      appCustomTheme: { ...saved.appCustomTheme, logo: "#b8743c" },
+      appCustomTheme,
     });
-    expect({ ...defaultAppearance, ...normalizeAppearancePreferences(saved) }).toMatchObject(saved);
   });
 });

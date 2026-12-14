@@ -85,8 +85,6 @@ export const ar: MessageCatalog = {
   "appearance.custom": "مخصص",
   "appearance.yourColors": "ألوانك",
   "appearance.customColors": "ألوان السمة المخصصة",
-  "appearance.base": "الأساس",
-  "appearance.customBase": "أساس السمة المخصصة",
   "appearance.background": "الخلفية",
   "appearance.surface": "السطح",
   "appearance.text": "النص",
@@ -683,7 +681,7 @@ export const ar: MessageCatalog = {
   "ankiSettings.fieldContentsHint":
     "اختر ما يملأ كل حقل، أو اكتب قالبًا. اختيار قاموس يستخدم تعريفاته من البحث؛ وتستخدم «الصورة» غلاف الكتاب.",
   "ankiSettings.acceptFields": "قبول الحقول الحالية",
-  "ankiSettings.applyLapis": "تطبيق إعدادات Lapis الافتراضية",
+  "ankiSettings.lapisDefault": "إعداد Lapis الافتراضي",
   "ankiSettings.dictionariesFailed": "تعذّر تحميل خيارات القواميس. يُحتفظ بالروابط الموجودة.",
   "ankiSettings.duplicates": "التكرارات",
   "ankiSettings.duplicatePolicy": "عند وجود البطاقة مسبقًا",
