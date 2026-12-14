@@ -20,7 +20,6 @@ const appIconImages = new Map(
   ]),
 );
 
-/** A small drawing of the theme: sidebar, page, a card, text lines, and the accent. */
 /** A theme drawn small: its page (Background) holding a panel and cards (Surface). */
 function ThemePreview({ colors, accent }: { colors: AppThemeColors; accent: string }) {
   const style = {
