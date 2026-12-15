@@ -2,6 +2,10 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.7.1
+
+- Changing the Reader's font or its weight while a book is open no longer makes Komori use gigabytes of memory until the book is closed: each font file is loaded once and every section of the book shares it, on the PC and on the phone.
+
 ## 2.7.0
 
 - Open an EPUB from File Explorer with Open with > Komori. It opens in the Reader without being added to the Library. Explorer also shows EPUB covers as thumbnails.
