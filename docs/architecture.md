@@ -407,8 +407,14 @@ The read-only main-webview `komori-font`
 protocol accepts only exact catalog ID/hash paths or `/uploaded/<hash>.ttf`,
 re-verifies bytes, refuses methods/queries, and uses `nosniff`. Every served path
 names the SHA-256 of the only bytes it serves, so a served font is cached as
-immutable and each section document of a book reuses it instead of fetching it
-again; a refusal or missing font is `no-store`, since it may be downloaded later. CSP
+immutable; a refusal or missing font is `no-store`, since it may be downloaded later.
+Section documents asking for a font file at the same time, as every section does when
+the font changes while reading, would each fetch and decode their own copy (about
+2 GB for a Japanese font's two weights in a book of 43 sections). So the adapter
+(`fontFiles.ts`) loads each file once in the main page, from Komori's URL on the PC and
+from a blob URL fetched once on Android (whose WebView neither caches nor shares
+Komori's responses), before giving the sections their rules, and keeps that face until
+no shown font pair names the file; the sections then reuse the loaded copy. CSP
 `font-src` allows only `'self'`, `data:`, `blob:` and this protocol, no network origin;
 network capabilities are unchanged.
 Google OFL licenses stay beside their unmodified fonts. Source/license references

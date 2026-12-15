@@ -11,7 +11,48 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** A stand-in for the page's FontFace: records each source, and loads unless told it fails. */
+function stubFontFace(fails = false) {
+  const sources: string[] = [];
+  class StubFontFace {
+    readonly source: string;
+    constructor(_family: string, source: string) {
+      this.source = source;
+      sources.push(source);
+    }
+    load() {
+      return fails ? Promise.reject(Error("Font unavailable")) : Promise.resolve(this);
+    }
+  }
+  vi.stubGlobal("FontFace", StubFontFace);
+  return sources;
+}
+
 describe("font files on the phone", () => {
+  it("loads each fetched file once in Komori's own page, from the blob URL the sections get", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob(["font"]))),
+    );
+    URL.createObjectURL = vi.fn(() => "blob:face-1");
+    const sources = stubFontFace();
+    await Promise.all([keepFontFiles(face("faced")), keepFontFiles(face("faced"))]);
+    expect(sources).toEqual(['url("blob:face-1")']);
+    expect(keptFontFiles(face("faced"))).toContain("blob:face-1");
+  });
+
+  it("still gives the sections a fetched file whose face could not load", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob(["font"]))),
+    );
+    URL.createObjectURL = vi.fn(() => "blob:unloadable-1");
+    stubFontFace(true);
+    await keepFontFiles(face("unloadable"));
+    expect(keptFontFiles(face("unloadable"))).toContain("blob:unloadable-1");
+    expect(keepFontFiles(face("unloadable"))).toBeUndefined();
+  });
+
   it("fetches each font file once and gives the sections its blob URL", async () => {
     const fetch = vi.fn(async () => new Response(new Blob(["font"])));
     vi.stubGlobal("fetch", fetch);
