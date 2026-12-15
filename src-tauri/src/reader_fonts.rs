@@ -1016,8 +1016,8 @@ fn handle_request(
 }
 fn response(status: StatusCode, bytes: Vec<u8>) -> Response<Vec<u8>> {
     // Every font URL names the SHA-256 of the only bytes it serves, so a served font never
-    // changes: each section of a book reuses it instead of fetching it again. A font not
-    // found may be downloaded later.
+    // changes and is cached for good (the Reader loads each file once in its own page, so a
+    // book's sections share it: see `fontFiles.ts`). A font not found may be downloaded later.
     let cache = if status == StatusCode::OK {
         "public, max-age=31536000, immutable"
     } else {
