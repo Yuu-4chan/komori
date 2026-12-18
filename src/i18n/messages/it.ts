@@ -829,7 +829,7 @@ export const it: MessageCatalog = {
     "Tieni premuto Maiusc sul testo per cercarlo senza cambiare la selezione.",
   "popupSettings.shortcutPreset": "Scorciatoia predefinita",
   "popupSettings.shortcutPresetHint":
-    "Resta disponibile anche il rilascio di una selezione fatta da tastiera.",
+    "Anche rilasciare i tasti dopo una selezione da tastiera apre la ricerca.",
   "popupSettings.scanDelay": "Ritardo della ricerca",
   "popupSettings.scanDelayHint":
     "Quanto attende la ricerca al passaggio del mouse; con 0 ms è immediata.",
@@ -1937,7 +1937,7 @@ export const it: MessageCatalog = {
   "images.count_other": "{count} immagini",
   "images.count_many": "{count} immagini",
   "images.retry": "Riprova le immagini",
-  "images.truncated": "Viene mostrato il primo gruppo limitato di immagini.",
+  "images.truncated": "Vengono mostrate solo le prime immagini.",
   "images.sectionsFailed": "Alcune sezioni non sono state lette.",
   "images.open": "Apri l’immagine {index}: {name}",
   "images.unavailable": "Immagine non disponibile",

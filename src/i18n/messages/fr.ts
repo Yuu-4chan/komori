@@ -836,7 +836,7 @@ export const fr: MessageCatalog = {
     "Maintenir Maj sur le texte pour le rechercher sans modifier votre sélection.",
   "popupSettings.shortcutPreset": "Raccourci prédéfini",
   "popupSettings.shortcutPresetHint":
-    "Relâcher une sélection faite au clavier reste aussi disponible.",
+    "Relâcher les touches après une sélection au clavier ouvre aussi la recherche.",
   "popupSettings.scanDelay": "Délai de recherche",
   "popupSettings.scanDelayHint":
     "Durée d’attente avant la recherche au survol ; avec 0 ms, elle est immédiate.",
@@ -1954,7 +1954,7 @@ export const fr: MessageCatalog = {
   "images.count_other": "{count} images",
   "images.count_many": "{count} images",
   "images.retry": "Réessayer les images",
-  "images.truncated": "Affichage du premier lot limité d’images.",
+  "images.truncated": "Seules les premières images sont affichées.",
   "images.sectionsFailed": "Certaines sections n’ont pas pu être lues.",
   "images.open": "Ouvrir l’image {index} : {name}",
   "images.unavailable": "Image indisponible",
