@@ -1373,7 +1373,7 @@ export const en = {
   "statisticsCards.explorer": "Character explorer",
   "statisticsCards.explorerHint": "Kanji found anywhere in your library",
   "statisticsCards.searchCharacters": "Search characters",
-  "statisticsCards.searchPlaceholder": "Search character...",
+  "statisticsCards.searchPlaceholder": "Search character…",
   "statisticsCards.script": "Script",
   "statisticsCards.japanese": "Japanese",
   "statisticsCards.chinese": "Chinese",

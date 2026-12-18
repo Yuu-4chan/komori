@@ -1403,7 +1403,7 @@ export const ptBR: MessageCatalog = {
   "statisticsCards.explorer": "Explorador de caracteres",
   "statisticsCards.explorerHint": "Kanji encontrados em qualquer lugar da biblioteca",
   "statisticsCards.searchCharacters": "Pesquisar caracteres",
-  "statisticsCards.searchPlaceholder": "Pesquisar caractere...",
+  "statisticsCards.searchPlaceholder": "Pesquisar caractere…",
   "statisticsCards.script": "Escrita",
   "statisticsCards.japanese": "Japonês",
   "statisticsCards.chinese": "Chinês",
