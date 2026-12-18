@@ -282,7 +282,7 @@ export function DictionarySources({
       const gone = listed ? targets.filter((dictionary) => !exists(dictionary)) : [];
       const movedText = () =>
         i18n().t("dictionarySources.movedToLanguage", {
-          language: i18n().t(`lookupLanguage.${target}`),
+          language: i18n().inSentence(i18n().t(`lookupLanguage.${target}`)),
           titles: titleList(moved),
         });
       const parts = [

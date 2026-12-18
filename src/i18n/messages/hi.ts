@@ -59,7 +59,15 @@ export const hi: MessageCatalog = {
   "settings.version": "Komori {version}",
   "settings.released": "{date} को रिलीज़",
   "settings.about": "परिचय",
-  "settings.sectionTitle": "{section} सेटिंग्स",
+  "settings.generalTitle": "सामान्य सेटिंग्स",
+  "settings.storageTitle": "स्टोरेज सेटिंग्स",
+  "settings.shortcutsTitle": "शॉर्टकट सेटिंग्स",
+  "settings.popupTitle": "रीडर पॉपअप सेटिंग्स",
+  "settings.dictionaryTitle": "शब्दकोश सेटिंग्स",
+  "settings.statisticsTitle": "आँकड़ों की सेटिंग्स",
+  "settings.ankiTitle": "Anki सेटिंग्स",
+  "settings.discordTitle": "Discord सेटिंग्स",
+  "settings.devicesTitle": "डिवाइस सेटिंग्स",
 
   "appearance.title": "रूप-रंग",
   "appearance.description":

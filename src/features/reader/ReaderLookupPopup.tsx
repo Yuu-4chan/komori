@@ -124,7 +124,9 @@ export function ReaderLookupPopup({
   const i18n = useI18n();
   const { t } = i18n;
   const noDictionaryFor = (language: LookupLanguage) =>
-    t("popup.noLanguageDictionary", { language: i18n.languageName(language) ?? language });
+    t("popup.noLanguageDictionary", {
+      language: i18n.inSentence(i18n.languageName(language) ?? language),
+    });
   const {
     readerPopupDefinitionSources,
     readerPopupFrequencySources,

@@ -160,7 +160,7 @@ export function ReaderShell({
   bookmarkStore,
   noteStore,
 }: ReaderShellProps) {
-  const { t } = useI18n();
+  const { t, inSentence } = useI18n();
   // A floating sidebar starts hidden, so a book opens immersed; the left edge brings it back.
   const [sidebarShown, setSidebarShown] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -289,7 +289,7 @@ export function ReaderShell({
     replacedFont && bookLanguage && !appearance.readerBookFormatting
       ? t("reader.fontChanged", {
           font: fontChoiceLabel(replacedFont),
-          language: languageName(bookLanguage),
+          language: inSentence(languageName(bookLanguage)),
         })
       : "";
   const checkedFaces = useSystemFontFaces([appearance.readerWesternFont, asianFont]);

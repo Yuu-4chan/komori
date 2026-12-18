@@ -59,7 +59,15 @@ export const nl: MessageCatalog = {
   "settings.version": "Komori {version}",
   "settings.released": "Uitgebracht op {date}",
   "settings.about": "Over",
-  "settings.sectionTitle": "Instellingen voor {section}",
+  "settings.generalTitle": "Algemene instellingen",
+  "settings.storageTitle": "Opslaginstellingen",
+  "settings.shortcutsTitle": "Sneltoetsinstellingen",
+  "settings.popupTitle": "Instellingen voor de lezerpop-up",
+  "settings.dictionaryTitle": "Woordenboekinstellingen",
+  "settings.statisticsTitle": "Statistiekinstellingen",
+  "settings.ankiTitle": "Anki-instellingen",
+  "settings.discordTitle": "Discord-instellingen",
+  "settings.devicesTitle": "Apparaatinstellingen",
 
   "appearance.title": "Weergave",
   "appearance.description":

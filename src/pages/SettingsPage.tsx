@@ -33,54 +33,63 @@ const sections = [
   {
     id: "general",
     label: "settings.general",
+    title: "settings.generalTitle",
     description: "settings.generalDescription",
     icon: GearSixIcon,
   },
   {
     id: "storage",
     label: "settings.storage",
+    title: "settings.storageTitle",
     description: "settings.storageDescription",
     icon: HardDrivesIcon,
   },
   {
     id: "shortcuts",
     label: "settings.shortcuts",
+    title: "settings.shortcutsTitle",
     description: "settings.shortcutsDescription",
     icon: KeyboardIcon,
   },
   {
     id: "popup",
     label: "settings.popup",
+    title: "settings.popupTitle",
     description: "settings.popupDescription",
     icon: ChatTextIcon,
   },
   {
     id: "dictionary",
     label: "settings.dictionary",
+    title: "settings.dictionaryTitle",
     description: "settings.dictionaryDescription",
     icon: TranslateIcon,
   },
   {
     id: "statistics",
     label: "settings.statistics",
+    title: "settings.statisticsTitle",
     description: "settings.statisticsDescription",
     icon: ChartBarIcon,
   },
   {
     id: "anki",
     label: "settings.anki",
+    title: "settings.ankiTitle",
     description: "settings.ankiDescription",
     icon: AnkiIcon,
   },
   {
     id: "discord",
     label: "settings.discord",
+    title: "settings.discordTitle",
     description: "settings.discordDescription",
     icon: DiscordIcon,
   },
   {
     id: "devices",
     label: "settings.devices",
+    title: "settings.devicesTitle",
     description: "settings.devicesDescription",
     icon: DevicesIcon,
   },
@@ -191,7 +200,7 @@ export function SettingsPage() {
             <span className="settings-card__icon">
               <SectionIcon aria-hidden="true" weight="duotone" />
             </span>
-            <h2>{t("settings.sectionTitle", { section: t(activeSection.label) })}</h2>
+            <h2>{t(activeSection.title)}</h2>
           </div>
           {section === "general" && (
             <>

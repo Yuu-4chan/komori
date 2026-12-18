@@ -265,8 +265,21 @@ describe("interface language catalogs", () => {
     expect(translatorFor("pt-BR").compact(23_000, 0)).toBe("23K");
     expect(translatorFor("pt-BR").compact(219_000_000, 0)).toBe("219M");
     expect(translatorFor("pt-BR").compact(999, 0)).toBe("999");
-    // Language names start capitalized even where the language writes them in lowercase.
-    expect(translatorFor("pt-BR").languageName("ja")).toBe("Japonês");
+    // Language names start capitalized even where the language writes them in lowercase, and
+    // take that lowercase back inside a sentence.
+    const portuguese = translatorFor("pt-BR");
+    expect(portuguese.languageName("ja")).toBe("Japonês");
+    expect(
+      portuguese.t("popup.noLanguageDictionary", {
+        language: portuguese.inSentence(portuguese.languageName("ja")!),
+      }),
+    ).toBe("Nenhum dicionário de japonês foi importado.");
+    expect(translatorFor("vi").inSentence("Tiếng Nhật")).toBe("tiếng Nhật");
+    for (const language of ["en", "de", "nl", "tr", "id"] as const) {
+      const translator = translatorFor(language);
+      const name = translator.languageName("ja")!;
+      expect(translator.inSentence(name), language).toBe(name);
+    }
   });
 
   it("joins Japanese and Chinese counts and Latin names without extra spaces", () => {
@@ -325,6 +338,22 @@ describe("interface language catalogs", () => {
         "series.metadataHint",
       ])
         expect(catalog[key], `${language} ${key}`).toBeUndefined();
+    }
+  });
+
+  it("never opens a sentence with a language name written in lowercase", () => {
+    const keys = [
+      "popup.noLanguageDictionary",
+      "dictionarySources.movedToLanguage",
+      "starter.wiktionaryDescription",
+      "starter.wiktionaryIpaDescription",
+      "reader.fontChanged",
+    ];
+    for (const language of interfaceLanguages) {
+      const translator = translatorFor(language);
+      if (translator.inSentence("Xx") === "Xx") continue;
+      const catalog = catalogs[language] as Record<string, string>;
+      for (const key of keys) expect(catalog[key], `${language} ${key}`).not.toMatch(/^\{/);
     }
   });
 

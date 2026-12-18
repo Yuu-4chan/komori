@@ -172,6 +172,11 @@ export interface Translator {
   date(value: Date | number, options?: Intl.DateTimeFormatOptions): string;
   /** Names a language tag, such as `ja`, in the interface language. */
   languageName(tag: string): string | null;
+  /**
+   * A language name as it is written inside a sentence: "japonês" in "Palavras em japonês", where
+   * the label shows "Japonês". Unchanged in languages that capitalize them, such as English.
+   */
+  inSentence(languageName: string): string;
   /** A relative time, such as "3 days ago", or "3d ago" narrow. */
   relative(
     value: number,
@@ -209,6 +214,22 @@ function firstWeekday(language: InterfaceLanguage): number {
   }
   return language === "ar" ? 6 : sundayFirst.has(language) ? 0 : 1;
 }
+
+/** Languages that write language names in lowercase inside a sentence ("em japonês"). */
+const lowercaseLanguageNames: ReadonlySet<InterfaceLanguage> = new Set([
+  "pt-BR",
+  "es",
+  "fr",
+  "it",
+  "ru",
+  "pl",
+  "sv",
+  "nb",
+  "da",
+  "fi",
+  "el",
+  "vi",
+]);
 
 const displayNames = new Map<InterfaceLanguage, Intl.DisplayNames | null>();
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
@@ -273,6 +294,10 @@ function createTranslator(language: InterfaceLanguage): Translator {
         return null;
       }
     },
+    inSentence: (name) =>
+      lowercaseLanguageNames.has(language)
+        ? name.charAt(0).toLocaleLowerCase(locale) + name.slice(1)
+        : name,
     relative(value, unit, style = "long") {
       const key = `${language}:${style}`;
       let format = relativeFormats.get(key);

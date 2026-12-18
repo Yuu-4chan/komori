@@ -64,7 +64,15 @@ export const en = {
   "settings.version": "Komori {version}",
   "settings.released": "Released {date}",
   "settings.about": "About",
-  "settings.sectionTitle": "{section} settings",
+  "settings.generalTitle": "General settings",
+  "settings.storageTitle": "Storage settings",
+  "settings.shortcutsTitle": "Shortcut settings",
+  "settings.popupTitle": "Reader popup settings",
+  "settings.dictionaryTitle": "Dictionary settings",
+  "settings.statisticsTitle": "Statistics settings",
+  "settings.ankiTitle": "Anki settings",
+  "settings.discordTitle": "Discord settings",
+  "settings.devicesTitle": "Device settings",
 
   // Appearance
   "appearance.title": "Appearance",
