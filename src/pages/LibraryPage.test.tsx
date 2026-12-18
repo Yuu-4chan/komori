@@ -815,7 +815,7 @@ describe("Library page", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("article")).toHaveAttribute("data-catalog-id", "book-1");
     expect(screen.getByRole("status")).toHaveTextContent("Source relinked");
-    expect(screen.getByRole("status")).toHaveTextContent("catalog identity");
+    expect(screen.getByRole("status")).toHaveTextContent("Everything saved for it was kept");
     expect(document.querySelector(".library-book__cover img")).toHaveAttribute("src", coverUrl(1));
   });
 
@@ -861,7 +861,7 @@ describe("Library page", () => {
     await user.click(screen.getByRole("menuitem", { name: "Relink EPUB…" }));
 
     expect(await screen.findByText("Relink canceled")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("library record was not changed");
+    expect(screen.getByRole("status")).toHaveTextContent("Your library was not changed");
     expect(listMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "A Quiet Book" })).toBeInTheDocument();
   });
@@ -984,7 +984,9 @@ describe("Library page", () => {
     try {
       await user.click(await screen.findByRole("button", { name: "Adicionar livros" }));
       expect(
-        await screen.findByText("Este EPUB não indica um arquivo de pacote válido."),
+        await screen.findByText(
+          "O arquivo de contêiner deste EPUB não aponta para um arquivo de pacote (.opf) válido.",
+        ),
       ).toBeInTheDocument();
       // An unexpected I/O error keeps its own detail.
       expect(screen.getByText("Cannot read the source file: denied")).toBeInTheDocument();
@@ -1305,9 +1307,7 @@ describe("Library page", () => {
     );
     expect(screen.queryByRole("heading", { name: "A Quiet Book" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Another Quiet Book" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "1 book could not be removed. Successful removals were kept.",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("1 book could not be removed.");
     expect(screen.getByRole("alert")).toHaveTextContent("Another Quiet Book");
     expect(screen.getByText("1 book selected")).toBeInTheDocument();
   });

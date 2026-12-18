@@ -178,10 +178,10 @@ export const nl: MessageCatalog = {
   "operation.removing": "Verwijderen… {completed} / {total}",
   "operation.adding": "Toevoegen… {completed} / {total}",
   "operation.reclaimFailed":
-    "De verwijderingen zijn bewaard, maar Komori kan de ruimte nog niet vrijmaken. Het probeert het opnieuw na je volgende verwijdering.",
+    "De items zijn verwijderd, maar Komori kan de ruimte nog niet vrijmaken. Dat wordt opnieuw geprobeerd na je volgende verwijdering.",
   "operation.progress": "Voortgang van bewerking",
   "operation.processed": "{completed} / {total} verwerkt.",
-  "operation.removeFailures": "Niet verwijderd: {failed}. Geslaagde verwijderingen zijn bewaard.",
+  "operation.removeFailures": "Niet verwijderd: {failed}. De andere zijn verwijderd.",
   "operation.entry": "Item {id}",
   "operation.alreadyRemoved": "Al verwijderd.",
   "operation.couldNotRemove": "Kan niet worden verwijderd.",
@@ -482,7 +482,7 @@ export const nl: MessageCatalog = {
   "shortcuts.vnSpace.availability": "VN-leesmodus",
   "shortcuts.returnToLibrary": "Terug naar bibliotheek",
   "shortcuts.returnToLibrary.availability":
-    "Aparte drukken binnen {seconds} seconden; pop-ups, dialoogvensters en zwevende zijbalk sluiten eerst",
+    "Twee keer drukken binnen {seconds} seconden; pop-ups, dialoogvensters en de zwevende zijbalk sluiten eerst",
   "shortcuts.lookupSelection": "Geselecteerde boektekst opzoeken",
   "shortcuts.lookupSelection.availability": "Ingeschakeld; niet-lege selectie in boek",
   "shortcuts.disabledInPopup": "Uitgeschakeld in instellingen van lezerpop-up",
@@ -539,7 +539,7 @@ export const nl: MessageCatalog = {
   "ankiError.contentTooLarge":
     "De woordenboekinhoud van deze kaart is te groot. Koppel Woordenlijst aan minder woordenboeken in de Anki-instellingen en probeer het opnieuw.",
   "ankiError.storage":
-    "Anki-voorkeuren of het verzoekrecord konden niet worden gelezen of opgeslagen. Start Komori opnieuw en probeer het nog eens.",
+    "Anki-voorkeuren of de verzoekgeschiedenis konden niet worden gelezen of opgeslagen. Start Komori opnieuw en probeer het nog eens.",
   "ankiError.incompatible":
     "Een bestaande Lapis heeft andere velden. Behoud die en kies een ander notitietype, of koppel de huidige velden expliciet.",
   "ankiError.rejected":
@@ -587,10 +587,10 @@ export const nl: MessageCatalog = {
   "ankiSettings.saved": "Anki-configuratie opgeslagen op deze computer.",
   "ankiSettings.saveFailed": "De configuratie kan niet worden opgeslagen.",
   "ankiSettings.lapisUncertain":
-    "Het maken van Lapis is onderbroken. De detectie is vernieuwd. Als Lapis bestaat, blijft het bewaard; test opnieuw voor een volgende poging.",
+    "Het maken van Lapis is onderbroken. Als Lapis is gemaakt, blijft het behouden. Test de verbinding voordat je het opnieuw probeert.",
   "ankiSettings.lapisReady":
     "Lapis is beschikbaar. Selecteer het en pas de standaardwaarden voor tekstvelden toe, of kies een ander notitietype.",
-  "ankiSettings.lapisRetry": "Test de detectie opnieuw voordat je Lapis opnieuw probeert te maken.",
+  "ankiSettings.lapisRetry": "Test de verbinding opnieuw voordat je Lapis nog een keer maakt.",
   "ankiSettings.testToContinue": "Test de verbinding om verder te gaan.",
   "ankiSettings.testBeforeSaving": "Test de verbinding voor het opslaan.",
   "ankiSettings.choose": "Kiezen…",
@@ -619,7 +619,7 @@ export const nl: MessageCatalog = {
   "ankiSettings.testingButton": "Testen…",
   "ankiSettings.lapisSource": "Meegeleverde Lapis-bron en licentie",
   "ankiSettings.lapisCredits":
-    "Lapis door Ruri, itokatsu, kuri en upstream-bijdragers. GPL-3.0, zonder garantie. Vastgezet op {commit}. De originele sjablonen en opmaak worden los van de koppeltaal van Komori meegeleverd.",
+    "Lapis door Ruri, itokatsu, kuri en de andere bijdragers aan het oorspronkelijke project. GPL-3.0, zonder garantie. Versie {commit}. De oorspronkelijke sjablonen en stijlen zijn ongewijzigd meegeleverd, los van de veldinstellingen van Komori.",
   "ankiSettings.cardTitle": "Kaartconfiguratie",
   "ankiSettings.cardDescription":
     "De knop + in de pop-up maakt direct een kaart met deze keuzes; bewerk die later in de Anki-browser.",
@@ -631,7 +631,7 @@ export const nl: MessageCatalog = {
   "ankiSettings.model": "Notitietype",
   "ankiSettings.modelHint": "De velden hieronder volgen dit notitietype.",
   "ankiSettings.lapisMissing":
-    "Lapis ontbreekt. Je kunt het meegeleverde upstream-notitietype maken, of je eigen gebruiken.",
+    "Lapis ontbreekt. Je kunt het meegeleverde originele notitietype maken, of je eigen gebruiken.",
   "ankiSettings.createLapisEllipsis": "Lapis maken…",
   "ankiSettings.useAnother": "Ander notitietype gebruiken",
   "ankiSettings.lapisIncompatible":
@@ -659,9 +659,9 @@ export const nl: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Maak het meegeleverde Lapis Mining-sjabloon en de opmaak (GPL-3.0, zonder garantie), met de originele velden in hun volgorde. Er worden geen stapels of voorbeeldnotities geïmporteerd. Bestaande notitietypen blijven behouden.",
   "ankiSettings.createLapis": "Lapis maken",
-  "ankiSettings.upstream": "Upstream-bron en installatie",
+  "ankiSettings.upstream": "Oorspronkelijk project en installatie",
   "ankiSettings.license": "GPL-3.0-licentie",
-  "ankiSettings.pinned": "Vastgezette commit {commit}.",
+  "ankiSettings.pinned": "Versie {commit}.",
   "ankiSettings.custom": "Eigen tekst of sjabloon",
   "ankiSettings.empty": "Leeg laten",
   "ankiSettings.unavailableDictionary": "Niet-beschikbaar woordenboek (bewaard)",
@@ -672,7 +672,7 @@ export const nl: MessageCatalog = {
     "Gebruik een inhoudskeuze of geldige placeholders, maximaal 4096 UTF-8-bytes.",
   "ankiSettings.tags": "Kaarttags",
   "ankiSettings.tagsHint":
-    "Teksttags in kleine letters, gescheiden door spaties, voor dit notitietype. Laat leeg voor geen teksttags.",
+    "Teksttags in kleine letters, gescheiden door spaties, voor dit notitietype. Laat leeg als je geen teksttags wilt.",
   "ankiSettings.addDictionaryTag": "Woordenboektag toevoegen",
   "ankiSettings.chooseDictionary": "Kies een woordenboek…",
   "ankiSettings.tagValues": "{title} (frequentie-/niveauwaarden)",
@@ -847,7 +847,7 @@ export const nl: MessageCatalog = {
   "lookupLanguage.id": "Indonesisch",
   "popupSettings.cjkOnly": "Alleen Japanse/CJK-tekst opzoeken",
   "popupSettings.cjkOnlyHint":
-    "Negeer automatisch opzoeken zonder kanji, kana of hangul. Zoeken in het woordenboek en expliciete links blijven beschikbaar.",
+    "Negeer automatisch opzoeken zonder kanji, kana of hangul. Zoeken in het woordenboek en links blijven werken.",
   "popupSettings.scanLength": "Opzoeklengte",
   "popupSettings.scanLengthHint":
     "Tekens die worden gelezen vanaf het woord onder de aanwijzer. Geselecteerde tekst wordt in zijn geheel opgezocht.",
@@ -881,7 +881,7 @@ export const nl: MessageCatalog = {
   "popupSources.noneImported": "Geen geschikte woordenboeken geïmporteerd.",
   "popupSources.openSettings": "Woordenboekinstellingen openen",
   "popupSources.dialogDescription":
-    "Alle geïmporteerde bronnen zijn beschikbaar voor hun ondersteunde rollen. Expliciete keuzes behouden hun id bij het herschikken; verwijderde bronnen blijven niet beschikbaar.",
+    "Alle geïmporteerde woordenboeken die dit ondersteunen staan hier. Je keuzes blijven behouden als je woordenboeken herschikt, en een verwijderd woordenboek blijft als niet beschikbaar in de lijst staan.",
   "popupSources.apply": "Toepassen",
   "popupSources.loadingSources": "Bronnen laden…",
   "popupSources.availabilityFailed": "Beschikbaarheid van bronnen kon niet worden geladen.",
@@ -891,7 +891,7 @@ export const nl: MessageCatalog = {
   "popupSources.revision": "Revisie {revision}",
   "popupSources.unavailableSource": "Niet-beschikbare bron #{id}",
   "popupSources.noneSelected":
-    "Geen bronnen geselecteerd. Deze keuze levert geen gegevens op voor deze rol.",
+    "Geen woordenboeken geselecteerd. De pop-up toont deze informatie niet.",
   "popupSources.maximum_one": "Maximaal {count} geselecteerde bron.",
   "popupSources.maximum_other": "Maximaal {count} geselecteerde bronnen.",
 
@@ -1011,7 +1011,7 @@ export const nl: MessageCatalog = {
   "starter.imported": "Toegevoegd aan je woordenboeken.",
   "starter.alreadyImported": "Deze revisie is al geïnstalleerd. Er is geen duplicaat toegevoegd.",
   "starter.interrupted":
-    "Het downloaden of importeren is onderbroken. Probeer het opnieuw om af te ronden; een geïnstalleerde revisie wordt niet gedupliceerd.",
+    "Het downloaden of importeren is onderbroken. Probeer het opnieuw om af te ronden; een al geïnstalleerde versie wordt niet dubbel toegevoegd.",
   "starter.failed":
     "Downloaden of importeren mislukt. Controleer je verbinding en probeer het opnieuw. Je bestaande woordenboeken blijven bewaard.",
 
@@ -1045,27 +1045,25 @@ export const nl: MessageCatalog = {
 
   "library.relinked": "Bron opnieuw gekoppeld",
   "library.relinkedMessage":
-    "{title} is weer beschikbaar. De Komori-catalogusidentiteit en de status van het boek zijn behouden.",
+    "{title} is weer beschikbaar. Alles wat voor dit boek was opgeslagen, is bewaard.",
   "library.relinkedNoRefresh":
     "Bron opnieuw gekoppeld, maar de bibliotheek kan niet worden vernieuwd",
   "library.relinkedNoRefreshMessage": "Gebruik Opnieuw proberen om het herstelde boek te laden.",
   "library.relinkFailed": "Opnieuw koppelen kan niet worden voltooid",
   "library.relinkFailedNative":
-    "Komori kan het opnieuw koppelen niet voltooien. Probeer het opnieuw of kies een andere EPUB.",
+    "Komori kan dit boek niet opnieuw koppelen. Probeer het opnieuw of kies een andere EPUB.",
   "library.notInLibrary": "Dit boek staat niet meer in de bibliotheek.",
   "library.untitled": "Boek zonder titel",
-  "library.noRemovalResult": "Komori gaf geen resultaat voor het verwijderen.",
+  "library.noRemovalResult": "Komori kan het verwijderen niet bevestigen.",
   "library.importFailed": "Importeren kan niet worden voltooid: {error}",
-  "library.removeFailures_one":
-    "{count} boek kan niet worden verwijderd. Geslaagde verwijderingen zijn bewaard.",
-  "library.removeFailures_other":
-    "{count} boeken kunnen niet worden verwijderd. Geslaagde verwijderingen zijn bewaard.",
+  "library.removeFailures_one": "{count} boek kan niet worden verwijderd.",
+  "library.removeFailures_other": "{count} boeken kunnen niet worden verwijderd.",
   "library.groupNotFound": "Groep niet gevonden",
   "library.loading": "Je bibliotheek laden…",
   "library.unavailable": "Bibliotheek niet beschikbaar",
   "library.empty": "Nog geen boeken",
   "library.emptyDescription":
-    "Voeg een of meer EPUB-bestanden toe om je bibliotheek te beginnen. Je originelen blijven waar ze zijn.",
+    "Voeg een of meer EPUB-bestanden toe om je bibliotheek op te bouwen. Je originelen blijven waar ze zijn.",
   "library.noneFound": "Geen boeken gevonden",
   "library.noneFoundHint": "Probeer een andere zoekopdracht of filter.",
   "library.selection": "Selectie in bibliotheek",
@@ -1103,12 +1101,11 @@ export const nl: MessageCatalog = {
   "library.bulkTitle_one": "{count} boek uit Komori verwijderen?",
   "library.bulkTitle_other": "{count} boeken uit Komori verwijderen?",
   "library.relinkCanceled": "Opnieuw koppelen geannuleerd",
-  "library.relinkCanceledMessage": "Het bibliotheekrecord is niet gewijzigd.",
+  "library.relinkCanceledMessage": "Je bibliotheek is niet gewijzigd.",
   "library.relinkInvalid": "Vervanging is geen geldige EPUB",
   "library.relinkInvalidMessage": "Kies een geldig EPUB-bestand en probeer het opnieuw.",
   "library.relinkDuplicate": "Die EPUB staat al in je bibliotheek",
-  "library.relinkDuplicateMessage":
-    "Kies een andere EPUB. Komori voegt de twee bibliotheekrecords niet automatisch samen.",
+  "library.relinkDuplicateMessage": "Kies een andere EPUB. Komori voegt de twee boeken niet samen.",
   "library.relinkUnreadable": "Vervanging kan niet worden gelezen",
   "library.relinkUnreadableMessage":
     "Controleer of het bestand nog bestaat en of je het mag openen, en probeer het opnieuw.",
@@ -1139,14 +1136,14 @@ export const nl: MessageCatalog = {
   "libraryToolbar.sort.progress": "Voortgang",
   "libraryToolbar.sort.characters": "Tekens",
   "libraryToolbar.sort.words": "Woorden",
-  "libraryToolbar.sort.recentHint": "De vertrouwde leesvolgorde",
+  "libraryToolbar.sort.recentHint": "Laatst geopend eerst",
   "libraryToolbar.sort.addedHint": "Nieuwste imports eerst",
   "libraryToolbar.sort.titleHint": "Alfabetisch sorteren",
   "libraryToolbar.sort.author": "Auteur",
   "libraryToolbar.sort.authorHint": "Op auteur, dan titel",
   "libraryToolbar.sort.progressHint": "Sorteren op voltooiing",
-  "libraryToolbar.sort.charactersHint": "Langste CJK-boeken eerst",
-  "libraryToolbar.sort.wordsHint": "Langste boeken op woordtelling eerst",
+  "libraryToolbar.sort.charactersHint": "Meeste tekens eerst",
+  "libraryToolbar.sort.wordsHint": "Meeste woorden eerst",
   "libraryToolbar.cardSeries": "Reeks",
   "libraryToolbar.cardLanguage": "Taal",
   "libraryToolbar.cardKanji": "Unieke kanji",
@@ -1260,7 +1257,8 @@ export const nl: MessageCatalog = {
   "statistics.rangeFrom": "Van",
   "statistics.rangeTo": "Tot en met",
   "statistics.back": "Terug naar bibliotheek",
-  "statistics.description": "Je leesritme, bibliotheekvoortgang en schriftactiviteit.",
+  "statistics.description":
+    "Je leesritme, de voortgang van je bibliotheek en de tekens die je hebt gelezen.",
   "statistics.range": "Periode van statistieken",
   "statistics.loadFailedDescription":
     "Komori kan je leessessies of bibliotheek niet lezen. Er is niets gewijzigd.",
@@ -1384,7 +1382,7 @@ export const nl: MessageCatalog = {
   "statisticsCards.charactersFailed": "De tekens van de bibliotheek konden niet worden geladen.",
   "statisticsCards.loadingCharacters": "Tekens laden…",
   "statisticsCards.noJapanese": "Nog geen Japanse boeken met getelde kanji.",
-  "statisticsCards.noChinese": "Nog geen Chinese boeken met getelde kanji.",
+  "statisticsCards.noChinese": "Nog geen Chinese boeken met getelde tekens.",
   "statisticsCards.noMatch": "Geen kanji in de bibliotheek komen overeen met ‘{query}’.",
   "statisticsCards.kanji": "{character}: in {books}. Opzoeken in het woordenboek",
   "statisticsCards.kanjiCompleted":
@@ -1559,8 +1557,7 @@ export const nl: MessageCatalog = {
   "reader.imageFailed": "Kan deze afbeelding niet openen. Probeer het opnieuw.",
   "reader.waitAction": "Wacht tot de huidige actie van de lezer klaar is.",
   "reader.noteNeedsBook": "Open een beschikbaar boek om een notitie te maken.",
-  "reader.noteSelection":
-    "Selecteer 1–4.096 tekens in het boek, wacht even en probeer het opnieuw.",
+  "reader.noteSelection": "Selecteer maximaal 4.096 tekens in het boek en probeer het opnieuw.",
   "reader.skip": "Naar leesgebied gaan",
   "reader.title": "Komori-lezer",
   "reader.noBookmarkYet": "Nog geen bladwijzers in dit boek.",
@@ -1673,7 +1670,7 @@ export const nl: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Dit boek met vaste opmaak behoudt zijn originele pagina's; VN-keuzes worden opgeslagen.",
   "appearancePanel.vnWhole":
-    "Dit gedeelte heeft geen veilig te scheiden alinea's en wordt in zijn geheel getoond.",
+    "Dit deel van het boek kan niet in alinea's worden verdeeld en wordt daarom in zijn geheel getoond.",
   "appearancePanel.vnInstant":
     "Tekstanimatie is niet beschikbaar in deze browser; tekst verschijnt direct.",
   "appearancePanel.footer": "Voettekst van Lezer",
@@ -1686,9 +1683,9 @@ export const nl: MessageCatalog = {
   "appearancePanel.hideFurigana": "Furigana verbergen",
   "appearancePanel.furiganaStyle": "Stijl voor verbergen furigana",
   "furigana.hide": "Verbergen",
-  "furigana.partial": "Gedeeltelijk",
-  "furigana.toggle": "Wisselen",
-  "furigana.full": "Volledig",
+  "furigana.partial": "Vaag",
+  "furigana.toggle": "Bij klikken",
+  "furigana.full": "Bij aanwijzen of klikken",
   "furigana.reveal": "Lezing van {text} tonen",
   "furigana.conceal": "Lezing van {text} verbergen",
   "appearancePanel.prettyWrapUnsupported":
@@ -1757,7 +1754,7 @@ export const nl: MessageCatalog = {
   "fonts.listFailed": "De lettertypen van deze computer kunnen niet worden weergegeven.",
   "fonts.uploadedMissing": "Toegevoegd lettertype niet beschikbaar",
   "fonts.uploadedRemoved":
-    "Dit lettertype is niet meer geïmporteerd. Vervangende lettertypen worden gebruikt.",
+    "Dit geïmporteerde lettertype is verwijderd. Vervangende lettertypen worden gebruikt.",
   "fonts.invalidName": "Ongeldige naam van lettertypefamilie.",
   "fonts.choose": "{name} kiezen",
   "fonts.manage": "Lettertypen voor {name} beheren",
@@ -1798,7 +1795,7 @@ export const nl: MessageCatalog = {
   "background.loading": "Achtergrond laden…",
   "background.choosing": "Afbeelding kiezen en voorbereiden…",
   "background.removing": "Achtergrond verwijderen…",
-  "background.retry": "Achtergrond opnieuw proberen",
+  "background.retry": "Achtergrond opnieuw laden",
   "viewport.preparingBook": "Je boek voorbereiden",
   "viewport.findingBook": "Je boek zoeken",
   "viewport.spaceReady": "Je leesruimte is gereed",
@@ -1814,8 +1811,8 @@ export const nl: MessageCatalog = {
   "viewport.tooLarge": "Deze EPUB is te groot voor de huidige lezer.",
   "viewport.renderFailed":
     "Komori kan dit boek niet weergeven. Ga terug naar je bibliotheek en probeer het opnieuw.",
-  "viewport.findingWait": "Een moment geduld terwijl Komori dit bibliotheekboek zoekt.",
-  "viewport.notInLibrary": "Dit catalogusboek staat niet in je bibliotheek.",
+  "viewport.findingWait": "Een moment geduld terwijl Komori dit boek in je bibliotheek zoekt.",
+  "viewport.notInLibrary": "Dit boek staat niet in je bibliotheek.",
   "viewport.libraryFailed":
     "Komori kan je bibliotheek niet laden. Ga terug naar je bibliotheek en probeer het opnieuw.",
   "viewport.openFromLibrary": "Open een boek uit je bibliotheek zodra lezen beschikbaar is.",
@@ -1846,7 +1843,7 @@ export const nl: MessageCatalog = {
   "notes.order": "Volgorde van notities",
   "notes.creationOrder": "Volgorde van aanmaken",
   "notes.readingOrder": "Leesvolgorde",
-  "notes.needsBook": "Open een catalogusboek om notities op te slaan.",
+  "notes.needsBook": "Open een boek uit je bibliotheek om notities op te slaan.",
   "notes.loading": "Notities laden…",
   "notes.reload": "Notities opnieuw laden",
   "notes.savingNotes": "Notities opslaan…",
@@ -1881,7 +1878,7 @@ export const nl: MessageCatalog = {
   "bookmarks.title": "Titel van bladwijzer",
   "bookmarks.remove": "{title} verwijderen",
   "bookmarks.save": "Huidige plek opslaan",
-  "bookmarks.needsBook": "Open een catalogusboek om plekken op te slaan.",
+  "bookmarks.needsBook": "Open een boek uit je bibliotheek om plekken op te slaan.",
   "bookmarks.loading": "Bladwijzers laden…",
   "bookmarks.reload": "Bladwijzers opnieuw laden",
   "bookmarks.saving": "Bladwijzers opslaan…",
@@ -1894,8 +1891,7 @@ export const nl: MessageCatalog = {
   "bookmarks.loadFailed": "Kan bladwijzers niet laden. Probeer het opnieuw.",
   "bookmarks.saveFailed": "Kan bladwijzers niet opslaan. Probeer het opnieuw.",
   "bookmarks.bookChanged": "Boek gewijzigd.",
-  "bookmarks.captureFailed":
-    "Kan deze plek niet vastleggen. Wacht tot het boek stilstaat en probeer het opnieuw.",
+  "bookmarks.captureFailed": "Kan deze plek niet opslaan. Wacht even en probeer het opnieuw.",
   "bookmarks.duplicate": "Deze plek heeft al een bladwijzer.",
   "bookmarks.saved": "Bladwijzer opgeslagen.",
   "bookmarks.renamed": "Bladwijzer hernoemd.",
@@ -1917,13 +1913,13 @@ export const nl: MessageCatalog = {
   "images.none": "Geen afbeeldingen gevonden.",
   "images.count_one": "{count} afbeelding",
   "images.count_other": "{count} afbeeldingen",
-  "images.retry": "Afbeeldingen opnieuw proberen",
+  "images.retry": "Afbeeldingen opnieuw laden",
   "images.truncated": "Alleen de eerste afbeeldingen worden getoond.",
   "images.sectionsFailed": "Sommige gedeelten konden niet worden gelezen.",
   "images.open": "Afbeelding {index} openen: {name}",
   "images.unavailable": "Afbeelding niet beschikbaar",
   "images.loading": "Afbeelding laden…",
-  "images.retryThumbnail": "Miniatuur {index} opnieuw proberen",
+  "images.retryThumbnail": "Miniatuur {index} opnieuw laden",
 
   "viewer.label": "Afbeeldingsviewer van boek",
   "viewer.keys":
@@ -1938,7 +1934,7 @@ export const nl: MessageCatalog = {
   "viewer.panArea": "Verschuifgebied van afbeelding",
   "viewer.image": "Afbeelding {index}",
   "viewer.displayFailed": "Deze afbeelding kan niet worden weergegeven.",
-  "viewer.retry": "Afbeelding opnieuw proberen",
+  "viewer.retry": "Afbeelding opnieuw laden",
   "viewer.next": "Volgende afbeelding",
   "viewer.position": "Afbeelding {index} van {count}",
   "viewer.goTo": "Naar locatie gaan",
@@ -1966,14 +1962,17 @@ export const nl: MessageCatalog = {
   "imageBlur.reveal": "Afbeelding {index} tonen",
   "imageBlur.reblurHint": "Klik of druk op Enter / Spatie om weer te vervagen",
   "imageBlur.revealHint": "Klik of druk op Enter / Spatie om te tonen",
-  "failure.epubNotArchive": "Dit bestand is geen leesbaar EPUB-archief.",
-  "failure.epubNoContainer": "Deze EPUB heeft geen leesbare pakketcontainer.",
-  "failure.epubBadContainer": "Deze EPUB heeft een ongeldige pakketcontainer.",
-  "failure.epubNoPackage": "Deze EPUB verwijst niet naar een geldig pakketbestand.",
-  "failure.epubUnreadablePackage": "Deze EPUB heeft geen leesbare pakketmetadata.",
-  "failure.epubInvalidPackage": "Deze EPUB heeft ongeldige pakketmetadata.",
+  "failure.epubNotArchive": "Dit bestand is geen leesbare EPUB.",
+  "failure.epubNoContainer": "Deze EPUB mist het containerbestand (META-INF/container.xml).",
+  "failure.epubBadContainer":
+    "Het containerbestand van deze EPUB (META-INF/container.xml) is beschadigd.",
+  "failure.epubNoPackage":
+    "Het containerbestand van deze EPUB verwijst niet naar een geldig pakketbestand (.opf).",
+  "failure.epubUnreadablePackage":
+    "Het pakketbestand (.opf) van deze EPUB kan niet worden gelezen.",
+  "failure.epubInvalidPackage": "Het pakketbestand (.opf) van deze EPUB is beschadigd.",
   "failure.epubBrokenPackage":
-    "Deze EPUB heeft ongeldige pakketmetadata. Probeer een ander exemplaar of herstel het met een EPUB-editor, en koppel het daarna opnieuw in je bibliotheek.",
+    "Het pakketbestand (.opf) van deze EPUB is beschadigd. Probeer een ander exemplaar of herstel het met een EPUB-editor, en koppel het daarna opnieuw in je bibliotheek.",
   "failure.chooseEpub": "Kies een EPUB-bestand (.epub).",
   "failure.chooseEpubNotFolder": "Kies een EPUB-bestand, geen map.",
   "failure.notAFile": "De geselecteerde bron is geen bestand.",
@@ -2011,7 +2010,7 @@ export const nl: MessageCatalog = {
   "devices.noNetwork": "Geen netwerk",
   "devices.port": "Poort",
   "devices.portInUse": "Poort {port} wordt door een andere app gebruikt.",
-  "devices.failed": "Komori kan niet luisteren op poort {port}.",
+  "devices.failed": "Komori kan poort {port} niet gebruiken.",
   "devices.code": "Koppelcode",
   "devices.newCode": "Nieuwe code",
   "devices.pairingLocked":

@@ -174,10 +174,10 @@ export const ru: MessageCatalog = {
   "operation.removing": "Удаление… {completed} / {total}",
   "operation.adding": "Добавление… {completed} / {total}",
   "operation.reclaimFailed":
-    "Удаление сохранено, но Komori пока не удалось освободить место. Попытка повторится после следующего удаления.",
+    "Элементы удалены, но Komori пока не удалось освободить место. Попытка повторится после следующего удаления.",
   "operation.progress": "Ход операции",
   "operation.processed": "Обработано: {completed} / {total}.",
-  "operation.removeFailures": "Не удалось убрать: {failed}. Успешно убранные элементы не вернутся.",
+  "operation.removeFailures": "Не удалось убрать: {failed}. Остальные убраны.",
   "operation.entry": "Запись {id}",
   "operation.alreadyRemoved": "Уже убрано.",
   "operation.couldNotRemove": "Не удалось убрать.",
@@ -194,7 +194,7 @@ export const ru: MessageCatalog = {
   "folders.addFailed": "Komori не удалось добавить эту папку.",
   "folders.addedEmpty": "Папка добавлена. Новых книг в ней пока нет.",
   "folders.noNewBooks": "Новых книг не найдено.",
-  "folders.removed": "Komori больше не проверяет {path}. Её книги остаются в библиотеке.",
+  "folders.removed": "Komori больше не проверяет папку {path}. Книги из неё остаются в библиотеке.",
   "folders.cardTitle": "Библиотека",
   "folders.cardDescription": "Где Komori ищет ваши книги и какого размера их карточки.",
   "folders.title": "Папки с Книгами",
@@ -262,13 +262,13 @@ export const ru: MessageCatalog = {
   "backup.restored":
     "Восстановлено: {books}, {sessions} и ваши настройки. Прежнее состояние сохранено как снимок «Перед восстановлением».",
   "backup.restoredUnmatched_one":
-    "{count} книги из копии нет в этой библиотеке, поэтому её позиция не восстановлена: {titles}.",
+    "{count} книга из копии отсутствует в этой библиотеке, поэтому её позиция не восстановлена: {titles}.",
   "backup.restoredUnmatched_few":
-    "{count} книг из копии нет в этой библиотеке, поэтому их позиции не восстановлены: {titles}.",
+    "{count} книги из копии отсутствуют в этой библиотеке, поэтому их позиции не восстановлены: {titles}.",
   "backup.restoredUnmatched_many":
-    "{count} книг из копии нет в этой библиотеке, поэтому их позиции не восстановлены: {titles}.",
+    "{count} книг из копии отсутствуют в этой библиотеке, поэтому их позиции не восстановлены: {titles}.",
   "backup.restoredUnmatched_other":
-    "{count} книг из копии нет в этой библиотеке, поэтому их позиции не восстановлены: {titles}.",
+    "{count} книги из копии отсутствуют в этой библиотеке, поэтому их позиции не восстановлены: {titles}.",
   "backup.restoreFailed": "Komori не удалось восстановить эту резервную копию. Ничего не изменено.",
   "backup.snapshotDeleted": "Снимок от {time} удалён.",
   "backup.snapshotDeleteFailed": "Komori не удалось удалить этот снимок.",
@@ -595,9 +595,9 @@ export const ru: MessageCatalog = {
   "ankiProblem.cardTooLarge":
     "Поля этой карточки превышают 512 КиБ. Свяжите глоссарий с меньшим числом словарей в настройках Anki.",
   "ankiProblem.deck":
-    "Выберите доступную колоду. Сохранённая отсутствующая колода остаётся, пока вы не выберете замену.",
+    "Выберите доступную колоду. Сохранённая колода, которой больше нет, остаётся в настройках, пока вы не выберете замену.",
   "ankiProblem.model":
-    "Выберите доступный тип записи. Сохранённый отсутствующий тип записи и его сопоставления остаются.",
+    "Выберите доступный тип записи. Сохранённый тип записи, которого больше нет, и его сопоставления остаются в настройках.",
   "ankiProblem.deckReplaced":
     "Сохранённая колода была заменена. Явно примите текущую колоду или выберите другую.",
   "ankiProblem.fieldsReview":
@@ -617,10 +617,10 @@ export const ru: MessageCatalog = {
   "ankiSettings.saved": "Конфигурация Anki сохранена на этом компьютере.",
   "ankiSettings.saveFailed": "Не удалось сохранить конфигурацию.",
   "ankiSettings.lapisUncertain":
-    "Создание Lapis было прервано. Обнаружение обновлено. Если Lapis уже есть, он сохранится; проверьте снова перед новой попыткой создания.",
+    "Создание Lapis было прервано. Если Lapis успел создаться, он сохранится. Проверьте подключение, прежде чем пробовать снова.",
   "ankiSettings.lapisReady":
     "Lapis доступен. Выберите его и примените его текстовые поля по умолчанию или выберите другой тип записи.",
-  "ankiSettings.lapisRetry": "Повторите обнаружение, прежде чем снова создавать Lapis.",
+  "ankiSettings.lapisRetry": "Снова проверьте подключение, прежде чем ещё раз создавать Lapis.",
   "ankiSettings.testToContinue": "Проверьте подключение, чтобы продолжить.",
   "ankiSettings.testBeforeSaving": "Проверьте подключение перед сохранением.",
   "ankiSettings.choose": "Выбрать…",
@@ -649,7 +649,7 @@ export const ru: MessageCatalog = {
   "ankiSettings.testingButton": "Проверка…",
   "ankiSettings.lapisSource": "Встроенный исходный код и лицензия Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis от Ruri, itokatsu, kuri и авторов исходного проекта. GPL-3.0, без гарантий. Зафиксирован на {commit}. Его исходные шаблоны и стили поставляются отдельно от языка сопоставления Komori.",
+    "Lapis: Ruri, itokatsu, kuri и другие участники исходного проекта. GPL-3.0, без гарантий. Версия {commit}. Исходные шаблоны и стили включены без изменений, отдельно от настроек полей Komori.",
   "ankiSettings.cardTitle": "Настройка Карточек",
   "ankiSettings.cardDescription":
     "Кнопка + во всплывающем окне сразу создаёт карточку по этим настройкам; отредактируйте её позже в браузере Anki.",
@@ -690,7 +690,7 @@ export const ru: MessageCatalog = {
   "ankiSettings.createLapis": "Создать Lapis",
   "ankiSettings.upstream": "Исходный проект и установка",
   "ankiSettings.license": "Лицензия GPL-3.0",
-  "ankiSettings.pinned": "Закреплённый коммит {commit}.",
+  "ankiSettings.pinned": "Версия {commit}.",
   "ankiSettings.custom": "Свой текст или шаблон",
   "ankiSettings.empty": "Оставить пустым",
   "ankiSettings.unavailableDictionary": "Недоступный словарь (сохранён)",
@@ -876,7 +876,7 @@ export const ru: MessageCatalog = {
   "lookupLanguage.id": "Индонезийский",
   "popupSettings.cjkOnly": "Искать только японский/CJK-текст",
   "popupSettings.cjkOnlyHint":
-    "Игнорировать автоматический поиск без кандзи, каны или хангыля. Поиск в словаре и явные ссылки остаются доступными.",
+    "Игнорировать автоматический поиск без кандзи, каны или хангыля. Поиск в словаре и ссылки продолжают работать.",
   "popupSettings.scanLength": "Длина поиска",
   "popupSettings.scanLengthHint":
     "Число символов, читаемых от слова под указателем. Выделенный текст ищется целиком.",
@@ -909,7 +909,7 @@ export const ru: MessageCatalog = {
   "popupSources.noneImported": "Подходящие словари не импортированы.",
   "popupSources.openSettings": "Открыть настройки словаря",
   "popupSources.dialogDescription":
-    "Все импортированные источники доступны для поддерживаемых ими ролей. Явный выбор сохраняет свои ID при изменении порядка; удалённые источники остаются недоступными.",
+    "Здесь показаны все импортированные словари, которые это поддерживают. При изменении порядка словарей выбор сохраняется, а удалённый словарь остаётся в списке как недоступный.",
   "popupSources.apply": "Применить",
   "popupSources.loadingSources": "Загрузка источников…",
   "popupSources.availabilityFailed": "Не удалось загрузить доступность источников.",
@@ -918,8 +918,7 @@ export const ru: MessageCatalog = {
   "popupSources.selected": "Выбранные источники",
   "popupSources.revision": "Редакция {revision}",
   "popupSources.unavailableSource": "Недоступный источник № {id}",
-  "popupSources.noneSelected":
-    "Источники не выбраны. Этот выбор не возвращает данных для этой роли.",
+  "popupSources.noneSelected": "Словари не выбраны. Всплывающее окно не покажет эти сведения.",
   "popupSources.maximum_one": "Не более {count} выбранного источника.",
   "popupSources.maximum_few": "Не более {count} выбранных источников.",
   "popupSources.maximum_many": "Не более {count} выбранных источников.",
@@ -1063,7 +1062,7 @@ export const ru: MessageCatalog = {
   "starter.imported": "Добавлено в ваши словари.",
   "starter.alreadyImported": "Эта редакция уже установлена. Дубликат не добавлен.",
   "starter.interrupted":
-    "Загрузка или импорт прервались. Повторите, чтобы завершить; установленная редакция не будет продублирована.",
+    "Загрузка или импорт прервались. Повторите, чтобы завершить; уже установленная версия не добавится повторно.",
   "starter.failed":
     "Не удалось загрузить или импортировать. Проверьте подключение и повторите. Существующие словари сохранены.",
   "color.choose": "Выбрать цвет: {label}",
@@ -1095,27 +1094,27 @@ export const ru: MessageCatalog = {
   "noteMenu.delete": "Удалить",
   "library.relinked": "Источник привязан заново",
   "library.relinkedMessage":
-    "{title} снова доступна. Её идентичность в каталоге Komori и данные книги сохранены.",
+    "{title} снова доступна. Всё, что было сохранено для этой книги, осталось на месте.",
   "library.relinkedNoRefresh": "Источник привязан заново, но библиотеку не удалось обновить",
   "library.relinkedNoRefreshMessage":
     "Нажмите «Повторить», чтобы перезагрузить восстановленную книгу.",
   "library.relinkFailed": "Не удалось завершить повторную привязку",
   "library.relinkFailedNative":
-    "Komori не удалось выполнить системную операцию привязки. Попробуйте ещё раз или выберите другой EPUB.",
+    "Komori не удалось заново привязать книгу. Попробуйте ещё раз или выберите другой EPUB.",
   "library.notInLibrary": "Этой книги больше нет в библиотеке.",
   "library.untitled": "Книга без названия",
-  "library.noRemovalResult": "Komori не вернул результат удаления.",
+  "library.noRemovalResult": "Komori не удалось подтвердить удаление.",
   "library.importFailed": "Не удалось завершить импорт: {error}",
-  "library.removeFailures_one": "Не удалось удалить {count} книгу. Успешные удаления сохранены.",
-  "library.removeFailures_few": "Не удалось удалить {count} книги. Успешные удаления сохранены.",
-  "library.removeFailures_many": "Не удалось удалить {count} книг. Успешные удаления сохранены.",
-  "library.removeFailures_other": "Не удалось удалить {count} книги. Успешные удаления сохранены.",
+  "library.removeFailures_one": "Не удалось удалить {count} книгу.",
+  "library.removeFailures_few": "Не удалось удалить {count} книги.",
+  "library.removeFailures_many": "Не удалось удалить {count} книг.",
+  "library.removeFailures_other": "Не удалось удалить {count} книги.",
   "library.groupNotFound": "Группа не найдена",
   "library.loading": "Загрузка библиотеки…",
   "library.unavailable": "Библиотека недоступна",
   "library.empty": "Книг пока нет",
   "library.emptyDescription":
-    "Добавьте один или несколько файлов EPUB, чтобы начать библиотеку. Оригиналы остаются на месте.",
+    "Добавьте один или несколько файлов EPUB, чтобы собрать библиотеку. Оригиналы остаются на месте.",
   "library.noneFound": "Книги не найдены",
   "library.noneFoundHint": "Попробуйте другой запрос или фильтр.",
   "library.selection": "Выбор в библиотеке",
@@ -1161,12 +1160,11 @@ export const ru: MessageCatalog = {
   "library.bulkTitle_many": "Удалить {count} книг из Komori?",
   "library.bulkTitle_other": "Удалить {count} книги из Komori?",
   "library.relinkCanceled": "Привязка отменена",
-  "library.relinkCanceledMessage": "Запись в библиотеке не изменилась.",
+  "library.relinkCanceledMessage": "Библиотека не изменилась.",
   "library.relinkInvalid": "Замена не является корректным EPUB",
   "library.relinkInvalidMessage": "Выберите корректный файл EPUB и попробуйте ещё раз.",
   "library.relinkDuplicate": "Этот EPUB уже есть в вашей библиотеке",
-  "library.relinkDuplicateMessage":
-    "Выберите другой EPUB. Komori не будет автоматически объединять две записи библиотеки.",
+  "library.relinkDuplicateMessage": "Выберите другой EPUB. Komori не объединит эти две книги.",
   "library.relinkUnreadable": "Не удалось прочитать замену",
   "library.relinkUnreadableMessage":
     "Убедитесь, что файл ещё существует и у вас есть права на его открытие, затем попробуйте снова.",
@@ -1196,14 +1194,14 @@ export const ru: MessageCatalog = {
   "libraryToolbar.sort.progress": "Прогресс",
   "libraryToolbar.sort.characters": "Символы",
   "libraryToolbar.sort.words": "Слова",
-  "libraryToolbar.sort.recentHint": "Привычный порядок чтения",
+  "libraryToolbar.sort.recentHint": "Сначала недавно открытые",
   "libraryToolbar.sort.addedHint": "Сначала новые импорты",
   "libraryToolbar.sort.titleHint": "По алфавиту",
   "libraryToolbar.sort.author": "Автор",
   "libraryToolbar.sort.authorHint": "По автору, затем по названию",
   "libraryToolbar.sort.progressHint": "По степени прочтения",
-  "libraryToolbar.sort.charactersHint": "Сначала самые длинные CJK-книги",
-  "libraryToolbar.sort.wordsHint": "Сначала самые длинные книги по словам",
+  "libraryToolbar.sort.charactersHint": "Сначала с наибольшим числом знаков",
+  "libraryToolbar.sort.wordsHint": "Сначала с наибольшим числом слов",
   "libraryToolbar.cardSeries": "Серия",
   "libraryToolbar.cardLanguage": "Язык",
   "libraryToolbar.cardKanji": "Уникальные кандзи",
@@ -1322,7 +1320,7 @@ export const ru: MessageCatalog = {
   "statistics.rangeFrom": "С",
   "statistics.rangeTo": "По",
   "statistics.back": "Назад в библиотеку",
-  "statistics.description": "Ваш ритм чтения, прогресс библиотеки и активность по видам письма.",
+  "statistics.description": "Ваш ритм чтения, прогресс по библиотеке и прочитанные знаки.",
   "statistics.range": "Период статистики",
   "statistics.loadFailedDescription":
     "Komori не удалось прочитать ваши сеансы чтения или библиотеку. Ничего не изменено.",
@@ -1335,7 +1333,7 @@ export const ru: MessageCatalog = {
     "Статистика чтения отключена, поэтому Komori не записывает новые сеансы. Записанное ранее остаётся ниже.",
   "statistics.turnOn": "Включить в настройках",
   "statistics.noSessions":
-    "Сессий чтения пока нет. Время, скорость и объём чтения появятся здесь, когда вы будете читать в Komori.",
+    "Сеансов чтения пока нет. Время, скорость и объём чтения появятся здесь, когда вы будете читать в Komori.",
   "statistics.readingTime": "Время чтения",
   "statistics.sessions": "Сеансы",
   "statistics.recordedSessions": "Записанные сеансы",
@@ -1621,8 +1619,7 @@ export const ru: MessageCatalog = {
   "reader.imageFailed": "Не удалось открыть изображение. Попробуйте ещё раз.",
   "reader.waitAction": "Дождитесь завершения текущего действия в режиме чтения.",
   "reader.noteNeedsBook": "Откройте доступную книгу, чтобы создать заметку.",
-  "reader.noteSelection":
-    "Выделите в книге от 1 до 4096 символов, дождитесь, пока выделение устоится, и попробуйте снова.",
+  "reader.noteSelection": "Выделите в книге не больше 4096 символов и попробуйте снова.",
   "reader.skip": "Перейти к области чтения",
   "reader.title": "Komori — Режим Чтения",
   "reader.noBookmarkYet": "В этой книге пока нет закладок.",
@@ -1733,7 +1730,7 @@ export const ru: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Эта книга с фиксированной вёрсткой сохраняет исходные страницы; настройки VN сохранены.",
   "appearancePanel.vnWhole":
-    "В этом разделе нет абзацев, которые можно безопасно разделить, поэтому он показан целиком.",
+    "Эту часть книги нельзя разделить на абзацы, поэтому она показана целиком.",
   "appearancePanel.vnInstant":
     "Анимация текста в этом браузере недоступна; текст появляется сразу.",
   "appearancePanel.footer": "Нижняя Строка",
@@ -1746,9 +1743,9 @@ export const ru: MessageCatalog = {
   "appearancePanel.hideFurigana": "Скрывать фуригану",
   "appearancePanel.furiganaStyle": "Способ скрытия фуриганы",
   "furigana.hide": "Скрыть",
-  "furigana.partial": "Частично",
-  "furigana.toggle": "Переключать",
-  "furigana.full": "Полностью",
+  "furigana.partial": "Бледно",
+  "furigana.toggle": "По щелчку",
+  "furigana.full": "При наведении или щелчке",
   "furigana.reveal": "Показать чтение для {text}",
   "furigana.conceal": "Скрыть чтение для {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1814,7 +1811,7 @@ export const ru: MessageCatalog = {
   "fonts.finding": "Поиск шрифтов этого компьютера…",
   "fonts.listFailed": "Не удалось получить список шрифтов этого компьютера.",
   "fonts.uploadedMissing": "Добавленный шрифт недоступен",
-  "fonts.uploadedRemoved": "Этот шрифт больше не импортирован. Используются запасные шрифты.",
+  "fonts.uploadedRemoved": "Этот импортированный шрифт удалён. Используются запасные шрифты.",
   "fonts.invalidName": "Недопустимое название семейства шрифтов.",
   "fonts.choose": "Выбрать {name}",
   "fonts.manage": "Управление шрифтами для {name}",
@@ -1869,7 +1866,7 @@ export const ru: MessageCatalog = {
   "viewport.renderFailed":
     "Komori не удалось отобразить эту книгу. Вернитесь в библиотеку и попробуйте снова.",
   "viewport.findingWait": "Подождите, пока Komori найдёт эту книгу в библиотеке.",
-  "viewport.notInLibrary": "Этой книги из каталога нет в вашей библиотеке.",
+  "viewport.notInLibrary": "Этой книги нет в вашей библиотеке.",
   "viewport.libraryFailed":
     "Komori не удалось загрузить библиотеку. Вернитесь в библиотеку и попробуйте снова.",
   "viewport.openFromLibrary": "Откройте книгу из библиотеки, когда чтение станет доступно.",
@@ -1896,7 +1893,7 @@ export const ru: MessageCatalog = {
   "notes.order": "Порядок заметок",
   "notes.creationOrder": "По времени создания",
   "notes.readingOrder": "По порядку чтения",
-  "notes.needsBook": "Откройте книгу из каталога, чтобы сохранять заметки.",
+  "notes.needsBook": "Откройте книгу из библиотеки, чтобы сохранять заметки.",
   "notes.loading": "Загрузка заметок…",
   "notes.reload": "Перезагрузить заметки",
   "notes.savingNotes": "Сохранение заметок…",
@@ -1931,7 +1928,7 @@ export const ru: MessageCatalog = {
   "bookmarks.title": "Название закладки",
   "bookmarks.remove": "Удалить {title}",
   "bookmarks.save": "Сохранить текущее место",
-  "bookmarks.needsBook": "Откройте книгу из каталога, чтобы сохранять места.",
+  "bookmarks.needsBook": "Откройте книгу из библиотеки, чтобы сохранять места.",
   "bookmarks.loading": "Загрузка закладок…",
   "bookmarks.reload": "Перезагрузить закладки",
   "bookmarks.saving": "Сохранение закладок…",
@@ -1945,7 +1942,7 @@ export const ru: MessageCatalog = {
   "bookmarks.saveFailed": "Не удалось сохранить закладки. Попробуйте ещё раз.",
   "bookmarks.bookChanged": "Книга изменилась.",
   "bookmarks.captureFailed":
-    "Не удалось запомнить это место. Дождитесь, пока книга устоится, и попробуйте снова.",
+    "Не удалось сохранить это место. Подождите немного и попробуйте снова.",
   "bookmarks.duplicate": "Это место уже в закладках.",
   "bookmarks.saved": "Закладка сохранена.",
   "bookmarks.renamed": "Закладка переименована.",
@@ -1974,7 +1971,7 @@ export const ru: MessageCatalog = {
   "images.open": "Открыть изображение {index}: {name}",
   "images.unavailable": "Изображение недоступно",
   "images.loading": "Загрузка изображения…",
-  "images.retryThumbnail": "Повторить миниатюру {index}",
+  "images.retryThumbnail": "Повторить загрузку миниатюры {index}",
   "viewer.label": "Просмотр изображений книги",
   "viewer.keys":
     "Стрелки влево и вправо или колёсико листают изображения. Плюс и минус масштабируют, R поворачивает, 0 сбрасывает, Esc закрывает. Перетаскивайте или прокручивайте, чтобы сдвинуть увеличенное изображение.",
@@ -1988,7 +1985,7 @@ export const ru: MessageCatalog = {
   "viewer.panArea": "Область перемещения изображения",
   "viewer.image": "Изображение {index}",
   "viewer.displayFailed": "Не удалось показать это изображение.",
-  "viewer.retry": "Повторить изображение",
+  "viewer.retry": "Повторить загрузку изображения",
   "viewer.next": "Следующее изображение",
   "viewer.position": "Изображение {index} из {count}",
   "viewer.goTo": "Перейти к месту",
@@ -2016,14 +2013,15 @@ export const ru: MessageCatalog = {
   "imageBlur.reveal": "Показать изображение {index}",
   "imageBlur.reblurHint": "Щёлкните или нажмите Enter / Пробел, чтобы снова размыть",
   "imageBlur.revealHint": "Щёлкните или нажмите Enter / Пробел, чтобы показать",
-  "failure.epubNotArchive": "Этот файл не является читаемым архивом EPUB.",
-  "failure.epubNoContainer": "В этом EPUB нет читаемого контейнера пакета.",
-  "failure.epubBadContainer": "В этом EPUB недопустимый контейнер пакета.",
-  "failure.epubNoPackage": "Этот EPUB не указывает допустимый файл пакета.",
-  "failure.epubUnreadablePackage": "В этом EPUB нет читаемых метаданных пакета.",
-  "failure.epubInvalidPackage": "В этом EPUB недопустимые метаданные пакета.",
+  "failure.epubNotArchive": "Этот файл не является читаемым EPUB.",
+  "failure.epubNoContainer": "В этом EPUB нет файла контейнера (META-INF/container.xml).",
+  "failure.epubBadContainer": "Файл контейнера этого EPUB (META-INF/container.xml) повреждён.",
+  "failure.epubNoPackage":
+    "Файл контейнера этого EPUB не указывает на допустимый файл пакета (.opf).",
+  "failure.epubUnreadablePackage": "Не удаётся прочитать файл пакета (.opf) этого EPUB.",
+  "failure.epubInvalidPackage": "Файл пакета (.opf) этого EPUB повреждён.",
   "failure.epubBrokenPackage":
-    "В этом EPUB недопустимые метаданные пакета. Попробуйте другую копию или исправьте файл в редакторе EPUB, затем привяжите его заново в библиотеке.",
+    "Файл пакета (.opf) этого EPUB повреждён. Попробуйте другую копию или исправьте файл в редакторе EPUB, затем привяжите его заново в библиотеке.",
   "failure.chooseEpub": "Выберите файл EPUB (.epub).",
   "failure.chooseEpubNotFolder": "Выберите файл EPUB, а не папку.",
   "failure.notAFile": "Выбранный источник не является файлом.",

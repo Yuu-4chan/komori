@@ -145,7 +145,7 @@ describe("Reader background appearance", () => {
     fireEvent.error(img);
     expect(container.querySelector(".reader-background")).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent("Could not display");
-    await user.click(screen.getByRole("button", { name: "Retry background" }));
+    await user.click(screen.getByRole("button", { name: "Load the background again" }));
     img = container.querySelector<HTMLImageElement>(".reader-background img")!;
     fireEvent.load(img);
     expect(screen.queryByText("Could not display the background. Retry or replace it.")).toBeNull();

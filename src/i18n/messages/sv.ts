@@ -74,7 +74,7 @@ export const sv: MessageCatalog = {
   "appearance.appIcon": "Appikon",
   "appIcon.navy": "Marinblå",
   "appIcon.plum": "Plommon",
-  "appIcon.charcoal": "Kol",
+  "appIcon.charcoal": "Kolgrå",
   "appIcon.teal": "Blågrön",
   "appIcon.forest": "Skog",
   "appIcon.twilight": "Skymning",
@@ -171,10 +171,10 @@ export const sv: MessageCatalog = {
   "operation.removing": "Tar bort… {completed} / {total}",
   "operation.adding": "Lägger till… {completed} / {total}",
   "operation.reclaimFailed":
-    "Borttagningarna behölls, men Komori kunde inte frigöra utrymmet ännu. Det görs ett nytt försök efter nästa borttagning.",
+    "Objekten togs bort, men Komori kunde inte frigöra utrymmet ännu. Ett nytt försök görs efter nästa borttagning.",
   "operation.progress": "Åtgärdens förlopp",
   "operation.processed": "{completed} / {total} behandlade.",
-  "operation.removeFailures": "Inte borttagna: {failed}. Lyckade borttagningar behölls.",
+  "operation.removeFailures": "Inte borttagna: {failed}. De andra togs bort.",
   "operation.entry": "Post {id}",
   "operation.alreadyRemoved": "Redan borttagen.",
   "operation.couldNotRemove": "Kunde inte tas bort.",
@@ -246,7 +246,7 @@ export const sv: MessageCatalog = {
     "Komori kunde inte först spara en ögonblicksbild av ditt nuvarande läge, så inget återställdes.",
   "backup.previewStale": "Förhandsvisningen är inte längre aktuell. Öppna säkerhetskopian igen.",
   "backup.restored":
-    "Återställde {books}, {sessions} och dina inställningar. Ditt tidigare läge sparas som en ögonblicksbild Före återställning.",
+    "Återställde {books}, {sessions} och dina inställningar. Ditt tidigare läge sparas som ögonblicksbilden ”Före återställning”.",
   "backup.restoredUnmatched_one":
     "{count} bok i säkerhetskopian finns inte i det här biblioteket, så dess läsställe återställdes inte: {titles}.",
   "backup.restoredUnmatched_other":
@@ -469,7 +469,7 @@ export const sv: MessageCatalog = {
   "shortcuts.vnSpace.availability": "VN-läsläge",
   "shortcuts.returnToLibrary": "Tillbaka till biblioteket",
   "shortcuts.returnToLibrary.availability":
-    "Separata tryck inom {seconds} sekunder; popupper, dialogrutor och flytande sidofält stängs först",
+    "Två tryck inom {seconds} sekunder; popupfönster, dialogrutor och det flytande sidofältet stängs först",
   "shortcuts.lookupSelection": "Slå upp markerad boktext",
   "shortcuts.lookupSelection.availability": "Aktiverad; markering i boken som inte är tom",
   "shortcuts.disabledInPopup": "Inaktiverad i inställningarna för läsarens popup",
@@ -525,7 +525,7 @@ export const sv: MessageCatalog = {
   "ankiError.contentTooLarge":
     "Kortets ordboksinnehåll är för stort. Koppla Ordlista till färre ordböcker i Anki-inställningarna och försök igen.",
   "ankiError.storage":
-    "Anki-inställningarna eller begärandeposten kunde inte läsas eller sparas. Starta om Komori och försök igen.",
+    "Anki-inställningarna eller historiken över begäranden kunde inte läsas eller sparas. Starta om Komori och försök igen.",
   "ankiError.incompatible":
     "En befintlig Lapis har andra fält. Behåll den och välj en annan anteckningstyp, eller koppla dess nuvarande fält uttryckligen.",
   "ankiError.rejected":
@@ -570,10 +570,10 @@ export const sv: MessageCatalog = {
   "ankiSettings.saved": "Anki-konfigurationen sparades på den här datorn.",
   "ankiSettings.saveFailed": "Konfigurationen kunde inte sparas.",
   "ankiSettings.lapisUncertain":
-    "Skapandet av Lapis avbröts. Identifieringen har uppdaterats. Om Lapis finns behålls den; testa igen innan du försöker skapa den på nytt.",
+    "Skapandet av Lapis avbröts. Om Lapis skapades behålls den. Testa anslutningen innan du försöker igen.",
   "ankiSettings.lapisReady":
     "Lapis är tillgänglig. Välj den och tillämpa dess standardvärden för textfält, eller välj en annan anteckningstyp.",
-  "ankiSettings.lapisRetry": "Testa identifieringen igen innan du försöker skapa Lapis på nytt.",
+  "ankiSettings.lapisRetry": "Testa anslutningen igen innan du skapar Lapis på nytt.",
   "ankiSettings.testToContinue": "Testa anslutningen för att fortsätta.",
   "ankiSettings.testBeforeSaving": "Testa anslutningen innan du sparar.",
   "ankiSettings.choose": "Välj…",
@@ -602,7 +602,7 @@ export const sv: MessageCatalog = {
   "ankiSettings.testingButton": "Testar…",
   "ankiSettings.lapisSource": "Medföljande Lapis-källkod och licens",
   "ankiSettings.lapisCredits":
-    "Lapis av Ruri, itokatsu, kuri och uppströmsbidragsgivare. GPL-3.0, ingen garanti. Fäst vid {commit}. Dess ursprungliga mallar och formatering medföljer separat från Komoris kopplingsspråk.",
+    "Lapis av Ruri, itokatsu, kuri och övriga bidragsgivare till originalprojektet. GPL-3.0, utan garanti. Version {commit}. Originalmallarna och stilarna ingår oförändrade, separat från Komoris fältinställningar.",
   "ankiSettings.cardTitle": "Kortkonfiguration",
   "ankiSettings.cardDescription":
     "Popupens +-knapp skapar direkt ett kort utifrån de här valen; redigera det senare i Ankis bläddrare.",
@@ -614,14 +614,14 @@ export const sv: MessageCatalog = {
   "ankiSettings.model": "Anteckningstyp",
   "ankiSettings.modelHint": "Fälten nedan följer den här anteckningstypen.",
   "ankiSettings.lapisMissing":
-    "Lapis saknas. Du kan skapa den medföljande uppströmsanteckningstypen eller använda din egen.",
+    "Lapis saknas. Du kan skapa den medföljande originalanteckningstypen eller använda din egen.",
   "ankiSettings.createLapisEllipsis": "Skapa Lapis…",
   "ankiSettings.useAnother": "Använd en annan anteckningstyp",
   "ankiSettings.lapisIncompatible":
     "En befintlig Lapis har andra fält. Den bevaras. Koppla dess fält uttryckligen eller välj en annan anteckningstyp; medföljande standardvärden är inte tillgängliga.",
   "ankiSettings.fieldContents": "Fältinnehåll",
   "ankiSettings.fieldContentsHint":
-    "Välj vad som fyller varje fält, eller skriv en mall. Ett ordboksval använder dess definitioner från uppslaget; Bild använder bokens omslag.",
+    "Välj vad som fyller varje fält, eller skriv en mall. Väljer du en ordbok används dess definitioner från uppslaget; Bild använder bokens omslag.",
   "ankiSettings.acceptFields": "Godkänn nuvarande fält",
   "ankiSettings.lapisDefault": "Lapis-standard",
   "ankiSettings.dictionariesFailed":
@@ -641,9 +641,9 @@ export const sv: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Skapa den medföljande mallen och formateringen Lapis Mining (GPL-3.0, ingen garanti) med dess ursprungliga fält i ordning. Ingen kortlek eller exempelanteckningar importeras. Befintliga anteckningstyper bevaras.",
   "ankiSettings.createLapis": "Skapa Lapis",
-  "ankiSettings.upstream": "Uppströmskälla och konfiguration",
+  "ankiSettings.upstream": "Ursprungligt projekt och konfiguration",
   "ankiSettings.license": "GPL-3.0-licens",
-  "ankiSettings.pinned": "Fäst vid incheckning {commit}.",
+  "ankiSettings.pinned": "Version {commit}.",
   "ankiSettings.custom": "Egen text eller mall",
   "ankiSettings.empty": "Lämna tomt",
   "ankiSettings.unavailableDictionary": "Otillgänglig ordbok (behålls)",
@@ -654,7 +654,7 @@ export const sv: MessageCatalog = {
     "Använd ett innehållsval eller giltiga platshållare, högst 4096 UTF-8-byte.",
   "ankiSettings.tags": "Korttaggar",
   "ankiSettings.tagsHint":
-    "Blankstegsavgränsade texttaggar med gemener för den här anteckningstypen. Lämna tomt för inga texttaggar.",
+    "Blankstegsavgränsade texttaggar med gemener för den här anteckningstypen. Lämna tomt om du inte vill ha några texttaggar.",
   "ankiSettings.addDictionaryTag": "Lägg till ordbokstagg",
   "ankiSettings.chooseDictionary": "Välj en ordbok…",
   "ankiSettings.tagValues": "{title} (frekvens-/nivåvärden)",
@@ -827,7 +827,7 @@ export const sv: MessageCatalog = {
   "lookupLanguage.id": "Indonesiska",
   "popupSettings.cjkOnly": "Slå bara upp japansk/CJK-text",
   "popupSettings.cjkOnlyHint":
-    "Ignorera automatiska uppslag utan kanji, kana eller hangul. Ordbokssökningar och uttryckliga länkar är fortfarande tillgängliga.",
+    "Ignorera automatiska uppslag utan kanji, kana eller hangul. Ordbokssökningar och länkar fungerar fortfarande.",
   "popupSettings.scanLength": "Uppslagslängd",
   "popupSettings.scanLengthHint":
     "Tecken som läses från ordet under pekaren. Markerad text slås upp i sin helhet.",
@@ -860,7 +860,7 @@ export const sv: MessageCatalog = {
   "popupSources.noneImported": "Inga lämpliga ordböcker importerade.",
   "popupSources.openSettings": "Öppna ordboksinställningarna",
   "popupSources.dialogDescription":
-    "Alla importerade källor är tillgängliga för de roller de stöder. Uttryckliga val behåller sina id:n när ordningen ändras; borttagna källor förblir otillgängliga.",
+    "Alla importerade ordböcker som stöder detta visas. Dina val behålls när du ändrar ordningen på ordböckerna, och en borttagen ordbok visas som otillgänglig.",
   "popupSources.apply": "Tillämpa",
   "popupSources.loadingSources": "Läser in källor…",
   "popupSources.availabilityFailed": "Källornas tillgänglighet kunde inte läsas in.",
@@ -869,7 +869,7 @@ export const sv: MessageCatalog = {
   "popupSources.selected": "Valda källor",
   "popupSources.revision": "Revision {revision}",
   "popupSources.unavailableSource": "Otillgänglig källa #{id}",
-  "popupSources.noneSelected": "Inga källor valda. Det här valet ger inga data för den här rollen.",
+  "popupSources.noneSelected": "Inga ordböcker valda. Popupen visar inte den här informationen.",
   "popupSources.maximum_one": "Högst {count} vald källa.",
   "popupSources.maximum_other": "Högst {count} valda källor.",
   "dictionarySources.moveFailed": "Komori kunde inte flytta {title}. Ordningen är oförändrad.",
@@ -903,14 +903,14 @@ export const sv: MessageCatalog = {
   "dictionarySources.removing": "Tar bort…",
   "dictionarySources.removeDictionary": "Ta bort ordbok",
   "dictionarySources.removeDescription":
-    "{title} (revision {revision}) slutar ge träffar vid uppslag. Den ursprungliga ZIP-filen tas inte bort, och du kan lägga till den igen senare.",
+    "{title} (revision {revision}) används inte längre vid uppslag. Den ursprungliga ZIP-filen tas inte bort, och du kan lägga till den igen senare.",
   "dictionarySources.removeTitle": "Ta bort ordboken från Komori?",
   "dictionarySources.removeCount_one": "Ta bort ordbok",
   "dictionarySources.removeCount_other": "Ta bort {count} ordböcker",
   "dictionarySources.bulkDescription_one":
-    "Ordboken slutar ge träffar vid uppslag. Den ursprungliga ZIP-filen tas inte bort, och du kan lägga till den igen senare.",
+    "Ordboken används inte längre vid uppslag. Den ursprungliga ZIP-filen tas inte bort, och du kan lägga till den igen senare.",
   "dictionarySources.bulkDescription_other":
-    "De här {count} ordböckerna slutar ge träffar vid uppslag. De ursprungliga ZIP-filerna tas inte bort, och du kan lägga till dem igen senare.",
+    "De här {count} ordböckerna används inte längre vid uppslag. De ursprungliga ZIP-filerna tas inte bort, och du kan lägga till dem igen senare.",
   "dictionarySources.bulkTitle_one": "Ta bort {count} ordbok från Komori?",
   "dictionarySources.bulkTitle_other": "Ta bort {count} ordböcker från Komori?",
   "dictionarySources.toRemove": "Ordböcker som tas bort",
@@ -952,7 +952,7 @@ export const sv: MessageCatalog = {
   "starter.jmnedictDescription": "Japanska egennamn: personer, platser, företag och verk.",
   "starter.jitenName": "Jiten-frekvens",
   "starter.jitenDescription":
-    "Globala ordfrekvensrankningar från japanska medier. Lägg till en termordbok för definitioner.",
+    "Rangordning av ordfrekvens i japanska medier. Lägg till en termordbok för definitioner.",
   "starter.definitions": "Definitioner på",
   "starter.wiktionary": "Wiktionary",
   "starter.wiktionaryDescription": "Ord på {language} med definitioner på {definitions}.",
@@ -984,7 +984,7 @@ export const sv: MessageCatalog = {
   "starter.imported": "Tillagd bland dina ordböcker.",
   "starter.alreadyImported": "Den här revisionen är redan installerad. Ingen dubblett lades till.",
   "starter.interrupted":
-    "Nedladdningen eller importen avbröts. Försök igen för att slutföra; en installerad revision dubbleras inte.",
+    "Nedladdningen eller importen avbröts. Försök igen för att slutföra; en redan installerad version läggs inte till två gånger.",
   "starter.failed":
     "Nedladdningen eller importen misslyckades. Kontrollera anslutningen och försök igen. Dina befintliga ordböcker behålls.",
   "color.choose": "Välj färg för {label}",
@@ -1015,27 +1015,25 @@ export const sv: MessageCatalog = {
   "noteMenu.open": "Öppna i anteckningar",
   "noteMenu.delete": "Ta bort",
   "library.relinked": "Källan har länkats om",
-  "library.relinkedMessage":
-    "{title} är tillgänglig igen. Dess identitet i Komoris katalog och bokens eget tillstånd bevarades.",
+  "library.relinkedMessage": "{title} är tillgänglig igen. Allt som sparats för boken finns kvar.",
   "library.relinkedNoRefresh": "Källan har länkats om, men biblioteket kunde inte uppdateras",
   "library.relinkedNoRefreshMessage":
     "Använd Försök igen för att läsa in den reparerade boken igen.",
   "library.relinkFailed": "Omlänkningen kunde inte slutföras",
   "library.relinkFailedNative":
-    "Komori kunde inte slutföra omlänkningen. Försök igen eller välj en annan EPUB.",
+    "Komori kunde inte länka om den här boken. Försök igen eller välj en annan EPUB.",
   "library.notInLibrary": "Boken finns inte längre i biblioteket.",
   "library.untitled": "Namnlös bok",
-  "library.noRemovalResult": "Komori returnerade inget resultat för borttagningen.",
+  "library.noRemovalResult": "Komori kunde inte bekräfta borttagningen.",
   "library.importFailed": "Importen kunde inte slutföras: {error}",
-  "library.removeFailures_one": "{count} bok kunde inte tas bort. Lyckade borttagningar behölls.",
-  "library.removeFailures_other":
-    "{count} böcker kunde inte tas bort. Lyckade borttagningar behölls.",
+  "library.removeFailures_one": "{count} bok kunde inte tas bort.",
+  "library.removeFailures_other": "{count} böcker kunde inte tas bort.",
   "library.groupNotFound": "Gruppen hittades inte",
   "library.loading": "Läser in ditt bibliotek…",
   "library.unavailable": "Biblioteket är inte tillgängligt",
   "library.empty": "Inga böcker än",
   "library.emptyDescription":
-    "Lägg till en eller flera EPUB-filer för att börja ditt bibliotek. Originalen stannar där de är.",
+    "Lägg till en eller flera EPUB-filer för att komma igång med biblioteket. Originalen stannar där de är.",
   "library.noneFound": "Inga böcker hittades",
   "library.noneFoundHint": "Prova en annan sökning eller ett annat filter.",
   "library.selection": "Markering i biblioteket",
@@ -1073,12 +1071,11 @@ export const sv: MessageCatalog = {
   "library.bulkTitle_one": "Ta bort {count} bok från Komori?",
   "library.bulkTitle_other": "Ta bort {count} böcker från Komori?",
   "library.relinkCanceled": "Omlänkningen avbröts",
-  "library.relinkCanceledMessage": "Biblioteksposten ändrades inte.",
+  "library.relinkCanceledMessage": "Biblioteket ändrades inte.",
   "library.relinkInvalid": "Ersättningen är ingen giltig EPUB",
   "library.relinkInvalidMessage": "Välj en giltig EPUB-fil och försök igen.",
   "library.relinkDuplicate": "Den EPUB-filen finns redan i ditt bibliotek",
-  "library.relinkDuplicateMessage":
-    "Välj en annan EPUB. Komori slår inte ihop de två biblioteksposterna automatiskt.",
+  "library.relinkDuplicateMessage": "Välj en annan EPUB. Komori slår inte ihop de två böckerna.",
   "library.relinkUnreadable": "Ersättningen kunde inte läsas",
   "library.relinkUnreadableMessage":
     "Kontrollera att filen fortfarande finns och att du har behörighet att öppna den, och försök sedan igen.",
@@ -1108,14 +1105,14 @@ export const sv: MessageCatalog = {
   "libraryToolbar.sort.progress": "Förlopp",
   "libraryToolbar.sort.characters": "Tecken",
   "libraryToolbar.sort.words": "Ord",
-  "libraryToolbar.sort.recentHint": "Använd den vanliga läsordningen",
+  "libraryToolbar.sort.recentHint": "Senast öppnad först",
   "libraryToolbar.sort.addedHint": "Nyaste importer först",
   "libraryToolbar.sort.titleHint": "Sortera alfabetiskt",
   "libraryToolbar.sort.author": "Författare",
   "libraryToolbar.sort.authorHint": "Efter författare, sedan titel",
   "libraryToolbar.sort.progressHint": "Sortera efter hur långt du kommit",
-  "libraryToolbar.sort.charactersHint": "Längsta CJK-böckerna först",
-  "libraryToolbar.sort.wordsHint": "Längsta ordräknade böckerna först",
+  "libraryToolbar.sort.charactersHint": "Flest tecken först",
+  "libraryToolbar.sort.wordsHint": "Flest ord först",
   "libraryToolbar.cardSeries": "Serie",
   "libraryToolbar.cardLanguage": "Språk",
   "libraryToolbar.cardKanji": "Unika kanji",
@@ -1225,7 +1222,7 @@ export const sv: MessageCatalog = {
   "statistics.rangeFrom": "Från",
   "statistics.rangeTo": "Till",
   "statistics.back": "Tillbaka till biblioteket",
-  "statistics.description": "Din läsrytm, ditt biblioteksförlopp och din skriftaktivitet.",
+  "statistics.description": "Din lästakt, bibliotekets framsteg och tecknen du har läst.",
   "statistics.range": "Statistikperiod",
   "statistics.loadFailedDescription":
     "Komori kunde inte läsa dina lässessioner eller ditt bibliotek. Inget ändrades.",
@@ -1347,7 +1344,7 @@ export const sv: MessageCatalog = {
   "statisticsCards.charactersFailed": "Bibliotekets tecken kunde inte läsas in.",
   "statisticsCards.loadingCharacters": "Läser in tecken…",
   "statisticsCards.noJapanese": "Inga japanska böcker med räknade kanji än.",
-  "statisticsCards.noChinese": "Inga kinesiska böcker med räknade kanji än.",
+  "statisticsCards.noChinese": "Inga kinesiska böcker med räknade tecken än.",
   "statisticsCards.noMatch": "Inga kanji i biblioteket matchar ”{query}”.",
   "statisticsCards.kanji": "{character}: i {books}. Slå upp i ordboken",
   "statisticsCards.kanjiCompleted":
@@ -1515,8 +1512,7 @@ export const sv: MessageCatalog = {
   "reader.imageFailed": "Det gick inte att öppna bilden. Försök igen.",
   "reader.waitAction": "Vänta tills läsarens pågående åtgärd är klar.",
   "reader.noteNeedsBook": "Öppna en tillgänglig bok för att skapa en anteckning.",
-  "reader.noteSelection":
-    "Markera 1–4 096 tecken i boken, vänta tills markeringen stabiliserats och försök igen.",
+  "reader.noteSelection": "Markera upp till 4 096 tecken i boken och försök igen.",
   "reader.skip": "Hoppa till läsytan",
   "reader.title": "Komori-läsaren",
   "reader.noBookmarkYet": "Inga bokmärken i den här boken än.",
@@ -1626,7 +1622,7 @@ export const sv: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Den här boken med fast layout behåller sina ursprungliga sidor; VN-valen sparas.",
   "appearancePanel.vnWhole":
-    "Avsnittet har inga stycken som säkert kan delas upp och visas i sin helhet.",
+    "Den här delen av boken kan inte delas upp i stycken och visas därför i sin helhet.",
   "appearancePanel.vnInstant":
     "Textanimering är inte tillgänglig i den här webbläsaren; texten visas direkt.",
   "appearancePanel.footer": "Läsarens Sidfot",
@@ -1639,9 +1635,9 @@ export const sv: MessageCatalog = {
   "appearancePanel.hideFurigana": "Dölj furigana",
   "appearancePanel.furiganaStyle": "Sätt att dölja furigana",
   "furigana.hide": "Dölj",
-  "furigana.partial": "Delvis",
-  "furigana.toggle": "Växla",
-  "furigana.full": "Helt",
+  "furigana.partial": "Blek",
+  "furigana.toggle": "Vid klick",
+  "furigana.full": "Vid hovring eller klick",
   "furigana.reveal": "Visa läsningen för {text}",
   "furigana.conceal": "Dölj läsningen för {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1707,7 +1703,8 @@ export const sv: MessageCatalog = {
   "fonts.finding": "Letar efter datorns typsnitt…",
   "fonts.listFailed": "Datorns typsnitt kunde inte listas.",
   "fonts.uploadedMissing": "Uppladdat typsnitt är inte tillgängligt",
-  "fonts.uploadedRemoved": "Det här typsnittet är inte längre importerat. Reservtypsnitt används.",
+  "fonts.uploadedRemoved":
+    "Det här importerade typsnittet har tagits bort. Reservtypsnitt används.",
   "fonts.invalidName": "Ogiltigt namn på typsnittsfamilj.",
   "fonts.choose": "Välj {name}",
   "fonts.manage": "Hantera typsnitt för {name}",
@@ -1746,7 +1743,7 @@ export const sv: MessageCatalog = {
   "background.loading": "Läser in bakgrunden…",
   "background.choosing": "Väljer och förbereder bilden…",
   "background.removing": "Tar bort bakgrunden…",
-  "background.retry": "Försök igen med bakgrunden",
+  "background.retry": "Läs in bakgrunden igen",
   "viewport.preparingBook": "Förbereder din bok",
   "viewport.findingBook": "Letar efter din bok",
   "viewport.spaceReady": "Din läsyta är klar",
@@ -1762,7 +1759,7 @@ export const sv: MessageCatalog = {
   "viewport.renderFailed":
     "Komori kunde inte återge boken. Gå tillbaka till biblioteket och försök igen.",
   "viewport.findingWait": "Vänta medan Komori letar efter boken i biblioteket.",
-  "viewport.notInLibrary": "Den här katalogboken finns inte i ditt bibliotek.",
+  "viewport.notInLibrary": "Den här boken finns inte i ditt bibliotek.",
   "viewport.libraryFailed":
     "Komori kunde inte läsa in ditt bibliotek. Gå tillbaka till biblioteket och försök igen.",
   "viewport.openFromLibrary": "Öppna en bok från ditt bibliotek när läsning blir tillgänglig.",
@@ -1789,7 +1786,7 @@ export const sv: MessageCatalog = {
   "notes.order": "Anteckningsordning",
   "notes.creationOrder": "Skapandeordning",
   "notes.readingOrder": "Läsordning",
-  "notes.needsBook": "Öppna en katalogbok för att spara anteckningar.",
+  "notes.needsBook": "Öppna en bok från ditt bibliotek för att spara anteckningar.",
   "notes.loading": "Läser in anteckningar…",
   "notes.reload": "Läs in anteckningar igen",
   "notes.savingNotes": "Sparar anteckningar…",
@@ -1823,7 +1820,7 @@ export const sv: MessageCatalog = {
   "bookmarks.title": "Bokmärkets titel",
   "bookmarks.remove": "Ta bort {title}",
   "bookmarks.save": "Spara nuvarande ställe",
-  "bookmarks.needsBook": "Öppna en katalogbok för att spara ställen.",
+  "bookmarks.needsBook": "Öppna en bok från ditt bibliotek för att spara ställen.",
   "bookmarks.loading": "Läser in bokmärken…",
   "bookmarks.reload": "Läs in bokmärken igen",
   "bookmarks.saving": "Sparar bokmärken…",
@@ -1836,8 +1833,7 @@ export const sv: MessageCatalog = {
   "bookmarks.loadFailed": "Det gick inte att läsa in bokmärkena. Försök igen.",
   "bookmarks.saveFailed": "Det gick inte att spara bokmärkena. Försök igen.",
   "bookmarks.bookChanged": "Boken har ändrats.",
-  "bookmarks.captureFailed":
-    "Det gick inte att spara stället. Vänta tills boken stabiliserats och försök igen.",
+  "bookmarks.captureFailed": "Det gick inte att spara stället. Vänta en stund och försök igen.",
   "bookmarks.duplicate": "Stället har redan ett bokmärke.",
   "bookmarks.saved": "Bokmärket sparades.",
   "bookmarks.renamed": "Bokmärket fick ett nytt namn.",
@@ -1858,13 +1854,13 @@ export const sv: MessageCatalog = {
   "images.none": "Inga bilder hittades.",
   "images.count_one": "{count} bild",
   "images.count_other": "{count} bilder",
-  "images.retry": "Försök igen med bilderna",
+  "images.retry": "Läs in bilderna igen",
   "images.truncated": "Bara de första bilderna visas.",
   "images.sectionsFailed": "Vissa avsnitt kunde inte läsas.",
   "images.open": "Öppna bild {index}: {name}",
   "images.unavailable": "Bilden är inte tillgänglig",
   "images.loading": "Läser in bild…",
-  "images.retryThumbnail": "Försök igen med miniatyr {index}",
+  "images.retryThumbnail": "Läs in miniatyr {index} igen",
   "viewer.label": "Bokens bildvisare",
   "viewer.keys":
     "Vänster- och högerpil eller mushjulet bläddrar bland bilder. Plus och minus zoomar, R roterar, 0 återställer och Esc stänger. Dra eller rulla för att panorera en inzoomad bild.",
@@ -1878,7 +1874,7 @@ export const sv: MessageCatalog = {
   "viewer.panArea": "Panoreringsyta för bilden",
   "viewer.image": "Bild {index}",
   "viewer.displayFailed": "Bilden kunde inte visas.",
-  "viewer.retry": "Försök igen med bilden",
+  "viewer.retry": "Läs in bilden igen",
   "viewer.next": "Nästa bild",
   "viewer.position": "Bild {index} av {count}",
   "viewer.goTo": "Gå till platsen",
@@ -1904,14 +1900,14 @@ export const sv: MessageCatalog = {
   "imageBlur.reveal": "Visa bild {index}",
   "imageBlur.reblurHint": "Klicka eller tryck på Enter/Blanksteg för att göra suddig igen",
   "imageBlur.revealHint": "Klicka eller tryck på Enter/Blanksteg för att visa",
-  "failure.epubNotArchive": "Filen är inget läsbart EPUB-arkiv.",
-  "failure.epubNoContainer": "EPUB-filen har ingen läsbar paketbehållare.",
-  "failure.epubBadContainer": "EPUB-filen har en ogiltig paketbehållare.",
-  "failure.epubNoPackage": "EPUB-filen anger ingen giltig paketfil.",
-  "failure.epubUnreadablePackage": "EPUB-filen har inga läsbara paketmetadata.",
-  "failure.epubInvalidPackage": "EPUB-filen har ogiltiga paketmetadata.",
+  "failure.epubNotArchive": "Filen är ingen läsbar EPUB.",
+  "failure.epubNoContainer": "EPUB-filen saknar sin containerfil (META-INF/container.xml).",
+  "failure.epubBadContainer": "EPUB-filens containerfil (META-INF/container.xml) är skadad.",
+  "failure.epubNoPackage": "EPUB-filens containerfil pekar inte på någon giltig paketfil (.opf).",
+  "failure.epubUnreadablePackage": "EPUB-filens paketfil (.opf) går inte att läsa.",
+  "failure.epubInvalidPackage": "EPUB-filens paketfil (.opf) är skadad.",
   "failure.epubBrokenPackage":
-    "EPUB-filen har ogiltiga paketmetadata. Prova ett annat exemplar eller reparera den med en EPUB-redigerare och länka sedan om den i biblioteket.",
+    "EPUB-filens paketfil (.opf) är skadad. Prova ett annat exemplar eller reparera den med en EPUB-redigerare och länka sedan om den i biblioteket.",
   "failure.chooseEpub": "Välj en EPUB-fil (.epub).",
   "failure.chooseEpubNotFolder": "Välj en EPUB-fil, inte en mapp.",
   "failure.notAFile": "Den valda källan är ingen fil.",
@@ -1948,7 +1944,7 @@ export const sv: MessageCatalog = {
   "devices.noNetwork": "Inget nätverk",
   "devices.port": "Port",
   "devices.portInUse": "Port {port} används av en annan app.",
-  "devices.failed": "Komori kunde inte lyssna på port {port}.",
+  "devices.failed": "Komori kunde inte använda port {port}.",
   "devices.code": "Parkopplingskod",
   "devices.newCode": "Ny kod",
   "devices.pairingLocked":

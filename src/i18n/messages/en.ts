@@ -185,10 +185,10 @@ export const en = {
   "operation.removing": "Removing… {completed} / {total}",
   "operation.adding": "Adding… {completed} / {total}",
   "operation.reclaimFailed":
-    "Removals were kept, but Komori could not reclaim their space yet. It tries again after your next removal.",
+    "The items were removed, but Komori could not free their space yet. It tries again after your next removal.",
   "operation.progress": "Operation progress",
   "operation.processed": "{completed} / {total} processed.",
-  "operation.removeFailures": "{failed} could not be removed. Successful removals were kept.",
+  "operation.removeFailures": "{failed} could not be removed. The others were removed.",
   "operation.entry": "Entry {id}",
   "operation.alreadyRemoved": "Already removed.",
   "operation.couldNotRemove": "Could not be removed.",
@@ -586,10 +586,10 @@ export const en = {
   "ankiSettings.saved": "Anki configuration saved on this computer.",
   "ankiSettings.saveFailed": "Configuration could not be saved.",
   "ankiSettings.lapisUncertain":
-    "Lapis creation was interrupted. Discovery has been refreshed. If Lapis is present, it will be kept; test again before another creation attempt.",
+    "Creating Lapis was interrupted. If it was created, it is kept. Test the connection before you try once more.",
   "ankiSettings.lapisReady":
     "Lapis is available. Select it and apply its text-field defaults, or choose another note type.",
-  "ankiSettings.lapisRetry": "Test discovery again before retrying Lapis creation.",
+  "ankiSettings.lapisRetry": "Test the connection again before creating Lapis once more.",
   "ankiSettings.testToContinue": "Test the connection to continue.",
   "ankiSettings.testBeforeSaving": "Test the connection before saving.",
   "ankiSettings.choose": "Choose…",
@@ -618,7 +618,7 @@ export const en = {
   "ankiSettings.testingButton": "Testing…",
   "ankiSettings.lapisSource": "Bundled Lapis source and license",
   "ankiSettings.lapisCredits":
-    "Lapis by Ruri, itokatsu, kuri and upstream contributors. GPL-3.0, no warranty. Pinned at {commit}. Its original templates and styling are bundled separately from Komori's mapping language.",
+    "Lapis by Ruri, itokatsu, kuri and the other contributors to the original project. GPL-3.0, no warranty. Version {commit}. Its original templates and styling are included as they are, apart from Komori's field settings.",
   "ankiSettings.cardTitle": "Card Configuration",
   "ankiSettings.cardDescription":
     "The popup's + button creates a card from these choices at once; edit it later in the Anki Browser.",
@@ -630,7 +630,7 @@ export const en = {
   "ankiSettings.model": "Note type",
   "ankiSettings.modelHint": "The fields below follow this note type.",
   "ankiSettings.lapisMissing":
-    "Lapis is missing. You can create the bundled upstream note type, or use your own.",
+    "Lapis is missing. You can create the note type included with Komori, or use your own.",
   "ankiSettings.createLapisEllipsis": "Create Lapis…",
   "ankiSettings.useAnother": "Use another note type",
   "ankiSettings.lapisIncompatible":
@@ -657,9 +657,9 @@ export const en = {
   "ankiSettings.createLapisDescription":
     "Create the bundled Lapis Mining template and styling (GPL-3.0, no warranty), with its original ordered fields. No deck or sample notes are imported. Existing note types are preserved.",
   "ankiSettings.createLapis": "Create Lapis",
-  "ankiSettings.upstream": "Upstream source and setup",
+  "ankiSettings.upstream": "Original project and setup",
   "ankiSettings.license": "GPL-3.0 license",
-  "ankiSettings.pinned": "Pinned commit {commit}.",
+  "ankiSettings.pinned": "Version {commit}.",
   "ankiSettings.custom": "Custom text or template",
   "ankiSettings.empty": "Leave empty",
   "ankiSettings.unavailableDictionary": "Unavailable dictionary (kept)",
@@ -680,7 +680,7 @@ export const en = {
   "ankiSettings.requestsFailed": "Interrupted requests could not be loaded.",
   "ankiSettings.confirmed": "Confirmed note {id} in Anki.",
   "ankiSettings.stillUncertain":
-    "Still uncertain. Inspect the request tag in the original Anki profile. Komori will not resubmit this note.",
+    "Still not confirmed. Look for the request's tag in the Anki profile it went to. Komori will not send this note again.",
   "ankiSettings.requestsTitle": "Interrupted requests",
   "ankiSettings.requestTag": "Tag: {tag}",
   "ankiSettings.checkOutcome": "Check outcome for {expression}",
@@ -733,7 +733,7 @@ export const en = {
   "popupSettings.positionAbove": "Above the word",
   "popupSettings.closeEscapeOutside": "Esc or outside click",
   "popupSettings.closeOutside": "Outside click only",
-  "popupSettings.closePersistent": "Persistent until next lookup",
+  "popupSettings.closePersistent": "Stays until the next lookup",
   "popupTheme.application": "Application",
   "popupTheme.applicationHint": "Follow the application colors",
   "popupTheme.reader": "Reader theme",
@@ -844,7 +844,7 @@ export const en = {
   "lookupLanguage.id": "Indonesian",
   "popupSettings.cjkOnly": "Only look up Japanese/CJK text",
   "popupSettings.cjkOnlyHint":
-    "Ignore automatic lookups without kanji, kana or hangul. Dictionary searches and explicit links remain available.",
+    "Ignore automatic lookups without kanji, kana or hangul. Dictionary searches and links still work.",
   "popupSettings.scanLength": "Scan length",
   "popupSettings.scanLengthHint":
     "Characters read from the word under the pointer. Selected text is looked up whole.",
@@ -879,7 +879,7 @@ export const en = {
   "popupSources.noneImported": "No suitable dictionaries imported.",
   "popupSources.openSettings": "Open dictionary settings",
   "popupSources.dialogDescription":
-    "All imported sources are available for their supported roles. Explicit choices keep their IDs when reordered; removed sources stay unavailable.",
+    "Every imported dictionary that supports this is listed. Reordering dictionaries keeps your choices, and a removed dictionary stays listed as unavailable.",
   "popupSources.apply": "Apply",
   "popupSources.loadingSources": "Loading sources…",
   "popupSources.availabilityFailed": "Source availability could not be loaded.",
@@ -888,7 +888,7 @@ export const en = {
   "popupSources.selected": "Selected sources",
   "popupSources.revision": "Revision {revision}",
   "popupSources.unavailableSource": "Unavailable source #{id}",
-  "popupSources.noneSelected": "No sources selected. This choice returns no data for this role.",
+  "popupSources.noneSelected": "No dictionaries selected. The popup won't show this information.",
   "popupSources.maximum_one": "Maximum {count} selected source.",
   "popupSources.maximum_other": "Maximum {count} selected sources.",
 
@@ -924,14 +924,14 @@ export const en = {
   "dictionarySources.removing": "Removing…",
   "dictionarySources.removeDictionary": "Remove dictionary",
   "dictionarySources.removeDescription":
-    "{title} (revision {revision}) will stop matching lookups. The original ZIP file will not be deleted, and you can add it again later.",
+    "{title} (revision {revision}) will no longer be used for lookups. The original ZIP file will not be deleted, and you can add it again later.",
   "dictionarySources.removeTitle": "Remove this dictionary from Komori?",
   "dictionarySources.removeCount_one": "Remove dictionary",
   "dictionarySources.removeCount_other": "Remove {count} dictionaries",
   "dictionarySources.bulkDescription_one":
-    "This dictionary will stop matching lookups. Its original ZIP file will not be deleted, and you can add it again later.",
+    "This dictionary will no longer be used for lookups. Its original ZIP file will not be deleted, and you can add it again later.",
   "dictionarySources.bulkDescription_other":
-    "These {count} dictionaries will stop matching lookups. Their original ZIP files will not be deleted, and you can add them again later.",
+    "These {count} dictionaries will no longer be used for lookups. Their original ZIP files will not be deleted, and you can add them again later.",
   "dictionarySources.bulkTitle_one": "Remove {count} dictionary from Komori?",
   "dictionarySources.bulkTitle_other": "Remove {count} dictionaries from Komori?",
   "dictionarySources.toRemove": "Dictionaries to remove",
@@ -1040,20 +1040,18 @@ export const en = {
 
   // Library page
   "library.relinked": "Source relinked",
-  "library.relinkedMessage":
-    "{title} is available again. Its Komori catalog identity and book-owned state were preserved.",
+  "library.relinkedMessage": "{title} is available again. Everything saved for it was kept.",
   "library.relinkedNoRefresh": "Source relinked, but the library could not refresh",
   "library.relinkedNoRefreshMessage": "Use Try again to reload the repaired book.",
   "library.relinkFailed": "Relink could not finish",
   "library.relinkFailedNative":
-    "Komori could not complete the native relink operation. Try again or choose another EPUB.",
+    "Komori could not relink this book. Try again or choose another EPUB.",
   "library.notInLibrary": "This book is no longer in the library.",
   "library.untitled": "Untitled book",
-  "library.noRemovalResult": "Komori did not return a removal result.",
+  "library.noRemovalResult": "Komori could not confirm the removal.",
   "library.importFailed": "Import could not finish: {error}",
-  "library.removeFailures_one": "{count} book could not be removed. Successful removals were kept.",
-  "library.removeFailures_other":
-    "{count} books could not be removed. Successful removals were kept.",
+  "library.removeFailures_one": "{count} book could not be removed.",
+  "library.removeFailures_other": "{count} books could not be removed.",
   "library.groupNotFound": "Group not found",
   "library.loading": "Loading your library…",
   "library.unavailable": "Library unavailable",
@@ -1097,12 +1095,12 @@ export const en = {
   "library.bulkTitle_one": "Remove {count} book from Komori?",
   "library.bulkTitle_other": "Remove {count} books from Komori?",
   "library.relinkCanceled": "Relink canceled",
-  "library.relinkCanceledMessage": "The library record was not changed.",
+  "library.relinkCanceledMessage": "Your library was not changed.",
   "library.relinkInvalid": "Replacement is not a valid EPUB",
   "library.relinkInvalidMessage": "Choose a valid EPUB file and try again.",
   "library.relinkDuplicate": "That EPUB is already in your library",
   "library.relinkDuplicateMessage":
-    "Choose a different EPUB. Komori will not merge the two library records automatically.",
+    "Choose a different EPUB. Komori will not combine the two books.",
   "library.relinkUnreadable": "Replacement could not be read",
   "library.relinkUnreadableMessage":
     "Check that the file still exists and that you have permission to open it, then try again.",
@@ -1134,14 +1132,14 @@ export const en = {
   "libraryToolbar.sort.progress": "Progress",
   "libraryToolbar.sort.characters": "Characters",
   "libraryToolbar.sort.words": "Words",
-  "libraryToolbar.sort.recentHint": "Use the familiar reading order",
+  "libraryToolbar.sort.recentHint": "Last opened first",
   "libraryToolbar.sort.addedHint": "Newest imports first",
   "libraryToolbar.sort.titleHint": "Sort alphabetically",
   "libraryToolbar.sort.author": "Author",
   "libraryToolbar.sort.authorHint": "By author, then title",
   "libraryToolbar.sort.progressHint": "Sort by completion",
-  "libraryToolbar.sort.charactersHint": "Longest CJK books first",
-  "libraryToolbar.sort.wordsHint": "Longest word-counted books first",
+  "libraryToolbar.sort.charactersHint": "Most characters first",
+  "libraryToolbar.sort.wordsHint": "Most words first",
   "libraryToolbar.cardSeries": "Series",
   "libraryToolbar.cardLanguage": "Language",
   "libraryToolbar.cardKanji": "Unique kanji",
@@ -1259,7 +1257,7 @@ export const en = {
   "statistics.rangeFrom": "From",
   "statistics.rangeTo": "To",
   "statistics.back": "Back to library",
-  "statistics.description": "Your reading rhythm, library progress, and script activity.",
+  "statistics.description": "Your reading rhythm, library progress and the characters you read.",
   "statistics.range": "Statistics range",
   "statistics.loadFailedDescription":
     "Komori could not read your reading sessions or library. Nothing was changed.",
@@ -1382,7 +1380,7 @@ export const en = {
   "statisticsCards.charactersFailed": "The library's characters could not be loaded.",
   "statisticsCards.loadingCharacters": "Loading characters…",
   "statisticsCards.noJapanese": "No Japanese books with counted kanji yet.",
-  "statisticsCards.noChinese": "No Chinese books with counted kanji yet.",
+  "statisticsCards.noChinese": "No Chinese books with counted characters yet.",
   "statisticsCards.noMatch": "No kanji in the library match “{query}”.",
   "statisticsCards.kanji": "{character}: in {books}. Look up in the dictionary",
   "statisticsCards.kanjiCompleted":
@@ -1561,8 +1559,7 @@ export const en = {
   "reader.imageFailed": "Could not open this image. Try again.",
   "reader.waitAction": "Wait for the current reader action to finish.",
   "reader.noteNeedsBook": "Open an available book to create a note.",
-  "reader.noteSelection":
-    "Select 1–4,096 characters in the book, wait for it to settle, and try again.",
+  "reader.noteSelection": "Select up to 4,096 characters in the book, then try again.",
   "reader.skip": "Skip to reading area",
   "reader.title": "Komori Reader",
   "reader.noBookmarkYet": "No bookmarks in this book yet.",
@@ -1677,7 +1674,8 @@ export const en = {
   "appearancePanel.chapterSwipeThreshold": "Chapter swipe threshold",
   "appearancePanel.vnFixed":
     "This fixed-layout book keeps its original pages; VN choices are saved.",
-  "appearancePanel.vnWhole": "This section has no safely separable paragraphs and appears whole.",
+  "appearancePanel.vnWhole":
+    "This part of the book cannot be split into paragraphs, so it is shown whole.",
   "appearancePanel.vnInstant":
     "Text animation is unavailable in this browser; text appears immediately.",
   "appearancePanel.footer": "Reader Footer",
@@ -1690,9 +1688,9 @@ export const en = {
   "appearancePanel.hideFurigana": "Hide furigana",
   "appearancePanel.furiganaStyle": "Hide furigana style",
   "furigana.hide": "Hide",
-  "furigana.partial": "Partial",
-  "furigana.toggle": "Toggle",
-  "furigana.full": "Full",
+  "furigana.partial": "Faint",
+  "furigana.toggle": "On click",
+  "furigana.full": "On hover or click",
   "furigana.reveal": "Show reading for {text}",
   "furigana.conceal": "Hide reading for {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1700,7 +1698,7 @@ export const en = {
   "appearancePanel.blurImage": "Blur image",
   "appearancePanel.blurMode": "Blur mode",
   "appearancePanel.blurAll": "All",
-  "appearancePanel.blurAfterToc": "After ToC",
+  "appearancePanel.blurAfterToc": "After contents",
   "appearancePanel.blurFixed": "Fixed-layout images keep their original appearance.",
   "appearancePanel.blurBoundary": "Images through the contents page stay clear.",
   "appearancePanel.blurNoBoundary":
@@ -1762,7 +1760,7 @@ export const en = {
   "fonts.finding": "Finding this computer’s fonts…",
   "fonts.listFailed": "This computer’s fonts could not be listed.",
   "fonts.uploadedMissing": "Uploaded font unavailable",
-  "fonts.uploadedRemoved": "This font is no longer imported. Fallback fonts are in use.",
+  "fonts.uploadedRemoved": "This imported font was removed. Fallback fonts are in use.",
   "fonts.invalidName": "Invalid font family name.",
   "fonts.choose": "Choose {name}",
   "fonts.manage": "Manage fonts for {name}",
@@ -1802,7 +1800,7 @@ export const en = {
   "background.loading": "Loading background…",
   "background.choosing": "Choosing and preparing image…",
   "background.removing": "Removing background…",
-  "background.retry": "Retry background",
+  "background.retry": "Load the background again",
   "viewport.preparingBook": "Preparing your book",
   "viewport.findingBook": "Finding your book",
   "viewport.spaceReady": "Your reading space is ready",
@@ -1817,8 +1815,8 @@ export const en = {
   "viewport.tooLarge": "This EPUB is too large for the current reader.",
   "viewport.renderFailed":
     "Komori could not render this book. Return to your library and try again.",
-  "viewport.findingWait": "Please wait while Komori finds this library book.",
-  "viewport.notInLibrary": "This catalog book is not in your library.",
+  "viewport.findingWait": "Please wait while Komori finds this book in your library.",
+  "viewport.notInLibrary": "This book is not in your library.",
   "viewport.libraryFailed":
     "Komori could not load your library. Return to your library and try again.",
   "viewport.openFromLibrary": "Open a book from your library when reading becomes available.",
@@ -1848,7 +1846,7 @@ export const en = {
   "notes.order": "Note order",
   "notes.creationOrder": "Creation order",
   "notes.readingOrder": "Reading order",
-  "notes.needsBook": "Open a catalog book to save notes.",
+  "notes.needsBook": "Open a book from your library to save notes.",
   "notes.loading": "Loading notes…",
   "notes.reload": "Reload notes",
   "notes.savingNotes": "Saving notes…",
@@ -1884,7 +1882,7 @@ export const en = {
   "bookmarks.title": "Bookmark title",
   "bookmarks.remove": "Remove {title}",
   "bookmarks.save": "Save current place",
-  "bookmarks.needsBook": "Open a catalog book to save places.",
+  "bookmarks.needsBook": "Open a book from your library to save places.",
   "bookmarks.loading": "Loading bookmarks…",
   "bookmarks.reload": "Reload bookmarks",
   "bookmarks.saving": "Saving bookmarks…",
@@ -1897,8 +1895,7 @@ export const en = {
   "bookmarks.loadFailed": "Could not load bookmarks. Try again.",
   "bookmarks.saveFailed": "Could not save bookmarks. Try again.",
   "bookmarks.bookChanged": "Book changed.",
-  "bookmarks.captureFailed":
-    "Could not capture this place. Wait for the book to settle and try again.",
+  "bookmarks.captureFailed": "Could not save this place. Wait a moment and try again.",
   "bookmarks.duplicate": "This place is already bookmarked.",
   "bookmarks.saved": "Bookmark saved.",
   "bookmarks.renamed": "Bookmark renamed.",
@@ -1921,13 +1918,13 @@ export const en = {
   "images.none": "No images found.",
   "images.count_one": "{count} image",
   "images.count_other": "{count} images",
-  "images.retry": "Retry images",
-  "images.truncated": "Showing the first bounded set of images.",
+  "images.retry": "Load the images again",
+  "images.truncated": "Showing only the first images.",
   "images.sectionsFailed": "Some sections could not be read.",
   "images.open": "Open image {index}: {name}",
   "images.unavailable": "Image unavailable",
   "images.loading": "Loading image…",
-  "images.retryThumbnail": "Retry thumbnail {index}",
+  "images.retryThumbnail": "Load thumbnail {index} again",
 
   // Image viewer
   "viewer.label": "Book image viewer",
@@ -1943,7 +1940,7 @@ export const en = {
   "viewer.panArea": "Image pan area",
   "viewer.image": "Image {index}",
   "viewer.displayFailed": "This image could not be displayed.",
-  "viewer.retry": "Retry image",
+  "viewer.retry": "Load the image again",
   "viewer.next": "Next image",
   "viewer.position": "Image {index} of {count}",
   "viewer.goTo": "Go to location",
@@ -1974,14 +1971,15 @@ export const en = {
   "imageBlur.reblurHint": "Click or press Enter / Space to reblur",
   "imageBlur.revealHint": "Click or press Enter / Space to reveal",
   // Native failures the user can act on (src-tauri/src/failure.rs)
-  "failure.epubNotArchive": "This file is not a readable EPUB archive.",
-  "failure.epubNoContainer": "This EPUB has no readable package container.",
-  "failure.epubBadContainer": "This EPUB has an invalid package container.",
-  "failure.epubNoPackage": "This EPUB does not identify a valid package file.",
-  "failure.epubUnreadablePackage": "This EPUB has no readable package metadata.",
-  "failure.epubInvalidPackage": "This EPUB has invalid package metadata.",
+  "failure.epubNotArchive": "This file is not a readable EPUB.",
+  "failure.epubNoContainer": "This EPUB is missing its container file (META-INF/container.xml).",
+  "failure.epubBadContainer": "This EPUB's container file (META-INF/container.xml) is damaged.",
+  "failure.epubNoPackage":
+    "This EPUB's container file does not point to a valid package file (.opf).",
+  "failure.epubUnreadablePackage": "This EPUB's package file (.opf) cannot be read.",
+  "failure.epubInvalidPackage": "This EPUB's package file (.opf) is damaged.",
   "failure.epubBrokenPackage":
-    "This EPUB has invalid package metadata. Try another copy or repair it with an EPUB editor, then relink it in your library.",
+    "This EPUB's package file (.opf) is damaged. Try another copy or repair it with an EPUB editor, then relink it in your library.",
   "failure.chooseEpub": "Choose an EPUB file (.epub).",
   "failure.chooseEpubNotFolder": "Choose an EPUB file, not a folder.",
   "failure.notAFile": "The selected source is not a file.",
@@ -2015,7 +2013,7 @@ export const en = {
   "devices.noNetwork": "No network",
   "devices.port": "Port",
   "devices.portInUse": "Port {port} is in use by another app.",
-  "devices.failed": "Komori could not listen on port {port}.",
+  "devices.failed": "Komori could not use port {port}.",
   "devices.code": "Pairing code",
   "devices.newCode": "New code",
   "devices.pairingLocked":

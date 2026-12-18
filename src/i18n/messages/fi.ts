@@ -74,7 +74,7 @@ export const fi: MessageCatalog = {
   "appearance.appIcon": "Sovelluksen kuvake",
   "appIcon.navy": "Laivastonsininen",
   "appIcon.plum": "Luumu",
-  "appIcon.charcoal": "Hiili",
+  "appIcon.charcoal": "Hiilenharmaa",
   "appIcon.teal": "Sinivihreä",
   "appIcon.forest": "Metsä",
   "appIcon.twilight": "Hämärä",
@@ -82,7 +82,7 @@ export const fi: MessageCatalog = {
   "appIcon.midnight": "Keskiyö",
   "appIcon.beige": "Beige",
   "appIcon.white": "Valkoinen",
-  "appIcon.butter": "Voi",
+  "appIcon.butter": "Voinkeltainen",
   "appIcon.sky": "Taivas",
   "appIcon.lavender": "Laventeli",
   "appIcon.mint": "Minttu",
@@ -130,7 +130,7 @@ export const fi: MessageCatalog = {
     "Komori ei voinut lukea Discord-valintojasi. Yritä uudelleen työpöytäsovelluksessa.",
   "discord.saveError": "Komori ei voinut tallentaa tätä valintaa. Yritä uudelleen.",
   "discord.enabled": "Näytä lukutila Discordissa",
-  "discord.enabledHint": "Kun kirja on auki. Tila poistuu 60 minuutin lukemattomuuden jälkeen.",
+  "discord.enabledHint": "Kun kirja on auki. Tila katoaa, kun et ole lukenut 60 minuuttiin.",
   "discord.showBookTitle": "Kirjan nimi",
   "discord.showBookProgress": "Kirjan edistyminen",
   "discord.showChapterProgress": "Luvun edistyminen",
@@ -174,10 +174,10 @@ export const fi: MessageCatalog = {
   "operation.removing": "Poistetaan… {completed} / {total}",
   "operation.adding": "Lisätään… {completed} / {total}",
   "operation.reclaimFailed":
-    "Poistot säilytettiin, mutta Komori ei voinut vielä vapauttaa niiden tilaa. Se yrittää uudelleen seuraavan poiston jälkeen.",
+    "Kohteet poistettiin, mutta Komori ei voinut vielä vapauttaa niiden tilaa. Se yrittää uudelleen, kun poistat seuraavan kerran jotain.",
   "operation.progress": "Toiminnon edistyminen",
   "operation.processed": "{completed} / {total} käsitelty.",
-  "operation.removeFailures": "Ei poistettu: {failed}. Onnistuneet poistot säilytettiin.",
+  "operation.removeFailures": "Ei poistettu: {failed}. Muut poistettiin.",
   "operation.entry": "Kohde {id}",
   "operation.alreadyRemoved": "Poistettu jo.",
   "operation.couldNotRemove": "Ei voitu poistaa.",
@@ -471,7 +471,7 @@ export const fi: MessageCatalog = {
   "shortcuts.vnSpace.availability": "VN-lukutila",
   "shortcuts.returnToLibrary": "Palaa kirjastoon",
   "shortcuts.returnToLibrary.availability":
-    "Erilliset painallukset {seconds} sekunnin sisällä; hakuikkunat, valintaikkunat ja kelluva sivupalkki sulkeutuvat ensin",
+    "Kaksi painallusta {seconds} sekunnin sisällä; hakuikkunat, valintaikkunat ja kelluva sivupalkki sulkeutuvat ensin",
   "shortcuts.lookupSelection": "Hae valittu kirjan teksti",
   "shortcuts.lookupSelection.availability": "Käytössä; kirjasta valittu tekstiä",
   "shortcuts.disabledInPopup": "Poistettu käytöstä hakuikkunan asetuksissa",
@@ -529,7 +529,7 @@ export const fi: MessageCatalog = {
   "ankiError.contentTooLarge":
     "Tämän kortin sanakirjasisältö on liian suuri. Liitä Sanasto harvempiin sanakirjoihin Anki-asetuksissa ja yritä uudelleen.",
   "ankiError.storage":
-    "Anki-asetuksia tai pyyntötietuetta ei voitu lukea tai tallentaa. Käynnistä Komori uudelleen ja yritä uudelleen.",
+    "Anki-asetuksia tai pyyntöhistoriaa ei voitu lukea tai tallentaa. Käynnistä Komori uudelleen ja yritä uudelleen.",
   "ankiError.incompatible":
     "Olemassa olevalla Lapisilla on eri kentät. Säilytä se ja valitse toinen muistiinpanotyyppi tai liitä sen nykyiset kentät erikseen.",
   "ankiError.rejected":
@@ -574,11 +574,10 @@ export const fi: MessageCatalog = {
   "ankiSettings.saved": "Anki-asetukset tallennettu tälle tietokoneelle.",
   "ankiSettings.saveFailed": "Asetuksia ei voitu tallentaa.",
   "ankiSettings.lapisUncertain":
-    "Lapisin luonti keskeytyi. Haku on päivitetty. Jos Lapis on olemassa, se säilytetään; testaa uudelleen ennen uutta luontiyritystä.",
+    "Lapisin luominen keskeytyi. Jos Lapis ehdittiin luoda, se säilytetään. Testaa yhteys ennen kuin yrität uudelleen.",
   "ankiSettings.lapisReady":
     "Lapis on käytettävissä. Valitse se ja käytä sen tekstikenttien oletuksia tai valitse toinen muistiinpanotyyppi.",
-  "ankiSettings.lapisRetry":
-    "Testaa tunnistus uudelleen ennen kuin yrität luoda Lapisin uudelleen.",
+  "ankiSettings.lapisRetry": "Testaa yhteys uudelleen ennen kuin luot Lapisin uudelleen.",
   "ankiSettings.testToContinue": "Testaa yhteys jatkaaksesi.",
   "ankiSettings.testBeforeSaving": "Testaa yhteys ennen tallennusta.",
   "ankiSettings.choose": "Valitse…",
@@ -607,7 +606,7 @@ export const fi: MessageCatalog = {
   "ankiSettings.testingButton": "Testataan…",
   "ankiSettings.lapisSource": "Mukana tulevan Lapisin lähdekoodi ja lisenssi",
   "ankiSettings.lapisCredits":
-    "Lapis: Ruri, itokatsu, kuri ja alkuperäisprojektin muut tekijät. GPL-3.0, ei takuuta. Kiinnitetty versioon {commit}. Sen alkuperäiset mallit ja tyylit ovat mukana erillään Komorin liitoskielestä.",
+    "Lapis: Ruri, itokatsu, kuri ja alkuperäisen projektin muut tekijät. GPL-3.0, ei takuuta. Versio {commit}. Alkuperäiset mallit ja tyylit ovat mukana muuttamattomina, erillään Komorin kenttäasetuksista.",
   "ankiSettings.cardTitle": "Korttiasetukset",
   "ankiSettings.cardDescription":
     "Hakuikkunan +-painike luo kortin heti näillä valinnoilla; muokkaa sitä myöhemmin Ankin selaimessa.",
@@ -647,9 +646,9 @@ export const fi: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Luo mukana tuleva Lapis Mining -malli ja tyyli (GPL-3.0, ei takuuta) alkuperäisine kenttineen samassa järjestyksessä. Pakkaa tai esimerkkimuistiinpanoja ei tuoda. Nykyiset muistiinpanotyypit säilytetään.",
   "ankiSettings.createLapis": "Luo Lapis",
-  "ankiSettings.upstream": "Alkuperäinen lähdekoodi ja käyttöönotto",
+  "ankiSettings.upstream": "Alkuperäinen projekti ja käyttöönotto",
   "ankiSettings.license": "GPL-3.0-lisenssi",
-  "ankiSettings.pinned": "Kiinnitetty versio {commit}.",
+  "ankiSettings.pinned": "Versio {commit}.",
   "ankiSettings.custom": "Mukautettu teksti tai malli",
   "ankiSettings.empty": "Jätä tyhjäksi",
   "ankiSettings.unavailableDictionary": "Sanakirja ei saatavilla (säilytetty)",
@@ -837,7 +836,7 @@ export const fi: MessageCatalog = {
   "lookupLanguage.id": "Indonesia",
   "popupSettings.cjkOnly": "Hae vain japanilaista/CJK-tekstiä",
   "popupSettings.cjkOnlyHint":
-    "Ohita automaattiset haut, joissa ei ole kanjeja, kanaa tai hangulia. Sanakirjahaut ja suorat linkit ovat edelleen käytettävissä.",
+    "Ohita automaattiset haut, joissa ei ole kanjeja, kanaa tai hangulia. Sanakirjahaut ja linkit toimivat edelleen.",
   "popupSettings.scanLength": "Haun pituus",
   "popupSettings.scanLengthHint":
     "Osoittimen alla olevasta sanasta luettavat merkit. Valittu teksti haetaan kokonaisena.",
@@ -870,7 +869,7 @@ export const fi: MessageCatalog = {
   "popupSources.noneImported": "Sopivia sanakirjoja ei ole tuotu.",
   "popupSources.openSettings": "Avaa sanakirja-asetukset",
   "popupSources.dialogDescription":
-    "Kaikki tuodut lähteet ovat käytettävissä tukemissaan rooleissa. Erikseen valitut säilyttävät tunnuksensa järjestystä muutettaessa; poistetut lähteet pysyvät poissa käytöstä.",
+    "Kaikki tätä tukevat tuodut sanakirjat näkyvät tässä. Valintasi säilyvät, kun muutat sanakirjojen järjestystä, ja poistettu sanakirja näkyy luettelossa ei käytettävissä olevana.",
   "popupSources.apply": "Käytä",
   "popupSources.loadingSources": "Ladataan lähteitä…",
   "popupSources.availabilityFailed": "Lähteiden saatavuutta ei voitu ladata.",
@@ -879,8 +878,7 @@ export const fi: MessageCatalog = {
   "popupSources.selected": "Valitut lähteet",
   "popupSources.revision": "Versio {revision}",
   "popupSources.unavailableSource": "Lähde ei saatavilla #{id}",
-  "popupSources.noneSelected":
-    "Lähteitä ei ole valittu. Tämä valinta ei palauta tietoja tälle roolille.",
+  "popupSources.noneSelected": "Sanakirjoja ei ole valittu. Hakuikkuna ei näytä näitä tietoja.",
   "popupSources.maximum_one": "Enintään {count} valittu lähde.",
   "popupSources.maximum_other": "Enintään {count} valittua lähdettä.",
   "dictionarySources.moveFailed":
@@ -916,14 +914,14 @@ export const fi: MessageCatalog = {
   "dictionarySources.removing": "Poistetaan…",
   "dictionarySources.removeDictionary": "Poista sanakirja",
   "dictionarySources.removeDescription":
-    "{title} (versio {revision}) ei enää osu hakuihin. Alkuperäistä ZIP-tiedostoa ei poisteta, ja voit lisätä sen myöhemmin uudelleen.",
+    "{title} (versio {revision}) ei ole enää käytössä hauissa. Alkuperäistä ZIP-tiedostoa ei poisteta, ja voit lisätä sen myöhemmin uudelleen.",
   "dictionarySources.removeTitle": "Poistetaanko tämä sanakirja Komorista?",
   "dictionarySources.removeCount_one": "Poista sanakirja",
   "dictionarySources.removeCount_other": "Poista {count} sanakirjaa",
   "dictionarySources.bulkDescription_one":
-    "Tämä sanakirja ei enää osu hakuihin. Sen alkuperäistä ZIP-tiedostoa ei poisteta, ja voit lisätä sen myöhemmin uudelleen.",
+    "Tämä sanakirja ei ole enää käytössä hauissa. Sen alkuperäistä ZIP-tiedostoa ei poisteta, ja voit lisätä sen myöhemmin uudelleen.",
   "dictionarySources.bulkDescription_other":
-    "Nämä {count} sanakirjaa eivät enää osu hakuihin. Niiden alkuperäisiä ZIP-tiedostoja ei poisteta, ja voit lisätä ne myöhemmin uudelleen.",
+    "Nämä {count} sanakirjaa eivät ole enää käytössä hauissa. Niiden alkuperäisiä ZIP-tiedostoja ei poisteta, ja voit lisätä ne myöhemmin uudelleen.",
   "dictionarySources.bulkTitle_one": "Poistetaanko {count} sanakirja Komorista?",
   "dictionarySources.bulkTitle_other": "Poistetaanko {count} sanakirjaa Komorista?",
   "dictionarySources.toRemove": "Poistettavat sanakirjat",
@@ -999,7 +997,7 @@ export const fi: MessageCatalog = {
   "starter.imported": "Lisätty sanakirjoihisi.",
   "starter.alreadyImported": "Tämä versio on jo asennettu. Kaksoiskappaletta ei lisätty.",
   "starter.interrupted":
-    "Lataus tai tuonti keskeytyi. Viimeistele yrittämällä uudelleen; asennettua versiota ei monisteta.",
+    "Lataus tai tuonti keskeytyi. Viimeistele yrittämällä uudelleen; jo asennettu versio ei tule kahteen kertaan.",
   "starter.failed":
     "Lataus tai tuonti epäonnistui. Tarkista yhteys ja yritä uudelleen. Nykyiset sanakirjasi säilyvät.",
   "color.choose": "Valitse väri: {label}",
@@ -1030,22 +1028,19 @@ export const fi: MessageCatalog = {
   "noteMenu.open": "Avaa muistiinpanoissa",
   "noteMenu.delete": "Poista",
   "library.relinked": "Lähde linkitetty uudelleen",
-  "library.relinkedMessage":
-    "{title} on taas käytettävissä. Sen Komori-luettelotunnus ja kirjakohtaiset tiedot säilytettiin.",
+  "library.relinkedMessage": "{title} on taas käytettävissä. Kaikki kirjalle tallennettu säilyi.",
   "library.relinkedNoRefresh": "Lähde linkitetty uudelleen, mutta kirjastoa ei voitu päivittää",
   "library.relinkedNoRefreshMessage":
     "Lataa korjattu kirja uudelleen valitsemalla Yritä uudelleen.",
   "library.relinkFailed": "Uudelleenlinkitys ei onnistunut",
   "library.relinkFailedNative":
-    "Komori ei voinut suorittaa uudelleenlinkitystä loppuun. Yritä uudelleen tai valitse toinen EPUB.",
+    "Komori ei voinut linkittää tätä kirjaa uudelleen. Yritä uudelleen tai valitse toinen EPUB.",
   "library.notInLibrary": "Tämä kirja ei ole enää kirjastossa.",
   "library.untitled": "Nimetön kirja",
-  "library.noRemovalResult": "Komori ei palauttanut poiston tulosta.",
+  "library.noRemovalResult": "Komori ei voinut varmistaa poistoa.",
   "library.importFailed": "Tuonti ei onnistunut: {error}",
-  "library.removeFailures_one":
-    "{count} kirjaa ei voitu poistaa. Onnistuneet poistot säilytettiin.",
-  "library.removeFailures_other":
-    "{count} kirjaa ei voitu poistaa. Onnistuneet poistot säilytettiin.",
+  "library.removeFailures_one": "{count} kirjaa ei voitu poistaa.",
+  "library.removeFailures_other": "{count} kirjaa ei voitu poistaa.",
   "library.groupNotFound": "Ryhmää ei löytynyt",
   "library.loading": "Ladataan kirjastoa…",
   "library.unavailable": "Kirjasto ei saatavilla",
@@ -1089,12 +1084,11 @@ export const fi: MessageCatalog = {
   "library.bulkTitle_one": "Poistetaanko {count} kirja Komorista?",
   "library.bulkTitle_other": "Poistetaanko {count} kirjaa Komorista?",
   "library.relinkCanceled": "Uudelleenlinkitys peruutettu",
-  "library.relinkCanceledMessage": "Kirjaston tietuetta ei muutettu.",
+  "library.relinkCanceledMessage": "Kirjastoasi ei muutettu.",
   "library.relinkInvalid": "Korvaava tiedosto ei ole kelvollinen EPUB",
   "library.relinkInvalidMessage": "Valitse kelvollinen EPUB-tiedosto ja yritä uudelleen.",
   "library.relinkDuplicate": "Tämä EPUB on jo kirjastossasi",
-  "library.relinkDuplicateMessage":
-    "Valitse toinen EPUB. Komori ei yhdistä kahta kirjaston tietuetta automaattisesti.",
+  "library.relinkDuplicateMessage": "Valitse toinen EPUB. Komori ei yhdistä kahta kirjaa.",
   "library.relinkUnreadable": "Korvaavaa tiedostoa ei voitu lukea",
   "library.relinkUnreadableMessage":
     "Varmista, että tiedosto on yhä olemassa ja että sinulla on oikeus avata se, ja yritä sitten uudelleen.",
@@ -1124,14 +1118,14 @@ export const fi: MessageCatalog = {
   "libraryToolbar.sort.progress": "Edistyminen",
   "libraryToolbar.sort.characters": "Merkit",
   "libraryToolbar.sort.words": "Sanat",
-  "libraryToolbar.sort.recentHint": "Tuttu lukujärjestys",
+  "libraryToolbar.sort.recentHint": "Viimeksi avattu ensin",
   "libraryToolbar.sort.addedHint": "Uusimmat tuonnit ensin",
   "libraryToolbar.sort.titleHint": "Aakkosjärjestys",
   "libraryToolbar.sort.author": "Kirjailija",
   "libraryToolbar.sort.authorHint": "Kirjailijan, sitten nimen mukaan",
   "libraryToolbar.sort.progressHint": "Valmiusasteen mukaan",
-  "libraryToolbar.sort.charactersHint": "Pisimmät CJK-kirjat ensin",
-  "libraryToolbar.sort.wordsHint": "Pisimmät sanoin lasketut kirjat ensin",
+  "libraryToolbar.sort.charactersHint": "Eniten merkkejä ensin",
+  "libraryToolbar.sort.wordsHint": "Eniten sanoja ensin",
   "libraryToolbar.cardSeries": "Sarja",
   "libraryToolbar.cardLanguage": "Kieli",
   "libraryToolbar.cardKanji": "Eri kanjit",
@@ -1241,8 +1235,7 @@ export const fi: MessageCatalog = {
   "statistics.rangeFrom": "Alkaen",
   "statistics.rangeTo": "Asti",
   "statistics.back": "Takaisin kirjastoon",
-  "statistics.description":
-    "Lukurytmisi, kirjaston edistyminen ja kirjoitusjärjestelmien aktiivisuus.",
+  "statistics.description": "Lukurytmisi, kirjastosi edistyminen ja lukemasi merkit.",
   "statistics.range": "Tilastojen aikaväli",
   "statistics.loadFailedDescription":
     "Komori ei voinut lukea lukuistuntojasi tai kirjastoasi. Mitään ei muutettu.",
@@ -1533,8 +1526,7 @@ export const fi: MessageCatalog = {
   "reader.imageFailed": "Kuvaa ei voitu avata. Yritä uudelleen.",
   "reader.waitAction": "Odota, että lukunäkymän nykyinen toiminto päättyy.",
   "reader.noteNeedsBook": "Avaa käytettävissä oleva kirja luodaksesi muistiinpanon.",
-  "reader.noteSelection":
-    "Valitse kirjasta 1–4 096 merkkiä, odota että näkymä asettuu, ja yritä uudelleen.",
+  "reader.noteSelection": "Valitse kirjasta enintään 4 096 merkkiä ja yritä uudelleen.",
   "reader.skip": "Siirry lukualueelle",
   "reader.title": "Komorin Lukunäkymä",
   "reader.noBookmarkYet": "Tässä kirjassa ei ole vielä kirjanmerkkejä.",
@@ -1645,7 +1637,7 @@ export const fi: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Tämä kiinteän asettelun kirja säilyttää alkuperäiset sivunsa; VN-valinnat tallennetaan.",
   "appearancePanel.vnWhole":
-    "Tässä osiossa ei ole turvallisesti erotettavia kappaleita, joten se näytetään kokonaisena.",
+    "Tätä kirjan osaa ei voi jakaa kappaleisiin, joten se näytetään kokonaisena.",
   "appearancePanel.vnInstant":
     "Tekstianimaatio ei ole käytettävissä tässä selaimessa; teksti näkyy heti.",
   "appearancePanel.footer": "Lukunäkymän Alatunniste",
@@ -1658,9 +1650,9 @@ export const fi: MessageCatalog = {
   "appearancePanel.hideFurigana": "Piilota furiganat",
   "appearancePanel.furiganaStyle": "Furiganoiden piilotustapa",
   "furigana.hide": "Piilota",
-  "furigana.partial": "Osittain",
-  "furigana.toggle": "Vaihda",
-  "furigana.full": "Kokonaan",
+  "furigana.partial": "Haalea",
+  "furigana.toggle": "Napsautuksella",
+  "furigana.full": "Osoittamalla tai napsauttamalla",
   "furigana.reveal": "Näytä luenta: {text}",
   "furigana.conceal": "Piilota luenta: {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1726,7 +1718,7 @@ export const fi: MessageCatalog = {
   "fonts.finding": "Etsitään tämän tietokoneen fontteja…",
   "fonts.listFailed": "Tämän tietokoneen fontteja ei voitu luetella.",
   "fonts.uploadedMissing": "Lisätty fontti ei saatavilla",
-  "fonts.uploadedRemoved": "Tätä fonttia ei ole enää tuotu. Käytössä ovat varafontit.",
+  "fonts.uploadedRemoved": "Tämä tuotu fontti on poistettu. Käytössä ovat varafontit.",
   "fonts.invalidName": "Virheellinen fonttiperheen nimi.",
   "fonts.choose": "Valitse {name}",
   "fonts.manage": "Hallitse fontteja: {name}",
@@ -1764,7 +1756,7 @@ export const fi: MessageCatalog = {
   "background.loading": "Ladataan taustaa…",
   "background.choosing": "Valitaan ja valmistellaan kuvaa…",
   "background.removing": "Poistetaan taustaa…",
-  "background.retry": "Yritä taustaa uudelleen",
+  "background.retry": "Lataa tausta uudelleen",
   "viewport.preparingBook": "Valmistellaan kirjaasi",
   "viewport.findingBook": "Etsitään kirjaasi",
   "viewport.spaceReady": "Lukutilasi on valmis",
@@ -1780,8 +1772,8 @@ export const fi: MessageCatalog = {
   "viewport.tooLarge": "Tämä EPUB on liian suuri nykyiselle lukunäkymälle.",
   "viewport.renderFailed":
     "Komori ei voinut esittää tätä kirjaa. Palaa kirjastoon ja yritä uudelleen.",
-  "viewport.findingWait": "Odota, kun Komori etsii tätä kirjaston kirjaa.",
-  "viewport.notInLibrary": "Tämä luettelon kirja ei ole kirjastossasi.",
+  "viewport.findingWait": "Odota, kun Komori etsii tätä kirjaa kirjastostasi.",
+  "viewport.notInLibrary": "Tämä kirja ei ole kirjastossasi.",
   "viewport.libraryFailed":
     "Komori ei voinut ladata kirjastoasi. Palaa kirjastoon ja yritä uudelleen.",
   "viewport.openFromLibrary": "Avaa kirja kirjastostasi, kun lukeminen on mahdollista.",
@@ -1807,7 +1799,7 @@ export const fi: MessageCatalog = {
   "notes.order": "Muistiinpanojen järjestys",
   "notes.creationOrder": "Luontijärjestys",
   "notes.readingOrder": "Lukujärjestys",
-  "notes.needsBook": "Avaa luettelon kirja tallentaaksesi muistiinpanoja.",
+  "notes.needsBook": "Avaa kirja kirjastostasi tallentaaksesi muistiinpanoja.",
   "notes.loading": "Ladataan muistiinpanoja…",
   "notes.reload": "Lataa muistiinpanot uudelleen",
   "notes.savingNotes": "Tallennetaan muistiinpanoja…",
@@ -1842,7 +1834,7 @@ export const fi: MessageCatalog = {
   "bookmarks.title": "Kirjanmerkin nimi",
   "bookmarks.remove": "Poista {title}",
   "bookmarks.save": "Tallenna nykyinen kohta",
-  "bookmarks.needsBook": "Avaa luettelon kirja tallentaaksesi kohtia.",
+  "bookmarks.needsBook": "Avaa kirja kirjastostasi tallentaaksesi kohtia.",
   "bookmarks.loading": "Ladataan kirjanmerkkejä…",
   "bookmarks.reload": "Lataa kirjanmerkit uudelleen",
   "bookmarks.saving": "Tallennetaan kirjanmerkkejä…",
@@ -1855,8 +1847,7 @@ export const fi: MessageCatalog = {
   "bookmarks.loadFailed": "Kirjanmerkkejä ei voitu ladata. Yritä uudelleen.",
   "bookmarks.saveFailed": "Kirjanmerkkejä ei voitu tallentaa. Yritä uudelleen.",
   "bookmarks.bookChanged": "Kirja vaihtui.",
-  "bookmarks.captureFailed":
-    "Tätä kohtaa ei voitu tallentaa. Odota, että kirja asettuu, ja yritä uudelleen.",
+  "bookmarks.captureFailed": "Tätä kohtaa ei voitu tallentaa. Odota hetki ja yritä uudelleen.",
   "bookmarks.duplicate": "Tämä kohta on jo kirjanmerkeissä.",
   "bookmarks.saved": "Kirjanmerkki tallennettu.",
   "bookmarks.renamed": "Kirjanmerkki nimetty uudelleen.",
@@ -1877,13 +1868,13 @@ export const fi: MessageCatalog = {
   "images.none": "Kuvia ei löytynyt.",
   "images.count_one": "{count} kuva",
   "images.count_other": "{count} kuvaa",
-  "images.retry": "Yritä kuvia uudelleen",
+  "images.retry": "Lataa kuvat uudelleen",
   "images.truncated": "Vain ensimmäiset kuvat näytetään.",
   "images.sectionsFailed": "Joitakin osioita ei voitu lukea.",
   "images.open": "Avaa kuva {index}: {name}",
   "images.unavailable": "Kuva ei saatavilla",
   "images.loading": "Ladataan kuvaa…",
-  "images.retryThumbnail": "Yritä pikkukuvaa {index} uudelleen",
+  "images.retryThumbnail": "Lataa pikkukuva {index} uudelleen",
   "viewer.label": "Kirjan kuvankatseluohjelma",
   "viewer.keys":
     "Vasen ja oikea nuoli tai hiiren rulla selaavat kuvia. Plus ja miinus zoomaavat, R kiertää, 0 palauttaa ja Esc sulkee. Vedä tai vieritä panoroidaksesi zoomattua kuvaa.",
@@ -1897,7 +1888,7 @@ export const fi: MessageCatalog = {
   "viewer.panArea": "Kuvan panorointialue",
   "viewer.image": "Kuva {index}",
   "viewer.displayFailed": "Tätä kuvaa ei voitu näyttää.",
-  "viewer.retry": "Yritä kuvaa uudelleen",
+  "viewer.retry": "Lataa kuva uudelleen",
   "viewer.next": "Seuraava kuva",
   "viewer.position": "Kuva {index} / {count}",
   "viewer.goTo": "Siirry kohtaan",
@@ -1923,14 +1914,15 @@ export const fi: MessageCatalog = {
   "imageBlur.reveal": "Paljasta kuva {index}",
   "imageBlur.reblurHint": "Sumenna uudelleen napsauttamalla tai painamalla Enter / välilyönti",
   "imageBlur.revealHint": "Paljasta napsauttamalla tai painamalla Enter / välilyönti",
-  "failure.epubNotArchive": "Tämä tiedosto ei ole luettava EPUB-arkisto.",
-  "failure.epubNoContainer": "Tässä EPUBissa ei ole luettavaa pakettisäiliötä.",
-  "failure.epubBadContainer": "Tämän EPUBin pakettisäiliö on virheellinen.",
-  "failure.epubNoPackage": "Tämä EPUB ei osoita kelvollista pakettitiedostoa.",
-  "failure.epubUnreadablePackage": "Tässä EPUBissa ei ole luettavia paketin metatietoja.",
-  "failure.epubInvalidPackage": "Tämän EPUBin paketin metatiedot ovat virheelliset.",
+  "failure.epubNotArchive": "Tämä tiedosto ei ole luettava EPUB.",
+  "failure.epubNoContainer": "Tästä EPUBista puuttuu säilötiedosto (META-INF/container.xml).",
+  "failure.epubBadContainer": "Tämän EPUBin säilötiedosto (META-INF/container.xml) on vioittunut.",
+  "failure.epubNoPackage":
+    "Tämän EPUBin säilötiedosto ei osoita kelvolliseen pakettitiedostoon (.opf).",
+  "failure.epubUnreadablePackage": "Tämän EPUBin pakettitiedostoa (.opf) ei voi lukea.",
+  "failure.epubInvalidPackage": "Tämän EPUBin pakettitiedosto (.opf) on vioittunut.",
   "failure.epubBrokenPackage":
-    "Tämän EPUBin paketin metatiedot ovat virheelliset. Kokeile toista kopiota tai korjaa se EPUB-editorilla ja linkitä se sitten uudelleen kirjastossasi.",
+    "Tämän EPUBin pakettitiedosto (.opf) on vioittunut. Kokeile toista kopiota tai korjaa se EPUB-editorilla ja linkitä se sitten uudelleen kirjastossasi.",
   "failure.chooseEpub": "Valitse EPUB-tiedosto (.epub).",
   "failure.chooseEpubNotFolder": "Valitse EPUB-tiedosto, ei kansiota.",
   "failure.notAFile": "Valittu lähde ei ole tiedosto.",
@@ -1965,7 +1957,7 @@ export const fi: MessageCatalog = {
   "devices.noNetwork": "Ei verkkoa",
   "devices.port": "Portti",
   "devices.portInUse": "Portti {port} on toisen sovelluksen käytössä.",
-  "devices.failed": "Komori ei voinut kuunnella porttia {port}.",
+  "devices.failed": "Komori ei voinut käyttää porttia {port}.",
   "devices.code": "Pariliitoskoodi",
   "devices.newCode": "Uusi koodi",
   "devices.pairingLocked":

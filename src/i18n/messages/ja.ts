@@ -52,7 +52,7 @@ export const ja: MessageCatalog = {
   "settings.discord": "Discord",
   "settings.discordDescription": "プロフィールの読書ステータス",
   "settings.devices": "デバイス",
-  "settings.devicesDescription": "ライブラリを読むスマートフォン",
+  "settings.devicesDescription": "本棚を読むスマートフォン",
   "settings.sync": "同期",
   "settings.version": "Komori {version}",
   "settings.released": "{date}リリース",
@@ -144,7 +144,7 @@ export const ja: MessageCatalog = {
   "updates.show": "アップデートを表示",
   "updates.availableTitle": "Komori {version}を利用できます",
   "updates.availableDescription":
-    "現在のバージョンは{current}です。Komoriはアップデートをインストールするために閉じ、再び開きます。",
+    "現在のバージョンは{current}です。インストールのためにKomoriはいったん終了し、その後もう一度開きます。",
   "updates.availableDescriptionPhone": "現在のバージョンは{current}です。",
   "updates.notes": "新機能と変更点",
   "updates.install": "インストールして再起動",
@@ -176,7 +176,7 @@ export const ja: MessageCatalog = {
     "削除は完了しましたが、空き容量をまだ回収できませんでした。次に削除したときにもう一度試みます。",
   "operation.progress": "処理の進み具合",
   "operation.processed": "{completed} / {total}件を処理しました。",
-  "operation.removeFailures": "{failed}件を削除できませんでした。削除できたものはそのままです。",
+  "operation.removeFailures": "{failed}件を削除できませんでした。ほかは削除しました。",
   "operation.entry": "項目{id}",
   "operation.alreadyRemoved": "すでに削除されています。",
   "operation.couldNotRemove": "削除できませんでした。",
@@ -465,7 +465,7 @@ export const ja: MessageCatalog = {
   "shortcuts.resetZoom": "拡大率と回転をリセット",
   "shortcuts.closeViewer": "画像ビューアーを閉じる",
   "shortcuts.moveFocus": "フォーカスを移動。モーダルダイアログ内ではその中だけを移動します",
-  "shortcuts.keyEnterSpace": "Enter / Space",
+  "shortcuts.keyEnterSpace": "Enter、スペース",
   "shortcuts.activate": "フォーカス中のコントロールを実行",
   "shortcuts.keySelectText": "テキスト欄でCtrl+A / Meta+A",
   "shortcuts.selectText": "欄の文字をすべて選択",
@@ -473,7 +473,7 @@ export const ja: MessageCatalog = {
     "入力欄、テキストエリア、編集できる文字。アプリや本のほかの場所では無効",
   "shortcuts.keyArrowsHomeEnd": "矢印キー、Home / End",
   "shortcuts.moveOptions": "メニューや選択肢の中を移動",
-  "shortcuts.keyOpenSelect": "Enter / Space / F4 / Alt+矢印キー",
+  "shortcuts.keyOpenSelect": "Enter、スペース、F4、Alt+矢印キー",
   "shortcuts.openSelect": "フォーカス中の選択肢を開く",
   "shortcuts.closeMenu": "メニューやダイアログを閉じる、または編集をキャンセル",
   "shortcuts.keyEscapeSearch": "検索欄でEsc",
@@ -484,14 +484,14 @@ export const ja: MessageCatalog = {
   "ankiError.timeout":
     "Ankiが時間内に応答しませんでした。開いているAnkiのダイアログを閉じてください。",
   "ankiError.pending":
-    "以前のリクエストがまだ確認されていません。このカードをもう一度作る前に、設定→ Ankiの中断されたリクエストを確認してください。",
+    "以前のリクエストがまだ確認されていません。このカードをもう一度作る前に、設定→Ankiの中断されたリクエストを確認してください。",
   "ankiError.changed":
-    "Ankiのデッキ、ノートタイプ、またはフィールドが変わりました。設定→ Ankiで確認して保存してください。",
+    "Ankiのデッキ、ノートタイプ、またはフィールドが変わりました。設定→Ankiで確認して保存してください。",
   "ankiError.otherPort":
-    "このリクエストは別のポートのAnkiに送られました。確認するには、設定→ Ankiでそのポートを設定してください。",
+    "このリクエストは別のポートのAnkiに送られました。確認するには、設定→Ankiでそのポートを設定してください。",
   "ankiError.otherProfile":
     "このリクエストは別のAnkiプロファイルに送られました。確認するには、Ankiでそのプロファイルを開いてください。",
-  "ankiError.notSetUp": "カードを追加するには、設定→ Ankiでデッキとノートタイプを選んでください。",
+  "ankiError.notSetUp": "カードを追加するには、設定→Ankiでデッキとノートタイプを選んでください。",
   "ankiError.invalid":
     "ポート、フィールドのテンプレート、フィールドの長さを確認してください。最初のフィールドには文字が必要です。",
   "ankiError.contentTooLarge":
@@ -509,7 +509,7 @@ export const ja: MessageCatalog = {
   "ankiError.notAllowed": "KomoriにAnkiDroidの使用が許可されていません。",
   "ankiError.notReady": "AnkiDroidを一度開いて設定を完了してください。",
   "ankiError.unreachable":
-    "Ankiに接続できません。AnkiConnectを入れたAnkiを起動し、設定→ AnkiでポートとAPIキーを確認してください。",
+    "Ankiに接続できません。AnkiConnectを入れたAnkiを起動し、設定→AnkiでポートとAPIキーを確認してください。",
   "ankiProblem.fieldsChanged":
     "Ankiのフィールドが変わりました。Ankiの設定で対応付けを直して保存してください。",
   "ankiProblem.firstEmpty":
@@ -542,10 +542,10 @@ export const ja: MessageCatalog = {
   "ankiSettings.saved": "Ankiの設定をこのコンピューターに保存しました。",
   "ankiSettings.saveFailed": "設定を保存できませんでした。",
   "ankiSettings.lapisUncertain":
-    "Lapisの作成が中断されました。情報を更新しました。Lapisがあればそのまま残ります。もう一度作成する前にテストしてください。",
+    "Lapisの作成が中断されました。作成済みの場合はそのまま残ります。もう一度試す前に接続をテストしてください。",
   "ankiSettings.lapisReady":
     "Lapisを使えます。選んで文字フィールドの既定値を適用するか、別のノートタイプを選んでください。",
-  "ankiSettings.lapisRetry": "Lapisの作成をやり直す前に、もう一度検出をテストしてください。",
+  "ankiSettings.lapisRetry": "Lapisをもう一度作成する前に、接続を再テストしてください。",
   "ankiSettings.testToContinue": "続けるには接続をテストしてください。",
   "ankiSettings.testBeforeSaving": "保存する前に接続をテストしてください。",
   "ankiSettings.choose": "選択…",
@@ -574,7 +574,7 @@ export const ja: MessageCatalog = {
   "ankiSettings.testingButton": "テスト中…",
   "ankiSettings.lapisSource": "同梱のLapisのソースとライセンス",
   "ankiSettings.lapisCredits":
-    "Lapis：Ruri、itokatsu、kuriおよびアップストリームの貢献者。GPL-3.0、無保証。{commit}に固定。元のテンプレートとスタイルはKomoriの対応付けとは別に同梱されています。",
+    "Lapis：Ruri、itokatsu、kuriほか元プロジェクトの貢献者。GPL-3.0、無保証。バージョン{commit}。元のテンプレートとスタイルは、Komoriのフィールド設定とは別にそのまま同梱しています。",
   "ankiSettings.cardTitle": "カードの設定",
   "ankiSettings.cardDescription":
     "ポップアップの+ボタンは、これらの設定でカードをすぐに作ります。後からAnkiのブラウザで編集できます。",
@@ -586,7 +586,7 @@ export const ja: MessageCatalog = {
   "ankiSettings.model": "ノートタイプ",
   "ankiSettings.modelHint": "下のフィールドはこのノートタイプに従います。",
   "ankiSettings.lapisMissing":
-    "Lapisがありません。同梱のアップストリームのノートタイプを作成するか、ご自分のものを使ってください。",
+    "Lapisがありません。同梱のノートタイプを作成するか、ご自分のものを使ってください。",
   "ankiSettings.createLapisEllipsis": "Lapisを作成…",
   "ankiSettings.useAnother": "別のノートタイプを使う",
   "ankiSettings.lapisIncompatible":
@@ -616,7 +616,7 @@ export const ja: MessageCatalog = {
   "ankiSettings.createLapis": "Lapisを作成",
   "ankiSettings.upstream": "元のプロジェクトとセットアップ",
   "ankiSettings.license": "GPL-3.0ライセンス",
-  "ankiSettings.pinned": "固定コミット{commit}。",
+  "ankiSettings.pinned": "バージョン{commit}。",
   "ankiSettings.custom": "自由な文字列またはテンプレート",
   "ankiSettings.empty": "空にする",
   "ankiSettings.unavailableDictionary": "使用できない辞書（保持）",
@@ -722,9 +722,9 @@ export const ja: MessageCatalog = {
   "popupSettings.style.standard": "標準",
   "popupSettings.style.dictionary": "辞書",
   "popupSettings.styleHint.standard":
-    "標準は各見出し語を、音声・アクセント・頻度・Ankiの操作とともにすべて表示します。",
+    "標準は各見出し語を、発音・アクセント・頻度・Ankiの操作とともにすべて表示します。",
   "popupSettings.styleHint.dictionary":
-    "辞書は各見出し語を読みと語釈だけで表示します。音声、ピッチ、頻度、Ankiなしですばやく引けます。",
+    "辞書は各見出し語を読みと語釈だけで表示します。発音、アクセント、頻度、Ankiなしですばやく引けます。",
   "popupSettings.font": "フォント",
   "popupSettings.fontHint":
     "ポップアップの見出し語、読み、意味のフォントです。Zen Old MinchoはKomoriに含まれています。",
@@ -828,7 +828,7 @@ export const ja: MessageCatalog = {
   "popupSources.noneImported": "使える辞書が取り込まれていません。",
   "popupSources.openSettings": "辞書の設定を開く",
   "popupSources.dialogDescription":
-    "取り込んだ辞書は、対応する役割ですべて使えます。明示的に選んだ辞書は並べ替えてもIDが保たれ、削除した辞書は使用不可のままになります。",
+    "これに対応する取り込み済みの辞書がすべて表示されます。辞書の順序を変えても選択はそのまま残り、削除した辞書は使用できない辞書として表示されます。",
   "popupSources.apply": "適用",
   "popupSources.loadingSources": "辞書を読み込んでいます…",
   "popupSources.availabilityFailed": "辞書が使えるかどうかを読み込めませんでした。",
@@ -837,8 +837,7 @@ export const ja: MessageCatalog = {
   "popupSources.selected": "選んだ辞書",
   "popupSources.revision": "リビジョン{revision}",
   "popupSources.unavailableSource": "使用できない辞書#{id}",
-  "popupSources.noneSelected":
-    "辞書が選ばれていません。この選択ではこの役割のデータは表示されません。",
+  "popupSources.noneSelected": "辞書が選ばれていません。ポップアップにはこの情報が表示されません。",
   "popupSources.maximum_other": "選べる辞書は最大{count}件です。",
   "dictionarySources.moveFailed": "{title}を移動できませんでした。順序は変わっていません。",
   "dictionarySources.moved": "{title}を{count}件中{place}番目に移動しました。",
@@ -969,17 +968,17 @@ export const ja: MessageCatalog = {
   "noteMenu.delete": "削除",
   "library.relinked": "ファイルを再リンクしました",
   "library.relinkedMessage":
-    "{title}がまた使えるようになりました。Komoriのカタログ上のIDと本の状態は保たれています。",
+    "{title}がまた使えるようになりました。この本について保存していた内容はすべて残っています。",
   "library.relinkedNoRefresh": "再リンクしましたが、本棚を更新できませんでした",
   "library.relinkedNoRefreshMessage": "「再試行」で修復した本を読み込み直してください。",
   "library.relinkFailed": "再リンクを完了できませんでした",
   "library.relinkFailedNative":
-    "再リンクの処理を完了できませんでした。もう一度試すか、別のEPUBを選んでください。",
+    "この本を再リンクできませんでした。もう一度試すか、別のEPUBを選んでください。",
   "library.notInLibrary": "この本はもう本棚にありません。",
   "library.untitled": "無題の本",
-  "library.noRemovalResult": "削除の結果が返ってきませんでした。",
+  "library.noRemovalResult": "削除できたか確認できませんでした。",
   "library.importFailed": "取り込みを完了できませんでした：{error}",
-  "library.removeFailures_other": "{count}冊を削除できませんでした。削除できた本はそのままです。",
+  "library.removeFailures_other": "{count}冊を削除できませんでした。",
   "library.groupNotFound": "グループが見つかりません",
   "library.loading": "本棚を読み込んでいます…",
   "library.unavailable": "本棚を利用できません",
@@ -1019,12 +1018,11 @@ export const ja: MessageCatalog = {
   "library.bulkDescription_other": "元のEPUBファイルは削除されません。",
   "library.bulkTitle_other": "{count}冊をKomoriから削除しますか？",
   "library.relinkCanceled": "再リンクをキャンセルしました",
-  "library.relinkCanceledMessage": "本棚の記録は変更していません。",
+  "library.relinkCanceledMessage": "本棚は変更されていません。",
   "library.relinkInvalid": "置き換えるファイルが正しいEPUBではありません",
   "library.relinkInvalidMessage": "正しいEPUBファイルを選んで、もう一度お試しください。",
   "library.relinkDuplicate": "そのEPUBはすでに本棚にあります",
-  "library.relinkDuplicateMessage":
-    "別のEPUBを選んでください。Komoriが2つの本棚の記録を自動でまとめることはありません。",
+  "library.relinkDuplicateMessage": "別のEPUBを選んでください。Komoriは2冊の本をまとめません。",
   "library.relinkUnreadable": "置き換えるファイルを読み込めませんでした",
   "library.relinkUnreadableMessage":
     "ファイルがまだあり、開く権限があることを確認してから、もう一度お試しください。",
@@ -1054,14 +1052,14 @@ export const ja: MessageCatalog = {
   "libraryToolbar.sort.progress": "進み具合",
   "libraryToolbar.sort.characters": "文字数",
   "libraryToolbar.sort.words": "語数",
-  "libraryToolbar.sort.recentHint": "いつもの読書の順",
+  "libraryToolbar.sort.recentHint": "最後に開いた本から",
   "libraryToolbar.sort.addedHint": "新しく取り込んだ順",
   "libraryToolbar.sort.titleHint": "題名の順",
   "libraryToolbar.sort.author": "著者",
   "libraryToolbar.sort.authorHint": "著者、次にタイトル順",
   "libraryToolbar.sort.progressHint": "読み終えた割合の順",
-  "libraryToolbar.sort.charactersHint": "長いCJKの本から",
-  "libraryToolbar.sort.wordsHint": "語で数える長い本から",
+  "libraryToolbar.sort.charactersHint": "文字数の多い順",
+  "libraryToolbar.sort.wordsHint": "単語数の多い順",
   "libraryToolbar.cardSeries": "シリーズ",
   "libraryToolbar.cardLanguage": "言語",
   "libraryToolbar.cardKanji": "漢字の種類数",
@@ -1167,7 +1165,7 @@ export const ja: MessageCatalog = {
   "statistics.rangeFrom": "開始",
   "statistics.rangeTo": "終了",
   "statistics.back": "本棚に戻る",
-  "statistics.description": "読書のリズム、本棚の進み具合、文字の記録。",
+  "statistics.description": "読書のリズム、本棚の進み具合、読んだ文字。",
   "statistics.range": "統計の期間",
   "statistics.loadFailedDescription":
     "読書セッションまたは本棚を読み込めませんでした。何も変更していません。",
@@ -1286,7 +1284,7 @@ export const ja: MessageCatalog = {
   "statisticsCards.charactersFailed": "本棚の文字を読み込めませんでした。",
   "statisticsCards.loadingCharacters": "文字を読み込んでいます…",
   "statisticsCards.noJapanese": "漢字を数えた日本語の本はまだありません。",
-  "statisticsCards.noChinese": "漢字を数えた中国語の本はまだありません。",
+  "statisticsCards.noChinese": "文字を数えた中国語の本はまだありません。",
   "statisticsCards.noMatch": "「{query}」に一致する漢字は本棚にありません。",
   "statisticsCards.kanji": "{character}：{books}に出現。辞書で調べる",
   "statisticsCards.kanjiCompleted":
@@ -1450,8 +1448,7 @@ export const ja: MessageCatalog = {
   "reader.imageFailed": "この画像を開けませんでした。もう一度お試しください。",
   "reader.waitAction": "読書画面の現在の操作が終わるまでお待ちください。",
   "reader.noteNeedsBook": "メモを作るには使える本を開いてください。",
-  "reader.noteSelection":
-    "本の中で1～4,096文字を選択し、落ち着くのを待ってからもう一度お試しください。",
+  "reader.noteSelection": "本の中で4,096文字以内を選択してから、もう一度お試しください。",
   "reader.skip": "読書エリアへ移動",
   "reader.title": "Komori読書画面",
   "reader.noBookmarkYet": "この本にはまだブックマークがありません。",
@@ -1560,7 +1557,7 @@ export const ja: MessageCatalog = {
   "appearancePanel.chapterSwipeThreshold": "章をまたぐスワイプ回数",
   "appearancePanel.vnFixed":
     "この固定レイアウトの本は元のページのまま表示します。VNの設定は保存されます。",
-  "appearancePanel.vnWhole": "この章は安全に分けられる段落がないため、まとめて表示します。",
+  "appearancePanel.vnWhole": "この部分は段落に分けられないため、まとめて表示します。",
   "appearancePanel.vnInstant":
     "このブラウザーでは文字のアニメーションが使えないため、すぐに表示します。",
   "appearancePanel.footer": "読書画面のフッター",
@@ -1574,8 +1571,8 @@ export const ja: MessageCatalog = {
   "appearancePanel.furiganaStyle": "ふりがなの隠し方",
   "furigana.hide": "非表示",
   "furigana.partial": "薄く表示",
-  "furigana.toggle": "切り替え",
-  "furigana.full": "ホバー・クリック",
+  "furigana.toggle": "クリックで表示",
+  "furigana.full": "ホバーかクリックで表示",
   "furigana.reveal": "「{text}」の読みを表示",
   "furigana.conceal": "「{text}」の読みを隠す",
   "appearancePanel.prettyWrapUnsupported":
@@ -1641,7 +1638,8 @@ export const ja: MessageCatalog = {
   "fonts.finding": "このコンピューターのフォントを探しています…",
   "fonts.listFailed": "このコンピューターのフォントを一覧にできませんでした。",
   "fonts.uploadedMissing": "追加したフォントが見つかりません",
-  "fonts.uploadedRemoved": "このフォントは追加されていません。代わりのフォントで表示しています。",
+  "fonts.uploadedRemoved":
+    "追加したこのフォントは削除されています。代わりのフォントで表示しています。",
   "fonts.invalidName": "フォント名が無効です。",
   "fonts.choose": "{name}を選択",
   "fonts.manage": "{name}のフォントを管理",
@@ -1679,7 +1677,7 @@ export const ja: MessageCatalog = {
   "background.loading": "背景を読み込んでいます…",
   "background.choosing": "画像を選んで準備しています…",
   "background.removing": "背景を削除しています…",
-  "background.retry": "背景を再試行",
+  "background.retry": "背景を再読み込み",
   "viewport.preparingBook": "本を準備しています",
   "viewport.findingBook": "本を探しています",
   "viewport.spaceReady": "読書の準備ができました",
@@ -1692,8 +1690,8 @@ export const ja: MessageCatalog = {
     "このEPUBは内容が正しくないため開けませんでした。別のコピーを試すかEPUBエディターで修復してから、本棚で再リンクしてください。",
   "viewport.tooLarge": "このEPUBは現在の読書画面には大きすぎます。",
   "viewport.renderFailed": "この本を表示できませんでした。本棚に戻ってもう一度お試しください。",
-  "viewport.findingWait": "Komoriがこの本棚の本を探すまでお待ちください。",
-  "viewport.notInLibrary": "このカタログの本は本棚にありません。",
+  "viewport.findingWait": "Komoriが本棚からこの本を探すまでお待ちください。",
+  "viewport.notInLibrary": "この本は本棚にありません。",
   "viewport.libraryFailed": "本棚を読み込めませんでした。本棚に戻ってもう一度お試しください。",
   "viewport.openFromLibrary": "読めるようになったら、本棚から本を開いてください。",
   "viewport.startingWait": "読書画面が起動するまでお待ちください。",
@@ -1717,7 +1715,7 @@ export const ja: MessageCatalog = {
   "notes.order": "メモの並び順",
   "notes.creationOrder": "作成順",
   "notes.readingOrder": "本の順",
-  "notes.needsBook": "メモを保存するにはカタログの本を開いてください。",
+  "notes.needsBook": "メモを保存するには本棚の本を開いてください。",
   "notes.loading": "メモを読み込んでいます…",
   "notes.reload": "メモを読み込み直す",
   "notes.savingNotes": "メモを保存しています…",
@@ -1751,7 +1749,7 @@ export const ja: MessageCatalog = {
   "bookmarks.title": "ブックマークの名前",
   "bookmarks.remove": "{title}を削除",
   "bookmarks.save": "現在の場所を保存",
-  "bookmarks.needsBook": "場所を保存するにはカタログの本を開いてください。",
+  "bookmarks.needsBook": "場所を保存するには本棚の本を開いてください。",
   "bookmarks.loading": "ブックマークを読み込んでいます…",
   "bookmarks.reload": "ブックマークを読み込み直す",
   "bookmarks.saving": "ブックマークを保存しています…",
@@ -1765,7 +1763,7 @@ export const ja: MessageCatalog = {
   "bookmarks.saveFailed": "ブックマークを保存できませんでした。もう一度お試しください。",
   "bookmarks.bookChanged": "本が変わりました。",
   "bookmarks.captureFailed":
-    "この場所を記録できませんでした。本が落ち着くのを待ってから、もう一度お試しください。",
+    "この場所を保存できませんでした。少し待ってから、もう一度お試しください。",
   "bookmarks.duplicate": "この場所はすでにブックマークされています。",
   "bookmarks.saved": "ブックマークを保存しました。",
   "bookmarks.renamed": "ブックマークの名前を変更しました。",
@@ -1786,13 +1784,13 @@ export const ja: MessageCatalog = {
   "images.finding": "本の画像を探しています…",
   "images.none": "画像が見つかりません。",
   "images.count_other": "{count}枚の画像",
-  "images.retry": "画像を再試行",
+  "images.retry": "画像を再読み込み",
   "images.truncated": "最初の画像だけを表示しています。",
   "images.sectionsFailed": "一部のセクションを読み込めませんでした。",
   "images.open": "画像{index}を開く：{name}",
   "images.unavailable": "画像を利用できません",
   "images.loading": "画像を読み込んでいます…",
-  "images.retryThumbnail": "サムネイル{index}を再試行",
+  "images.retryThumbnail": "サムネイル{index}を再読み込み",
   "viewer.label": "本の画像ビューア",
   "viewer.keys":
     "左右キーまたはマウスホイールで画像を切り替え、プラスとマイナスで拡大縮小、Rで回転、0でリセット、Escapeで閉じます。拡大した画像はドラッグまたはスクロールで移動します。",
@@ -1806,7 +1804,7 @@ export const ja: MessageCatalog = {
   "viewer.panArea": "画像の移動領域",
   "viewer.image": "画像{index}",
   "viewer.displayFailed": "この画像を表示できませんでした。",
-  "viewer.retry": "画像を再試行",
+  "viewer.retry": "画像を再読み込み",
   "viewer.next": "次の画像",
   "viewer.position": "画像{index}／{count}",
   "viewer.goTo": "この位置へ移動",
@@ -1831,14 +1829,17 @@ export const ja: MessageCatalog = {
   "imageBlur.reveal": "画像{index}を表示",
   "imageBlur.reblurHint": "クリックまたはEnter／Spaceで再びぼかす",
   "imageBlur.revealHint": "クリックまたはEnter／Spaceで表示",
-  "failure.epubNotArchive": "このファイルは読み込めるEPUBアーカイブではありません。",
-  "failure.epubNoContainer": "このEPUBには読み込めるパッケージコンテナがありません。",
-  "failure.epubBadContainer": "このEPUBのパッケージコンテナが正しくありません。",
-  "failure.epubNoPackage": "このEPUBは有効なパッケージファイルを示していません。",
-  "failure.epubUnreadablePackage": "このEPUBのパッケージメタデータを読み込めません。",
-  "failure.epubInvalidPackage": "このEPUBのパッケージメタデータが正しくありません。",
+  "failure.epubNotArchive": "このファイルは読み込めるEPUBではありません。",
+  "failure.epubNoContainer":
+    "このEPUBにはコンテナーファイル（META-INF/container.xml）がありません。",
+  "failure.epubBadContainer":
+    "このEPUBのコンテナーファイル（META-INF/container.xml）が壊れています。",
+  "failure.epubNoPackage":
+    "このEPUBのコンテナーファイルが有効なパッケージファイル（.opf）を指していません。",
+  "failure.epubUnreadablePackage": "このEPUBのパッケージファイル（.opf）を読み込めません。",
+  "failure.epubInvalidPackage": "このEPUBのパッケージファイル（.opf）が壊れています。",
   "failure.epubBrokenPackage":
-    "このEPUBのパッケージメタデータが正しくありません。別のコピーを試すかEPUBエディターで修復してから、本棚で再リンクしてください。",
+    "このEPUBのパッケージファイル（.opf）が壊れています。別のコピーを試すかEPUBエディターで修復してから、本棚で再リンクしてください。",
   "failure.chooseEpub": "EPUBファイル（.epub）を選んでください。",
   "failure.chooseEpubNotFolder": "フォルダーではなくEPUBファイルを選んでください。",
   "failure.notAFile": "選んだものはファイルではありません。",
@@ -1868,7 +1869,7 @@ export const ja: MessageCatalog = {
   "failure.updateAllow":
     "Komoriにアプリのインストールを許可してから、もう一度「インストール」をタップしてください。",
   "devices.title": "デバイス",
-  "devices.description": "スマートフォンとこのPCのライブラリ",
+  "devices.description": "スマートフォンとこのPCの本棚",
   "devices.readError": "デバイスを読み込めませんでした。",
   "devices.saveError": "変更を保存できませんでした。",
   "devices.allow": "スマートフォンからの接続を許可",
@@ -1876,7 +1877,7 @@ export const ja: MessageCatalog = {
   "devices.noNetwork": "ネットワークなし",
   "devices.port": "ポート",
   "devices.portInUse": "ポート{port}は別のアプリが使用しています。",
-  "devices.failed": "Komoriはポート{port}で待ち受けできませんでした。",
+  "devices.failed": "Komoriはポート{port}を使用できませんでした。",
   "devices.code": "ペアリングコード",
   "devices.newCode": "新しいコード",
   "devices.pairingLocked":

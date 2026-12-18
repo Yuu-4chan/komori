@@ -131,7 +131,7 @@ export const el: MessageCatalog = {
   "discord.saveError": "Το Komori δεν μπόρεσε να αποθηκεύσει αυτή την επιλογή. Δοκιμάστε ξανά.",
   "discord.enabled": "Εμφάνιση κατάστασης ανάγνωσης στο Discord",
   "discord.enabledHint":
-    "Όσο είναι ανοιχτό ένα βιβλίο. Καθαρίζει μετά από 60 λεπτά χωρίς ανάγνωση.",
+    "Όσο είναι ανοιχτό ένα βιβλίο. Εξαφανίζεται μετά από 60 λεπτά χωρίς ανάγνωση.",
   "discord.showBookTitle": "Τίτλος βιβλίου",
   "discord.showBookProgress": "Πρόοδος βιβλίου",
   "discord.showChapterProgress": "Πρόοδος κεφαλαίου",
@@ -175,11 +175,10 @@ export const el: MessageCatalog = {
   "operation.removing": "Κατάργηση… {completed} / {total}",
   "operation.adding": "Προσθήκη… {completed} / {total}",
   "operation.reclaimFailed":
-    "Οι καταργήσεις διατηρήθηκαν, αλλά το Komori δεν μπόρεσε ακόμη να ανακτήσει τον χώρο τους. Θα δοκιμάσει ξανά μετά την επόμενη κατάργηση.",
+    "Τα στοιχεία καταργήθηκαν, αλλά το Komori δεν μπόρεσε ακόμη να ανακτήσει τον χώρο τους. Θα δοκιμάσει ξανά μετά την επόμενη κατάργηση.",
   "operation.progress": "Πρόοδος λειτουργίας",
   "operation.processed": "Επεξεργάστηκαν {completed} / {total}.",
-  "operation.removeFailures":
-    "Δεν καταργήθηκαν: {failed}. Όσα καταργήθηκαν επιτυχώς παραμένουν καταργημένα.",
+  "operation.removeFailures": "Δεν καταργήθηκαν: {failed}. Τα υπόλοιπα καταργήθηκαν.",
   "operation.entry": "Καταχώριση {id}",
   "operation.alreadyRemoved": "Έχει ήδη καταργηθεί.",
   "operation.couldNotRemove": "Δεν ήταν δυνατή η κατάργηση.",
@@ -471,7 +470,7 @@ export const el: MessageCatalog = {
   "shortcuts.keyUpDown": "Πάνω / Κάτω βέλος",
   "shortcuts.scrollBackForward": "Ανάγνωση πίσω / εμπρός",
   "shortcuts.scrollBackForward.availability": "Φορτωμένο βιβλίο· κύλιση στις συνεχείς προβολές",
-  "shortcuts.keyPageKeys": "Page Up / Page Down, Shift+Space / Space",
+  "shortcuts.keyPageKeys": "Page Up / Page Down, Shift+Διάστημα / Διάστημα",
   "shortcuts.pageBackForward": "Γύρισμα ολόκληρης σελίδας πίσω / εμπρός",
   "shortcuts.pageBackForward.availability":
     "Φορτωμένο βιβλίο· το Space εμφανίζει πρώτα το κείμενο VN",
@@ -482,15 +481,15 @@ export const el: MessageCatalog = {
   "shortcuts.wheel": "Γύρισμα σελίδων ή κύλιση κατά το ορισμένο βήμα ροδέλας",
   "shortcuts.wheel.availability": "Φορτωμένο βιβλίο",
   "shortcuts.keyEscapeTwice": "Escape δύο φορές",
-  "shortcuts.keySpace": "Space",
+  "shortcuts.keySpace": "Διάστημα",
   "shortcuts.keyShiftEnter": "Shift+Enter",
   "shortcuts.keyAltX": "Alt+X",
-  "shortcuts.keyCtrlSpace": "Ctrl+Space",
+  "shortcuts.keyCtrlSpace": "Ctrl+Διάστημα",
   "shortcuts.vnSpace": "Εμφάνιση όλου του κειμένου και μετά συνέχεια",
   "shortcuts.vnSpace.availability": "Λειτουργία ανάγνωσης VN",
   "shortcuts.returnToLibrary": "Επιστροφή στη βιβλιοθήκη",
   "shortcuts.returnToLibrary.availability":
-    "Ξεχωριστά πατήματα εντός {seconds} δευτερολέπτων· πρώτα κλείνουν αναδυόμενα, διάλογοι και η αιωρούμενη πλαϊνή στήλη",
+    "Δύο πατήματα εντός {seconds} δευτερολέπτων· πρώτα κλείνουν τα αναδυόμενα, οι διάλογοι και η αιωρούμενη πλαϊνή στήλη",
   "shortcuts.lookupSelection": "Αναζήτηση επιλεγμένου κειμένου βιβλίου",
   "shortcuts.lookupSelection.availability": "Ενεργό· μη κενή επιλογή στο βιβλίο",
   "shortcuts.disabledInPopup": "Ανενεργό στις ρυθμίσεις αναδυόμενου παραθύρου",
@@ -516,7 +515,7 @@ export const el: MessageCatalog = {
   "shortcuts.closeViewer": "Κλείσιμο προβολής εικόνων",
   "shortcuts.moveFocus":
     "Μετακίνηση εστίασης· οι αποκλειστικοί διάλογοι κρατούν την εστίαση μέσα τους",
-  "shortcuts.keyEnterSpace": "Enter / Space",
+  "shortcuts.keyEnterSpace": "Enter / Διάστημα",
   "shortcuts.activate": "Ενεργοποίηση του στοιχείου με εστίαση",
   "shortcuts.keySelectText": "Ctrl+A / Meta+A σε πεδία κειμένου",
   "shortcuts.selectText": "Επιλογή του κειμένου του πεδίου",
@@ -524,7 +523,7 @@ export const el: MessageCatalog = {
     "Πεδία εισαγωγής, περιοχές κειμένου και επεξεργάσιμο κείμενο· αποκλείεται αλλού στην εφαρμογή και στο βιβλίο",
   "shortcuts.keyArrowsHomeEnd": "Βέλη, Home / End",
   "shortcuts.moveOptions": "Μετακίνηση στις επιλογές μενού ή λίστας",
-  "shortcuts.keyOpenSelect": "Enter / Space / F4 / Alt+βέλος",
+  "shortcuts.keyOpenSelect": "Enter / Διάστημα / F4 / Alt+βέλος",
   "shortcuts.openSelect": "Άνοιγμα της λίστας με εστίαση",
   "shortcuts.closeMenu": "Κλείσιμο μενού ή διαλόγου, ή ακύρωση επεξεργασίας",
   "shortcuts.keyEscapeSearch": "Escape σε πεδίο αναζήτησης",
@@ -549,7 +548,7 @@ export const el: MessageCatalog = {
   "ankiError.contentTooLarge":
     "Το περιεχόμενο λεξικού αυτής της κάρτας είναι πολύ μεγάλο. Αντιστοιχίστε το Γλωσσάριο σε λιγότερα λεξικά στις ρυθμίσεις Anki και δοκιμάστε ξανά.",
   "ankiError.storage":
-    "Δεν ήταν δυνατή η ανάγνωση ή αποθήκευση των προτιμήσεων Anki ή της εγγραφής αιτήματος. Επανεκκινήστε το Komori και δοκιμάστε ξανά.",
+    "Δεν ήταν δυνατή η ανάγνωση ή αποθήκευση των προτιμήσεων Anki ή του ιστορικού αιτημάτων. Επανεκκινήστε το Komori και δοκιμάστε ξανά.",
   "ankiError.incompatible":
     "Ένα υπάρχον Lapis έχει διαφορετικά πεδία. Κρατήστε το και επιλέξτε άλλον τύπο σημείωσης ή αντιστοιχίστε ρητά τα τρέχοντα πεδία του.",
   "ankiError.rejected":
@@ -596,11 +595,10 @@ export const el: MessageCatalog = {
   "ankiSettings.saved": "Οι ρυθμίσεις Anki αποθηκεύτηκαν σε αυτόν τον υπολογιστή.",
   "ankiSettings.saveFailed": "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων.",
   "ankiSettings.lapisUncertain":
-    "Η δημιουργία του Lapis διακόπηκε. Η ανίχνευση ανανεώθηκε. Αν το Lapis υπάρχει, θα διατηρηθεί· δοκιμάστε ξανά πριν από νέα απόπειρα δημιουργίας.",
+    "Η δημιουργία του Lapis διακόπηκε. Αν δημιουργήθηκε, διατηρείται. Ελέγξτε τη σύνδεση πριν δοκιμάσετε ξανά.",
   "ankiSettings.lapisReady":
     "Το Lapis είναι διαθέσιμο. Επιλέξτε το και εφαρμόστε τις προεπιλογές πεδίων κειμένου του ή επιλέξτε άλλον τύπο σημείωσης.",
-  "ankiSettings.lapisRetry":
-    "Δοκιμάστε ξανά την ανίχνευση πριν επαναλάβετε τη δημιουργία του Lapis.",
+  "ankiSettings.lapisRetry": "Ελέγξτε ξανά τη σύνδεση πριν δημιουργήσετε ξανά το Lapis.",
   "ankiSettings.testToContinue": "Δοκιμάστε τη σύνδεση για να συνεχίσετε.",
   "ankiSettings.testBeforeSaving": "Δοκιμάστε τη σύνδεση πριν από την αποθήκευση.",
   "ankiSettings.choose": "Επιλογή…",
@@ -629,7 +627,7 @@ export const el: MessageCatalog = {
   "ankiSettings.testingButton": "Δοκιμή…",
   "ankiSettings.lapisSource": "Πηγαίος κώδικας και άδεια του ενσωματωμένου Lapis",
   "ankiSettings.lapisCredits":
-    "Lapis από τους Ruri, itokatsu, kuri και τους συνεισφέροντες του upstream. GPL-3.0, χωρίς εγγύηση. Καρφιτσωμένο στο {commit}. Τα αρχικά πρότυπα και η μορφοποίησή του ενσωματώνονται χωριστά από τη γλώσσα αντιστοίχισης του Komori.",
+    "Lapis από τους Ruri, itokatsu, kuri και τους άλλους συντελεστές του αρχικού έργου. GPL-3.0, χωρίς εγγύηση. Έκδοση {commit}. Τα αρχικά πρότυπα και στυλ περιλαμβάνονται αμετάβλητα, ξεχωριστά από τις ρυθμίσεις πεδίων του Komori.",
   "ankiSettings.cardTitle": "Ρύθμιση Κάρτας",
   "ankiSettings.cardDescription":
     "Το κουμπί + του αναδυόμενου παραθύρου δημιουργεί αμέσως κάρτα με αυτές τις επιλογές· επεξεργαστείτε τη αργότερα στην Περιήγηση του Anki.",
@@ -642,7 +640,7 @@ export const el: MessageCatalog = {
   "ankiSettings.model": "Τύπος σημείωσης",
   "ankiSettings.modelHint": "Τα παρακάτω πεδία ακολουθούν αυτόν τον τύπο σημείωσης.",
   "ankiSettings.lapisMissing":
-    "Το Lapis λείπει. Μπορείτε να δημιουργήσετε τον ενσωματωμένο τύπο σημείωσης του upstream ή να χρησιμοποιήσετε δικό σας.",
+    "Το Lapis λείπει. Μπορείτε να δημιουργήσετε τον ενσωματωμένο αρχικό τύπο σημείωσης ή να χρησιμοποιήσετε δικό σας.",
   "ankiSettings.createLapisEllipsis": "Δημιουργία Lapis…",
   "ankiSettings.useAnother": "Χρήση άλλου τύπου σημείωσης",
   "ankiSettings.lapisIncompatible":
@@ -669,11 +667,11 @@ export const el: MessageCatalog = {
     "Διπλότυπο είναι μια κάρτα με τον ίδιο τύπο σημείωσης, πρώτο πεδίο και ανάγνωση.",
   "ankiSettings.createLapisTitle": "Δημιουργία τύπου σημείωσης Lapis;",
   "ankiSettings.createLapisDescription":
-    "Δημιουργία του ενσωματωμένου προτύπου και της μορφοποίησης Lapis Mining (GPL-3.0, χωρίς εγγύηση), με τα αρχικά ταξινομημένα πεδία του. Δεν εισάγεται τράπουλα ή δείγματα σημειώσεων. Οι υπάρχοντες τύποι σημείωσης διατηρούνται.",
+    "Δημιουργία του ενσωματωμένου προτύπου και της μορφοποίησης Lapis Mining (GPL-3.0, χωρίς εγγύηση), με τα αρχικά πεδία του στη σειρά τους. Δεν εισάγεται τράπουλα ή δείγματα σημειώσεων. Οι υπάρχοντες τύποι σημείωσης διατηρούνται.",
   "ankiSettings.createLapis": "Δημιουργία Lapis",
   "ankiSettings.upstream": "Αρχικό έργο και ρύθμιση",
   "ankiSettings.license": "Άδεια GPL-3.0",
-  "ankiSettings.pinned": "Καρφιτσωμένη υποβολή {commit}.",
+  "ankiSettings.pinned": "Έκδοση {commit}.",
   "ankiSettings.custom": "Προσαρμοσμένο κείμενο ή πρότυπο",
   "ankiSettings.empty": "Κενό",
   "ankiSettings.unavailableDictionary": "Μη διαθέσιμο λεξικό (διατηρείται)",
@@ -684,7 +682,7 @@ export const el: MessageCatalog = {
     "Χρησιμοποιήστε επιλογή περιεχομένου ή έγκυρα σύμβολα κράτησης θέσης, έως 4096 byte UTF-8.",
   "ankiSettings.tags": "Ετικέτες κάρτας",
   "ankiSettings.tagsHint":
-    "Ετικέτες κειμένου με πεζά, χωρισμένες με κενά, για αυτόν τον τύπο σημείωσης. Αφήστε κενό για καμία ετικέτα κειμένου.",
+    "Ετικέτες κειμένου με πεζά, χωρισμένες με κενά, για αυτόν τον τύπο σημείωσης. Αφήστε το κενό αν δεν θέλετε ετικέτες κειμένου.",
   "ankiSettings.addDictionaryTag": "Προσθήκη ετικέτας λεξικού",
   "ankiSettings.chooseDictionary": "Επιλογή λεξικού…",
   "ankiSettings.tagValues": "{title} (τιμές συχνότητας/επιπέδου)",
@@ -800,7 +798,7 @@ export const el: MessageCatalog = {
   "popupSettings.tapLookup": "Πάτημα σε λέξη για αναζήτηση",
   "popupSettings.names": "Εμφάνιση ονομάτων λεξικών",
   "popupSettings.namesHint":
-    "Πρόθεμα της πηγής στις τιμές συχνότητας και τονισμού, για παράδειγμα Jiten | 120029.",
+    "Προσθήκη της πηγής πριν από τις τιμές συχνότητας και τονισμού, για παράδειγμα Jiten | 120029.",
   "popupSettings.anki": "Ενέργεια προσθήκης στο Anki",
   "popupSettings.ankiHint":
     "Εμφάνιση γρήγορου κουμπιού + για δημιουργία κάρτας με τις αποθηκευμένες ρυθμίσεις Anki.",
@@ -862,7 +860,7 @@ export const el: MessageCatalog = {
   "lookupLanguage.id": "Ινδονησιακά",
   "popupSettings.cjkOnly": "Αναζήτηση μόνο ιαπωνικού/CJK κειμένου",
   "popupSettings.cjkOnlyHint":
-    "Παράβλεψη αυτόματων αναζητήσεων χωρίς kanji, kana ή hangul. Οι αναζητήσεις λεξικού και οι ρητοί σύνδεσμοι παραμένουν διαθέσιμα.",
+    "Παράβλεψη αυτόματων αναζητήσεων χωρίς kanji, kana ή hangul. Οι αναζητήσεις λεξικού και οι σύνδεσμοι εξακολουθούν να λειτουργούν.",
   "popupSettings.scanLength": "Μήκος αναζήτησης",
   "popupSettings.scanLengthHint":
     "Χαρακτήρες που διαβάζονται από τη λέξη κάτω από τον δείκτη. Το επιλεγμένο κείμενο αναζητείται ολόκληρο.",
@@ -895,7 +893,7 @@ export const el: MessageCatalog = {
   "popupSources.noneImported": "Δεν έχουν εισαχθεί κατάλληλα λεξικά.",
   "popupSources.openSettings": "Άνοιγμα ρυθμίσεων λεξικού",
   "popupSources.dialogDescription":
-    "Όλες οι εισαγόμενες πηγές είναι διαθέσιμες για τους ρόλους που υποστηρίζουν. Οι ρητές επιλογές κρατούν τα αναγνωριστικά τους όταν αλλάζει η σειρά· οι πηγές που καταργήθηκαν παραμένουν μη διαθέσιμες.",
+    "Εμφανίζονται όλα τα εισαγόμενα λεξικά που το υποστηρίζουν. Οι επιλογές σας διατηρούνται όταν αλλάζετε τη σειρά των λεξικών, και ένα λεξικό που καταργήθηκε εμφανίζεται ως μη διαθέσιμο.",
   "popupSources.apply": "Εφαρμογή",
   "popupSources.loadingSources": "Φόρτωση πηγών…",
   "popupSources.availabilityFailed": "Δεν ήταν δυνατή η φόρτωση της διαθεσιμότητας πηγών.",
@@ -905,7 +903,7 @@ export const el: MessageCatalog = {
   "popupSources.revision": "Αναθεώρηση {revision}",
   "popupSources.unavailableSource": "Μη διαθέσιμη πηγή #{id}",
   "popupSources.noneSelected":
-    "Δεν επιλέχθηκαν πηγές. Αυτή η επιλογή δεν επιστρέφει δεδομένα για αυτόν τον ρόλο.",
+    "Δεν επιλέχθηκαν λεξικά. Το αναδυόμενο παράθυρο δεν θα εμφανίζει αυτές τις πληροφορίες.",
   "popupSources.maximum_one": "Έως {count} επιλεγμένη πηγή.",
   "popupSources.maximum_other": "Έως {count} επιλεγμένες πηγές.",
   "dictionarySources.moveFailed":
@@ -993,7 +991,7 @@ export const el: MessageCatalog = {
   "starter.jmnedictDescription": "Ιαπωνικά κύρια ονόματα: πρόσωπα, τόποι, εταιρείες και έργα.",
   "starter.jitenName": "Συχνότητα Jiten",
   "starter.jitenDescription":
-    "Παγκόσμια κατάταξη συχνότητας λέξεων από ιαπωνικά μέσα. Προσθέστε λεξικό όρων για ορισμούς.",
+    "Κατάταξη συχνότητας λέξεων από ιαπωνικά μέσα. Προσθέστε λεξικό όρων για ορισμούς.",
   "starter.definitions": "Ορισμοί στα",
   "starter.wiktionary": "Βικιλεξικό",
   "starter.wiktionaryDescription": "Λέξεις στα {language} με ορισμούς στα {definitions}.",
@@ -1026,7 +1024,7 @@ export const el: MessageCatalog = {
   "starter.imported": "Προστέθηκε στα λεξικά σας.",
   "starter.alreadyImported": "Αυτή η αναθεώρηση είναι ήδη εγκατεστημένη. Δεν προστέθηκε διπλότυπο.",
   "starter.interrupted":
-    "Η λήψη ή η εισαγωγή διακόπηκε. Δοκιμάστε ξανά για ολοκλήρωση· μια εγκατεστημένη αναθεώρηση δεν θα διπλασιαστεί.",
+    "Η λήψη ή η εισαγωγή διακόπηκε. Δοκιμάστε ξανά για ολοκλήρωση· μια ήδη εγκατεστημένη έκδοση δεν θα προστεθεί δύο φορές.",
   "starter.failed":
     "Η λήψη ή η εισαγωγή απέτυχε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά. Τα υπάρχοντα λεξικά σας διατηρούνται.",
   "color.choose": "Επιλογή χρώματος: {label}",
@@ -1058,27 +1056,25 @@ export const el: MessageCatalog = {
   "noteMenu.delete": "Διαγραφή",
   "library.relinked": "Η πηγή συνδέθηκε ξανά",
   "library.relinkedMessage":
-    "Το {title} είναι ξανά διαθέσιμο. Η ταυτότητά του στον κατάλογο του Komori και η κατάσταση του βιβλίου διατηρήθηκαν.",
+    "Το {title} είναι ξανά διαθέσιμο. Ό,τι είχε αποθηκευτεί για αυτό το βιβλίο διατηρήθηκε.",
   "library.relinkedNoRefresh": "Η πηγή συνδέθηκε ξανά, αλλά η βιβλιοθήκη δεν ανανεώθηκε",
   "library.relinkedNoRefreshMessage":
     "Πατήστε «Δοκιμάστε ξανά» για να φορτώσετε ξανά το επιδιορθωμένο βιβλίο.",
   "library.relinkFailed": "Η επανασύνδεση δεν ολοκληρώθηκε",
   "library.relinkFailedNative":
-    "Το Komori δεν μπόρεσε να ολοκληρώσει την επανασύνδεση. Δοκιμάστε ξανά ή επιλέξτε άλλο EPUB.",
+    "Το Komori δεν μπόρεσε να επανασυνδέσει αυτό το βιβλίο. Δοκιμάστε ξανά ή επιλέξτε άλλο EPUB.",
   "library.notInLibrary": "Αυτό το βιβλίο δεν υπάρχει πλέον στη βιβλιοθήκη.",
   "library.untitled": "Βιβλίο χωρίς τίτλο",
-  "library.noRemovalResult": "Το Komori δεν επέστρεψε αποτέλεσμα κατάργησης.",
+  "library.noRemovalResult": "Το Komori δεν μπόρεσε να επιβεβαιώσει την κατάργηση.",
   "library.importFailed": "Η εισαγωγή δεν ολοκληρώθηκε: {error}",
-  "library.removeFailures_one":
-    "Δεν ήταν δυνατή η κατάργηση {count} βιβλίου. Οι επιτυχείς καταργήσεις διατηρήθηκαν.",
-  "library.removeFailures_other":
-    "Δεν ήταν δυνατή η κατάργηση {count} βιβλίων. Οι επιτυχείς καταργήσεις διατηρήθηκαν.",
+  "library.removeFailures_one": "Δεν ήταν δυνατή η κατάργηση {count} βιβλίου.",
+  "library.removeFailures_other": "Δεν ήταν δυνατή η κατάργηση {count} βιβλίων.",
   "library.groupNotFound": "Η ομάδα δεν βρέθηκε",
   "library.loading": "Φόρτωση της βιβλιοθήκης σας…",
   "library.unavailable": "Η βιβλιοθήκη δεν είναι διαθέσιμη",
   "library.empty": "Δεν υπάρχουν ακόμη βιβλία",
   "library.emptyDescription":
-    "Προσθέστε ένα ή περισσότερα αρχεία EPUB για να ξεκινήσετε τη βιβλιοθήκη σας. Τα πρωτότυπα μένουν στη θέση τους.",
+    "Προσθέστε ένα ή περισσότερα αρχεία EPUB για να δημιουργήσετε τη βιβλιοθήκη σας. Τα πρωτότυπα μένουν στη θέση τους.",
   "library.noneFound": "Δεν βρέθηκαν βιβλία",
   "library.noneFoundHint": "Δοκιμάστε άλλη αναζήτηση ή φίλτρο.",
   "library.selection": "Επιλογή στη βιβλιοθήκη",
@@ -1116,12 +1112,11 @@ export const el: MessageCatalog = {
   "library.bulkTitle_one": "Κατάργηση {count} βιβλίου από το Komori;",
   "library.bulkTitle_other": "Κατάργηση {count} βιβλίων από το Komori;",
   "library.relinkCanceled": "Η επανασύνδεση ακυρώθηκε",
-  "library.relinkCanceledMessage": "Η εγγραφή της βιβλιοθήκης δεν άλλαξε.",
+  "library.relinkCanceledMessage": "Η βιβλιοθήκη σας δεν άλλαξε.",
   "library.relinkInvalid": "Το αρχείο αντικατάστασης δεν είναι έγκυρο EPUB",
   "library.relinkInvalidMessage": "Επιλέξτε έγκυρο αρχείο EPUB και δοκιμάστε ξανά.",
   "library.relinkDuplicate": "Αυτό το EPUB υπάρχει ήδη στη βιβλιοθήκη σας",
-  "library.relinkDuplicateMessage":
-    "Επιλέξτε άλλο EPUB. Το Komori δεν θα συγχωνεύσει αυτόματα τις δύο εγγραφές της βιβλιοθήκης.",
+  "library.relinkDuplicateMessage": "Επιλέξτε άλλο EPUB. Το Komori δεν θα ενώσει τα δύο βιβλία.",
   "library.relinkUnreadable": "Δεν ήταν δυνατή η ανάγνωση του αρχείου αντικατάστασης",
   "library.relinkUnreadableMessage":
     "Ελέγξτε ότι το αρχείο υπάρχει ακόμη και ότι έχετε άδεια να το ανοίξετε και δοκιμάστε ξανά.",
@@ -1151,14 +1146,14 @@ export const el: MessageCatalog = {
   "libraryToolbar.sort.progress": "Πρόοδος",
   "libraryToolbar.sort.characters": "Χαρακτήρες",
   "libraryToolbar.sort.words": "Λέξεις",
-  "libraryToolbar.sort.recentHint": "Η οικεία σειρά ανάγνωσης",
+  "libraryToolbar.sort.recentHint": "Πρώτα το τελευταίο που ανοίξατε",
   "libraryToolbar.sort.addedHint": "Οι νεότερες εισαγωγές πρώτα",
   "libraryToolbar.sort.titleHint": "Αλφαβητική ταξινόμηση",
   "libraryToolbar.sort.author": "Συγγραφέας",
   "libraryToolbar.sort.authorHint": "Ανά συγγραφέα, μετά τίτλο",
   "libraryToolbar.sort.progressHint": "Ταξινόμηση κατά ολοκλήρωση",
-  "libraryToolbar.sort.charactersHint": "Τα μεγαλύτερα βιβλία CJK πρώτα",
-  "libraryToolbar.sort.wordsHint": "Τα μεγαλύτερα βιβλία σε λέξεις πρώτα",
+  "libraryToolbar.sort.charactersHint": "Πρώτα τα περισσότερα σύμβολα",
+  "libraryToolbar.sort.wordsHint": "Πρώτα οι περισσότερες λέξεις",
   "libraryToolbar.cardSeries": "Σειρά",
   "libraryToolbar.cardLanguage": "Γλώσσα",
   "libraryToolbar.cardKanji": "Μοναδικά kanji",
@@ -1270,7 +1265,7 @@ export const el: MessageCatalog = {
   "statistics.rangeTo": "Έως",
   "statistics.back": "Πίσω στη βιβλιοθήκη",
   "statistics.description":
-    "Ο ρυθμός ανάγνωσης, η πρόοδος της βιβλιοθήκης και η δραστηριότητα ανά γραφή.",
+    "Ο ρυθμός ανάγνωσής σας, η πρόοδος της βιβλιοθήκης και οι χαρακτήρες που διαβάσατε.",
   "statistics.range": "Εύρος στατιστικών",
   "statistics.loadFailedDescription":
     "Το Komori δεν μπόρεσε να διαβάσει τις συνεδρίες ανάγνωσης ή τη βιβλιοθήκη σας. Δεν άλλαξε τίποτα.",
@@ -1568,8 +1563,7 @@ export const el: MessageCatalog = {
   "reader.imageFailed": "Δεν ήταν δυνατό το άνοιγμα αυτής της εικόνας. Δοκιμάστε ξανά.",
   "reader.waitAction": "Περιμένετε να ολοκληρωθεί η τρέχουσα ενέργεια ανάγνωσης.",
   "reader.noteNeedsBook": "Ανοίξτε ένα διαθέσιμο βιβλίο για να δημιουργήσετε σημείωση.",
-  "reader.noteSelection":
-    "Επιλέξτε 1–4.096 χαρακτήρες στο βιβλίο, περιμένετε να σταθεροποιηθεί η επιλογή και δοκιμάστε ξανά.",
+  "reader.noteSelection": "Επιλέξτε έως 4.096 χαρακτήρες στο βιβλίο και δοκιμάστε ξανά.",
   "reader.skip": "Μετάβαση στην περιοχή ανάγνωσης",
   "reader.title": "Ανάγνωση Komori",
   "reader.noBookmarkYet": "Δεν υπάρχουν ακόμη σελιδοδείκτες σε αυτό το βιβλίο.",
@@ -1681,7 +1675,7 @@ export const el: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Αυτό το βιβλίο σταθερής διάταξης διατηρεί τις αρχικές του σελίδες· οι επιλογές VN αποθηκεύονται.",
   "appearancePanel.vnWhole":
-    "Αυτή η ενότητα δεν έχει παραγράφους που να χωρίζονται με ασφάλεια και εμφανίζεται ολόκληρη.",
+    "Αυτό το τμήμα του βιβλίου δεν χωρίζεται σε παραγράφους, οπότε εμφανίζεται ολόκληρο.",
   "appearancePanel.vnInstant":
     "Η κίνηση κειμένου δεν είναι διαθέσιμη σε αυτό το πρόγραμμα περιήγησης· το κείμενο εμφανίζεται αμέσως.",
   "appearancePanel.footer": "Υποσέλιδο Ανάγνωσης",
@@ -1694,9 +1688,9 @@ export const el: MessageCatalog = {
   "appearancePanel.hideFurigana": "Απόκρυψη furigana",
   "appearancePanel.furiganaStyle": "Τρόπος απόκρυψης furigana",
   "furigana.hide": "Απόκρυψη",
-  "furigana.partial": "Μερική",
-  "furigana.toggle": "Εναλλαγή",
-  "furigana.full": "Πλήρης",
+  "furigana.partial": "Αχνά",
+  "furigana.toggle": "Με κλικ",
+  "furigana.full": "Με κατάδειξη ή κλικ",
   "furigana.reveal": "Εμφάνιση ανάγνωσης για {text}",
   "furigana.conceal": "Απόκρυψη ανάγνωσης για {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1763,7 +1757,7 @@ export const el: MessageCatalog = {
   "fonts.listFailed": "Δεν ήταν δυνατή η απαρίθμηση των γραμματοσειρών αυτού του υπολογιστή.",
   "fonts.uploadedMissing": "Η προστιθέμενη γραμματοσειρά δεν είναι διαθέσιμη",
   "fonts.uploadedRemoved":
-    "Αυτή η γραμματοσειρά δεν είναι πλέον εισαγμένη. Χρησιμοποιούνται εναλλακτικές γραμματοσειρές.",
+    "Αυτή η εισαγμένη γραμματοσειρά αφαιρέθηκε. Χρησιμοποιούνται εναλλακτικές γραμματοσειρές.",
   "fonts.invalidName": "Μη έγκυρο όνομα οικογένειας γραμματοσειράς.",
   "fonts.choose": "Επιλογή {name}",
   "fonts.manage": "Διαχείριση γραμματοσειρών για {name}",
@@ -1803,7 +1797,7 @@ export const el: MessageCatalog = {
   "background.loading": "Φόρτωση φόντου…",
   "background.choosing": "Επιλογή και προετοιμασία εικόνας…",
   "background.removing": "Κατάργηση φόντου…",
-  "background.retry": "Επανάληψη φόντου",
+  "background.retry": "Επαναφόρτωση φόντου",
   "viewport.preparingBook": "Προετοιμασία του βιβλίου σας",
   "viewport.findingBook": "Εύρεση του βιβλίου σας",
   "viewport.spaceReady": "Ο χώρος ανάγνωσης είναι έτοιμος",
@@ -1819,8 +1813,8 @@ export const el: MessageCatalog = {
   "viewport.tooLarge": "Αυτό το EPUB είναι πολύ μεγάλο για την τρέχουσα προβολή ανάγνωσης.",
   "viewport.renderFailed":
     "Το Komori δεν μπόρεσε να αποδώσει αυτό το βιβλίο. Επιστρέψτε στη βιβλιοθήκη σας και δοκιμάστε ξανά.",
-  "viewport.findingWait": "Περιμένετε όσο το Komori βρίσκει αυτό το βιβλίο της βιβλιοθήκης.",
-  "viewport.notInLibrary": "Αυτό το βιβλίο του καταλόγου δεν υπάρχει στη βιβλιοθήκη σας.",
+  "viewport.findingWait": "Περιμένετε όσο το Komori βρίσκει αυτό το βιβλίο στη βιβλιοθήκη σας.",
+  "viewport.notInLibrary": "Αυτό το βιβλίο δεν υπάρχει στη βιβλιοθήκη σας.",
   "viewport.libraryFailed":
     "Το Komori δεν μπόρεσε να φορτώσει τη βιβλιοθήκη σας. Επιστρέψτε στη βιβλιοθήκη σας και δοκιμάστε ξανά.",
   "viewport.openFromLibrary":
@@ -1849,7 +1843,7 @@ export const el: MessageCatalog = {
   "notes.order": "Σειρά σημειώσεων",
   "notes.creationOrder": "Σειρά δημιουργίας",
   "notes.readingOrder": "Σειρά ανάγνωσης",
-  "notes.needsBook": "Ανοίξτε ένα βιβλίο του καταλόγου για να αποθηκεύετε σημειώσεις.",
+  "notes.needsBook": "Ανοίξτε ένα βιβλίο από τη βιβλιοθήκη σας για να αποθηκεύετε σημειώσεις.",
   "notes.loading": "Φόρτωση σημειώσεων…",
   "notes.reload": "Επαναφόρτωση σημειώσεων",
   "notes.savingNotes": "Αποθήκευση σημειώσεων…",
@@ -1885,7 +1879,7 @@ export const el: MessageCatalog = {
   "bookmarks.title": "Τίτλος σελιδοδείκτη",
   "bookmarks.remove": "Κατάργηση {title}",
   "bookmarks.save": "Αποθήκευση τρέχουσας θέσης",
-  "bookmarks.needsBook": "Ανοίξτε ένα βιβλίο του καταλόγου για να αποθηκεύετε θέσεις.",
+  "bookmarks.needsBook": "Ανοίξτε ένα βιβλίο από τη βιβλιοθήκη σας για να αποθηκεύετε θέσεις.",
   "bookmarks.loading": "Φόρτωση σελιδοδεικτών…",
   "bookmarks.reload": "Επαναφόρτωση σελιδοδεικτών",
   "bookmarks.saving": "Αποθήκευση σελιδοδεικτών…",
@@ -1899,7 +1893,7 @@ export const el: MessageCatalog = {
   "bookmarks.saveFailed": "Δεν ήταν δυνατή η αποθήκευση των σελιδοδεικτών. Δοκιμάστε ξανά.",
   "bookmarks.bookChanged": "Το βιβλίο άλλαξε.",
   "bookmarks.captureFailed":
-    "Δεν ήταν δυνατή η καταγραφή αυτής της θέσης. Περιμένετε να σταθεροποιηθεί το βιβλίο και δοκιμάστε ξανά.",
+    "Δεν ήταν δυνατή η αποθήκευση αυτής της θέσης. Περιμένετε λίγο και δοκιμάστε ξανά.",
   "bookmarks.duplicate": "Αυτή η θέση έχει ήδη σελιδοδείκτη.",
   "bookmarks.saved": "Ο σελιδοδείκτης αποθηκεύτηκε.",
   "bookmarks.renamed": "Ο σελιδοδείκτης μετονομάστηκε.",
@@ -1921,13 +1915,13 @@ export const el: MessageCatalog = {
   "images.none": "Δεν βρέθηκαν εικόνες.",
   "images.count_one": "{count} εικόνα",
   "images.count_other": "{count} εικόνες",
-  "images.retry": "Επανάληψη εικόνων",
+  "images.retry": "Επαναφόρτωση εικόνων",
   "images.truncated": "Εμφανίζονται μόνο οι πρώτες εικόνες.",
   "images.sectionsFailed": "Ορισμένες ενότητες δεν ήταν δυνατό να διαβαστούν.",
   "images.open": "Άνοιγμα εικόνας {index}: {name}",
   "images.unavailable": "Μη διαθέσιμη εικόνα",
   "images.loading": "Φόρτωση εικόνας…",
-  "images.retryThumbnail": "Επανάληψη μικρογραφίας {index}",
+  "images.retryThumbnail": "Επαναφόρτωση μικρογραφίας {index}",
   "viewer.label": "Προβολή εικόνων βιβλίου",
   "viewer.keys":
     "Με Αριστερό και Δεξί ή τη ροδέλα του ποντικιού περιηγείστε στις εικόνες. Το συν και το πλην κάνουν μεγέθυνση, το R περιστρέφει, το 0 επαναφέρει και το Escape κλείνει. Σύρετε ή κάντε κύλιση για μετακίνηση σε μεγεθυμένη εικόνα.",
@@ -1941,7 +1935,7 @@ export const el: MessageCatalog = {
   "viewer.panArea": "Περιοχή μετακίνησης εικόνας",
   "viewer.image": "Εικόνα {index}",
   "viewer.displayFailed": "Δεν ήταν δυνατή η εμφάνιση αυτής της εικόνας.",
-  "viewer.retry": "Επανάληψη εικόνας",
+  "viewer.retry": "Επαναφόρτωση εικόνας",
   "viewer.next": "Επόμενη εικόνα",
   "viewer.position": "Εικόνα {index} από {count}",
   "viewer.goTo": "Μετάβαση στη θέση",
@@ -1968,14 +1962,17 @@ export const el: MessageCatalog = {
   "imageBlur.reveal": "Αποκάλυψη εικόνας {index}",
   "imageBlur.reblurHint": "Κάντε κλικ ή πατήστε Enter / Space για νέο θόλωμα",
   "imageBlur.revealHint": "Κάντε κλικ ή πατήστε Enter / Space για αποκάλυψη",
-  "failure.epubNotArchive": "Αυτό το αρχείο δεν είναι αναγνώσιμο αρχείο EPUB.",
-  "failure.epubNoContainer": "Αυτό το EPUB δεν έχει αναγνώσιμο container πακέτου.",
-  "failure.epubBadContainer": "Αυτό το EPUB έχει μη έγκυρο container πακέτου.",
-  "failure.epubNoPackage": "Αυτό το EPUB δεν υποδεικνύει έγκυρο αρχείο πακέτου.",
-  "failure.epubUnreadablePackage": "Αυτό το EPUB δεν έχει αναγνώσιμα μεταδεδομένα πακέτου.",
-  "failure.epubInvalidPackage": "Αυτό το EPUB έχει μη έγκυρα μεταδεδομένα πακέτου.",
+  "failure.epubNotArchive": "Αυτό το αρχείο δεν είναι αναγνώσιμο EPUB.",
+  "failure.epubNoContainer": "Σε αυτό το EPUB λείπει το αρχείο container (META-INF/container.xml).",
+  "failure.epubBadContainer":
+    "Το αρχείο container αυτού του EPUB (META-INF/container.xml) είναι κατεστραμμένο.",
+  "failure.epubNoPackage":
+    "Το αρχείο container αυτού του EPUB δεν δείχνει σε έγκυρο αρχείο πακέτου (.opf).",
+  "failure.epubUnreadablePackage":
+    "Το αρχείο πακέτου (.opf) αυτού του EPUB δεν μπορεί να διαβαστεί.",
+  "failure.epubInvalidPackage": "Το αρχείο πακέτου (.opf) αυτού του EPUB είναι κατεστραμμένο.",
   "failure.epubBrokenPackage":
-    "Αυτό το EPUB έχει μη έγκυρα μεταδεδομένα πακέτου. Δοκιμάστε άλλο αντίγραφο ή επιδιορθώστε το με πρόγραμμα επεξεργασίας EPUB και μετά συνδέστε το ξανά στη βιβλιοθήκη σας.",
+    "Το αρχείο πακέτου (.opf) αυτού του EPUB είναι κατεστραμμένο. Δοκιμάστε άλλο αντίγραφο ή επιδιορθώστε το με πρόγραμμα επεξεργασίας EPUB και μετά συνδέστε το ξανά στη βιβλιοθήκη σας.",
   "failure.chooseEpub": "Επιλέξτε αρχείο EPUB (.epub).",
   "failure.chooseEpubNotFolder": "Επιλέξτε αρχείο EPUB, όχι φάκελο.",
   "failure.notAFile": "Η επιλεγμένη πηγή δεν είναι αρχείο.",
@@ -2013,7 +2010,7 @@ export const el: MessageCatalog = {
   "devices.noNetwork": "Χωρίς δίκτυο",
   "devices.port": "Θύρα",
   "devices.portInUse": "Η θύρα {port} χρησιμοποιείται από άλλη εφαρμογή.",
-  "devices.failed": "Το Komori δεν μπόρεσε να ακούσει στη θύρα {port}.",
+  "devices.failed": "Το Komori δεν μπόρεσε να χρησιμοποιήσει τη θύρα {port}.",
   "devices.code": "Κωδικός σύζευξης",
   "devices.newCode": "Νέος κωδικός",
   "devices.pairingLocked":

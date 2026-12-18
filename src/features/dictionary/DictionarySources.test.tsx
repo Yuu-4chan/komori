@@ -314,7 +314,7 @@ describe("Dictionary Sources", () => {
 
       expect(dialog).toHaveAccessibleName("Remove this dictionary from Komori?");
       expect(dialog).toHaveAccessibleDescription(
-        "Jitendex (revision 2026-08-11) will stop matching lookups. The original ZIP file will not be deleted, and you can add it again later.",
+        "Jitendex (revision 2026-08-11) will no longer be used for lookups. The original ZIP file will not be deleted, and you can add it again later.",
       );
       await user.click(within(dialog).getByRole("button", { name: "Remove dictionary" }));
       expect(removeMock).toHaveBeenCalledWith(1);
@@ -816,7 +816,7 @@ describe("Dictionary Sources", () => {
       const dialog = screen.getByRole("alertdialog");
       expect(dialog).toHaveAccessibleName("Remove 2 dictionaries from Komori?");
       expect(dialog).toHaveAccessibleDescription(
-        "These 2 dictionaries will stop matching lookups. Their original ZIP files will not be deleted, and you can add them again later.",
+        "These 2 dictionaries will no longer be used for lookups. Their original ZIP files will not be deleted, and you can add them again later.",
       );
       expect(
         within(within(dialog).getByRole("list", { name: "Dictionaries to remove" }))
@@ -883,7 +883,7 @@ describe("Dictionary Sources", () => {
       const dialog = screen.getByRole("alertdialog");
       expect(dialog).toHaveAccessibleName("Remove 1 dictionary from Komori?");
       expect(dialog).toHaveAccessibleDescription(
-        "This dictionary will stop matching lookups. Its original ZIP file will not be deleted, and you can add it again later.",
+        "This dictionary will no longer be used for lookups. Its original ZIP file will not be deleted, and you can add it again later.",
       );
       expect(dialog).toHaveTextContent("KANJIDIC (revision 2026-222)");
       listMock.mockResolvedValue([jitendex, jpdb]);

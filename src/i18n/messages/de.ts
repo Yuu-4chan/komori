@@ -130,8 +130,7 @@ export const de: MessageCatalog = {
     "Komori konnte deine Discord-Einstellungen nicht lesen. Versuche es in der Desktop-App erneut.",
   "discord.saveError": "Komori konnte diese Auswahl nicht speichern. Versuche es erneut.",
   "discord.enabled": "Lesestatus in Discord anzeigen",
-  "discord.enabledHint":
-    "Solange ein Buch geöffnet ist. Nach 60 Minuten ohne Lesen verschwindet er.",
+  "discord.enabledHint": "Solange ein Buch geöffnet ist. Verschwindet nach 60 Minuten ohne Lesen.",
   "discord.showBookTitle": "Buchtitel",
   "discord.showBookProgress": "Buchfortschritt",
   "discord.showChapterProgress": "Kapitelfortschritt",
@@ -175,11 +174,10 @@ export const de: MessageCatalog = {
   "operation.removing": "Wird entfernt… {completed} / {total}",
   "operation.adding": "Wird hinzugefügt… {completed} / {total}",
   "operation.reclaimFailed":
-    "Die Entfernungen bleiben bestehen, aber Komori konnte ihren Speicherplatz noch nicht freigeben. Es versucht es nach der nächsten Entfernung erneut.",
+    "Die Elemente wurden entfernt, aber Komori konnte den Speicherplatz noch nicht freigeben. Komori versucht es nach dem nächsten Entfernen erneut.",
   "operation.progress": "Fortschritt des Vorgangs",
   "operation.processed": "{completed} / {total} verarbeitet.",
-  "operation.removeFailures":
-    "Nicht entfernt: {failed}. Erfolgreiche Entfernungen bleiben bestehen.",
+  "operation.removeFailures": "Nicht entfernt: {failed}. Die anderen wurden entfernt.",
   "operation.entry": "Eintrag {id}",
   "operation.alreadyRemoved": "Bereits entfernt.",
   "operation.couldNotRemove": "Konnte nicht entfernt werden.",
@@ -192,7 +190,8 @@ export const de: MessageCatalog = {
   "folders.addFailed": "Komori konnte diesen Ordner nicht hinzufügen.",
   "folders.addedEmpty": "Ordner hinzugefügt. Er enthält noch keine neuen Bücher.",
   "folders.noNewBooks": "Keine neuen Bücher gefunden.",
-  "folders.removed": "Komori prüft {path} nicht mehr. Seine Bücher bleiben in deiner Bibliothek.",
+  "folders.removed":
+    "Komori prüft {path} nicht mehr. Die Bücher daraus bleiben in deiner Bibliothek.",
   "folders.cardTitle": "Bibliothek",
   "folders.cardDescription": "Wo Komori deine Bücher findet und wie groß ihre Karten sind.",
   "folders.title": "Buchordner",
@@ -581,10 +580,10 @@ export const de: MessageCatalog = {
   "ankiSettings.saved": "Anki-Konfiguration auf diesem Computer gespeichert.",
   "ankiSettings.saveFailed": "Die Konfiguration konnte nicht gespeichert werden.",
   "ankiSettings.lapisUncertain":
-    "Das Erstellen von Lapis wurde unterbrochen. Die Erkennung wurde aktualisiert. Ist Lapis vorhanden, bleibt es erhalten; teste erneut, bevor du es noch einmal erstellst.",
+    "Das Erstellen von Lapis wurde unterbrochen. Falls Lapis erstellt wurde, bleibt es erhalten. Teste die Verbindung, bevor du es noch einmal versuchst.",
   "ankiSettings.lapisReady":
     "Lapis ist verfügbar. Wähle es aus und übernimm seine Textfeld-Vorgaben oder wähle einen anderen Notiztyp.",
-  "ankiSettings.lapisRetry": "Teste die Erkennung erneut, bevor du Lapis noch einmal erstellst.",
+  "ankiSettings.lapisRetry": "Teste die Verbindung erneut, bevor du Lapis noch einmal erstellst.",
   "ankiSettings.testToContinue": "Teste die Verbindung, um fortzufahren.",
   "ankiSettings.testBeforeSaving": "Teste die Verbindung vor dem Speichern.",
   "ankiSettings.choose": "Auswählen…",
@@ -613,7 +612,7 @@ export const de: MessageCatalog = {
   "ankiSettings.testingButton": "Wird getestet…",
   "ankiSettings.lapisSource": "Mitgelieferter Lapis-Quellcode und Lizenz",
   "ankiSettings.lapisCredits":
-    "Lapis von Ruri, itokatsu, kuri und den Upstream-Mitwirkenden. GPL-3.0, ohne Gewährleistung. Festgelegt auf {commit}. Seine Originalvorlagen und -stile werden getrennt von Komoris Zuordnungssprache mitgeliefert.",
+    "Lapis von Ruri, itokatsu, kuri und den weiteren Mitwirkenden des Originalprojekts. GPL-3.0, ohne Gewährleistung. Version {commit}. Die Originalvorlagen und -stile sind unverändert enthalten, getrennt von Komoris Feldeinstellungen.",
   "ankiSettings.cardTitle": "Kartenkonfiguration",
   "ankiSettings.cardDescription":
     "Die Schaltfläche + im Popup erstellt sofort eine Karte mit diesen Einstellungen; bearbeite sie später im Anki-Browser.",
@@ -654,9 +653,9 @@ export const de: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Erstellt die mitgelieferte Lapis-Mining-Vorlage samt Stil (GPL-3.0, ohne Gewährleistung) mit ihren ursprünglichen Feldern in Reihenfolge. Es werden kein Stapel und keine Beispielnotizen importiert. Vorhandene Notiztypen bleiben erhalten.",
   "ankiSettings.createLapis": "Lapis erstellen",
-  "ankiSettings.upstream": "Originalquelle und Einrichtung",
+  "ankiSettings.upstream": "Originalprojekt und Einrichtung",
   "ankiSettings.license": "GPL-3.0-Lizenz",
-  "ankiSettings.pinned": "Festgelegter Commit {commit}.",
+  "ankiSettings.pinned": "Version {commit}.",
   "ankiSettings.custom": "Eigener Text oder eigene Vorlage",
   "ankiSettings.empty": "Leer lassen",
   "ankiSettings.unavailableDictionary": "Nicht verfügbares Wörterbuch (beibehalten)",
@@ -667,7 +666,7 @@ export const de: MessageCatalog = {
     "Verwende eine Inhaltsauswahl oder gültige Platzhalter, bis zu 4096 UTF-8-Bytes.",
   "ankiSettings.tags": "Karten-Tags",
   "ankiSettings.tagsHint":
-    "Durch Leerzeichen getrennte Text-Tags in Kleinbuchstaben für diesen Notiztyp. Leer lassen für keine Text-Tags.",
+    "Durch Leerzeichen getrennte Text-Tags in Kleinbuchstaben für diesen Notiztyp. Leer lassen, wenn du keine Text-Tags möchtest.",
   "ankiSettings.addDictionaryTag": "Wörterbuch-Tag hinzufügen",
   "ankiSettings.chooseDictionary": "Wörterbuch wählen…",
   "ankiSettings.tagValues": "{title} (Häufigkeits-/Stufenwerte)",
@@ -844,7 +843,7 @@ export const de: MessageCatalog = {
   "lookupLanguage.id": "Indonesisch",
   "popupSettings.cjkOnly": "Nur japanischen/CJK-Text nachschlagen",
   "popupSettings.cjkOnlyHint":
-    "Automatische Suchen ohne Kanji, Kana oder Hangul ignorieren. Wörterbuchsuchen und ausdrückliche Links bleiben verfügbar.",
+    "Automatische Suchen ohne Kanji, Kana oder Hangul ignorieren. Wörterbuchsuchen und Links funktionieren weiterhin.",
   "popupSettings.scanLength": "Suchlänge",
   "popupSettings.scanLengthHint":
     "Zeichen, die ab dem Wort unter dem Zeiger gelesen werden. Markierter Text wird vollständig nachgeschlagen.",
@@ -877,7 +876,7 @@ export const de: MessageCatalog = {
   "popupSources.noneImported": "Keine passenden Wörterbücher importiert.",
   "popupSources.openSettings": "Wörterbucheinstellungen öffnen",
   "popupSources.dialogDescription":
-    "Alle importierten Quellen stehen für die Rollen bereit, die sie unterstützen. Ausdrückliche Auswahlen behalten beim Umsortieren ihre IDs; entfernte Quellen bleiben nicht verfügbar.",
+    "Alle importierten Wörterbücher, die das unterstützen, werden aufgeführt. Beim Umsortieren der Wörterbücher bleibt deine Auswahl erhalten; ein entferntes Wörterbuch bleibt als nicht verfügbar aufgeführt.",
   "popupSources.apply": "Anwenden",
   "popupSources.loadingSources": "Quellen werden geladen…",
   "popupSources.availabilityFailed": "Die Verfügbarkeit der Quellen konnte nicht geladen werden.",
@@ -887,7 +886,7 @@ export const de: MessageCatalog = {
   "popupSources.revision": "Revision {revision}",
   "popupSources.unavailableSource": "Nicht verfügbare Quelle Nr. {id}",
   "popupSources.noneSelected":
-    "Keine Quellen ausgewählt. Diese Auswahl liefert für diese Rolle keine Daten.",
+    "Keine Wörterbücher ausgewählt. Das Popup zeigt diese Angaben nicht an.",
   "popupSources.maximum_one": "Höchstens {count} ausgewählte Quelle.",
   "popupSources.maximum_other": "Höchstens {count} ausgewählte Quellen.",
   "dictionarySources.moveFailed":
@@ -1008,7 +1007,7 @@ export const de: MessageCatalog = {
   "starter.alreadyImported":
     "Diese Revision ist bereits installiert. Es wurde kein Duplikat hinzugefügt.",
   "starter.interrupted":
-    "Download oder Import wurde unterbrochen. Versuche es erneut, um abzuschließen; eine installierte Revision wird nicht doppelt angelegt.",
+    "Download oder Import wurde unterbrochen. Versuche es erneut, um abzuschließen; eine bereits installierte Version wird nicht doppelt angelegt.",
   "starter.failed":
     "Download oder Import fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut. Deine vorhandenen Wörterbücher bleiben erhalten.",
   "color.choose": "Farbe für {label} wählen",
@@ -1040,28 +1039,26 @@ export const de: MessageCatalog = {
   "noteMenu.delete": "Löschen",
   "library.relinked": "Quelle neu verknüpft",
   "library.relinkedMessage":
-    "{title} ist wieder verfügbar. Seine Identität im Komori-Katalog und seine Buchdaten blieben erhalten.",
+    "{title} ist wieder verfügbar. Alles, was für dieses Buch gespeichert war, ist erhalten geblieben.",
   "library.relinkedNoRefresh":
     "Quelle neu verknüpft, aber die Bibliothek konnte nicht aktualisiert werden",
   "library.relinkedNoRefreshMessage":
     "Verwende Erneut versuchen, um das reparierte Buch neu zu laden.",
   "library.relinkFailed": "Neuverknüpfung konnte nicht abgeschlossen werden",
   "library.relinkFailedNative":
-    "Komori konnte die native Neuverknüpfung nicht abschließen. Versuche es erneut oder wähle eine andere EPUB.",
+    "Komori konnte dieses Buch nicht neu verknüpfen. Versuche es erneut oder wähle eine andere EPUB.",
   "library.notInLibrary": "Dieses Buch ist nicht mehr in der Bibliothek.",
   "library.untitled": "Unbenanntes Buch",
-  "library.noRemovalResult": "Komori hat kein Ergebnis für das Entfernen geliefert.",
+  "library.noRemovalResult": "Komori konnte das Entfernen nicht bestätigen.",
   "library.importFailed": "Der Import konnte nicht abgeschlossen werden: {error}",
-  "library.removeFailures_one":
-    "{count} Buch konnte nicht entfernt werden. Erfolgreiche Entfernungen bleiben bestehen.",
-  "library.removeFailures_other":
-    "{count} Bücher konnten nicht entfernt werden. Erfolgreiche Entfernungen bleiben bestehen.",
+  "library.removeFailures_one": "{count} Buch konnte nicht entfernt werden.",
+  "library.removeFailures_other": "{count} Bücher konnten nicht entfernt werden.",
   "library.groupNotFound": "Gruppe nicht gefunden",
   "library.loading": "Deine Bibliothek wird geladen…",
   "library.unavailable": "Bibliothek nicht verfügbar",
   "library.empty": "Noch keine Bücher",
   "library.emptyDescription":
-    "Füge eine oder mehrere EPUB-Dateien hinzu, um deine Bibliothek zu beginnen. Deine Originale bleiben, wo sie sind.",
+    "Füge eine oder mehrere EPUB-Dateien hinzu, um deine Bibliothek anzulegen. Deine Originale bleiben, wo sie sind.",
   "library.noneFound": "Keine Bücher gefunden",
   "library.noneFoundHint": "Versuche eine andere Suche oder einen anderen Filter.",
   "library.selection": "Bibliotheksauswahl",
@@ -1099,12 +1096,12 @@ export const de: MessageCatalog = {
   "library.bulkTitle_one": "{count} Buch aus Komori entfernen?",
   "library.bulkTitle_other": "{count} Bücher aus Komori entfernen?",
   "library.relinkCanceled": "Neuverknüpfung abgebrochen",
-  "library.relinkCanceledMessage": "Der Bibliothekseintrag wurde nicht geändert.",
+  "library.relinkCanceledMessage": "Deine Bibliothek wurde nicht geändert.",
   "library.relinkInvalid": "Der Ersatz ist keine gültige EPUB",
   "library.relinkInvalidMessage": "Wähle eine gültige EPUB-Datei und versuche es erneut.",
   "library.relinkDuplicate": "Diese EPUB ist bereits in deiner Bibliothek",
   "library.relinkDuplicateMessage":
-    "Wähle eine andere EPUB. Komori führt die beiden Bibliothekseinträge nicht automatisch zusammen.",
+    "Wähle eine andere EPUB. Komori führt die beiden Bücher nicht zusammen.",
   "library.relinkUnreadable": "Der Ersatz konnte nicht gelesen werden",
   "library.relinkUnreadableMessage":
     "Prüfe, ob die Datei noch existiert und du sie öffnen darfst, und versuche es dann erneut.",
@@ -1134,14 +1131,14 @@ export const de: MessageCatalog = {
   "libraryToolbar.sort.progress": "Fortschritt",
   "libraryToolbar.sort.characters": "Zeichen",
   "libraryToolbar.sort.words": "Wörter",
-  "libraryToolbar.sort.recentHint": "Die gewohnte Lesereihenfolge verwenden",
+  "libraryToolbar.sort.recentHint": "Zuletzt geöffnete zuerst",
   "libraryToolbar.sort.addedHint": "Neueste Importe zuerst",
   "libraryToolbar.sort.titleHint": "Alphabetisch sortieren",
   "libraryToolbar.sort.author": "Autor",
   "libraryToolbar.sort.authorHint": "Nach Autor, dann Titel",
   "libraryToolbar.sort.progressHint": "Nach Fortschritt sortieren",
-  "libraryToolbar.sort.charactersHint": "Längste CJK-Bücher zuerst",
-  "libraryToolbar.sort.wordsHint": "Längste nach Wörtern gezählte Bücher zuerst",
+  "libraryToolbar.sort.charactersHint": "Meiste Zeichen zuerst",
+  "libraryToolbar.sort.wordsHint": "Meiste Wörter zuerst",
   "libraryToolbar.cardSeries": "Reihe",
   "libraryToolbar.cardLanguage": "Sprache",
   "libraryToolbar.cardKanji": "Einzigartige Kanji",
@@ -1252,7 +1249,7 @@ export const de: MessageCatalog = {
   "statistics.rangeTo": "Bis",
   "statistics.back": "Zurück zur Bibliothek",
   "statistics.description":
-    "Dein Leserhythmus, der Fortschritt deiner Bibliothek und die Aktivität nach Schriftsystem.",
+    "Dein Lesetempo, der Fortschritt deiner Bibliothek und die Schriftzeichen, die du gelesen hast.",
   "statistics.range": "Statistikzeitraum",
   "statistics.loadFailedDescription":
     "Komori konnte deine Lesesitzungen oder deine Bibliothek nicht lesen. Es wurde nichts geändert.",
@@ -1377,7 +1374,7 @@ export const de: MessageCatalog = {
   "statisticsCards.charactersFailed": "Die Zeichen der Bibliothek konnten nicht geladen werden.",
   "statisticsCards.loadingCharacters": "Zeichen werden geladen…",
   "statisticsCards.noJapanese": "Noch keine japanischen Bücher mit gezählten Kanji.",
-  "statisticsCards.noChinese": "Noch keine chinesischen Bücher mit gezählten Kanji.",
+  "statisticsCards.noChinese": "Noch keine chinesischen Bücher mit gezählten Schriftzeichen.",
   "statisticsCards.noMatch": "Keine Kanji in der Bibliothek passen zu „{query}“.",
   "statisticsCards.kanji": "{character}: {books}. Im Wörterbuch nachschlagen",
   "statisticsCards.kanjiCompleted":
@@ -1547,8 +1544,7 @@ export const de: MessageCatalog = {
   "reader.imageFailed": "Dieses Bild konnte nicht geöffnet werden. Versuche es erneut.",
   "reader.waitAction": "Warte, bis die aktuelle Aktion der Leseansicht abgeschlossen ist.",
   "reader.noteNeedsBook": "Öffne ein verfügbares Buch, um eine Notiz zu erstellen.",
-  "reader.noteSelection":
-    "Markiere 1–4096 Zeichen im Buch, warte, bis die Auswahl feststeht, und versuche es erneut.",
+  "reader.noteSelection": "Markiere bis zu 4096 Zeichen im Buch und versuche es erneut.",
   "reader.skip": "Zum Lesebereich springen",
   "reader.title": "Komori-Leseansicht",
   "reader.noBookmarkYet": "Noch keine Lesezeichen in diesem Buch.",
@@ -1658,7 +1654,7 @@ export const de: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Dieses Buch mit festem Layout behält seine ursprünglichen Seiten; VN-Einstellungen werden gespeichert.",
   "appearancePanel.vnWhole":
-    "Dieser Abschnitt hat keine sicher trennbaren Absätze und wird vollständig angezeigt.",
+    "Dieser Teil des Buchs lässt sich nicht in Absätze aufteilen und wird daher vollständig angezeigt.",
   "appearancePanel.vnInstant":
     "Textanimation ist in diesem Browser nicht verfügbar; der Text erscheint sofort.",
   "appearancePanel.footer": "Fußzeile der Leseansicht",
@@ -1671,9 +1667,9 @@ export const de: MessageCatalog = {
   "appearancePanel.hideFurigana": "Furigana ausblenden",
   "appearancePanel.furiganaStyle": "Art des Ausblendens",
   "furigana.hide": "Ausblenden",
-  "furigana.partial": "Teilweise",
-  "furigana.toggle": "Umschalten",
-  "furigana.full": "Vollständig",
+  "furigana.partial": "Blass",
+  "furigana.toggle": "Beim Klicken",
+  "furigana.full": "Beim Zeigen oder Klicken",
   "furigana.reveal": "Lesung für {text} anzeigen",
   "furigana.conceal": "Lesung für {text} ausblenden",
   "appearancePanel.prettyWrapUnsupported":
@@ -1740,7 +1736,7 @@ export const de: MessageCatalog = {
   "fonts.listFailed": "Die Schriften dieses Computers konnten nicht aufgelistet werden.",
   "fonts.uploadedMissing": "Hinzugefügte Schrift nicht verfügbar",
   "fonts.uploadedRemoved":
-    "Diese Schrift ist nicht mehr importiert. Ersatzschriften werden verwendet.",
+    "Diese importierte Schrift wurde entfernt. Ersatzschriften werden verwendet.",
   "fonts.invalidName": "Ungültiger Name der Schriftfamilie.",
   "fonts.choose": "{name} wählen",
   "fonts.manage": "Schriften für {name} verwalten",
@@ -1780,7 +1776,7 @@ export const de: MessageCatalog = {
   "background.loading": "Hintergrund wird geladen…",
   "background.choosing": "Bild wird ausgewählt und vorbereitet…",
   "background.removing": "Hintergrund wird entfernt…",
-  "background.retry": "Hintergrund erneut versuchen",
+  "background.retry": "Hintergrund erneut laden",
   "viewport.preparingBook": "Dein Buch wird vorbereitet",
   "viewport.findingBook": "Dein Buch wird gesucht",
   "viewport.spaceReady": "Dein Lesebereich ist bereit",
@@ -1796,8 +1792,8 @@ export const de: MessageCatalog = {
   "viewport.tooLarge": "Diese EPUB ist zu groß für die aktuelle Leseansicht.",
   "viewport.renderFailed":
     "Komori konnte dieses Buch nicht darstellen. Kehre zur Bibliothek zurück und versuche es erneut.",
-  "viewport.findingWait": "Bitte warte, während Komori dieses Bibliotheksbuch sucht.",
-  "viewport.notInLibrary": "Dieses Katalogbuch ist nicht in deiner Bibliothek.",
+  "viewport.findingWait": "Bitte warte, während Komori dieses Buch in deiner Bibliothek sucht.",
+  "viewport.notInLibrary": "Dieses Buch ist nicht in deiner Bibliothek.",
   "viewport.libraryFailed":
     "Komori konnte deine Bibliothek nicht laden. Kehre zur Bibliothek zurück und versuche es erneut.",
   "viewport.openFromLibrary":
@@ -1827,7 +1823,7 @@ export const de: MessageCatalog = {
   "notes.order": "Reihenfolge der Notizen",
   "notes.creationOrder": "Erstellungsreihenfolge",
   "notes.readingOrder": "Lesereihenfolge",
-  "notes.needsBook": "Öffne ein Katalogbuch, um Notizen zu speichern.",
+  "notes.needsBook": "Öffne ein Buch aus deiner Bibliothek, um Notizen zu speichern.",
   "notes.loading": "Notizen werden geladen…",
   "notes.reload": "Notizen neu laden",
   "notes.savingNotes": "Notizen werden gespeichert…",
@@ -1862,7 +1858,7 @@ export const de: MessageCatalog = {
   "bookmarks.title": "Titel des Lesezeichens",
   "bookmarks.remove": "{title} entfernen",
   "bookmarks.save": "Aktuelle Stelle speichern",
-  "bookmarks.needsBook": "Öffne ein Katalogbuch, um Stellen zu speichern.",
+  "bookmarks.needsBook": "Öffne ein Buch aus deiner Bibliothek, um Stellen zu speichern.",
   "bookmarks.loading": "Lesezeichen werden geladen…",
   "bookmarks.reload": "Lesezeichen neu laden",
   "bookmarks.saving": "Lesezeichen werden gespeichert…",
@@ -1876,7 +1872,7 @@ export const de: MessageCatalog = {
   "bookmarks.saveFailed": "Lesezeichen konnten nicht gespeichert werden. Versuche es erneut.",
   "bookmarks.bookChanged": "Das Buch hat sich geändert.",
   "bookmarks.captureFailed":
-    "Diese Stelle konnte nicht erfasst werden. Warte, bis das Buch zur Ruhe kommt, und versuche es erneut.",
+    "Diese Stelle konnte nicht gespeichert werden. Warte einen Moment und versuche es erneut.",
   "bookmarks.duplicate": "Für diese Stelle gibt es bereits ein Lesezeichen.",
   "bookmarks.saved": "Lesezeichen gespeichert.",
   "bookmarks.renamed": "Lesezeichen umbenannt.",
@@ -1899,13 +1895,13 @@ export const de: MessageCatalog = {
   "images.none": "Keine Bilder gefunden.",
   "images.count_one": "{count} Bild",
   "images.count_other": "{count} Bilder",
-  "images.retry": "Bilder erneut versuchen",
+  "images.retry": "Bilder erneut laden",
   "images.truncated": "Nur die ersten Bilder werden angezeigt.",
   "images.sectionsFailed": "Einige Abschnitte konnten nicht gelesen werden.",
   "images.open": "Bild {index} öffnen: {name}",
   "images.unavailable": "Bild nicht verfügbar",
   "images.loading": "Bild wird geladen…",
-  "images.retryThumbnail": "Vorschaubild {index} erneut versuchen",
+  "images.retryThumbnail": "Vorschaubild {index} erneut laden",
   "viewer.label": "Bildbetrachter des Buchs",
   "viewer.keys":
     "Links und Rechts oder das Mausrad blättern durch die Bilder. Plus und Minus zoomen, R dreht, 0 setzt zurück und Esc schließt. Ziehe oder scrolle, um ein gezoomtes Bild zu verschieben.",
@@ -1919,7 +1915,7 @@ export const de: MessageCatalog = {
   "viewer.panArea": "Verschiebebereich des Bilds",
   "viewer.image": "Bild {index}",
   "viewer.displayFailed": "Dieses Bild konnte nicht angezeigt werden.",
-  "viewer.retry": "Bild erneut versuchen",
+  "viewer.retry": "Bild erneut laden",
   "viewer.next": "Nächstes Bild",
   "viewer.position": "Bild {index} von {count}",
   "viewer.goTo": "Zur Stelle gehen",
@@ -1946,14 +1942,16 @@ export const de: MessageCatalog = {
   "imageBlur.reveal": "Bild {index} anzeigen",
   "imageBlur.reblurHint": "Klicke oder drücke Eingabe / Leertaste, um wieder weichzuzeichnen",
   "imageBlur.revealHint": "Klicke oder drücke Eingabe / Leertaste, um anzuzeigen",
-  "failure.epubNotArchive": "Diese Datei ist kein lesbares EPUB-Archiv.",
-  "failure.epubNoContainer": "Diese EPUB hat keinen lesbaren Paket-Container.",
-  "failure.epubBadContainer": "Diese EPUB hat einen ungültigen Paket-Container.",
-  "failure.epubNoPackage": "Diese EPUB nennt keine gültige Paketdatei.",
-  "failure.epubUnreadablePackage": "Diese EPUB hat keine lesbaren Paket-Metadaten.",
-  "failure.epubInvalidPackage": "Diese EPUB hat ungültige Paket-Metadaten.",
+  "failure.epubNotArchive": "Diese Datei ist kein lesbares EPUB.",
+  "failure.epubNoContainer": "Dieser EPUB fehlt die Container-Datei (META-INF/container.xml).",
+  "failure.epubBadContainer":
+    "Die Container-Datei dieser EPUB (META-INF/container.xml) ist beschädigt.",
+  "failure.epubNoPackage":
+    "Die Container-Datei dieser EPUB verweist auf keine gültige Paketdatei (.opf).",
+  "failure.epubUnreadablePackage": "Die Paketdatei (.opf) dieser EPUB kann nicht gelesen werden.",
+  "failure.epubInvalidPackage": "Die Paketdatei (.opf) dieser EPUB ist beschädigt.",
   "failure.epubBrokenPackage":
-    "Diese EPUB hat ungültige Paket-Metadaten. Versuche eine andere Kopie oder repariere sie mit einem EPUB-Editor und verknüpfe sie dann in deiner Bibliothek neu.",
+    "Die Paketdatei (.opf) dieser EPUB ist beschädigt. Versuche eine andere Kopie oder repariere sie mit einem EPUB-Editor und verknüpfe sie dann in deiner Bibliothek neu.",
   "failure.chooseEpub": "Wähle eine EPUB-Datei (.epub).",
   "failure.chooseEpubNotFolder": "Wähle eine EPUB-Datei, keinen Ordner.",
   "failure.notAFile": "Die ausgewählte Quelle ist keine Datei.",
@@ -1992,7 +1990,7 @@ export const de: MessageCatalog = {
   "devices.noNetwork": "Kein Netzwerk",
   "devices.port": "Port",
   "devices.portInUse": "Port {port} wird von einer anderen App verwendet.",
-  "devices.failed": "Komori konnte Port {port} nicht öffnen.",
+  "devices.failed": "Komori konnte Port {port} nicht verwenden.",
   "devices.code": "Kopplungscode",
   "devices.newCode": "Neuer Code",
   "devices.pairingLocked":

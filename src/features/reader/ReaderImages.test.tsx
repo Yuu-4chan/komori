@@ -328,10 +328,10 @@ describe("Reader images", () => {
       failedSections: 1,
       truncated: true,
     });
-    await userEvent.click(screen.getByRole("button", { name: "Retry images" }));
+    await userEvent.click(screen.getByRole("button", { name: "Load the images again" }));
     expect(await screen.findByText(/No images found/)).toBeInTheDocument();
     expect(screen.getByText(/Some sections/)).toBeInTheDocument();
-    expect(screen.getByText(/first bounded/)).toBeInTheDocument();
+    expect(screen.getByText(/only the first images/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to reader controls" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Images" })).toHaveFocus());
     vi.mocked(renderer.loadImage!).mockRejectedValue(Error("private"));
@@ -343,7 +343,7 @@ describe("Reader images", () => {
       width: 100,
       height: 100,
     });
-    await userEvent.click(screen.getByRole("button", { name: "Retry image" }));
+    await userEvent.click(screen.getByRole("button", { name: "Load the image again" }));
     expect(await screen.findByRole("img", { name: "Real cover" })).toBeInTheDocument();
   });
   it("cancels obsolete discovery and releases late image loads on book change/disposal", async () => {

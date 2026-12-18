@@ -120,7 +120,9 @@ it("presents native import/removal progress across remounts, keeps failed items,
   });
   await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   expect(screen.getByRole("checkbox", { name: "Select Source 30" })).toBeChecked();
-  expect(screen.getByText(/Removals were kept, but Komori could not reclaim/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/The items were removed, but Komori could not free their space/),
+  ).toBeInTheDocument();
   // The card that ran the removal reports its items; the shared notice keeps only the reclaim.
   expect(
     screen.getByText("Komori could not remove Source 30. It is still installed."),
@@ -130,7 +132,9 @@ it("presents native import/removal progress across remounts, keeps failed items,
   second.unmount();
   render(<DictionarySources />);
   await screen.findByText("Source 30", { selector: ".settings-source-row strong" });
-  expect(screen.getByText(/Removals were kept, but Komori could not reclaim/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/The items were removed, but Komori could not free their space/),
+  ).toBeInTheDocument();
   expect(
     screen.getByText("Could not be removed.", { exact: false, selector: "li" }),
   ).toBeInTheDocument();

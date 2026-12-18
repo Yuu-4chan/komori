@@ -1191,7 +1191,7 @@ The Writing mode choice offers the Horizontal, the default, and Vertical. The ch
 The Text orientation choice, below Writing mode, offers the Mixed, the default, and Upright. Mixed lays Latin letters and digits sideways in vertical text, and Upright stands every character upright. A chosen orientation applies to every reflowable section of every book: one style element sets it as important on the root, the body, and every element in it, replacing the orientations the book sets, including upright or sideways runs its CSS sets; an absent orientation removes it. It only affects vertical text, so horizontal sections, including a vertical book shown Horizontal, lay out as before. The book's own `text-combine-upright` runs (tate-chū-yoko) stay combined. The axis is unchanged, so a change reflows in place to the page holding the kept reading point, like a size change. Fixed-layout books ignore a chosen orientation.
 
 Hide furigana remains off by default. When on, Text behavior shows a Hide furigana
-style dropdown: Hide, Partial, Toggle and Full. The
+style dropdown: Hide, Faint, On click and On hover or click. The
 appearance record stores `readerFuriganaStyle` as `hide` (legacy/default),
 `partial`, `toggle` or `full`, independently of `readerHideFurigana`. Native and
 frontend loads discard missing/invalid styles independently; invalid native
@@ -1199,13 +1199,13 @@ saves preserve the record and invalid frontend setters do nothing. Existing save
 hide switches keep their behavior. Turning the switch off preserves its style;
 backups and restores include the style with appearance, and older backups use Hide.
 
-Hide removes `rt`/`rp` from layout with `display: none`. Partial keeps readings at
-35% opacity, revealing them on hover, keyboard focus or click. Toggle reserves
+Hide removes `rt`/`rp` from layout with `display: none`. Faint keeps readings at
+35% opacity, revealing them on hover, keyboard focus or click. On click reserves
 their space but hides them until clicking or pressing Enter/Space on their ruby
 base, with another activation hiding them again; a ruby inside a link or button,
 whose click follows it, shows instead on hover or while the link has keyboard
-focus. Full reserves their space and
-reveals on hover/focus or activation; an activated Partial/Full reading stays
+focus. On hover or click reserves their space and
+reveals on hover/focus or activation; an activated Faint or On hover or click reading stays
 revealed for that book session. Enabled styles hide fallback parentheses. Off
 restores the authored presentation. Fixed-layout books ignore every style.
 
@@ -1225,13 +1225,13 @@ chapters, search, selections and saved positions still exclude annotation text.
 Source EPUBs are never modified and no new readings are generated.
 
 The Images section follows Text behavior. Blur image defaults off. Blur mode offers All (legacy/default) and
-After ToC, saved independently as allowlisted `readerBlurMode` values `all` and
+After contents, saved independently as allowlisted `readerBlurMode` values `all` and
 `after-toc`. Native/frontend loads drop invalid or missing modes independently;
 invalid setters are ignored and native saves leave the stored record unchanged.
 The choice remains saved when blur is off.
 
 All affects every raster image, video and outer SVG in reflowable book content.
-After ToC leaves images through the authored contents page clear. The adapter
+After contents leaves images through the authored contents page clear. The adapter
 requires usable navigable contents, then resolves the EPUB 3 ToC landmark, EPUB 2
 guide ToC reference, or in-spine EPUB 3 navigation document, in that order. Only
 linear spine destinations qualify; labels and filenames are never guessed. A
@@ -1306,7 +1306,7 @@ before every entry shows its section ordinal. Discovery stops at 500 images, 2,0
 characters, with explicit partial/failed-section feedback. A book's images are read
 once while it stays open: a later opening of the panel takes over the same list and IDs,
 which then end with that opening, unless a section could not be read. Empty, loading and
-failure states and Retry images never substitute placeholder content.
+failure states and Load the images again never substitute placeholder content.
 
 `loadImage(id, size, signal)` resolves resources only inside the adapter's current
 archive. External, data, blob and escaped paths are refused. ZIP metadata is checked

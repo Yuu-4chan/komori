@@ -90,7 +90,9 @@ it("subscribes before invoking, retains ownership across routes, and ignores sta
     await running;
   });
   expect(screen.getByRole("button", { name: "Add books" })).toBeEnabled();
-  expect(screen.getByRole("alert")).toHaveTextContent("Removals were kept");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "The items were removed, but Komori could not free",
+  );
   expect(stop).toHaveBeenCalledTimes(1);
   progress(operationId, 0, null, "picking");
   expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
@@ -104,7 +106,7 @@ it("reconciles the final count from per-item results, preserves outcomes through
   await runBulkOperation("library", "remove_books");
   render(<Observer />);
   expect(screen.getByRole("status")).toHaveTextContent(
-    "2 / 2 processed. 1 could not be removed. Successful removals were kept.",
+    "2 / 2 processed. 1 could not be removed. The others were removed.",
   );
   vi.mocked(invoke).mockResolvedValueOnce({ canceled: true, results: [] });
   await act(async () => {
@@ -255,7 +257,7 @@ it("leaves a single removal's outcome to its dialog, and says nothing of kept re
   );
   render(<Observer />);
   const notice = screen.getByRole("status");
-  expect(notice).not.toHaveTextContent("Successful removals were kept");
+  expect(notice).not.toHaveTextContent("The others were removed");
   // Books the Library no longer lists are named by the titles they had, not by ID.
   expect(notice).toHaveTextContent("Book One:");
   expect(notice).toHaveTextContent("Book Two:");

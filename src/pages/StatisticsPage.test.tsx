@@ -942,7 +942,7 @@ describe("Statistics", () => {
         .querySelector("strong"),
     ).toHaveAttribute("lang", "ja");
     await user.click(within(explorer).getByRole("button", { name: "Chinese" }));
-    expect(explorer).toHaveTextContent("No Chinese books with counted kanji yet.");
+    expect(explorer).toHaveTextContent("No Chinese books with counted characters yet.");
     await user.click(within(explorer).getByRole("button", { name: "Japanese" }));
     await user.click(within(explorer).getByRole("button", { name: /^読:/ }));
     expect(screen.getByTestId("location")).toHaveTextContent(

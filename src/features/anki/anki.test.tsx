@@ -892,12 +892,12 @@ describe("Anki setup", () => {
     expect(screen.queryByRole("heading", { name: "Interrupted requests" })).toBeNull();
     expect(screen.queryByText(/Keep the original Anki profile open/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
-    expect(await screen.findByText(/^Still uncertain/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Still not confirmed/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check outcome for 読む" }));
     expect(await screen.findByText("Confirmed note 77 in Anki.")).toBeInTheDocument();
     expect(screen.queryByText("Basic · 読む")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Forget 書く" }));
-    expect(await screen.findByText(/^Still uncertain/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Still not confirmed/)).toBeInTheDocument();
     expect(screen.getByText("Basic · 書く")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Forget 書く" }));
     expect(await screen.findByText("Request forgotten.")).toBeInTheDocument();
@@ -1253,7 +1253,7 @@ describe("Anki setup", () => {
     expect(api.createLapis).not.toHaveBeenCalled();
     // Its links open in the system browser, never in Komori's window.
     for (const [name, url] of [
-      ["Upstream source and setup", "tree/f4eb29bd4129ae1dde068c64cf6557b7603462dc"],
+      ["Original project and setup", "tree/f4eb29bd4129ae1dde068c64cf6557b7603462dc"],
       ["GPL-3.0 license", "blob/f4eb29bd4129ae1dde068c64cf6557b7603462dc/LICENSE"],
     ]) {
       expect(fireEvent.click(screen.getByRole("link", { name }))).toBe(false);
@@ -1400,7 +1400,7 @@ describe("Anki setup", () => {
     await screen.findByRole("button", { name: "Create Lapis…" });
     fireEvent.click(screen.getByRole("button", { name: "Create Lapis…" }));
     fireEvent.click(screen.getByRole("button", { name: "Create Lapis" }));
-    await screen.findByText(/Test discovery again before retrying/);
+    await screen.findByText(/Test the connection again before creating Lapis/);
     expect(screen.queryByRole("button", { name: "Create Lapis…" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     await screen.findByRole("button", { name: "Create Lapis…" });
@@ -1521,6 +1521,6 @@ it("names the pinned Lapis commit in its credits from the code, in every languag
     expect(credits, language).not.toMatch(/[0-9a-f]{40}/);
   }
   expect(translatorFor("en").t("ankiSettings.lapisCredits", { commit: lapisCommit })).toContain(
-    `Pinned at ${lapisCommit}.`,
+    `Version ${lapisCommit}.`,
   );
 });

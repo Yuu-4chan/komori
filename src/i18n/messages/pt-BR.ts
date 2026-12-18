@@ -174,10 +174,10 @@ export const ptBR: MessageCatalog = {
   "operation.removing": "Removendo… {completed} / {total}",
   "operation.adding": "Adicionando… {completed} / {total}",
   "operation.reclaimFailed":
-    "As remoções foram mantidas, mas o Komori ainda não conseguiu recuperar o espaço. Ele tenta de novo na próxima remoção.",
+    "Os itens foram removidos, mas o Komori ainda não conseguiu liberar o espaço. Ele tenta de novo na próxima remoção.",
   "operation.progress": "Progresso da operação",
   "operation.processed": "{completed} / {total} processados.",
-  "operation.removeFailures": "Não removidos: {failed}. As remoções bem-sucedidas foram mantidas.",
+  "operation.removeFailures": "Não removidos: {failed}. Os outros foram removidos.",
   "operation.entry": "Item {id}",
   "operation.alreadyRemoved": "Já removido.",
   "operation.couldNotRemove": "Não foi possível remover.",
@@ -600,10 +600,10 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.saved": "Configuração do Anki salva neste computador.",
   "ankiSettings.saveFailed": "Não foi possível salvar a configuração.",
   "ankiSettings.lapisUncertain":
-    "A criação do Lapis foi interrompida. As opções foram atualizadas. Se o Lapis existir, ele será mantido; teste novamente antes de tentar criá-lo outra vez.",
+    "A criação do Lapis foi interrompida. Se ele tiver sido criado, será mantido. Teste a conexão antes de tentar de novo.",
   "ankiSettings.lapisReady":
     "O Lapis está disponível. Selecione-o e aplique os padrões dos campos de texto, ou escolha outro tipo de nota.",
-  "ankiSettings.lapisRetry": "Teste novamente antes de tentar criar o Lapis outra vez.",
+  "ankiSettings.lapisRetry": "Teste a conexão de novo antes de criar o Lapis outra vez.",
   "ankiSettings.testToContinue": "Teste a conexão para continuar.",
   "ankiSettings.testBeforeSaving": "Teste a conexão antes de salvar.",
   "ankiSettings.choose": "Escolher…",
@@ -632,7 +632,7 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.testingButton": "Testando…",
   "ankiSettings.lapisSource": "Código-fonte e licença do Lapis incluído",
   "ankiSettings.lapisCredits":
-    "Lapis por Ruri, itokatsu, kuri e colaboradores do projeto original. GPL-3.0, sem garantia. Fixado em {commit}. Os modelos e estilos originais são incluídos separadamente da linguagem de associação do Komori.",
+    "Lapis por Ruri, itokatsu, kuri e os demais colaboradores do projeto original. GPL-3.0, sem garantia. Versão {commit}. Os modelos e estilos originais são incluídos sem alterações, à parte das configurações de campos do Komori.",
   "ankiSettings.cardTitle": "Configuração do Cartão",
   "ankiSettings.cardDescription":
     "O botão + do pop-up cria um cartão com estas opções na hora; edite-o depois no Navegador do Anki.",
@@ -672,9 +672,9 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Cria o modelo e o estilo Lapis Mining incluídos (GPL-3.0, sem garantia), com os campos na ordem original. Nenhum baralho ou nota de exemplo é importado. Os tipos de nota existentes são mantidos.",
   "ankiSettings.createLapis": "Criar Lapis",
-  "ankiSettings.upstream": "Código original e instalação",
+  "ankiSettings.upstream": "Projeto original e instalação",
   "ankiSettings.license": "Licença GPL-3.0",
-  "ankiSettings.pinned": "Commit fixado {commit}.",
+  "ankiSettings.pinned": "Versão {commit}.",
   "ankiSettings.custom": "Texto ou modelo personalizado",
   "ankiSettings.empty": "Deixar vazio",
   "ankiSettings.unavailableDictionary": "Dicionário indisponível (mantido)",
@@ -695,7 +695,7 @@ export const ptBR: MessageCatalog = {
   "ankiSettings.requestsFailed": "Não foi possível carregar as solicitações interrompidas.",
   "ankiSettings.confirmed": "Nota {id} confirmada no Anki.",
   "ankiSettings.stillUncertain":
-    "Ainda incerto. Confira a etiqueta da solicitação no perfil original do Anki. O Komori não vai reenviar esta nota.",
+    "Ainda não confirmado. Procure a etiqueta da solicitação no perfil do Anki para onde ela foi. O Komori não vai reenviar esta nota.",
   "ankiSettings.requestsTitle": "Solicitações interrompidas",
   "ankiSettings.requestTag": "Etiqueta: {tag}",
   "ankiSettings.checkOutcome": "Verificar o resultado de {expression}",
@@ -892,7 +892,7 @@ export const ptBR: MessageCatalog = {
   "popupSources.noneImported": "Nenhum dicionário adequado importado.",
   "popupSources.openSettings": "Abrir configurações do dicionário",
   "popupSources.dialogDescription":
-    "Todas as fontes importadas ficam disponíveis para as funções compatíveis. As escolhas explícitas mantêm os IDs ao reordenar; fontes removidas ficam indisponíveis.",
+    "Todos os dicionários importados compatíveis aparecem aqui. Reordenar os dicionários mantém suas escolhas, e um dicionário removido continua na lista como indisponível.",
   "popupSources.apply": "Aplicar",
   "popupSources.loadingSources": "Carregando as fontes…",
   "popupSources.availabilityFailed": "Não foi possível carregar a disponibilidade das fontes.",
@@ -902,7 +902,7 @@ export const ptBR: MessageCatalog = {
   "popupSources.revision": "Revisão {revision}",
   "popupSources.unavailableSource": "Fonte indisponível nº {id}",
   "popupSources.noneSelected":
-    "Nenhuma fonte selecionada. Esta escolha não retorna dados para esta função.",
+    "Nenhum dicionário selecionado. O pop-up não vai mostrar essa informação.",
   "popupSources.maximum_one": "No máximo {count} fonte selecionada.",
   "popupSources.maximum_other": "No máximo {count} fontes selecionadas.",
   "popupSources.maximum_many": "No máximo {count} fontes selecionadas.",
@@ -1065,22 +1065,19 @@ export const ptBR: MessageCatalog = {
   "noteMenu.delete": "Excluir",
   "library.relinked": "Arquivo revinculado",
   "library.relinkedMessage":
-    "{title} está disponível de novo. O registro na biblioteca e os dados do livro foram mantidos.",
+    "{title} está disponível de novo. Tudo o que estava salvo para este livro foi mantido.",
   "library.relinkedNoRefresh": "Arquivo revinculado, mas não foi possível atualizar a biblioteca",
   "library.relinkedNoRefreshMessage": "Use Tentar novamente para recarregar o livro reparado.",
   "library.relinkFailed": "Não foi possível concluir a revinculação",
   "library.relinkFailedNative":
-    "O Komori não conseguiu concluir a revinculação. Tente novamente ou escolha outro EPUB.",
+    "O Komori não conseguiu revincular este livro. Tente novamente ou escolha outro EPUB.",
   "library.notInLibrary": "Este livro não está mais na biblioteca.",
   "library.untitled": "Livro sem título",
-  "library.noRemovalResult": "O Komori não retornou um resultado da remoção.",
+  "library.noRemovalResult": "O Komori não conseguiu confirmar a remoção.",
   "library.importFailed": "Não foi possível concluir a importação: {error}",
-  "library.removeFailures_one":
-    "{count} livro não pôde ser removido. As remoções bem-sucedidas foram mantidas.",
-  "library.removeFailures_other":
-    "{count} livros não puderam ser removidos. As remoções bem-sucedidas foram mantidas.",
-  "library.removeFailures_many":
-    "{count} livros não puderam ser removidos. As remoções bem-sucedidas foram mantidas.",
+  "library.removeFailures_one": "{count} livro não pôde ser removido.",
+  "library.removeFailures_other": "{count} livros não puderam ser removidos.",
+  "library.removeFailures_many": "{count} livros não puderam ser removidos.",
   "library.groupNotFound": "Grupo não encontrado",
   "library.loading": "Carregando sua biblioteca…",
   "library.unavailable": "Biblioteca indisponível",
@@ -1128,12 +1125,11 @@ export const ptBR: MessageCatalog = {
   "library.bulkTitle_other": "Remover {count} livros do Komori?",
   "library.bulkTitle_many": "Remover {count} livros do Komori?",
   "library.relinkCanceled": "Revinculação cancelada",
-  "library.relinkCanceledMessage": "O registro da biblioteca não foi alterado.",
+  "library.relinkCanceledMessage": "Sua biblioteca não foi alterada.",
   "library.relinkInvalid": "O arquivo escolhido não é um EPUB válido",
   "library.relinkInvalidMessage": "Escolha um arquivo EPUB válido e tente novamente.",
   "library.relinkDuplicate": "Esse EPUB já está na sua biblioteca",
-  "library.relinkDuplicateMessage":
-    "Escolha outro EPUB. O Komori não vai juntar os dois registros da biblioteca automaticamente.",
+  "library.relinkDuplicateMessage": "Escolha outro EPUB. O Komori não vai juntar os dois livros.",
   "library.relinkUnreadable": "Não foi possível ler o arquivo escolhido",
   "library.relinkUnreadableMessage":
     "Confira se o arquivo ainda existe e se você tem permissão para abri-lo, e tente novamente.",
@@ -1163,14 +1159,14 @@ export const ptBR: MessageCatalog = {
   "libraryToolbar.sort.progress": "Progresso",
   "libraryToolbar.sort.characters": "Caracteres",
   "libraryToolbar.sort.words": "Palavras",
-  "libraryToolbar.sort.recentHint": "Usa a ordem de leitura habitual",
+  "libraryToolbar.sort.recentHint": "Último aberto primeiro",
   "libraryToolbar.sort.addedHint": "Importações mais recentes primeiro",
   "libraryToolbar.sort.titleHint": "Ordem alfabética",
   "libraryToolbar.sort.author": "Autor",
   "libraryToolbar.sort.authorHint": "Por autor, depois título",
   "libraryToolbar.sort.progressHint": "Pelo progresso de leitura",
-  "libraryToolbar.sort.charactersHint": "Livros CJK mais longos primeiro",
-  "libraryToolbar.sort.wordsHint": "Livros mais longos primeiro, em palavras",
+  "libraryToolbar.sort.charactersHint": "Mais caracteres primeiro",
+  "libraryToolbar.sort.wordsHint": "Mais palavras primeiro",
   "libraryToolbar.cardSeries": "Série",
   "libraryToolbar.cardLanguage": "Idioma",
   "libraryToolbar.cardKanji": "Kanji únicos",
@@ -1285,7 +1281,7 @@ export const ptBR: MessageCatalog = {
   "statistics.rangeTo": "Até",
   "statistics.back": "Voltar à biblioteca",
   "statistics.description":
-    "Seu ritmo de leitura, o progresso da biblioteca e a atividade por sistema de escrita.",
+    "Seu ritmo de leitura, o progresso da biblioteca e os caracteres que você leu.",
   "statistics.range": "Período das estatísticas",
   "statistics.loadFailedDescription":
     "O Komori não conseguiu ler suas sessões de leitura nem a biblioteca. Nada foi alterado.",
@@ -1412,7 +1408,7 @@ export const ptBR: MessageCatalog = {
   "statisticsCards.charactersFailed": "Não foi possível carregar os caracteres da biblioteca.",
   "statisticsCards.loadingCharacters": "Carregando os caracteres…",
   "statisticsCards.noJapanese": "Ainda não há livros em japonês com kanji contados.",
-  "statisticsCards.noChinese": "Ainda não há livros em chinês com kanji contados.",
+  "statisticsCards.noChinese": "Ainda não há livros em chinês com caracteres contados.",
   "statisticsCards.noMatch": "Nenhum kanji da biblioteca corresponde a “{query}”.",
   "statisticsCards.kanji": "{character}: em {books}. Consultar no dicionário",
   "statisticsCards.kanjiCompleted":
@@ -1585,8 +1581,7 @@ export const ptBR: MessageCatalog = {
   "reader.imageFailed": "Não foi possível abrir esta imagem. Tente novamente.",
   "reader.waitAction": "Aguarde o leitor terminar a ação atual.",
   "reader.noteNeedsBook": "Abra um livro disponível para criar uma nota.",
-  "reader.noteSelection":
-    "Selecione de 1 a 4.096 caracteres no livro, aguarde um instante e tente novamente.",
+  "reader.noteSelection": "Selecione até 4.096 caracteres no livro e tente novamente.",
   "reader.skip": "Pular para a área de leitura",
   "reader.title": "Leitor do Komori",
   "reader.noBookmarkYet": "Ainda não há marcadores neste livro.",
@@ -1696,7 +1691,7 @@ export const ptBR: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Este livro de layout fixo mantém as páginas originais; as opções de VN ficam salvas.",
   "appearancePanel.vnWhole":
-    "Esta seção não tem parágrafos separáveis com segurança e aparece inteira.",
+    "Esta parte do livro não pode ser dividida em parágrafos, por isso aparece inteira.",
   "appearancePanel.vnInstant":
     "A animação de texto não está disponível neste navegador; o texto aparece na hora.",
   "appearancePanel.footer": "Rodapé do Leitor",
@@ -1709,9 +1704,9 @@ export const ptBR: MessageCatalog = {
   "appearancePanel.hideFurigana": "Ocultar furigana",
   "appearancePanel.furiganaStyle": "Estilo de ocultação",
   "furigana.hide": "Ocultar",
-  "furigana.partial": "Parcial",
-  "furigana.toggle": "Alternar",
-  "furigana.full": "Completo",
+  "furigana.partial": "Esmaecido",
+  "furigana.toggle": "Ao clicar",
+  "furigana.full": "Ao passar o mouse ou clicar",
   "furigana.reveal": "Mostrar leitura de {text}",
   "furigana.conceal": "Ocultar leitura de {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1777,7 +1772,7 @@ export const ptBR: MessageCatalog = {
   "fonts.finding": "Procurando as fontes deste computador…",
   "fonts.listFailed": "Não foi possível listar as fontes deste computador.",
   "fonts.uploadedMissing": "Fonte adicionada indisponível",
-  "fonts.uploadedRemoved": "Esta fonte não está mais importada. Fontes alternativas em uso.",
+  "fonts.uploadedRemoved": "Esta fonte importada foi removida. Fontes alternativas em uso.",
   "fonts.invalidName": "Nome de família de fonte inválido.",
   "fonts.choose": "Escolher {name}",
   "fonts.manage": "Gerenciar fontes para {name}",
@@ -1832,8 +1827,8 @@ export const ptBR: MessageCatalog = {
   "viewport.tooLarge": "Este EPUB é grande demais para o leitor atual.",
   "viewport.renderFailed":
     "O Komori não conseguiu exibir este livro. Volte à biblioteca e tente novamente.",
-  "viewport.findingWait": "Aguarde enquanto o Komori encontra este livro da biblioteca.",
-  "viewport.notInLibrary": "Este livro do catálogo não está na sua biblioteca.",
+  "viewport.findingWait": "Aguarde enquanto o Komori encontra este livro na sua biblioteca.",
+  "viewport.notInLibrary": "Este livro não está na sua biblioteca.",
   "viewport.libraryFailed":
     "O Komori não conseguiu carregar sua biblioteca. Volte à biblioteca e tente novamente.",
   "viewport.openFromLibrary": "Abra um livro da biblioteca quando a leitura estiver disponível.",
@@ -1862,7 +1857,7 @@ export const ptBR: MessageCatalog = {
   "notes.order": "Ordem das notas",
   "notes.creationOrder": "Ordem de criação",
   "notes.readingOrder": "Ordem de leitura",
-  "notes.needsBook": "Abra um livro do catálogo para salvar notas.",
+  "notes.needsBook": "Abra um livro da sua biblioteca para salvar notas.",
   "notes.loading": "Carregando as notas…",
   "notes.reload": "Recarregar as notas",
   "notes.savingNotes": "Salvando as notas…",
@@ -1897,7 +1892,7 @@ export const ptBR: MessageCatalog = {
   "bookmarks.title": "Título do marcador",
   "bookmarks.remove": "Remover {title}",
   "bookmarks.save": "Salvar o local atual",
-  "bookmarks.needsBook": "Abra um livro do catálogo para salvar locais.",
+  "bookmarks.needsBook": "Abra um livro da sua biblioteca para salvar locais.",
   "bookmarks.loading": "Carregando os marcadores…",
   "bookmarks.reload": "Recarregar os marcadores",
   "bookmarks.saving": "Salvando os marcadores…",
@@ -1911,7 +1906,7 @@ export const ptBR: MessageCatalog = {
   "bookmarks.saveFailed": "Não foi possível salvar os marcadores. Tente novamente.",
   "bookmarks.bookChanged": "O livro mudou.",
   "bookmarks.captureFailed":
-    "Não foi possível registrar este local. Aguarde o livro terminar de carregar e tente novamente.",
+    "Não foi possível salvar este local. Aguarde um momento e tente novamente.",
   "bookmarks.duplicate": "Este local já tem um marcador.",
   "bookmarks.saved": "Marcador salvo.",
   "bookmarks.renamed": "Marcador renomeado.",
@@ -1934,7 +1929,7 @@ export const ptBR: MessageCatalog = {
   "images.count_other": "{count} imagens",
   "images.count_many": "{count} imagens",
   "images.retry": "Carregar as imagens novamente",
-  "images.truncated": "Mostrando um conjunto limitado de imagens.",
+  "images.truncated": "Mostrando só as primeiras imagens.",
   "images.sectionsFailed": "Algumas seções não puderam ser lidas.",
   "images.open": "Abrir imagem {index}: {name}",
   "images.unavailable": "Imagem indisponível",
@@ -1981,13 +1976,15 @@ export const ptBR: MessageCatalog = {
   "imageBlur.reblurHint": "Clique ou pressione Enter / Espaço para desfocar de novo",
   "imageBlur.revealHint": "Clique ou pressione Enter / Espaço para revelar",
   "failure.epubNotArchive": "Este arquivo não é um EPUB legível.",
-  "failure.epubNoContainer": "Este EPUB não tem um contêiner de pacote legível.",
-  "failure.epubBadContainer": "Este EPUB tem um contêiner de pacote inválido.",
-  "failure.epubNoPackage": "Este EPUB não indica um arquivo de pacote válido.",
-  "failure.epubUnreadablePackage": "Não foi possível ler os metadados do pacote deste EPUB.",
-  "failure.epubInvalidPackage": "Este EPUB tem metadados de pacote inválidos.",
+  "failure.epubNoContainer": "Este EPUB não tem o arquivo de contêiner (META-INF/container.xml).",
+  "failure.epubBadContainer":
+    "O arquivo de contêiner deste EPUB (META-INF/container.xml) está danificado.",
+  "failure.epubNoPackage":
+    "O arquivo de contêiner deste EPUB não aponta para um arquivo de pacote (.opf) válido.",
+  "failure.epubUnreadablePackage": "Não foi possível ler o arquivo de pacote (.opf) deste EPUB.",
+  "failure.epubInvalidPackage": "O arquivo de pacote (.opf) deste EPUB está danificado.",
   "failure.epubBrokenPackage":
-    "Este EPUB tem metadados de pacote inválidos. Tente outra cópia ou repare-o com um editor de EPUB e depois revincule-o na biblioteca.",
+    "O arquivo de pacote (.opf) deste EPUB está danificado. Tente outra cópia ou repare-o com um editor de EPUB e depois revincule-o na biblioteca.",
   "failure.chooseEpub": "Escolha um arquivo EPUB (.epub).",
   "failure.chooseEpubNotFolder": "Escolha um arquivo EPUB, não uma pasta.",
   "failure.notAFile": "O item escolhido não é um arquivo.",
@@ -2024,7 +2021,7 @@ export const ptBR: MessageCatalog = {
   "devices.noNetwork": "Sem rede",
   "devices.port": "Porta",
   "devices.portInUse": "A porta {port} está em uso por outro app.",
-  "devices.failed": "O Komori não conseguiu escutar na porta {port}.",
+  "devices.failed": "O Komori não conseguiu usar a porta {port}.",
   "devices.code": "Código de pareamento",
   "devices.newCode": "Novo código",
   "devices.pairingLocked":

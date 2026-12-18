@@ -173,10 +173,10 @@ export const nb: MessageCatalog = {
   "operation.removing": "Fjerner… {completed} / {total}",
   "operation.adding": "Legger til… {completed} / {total}",
   "operation.reclaimFailed":
-    "Fjerningene ble beholdt, men Komori kunne ikke frigjøre plassen ennå. Det prøves igjen etter neste fjerning.",
+    "Elementene ble fjernet, men Komori kunne ikke frigjøre plassen ennå. Det prøves igjen neste gang du fjerner noe.",
   "operation.progress": "Fremdrift for operasjonen",
   "operation.processed": "{completed} / {total} behandlet.",
-  "operation.removeFailures": "Ikke fjernet: {failed}. Vellykkede fjerninger ble beholdt.",
+  "operation.removeFailures": "Ikke fjernet: {failed}. De andre ble fjernet.",
   "operation.entry": "Oppføring {id}",
   "operation.alreadyRemoved": "Allerede fjernet.",
   "operation.couldNotRemove": "Kunne ikke fjernes.",
@@ -247,7 +247,7 @@ export const nb: MessageCatalog = {
   "backup.previewStale":
     "Denne forhåndsvisningen er ikke lenger gjeldende. Åpne sikkerhetskopien igjen.",
   "backup.restored":
-    "Gjenopprettet {books}, {sessions} og innstillingene dine. Den forrige tilstanden er beholdt som et øyeblikksbilde av typen Før gjenoppretting.",
+    "Gjenopprettet {books}, {sessions} og innstillingene dine. Den forrige tilstanden er beholdt som øyeblikksbildet «Før gjenoppretting».",
   "backup.restoredUnmatched_one":
     "{count} bok i sikkerhetskopien finnes ikke i dette biblioteket, så leseposisjonen ble ikke gjenopprettet: {titles}.",
   "backup.restoredUnmatched_other":
@@ -371,7 +371,7 @@ export const nb: MessageCatalog = {
   "statisticsSettings.deleting": "Sletter…",
   "statisticsSettings.deleteAllConfirm": "Slett all statistikk",
   "statisticsSettings.deleteAllDescription_one":
-    "Slette alle {count} økt? Lesetid, hastighet og historikk forsvinner for godt. Bøkene, fremdriften og posisjonene blir værende.",
+    "Slette {count} økt? Lesetid, hastighet og historikk forsvinner for godt. Bøkene, fremdriften og posisjonene blir værende.",
   "statisticsSettings.deleteAllDescription_other":
     "Slette alle {count} økter? Lesetid, hastighet og historikk forsvinner for godt. Bøkene, fremdriften og posisjonene blir værende.",
   "statisticsSettings.deleteOrphansDescription_one":
@@ -451,7 +451,7 @@ export const nb: MessageCatalog = {
   "shortcuts.scrollBackForward": "Les bakover / fremover",
   "shortcuts.scrollBackForward.availability":
     "Boken er lastet inn; ruller sammenhengende visninger",
-  "shortcuts.keyPageKeys": "Page Up / Page Down, Shift+Space / Space",
+  "shortcuts.keyPageKeys": "Page Up / Page Down, Shift+Mellomrom / Mellomrom",
   "shortcuts.pageBackForward": "Bla en hel side bakover / fremover",
   "shortcuts.pageBackForward.availability": "Boken er lastet inn; Space viser VN-tekst først",
   "shortcuts.keyHomeEnd": "Home / End",
@@ -461,15 +461,15 @@ export const nb: MessageCatalog = {
   "shortcuts.wheel": "Bla eller rull med det innstilte hjultrinnet",
   "shortcuts.wheel.availability": "Boken er lastet inn",
   "shortcuts.keyEscapeTwice": "Escape to ganger",
-  "shortcuts.keySpace": "Space",
+  "shortcuts.keySpace": "Mellomrom",
   "shortcuts.keyShiftEnter": "Shift+Enter",
   "shortcuts.keyAltX": "Alt+X",
-  "shortcuts.keyCtrlSpace": "Ctrl+Space",
+  "shortcuts.keyCtrlSpace": "Ctrl+Mellomrom",
   "shortcuts.vnSpace": "Vis hele teksten, og les så videre",
   "shortcuts.vnSpace.availability": "VN-lesemodus",
   "shortcuts.returnToLibrary": "Tilbake til biblioteket",
   "shortcuts.returnToLibrary.availability":
-    "Separate trykk innen {seconds} sekunder; popuper, dialoger og flytende sidepanel lukkes først",
+    "To trykk innen {seconds} sekunder; popupvinduer, dialoger og det flytende sidepanelet lukkes først",
   "shortcuts.lookupSelection": "Slå opp merket boktekst",
   "shortcuts.lookupSelection.availability": "På; ikke-tomt utvalg i boken",
   "shortcuts.disabledInPopup": "Slått av i innstillingene for leserpopup",
@@ -493,7 +493,7 @@ export const nb: MessageCatalog = {
   "shortcuts.resetZoom": "Tilbakestill zoom og rotasjon",
   "shortcuts.closeViewer": "Lukk bildevisningen",
   "shortcuts.moveFocus": "Flytt fokus; modale dialoger holder fokus inne",
-  "shortcuts.keyEnterSpace": "Enter / Space",
+  "shortcuts.keyEnterSpace": "Enter / Mellomrom",
   "shortcuts.activate": "Aktiver kontrollen i fokus",
   "shortcuts.keySelectText": "Ctrl+A / Meta+A i tekstfelt",
   "shortcuts.selectText": "Merk teksten i feltet",
@@ -501,7 +501,7 @@ export const nb: MessageCatalog = {
     "Inndatafelt, tekstområder og redigerbar tekst; blokkert ellers i appen og boken",
   "shortcuts.keyArrowsHomeEnd": "Piltaster, Home / End",
   "shortcuts.moveOptions": "Flytt gjennom meny- eller listevalg",
-  "shortcuts.keyOpenSelect": "Enter / Space / F4 / Alt+pil",
+  "shortcuts.keyOpenSelect": "Enter / Mellomrom / F4 / Alt+pil",
   "shortcuts.openSelect": "Åpne listen i fokus",
   "shortcuts.closeMenu": "Lukk meny eller dialog, eller avbryt redigering",
   "shortcuts.keyEscapeSearch": "Escape i et søkefelt",
@@ -523,9 +523,9 @@ export const nb: MessageCatalog = {
   "ankiError.invalid":
     "Sjekk porten, feltmalene og feltlengdene. Det første feltet må inneholde tekst.",
   "ankiError.contentTooLarge":
-    "Ordbokinnholdet i dette kortet er for stort. Knytt Glossary til færre ordbøker i Anki-innstillingene, og prøv igjen.",
+    "Ordbokinnholdet i dette kortet er for stort. Knytt Glossar til færre ordbøker i Anki-innstillingene, og prøv igjen.",
   "ankiError.storage":
-    "Anki-innstillingene eller forespørselsposten kunne ikke leses eller lagres. Start Komori på nytt og prøv igjen.",
+    "Anki-innstillingene eller forespørselsloggen kunne ikke leses eller lagres. Start Komori på nytt og prøv igjen.",
   "ankiError.incompatible":
     "En eksisterende Lapis har andre felt. Behold den og velg en annen notattype, eller knytt de nåværende feltene eksplisitt.",
   "ankiError.rejected":
@@ -546,7 +546,7 @@ export const nb: MessageCatalog = {
     "Anki-feltet {field} er større enn 128 KiB. Knytt det til færre ordbøker i Anki-innstillingene.",
   "ankiProblem.fieldControl": "Anki-feltet {field} inneholder kontrolltegn som ikke støttes.",
   "ankiProblem.cardTooLarge":
-    "Feltene i dette kortet er større enn 512 KiB. Knytt Glossary til færre ordbøker i Anki-innstillingene.",
+    "Feltene i dette kortet er større enn 512 KiB. Knytt Glossar til færre ordbøker i Anki-innstillingene.",
   "ankiProblem.deck":
     "Velg en tilgjengelig kortstokk. En lagret kortstokk som mangler, beholdes til du velger en erstatning.",
   "ankiProblem.model":
@@ -568,10 +568,10 @@ export const nb: MessageCatalog = {
   "ankiSettings.saved": "Anki-oppsettet er lagret på denne datamaskinen.",
   "ankiSettings.saveFailed": "Oppsettet kunne ikke lagres.",
   "ankiSettings.lapisUncertain":
-    "Opprettingen av Lapis ble avbrutt. Søket er oppdatert. Hvis Lapis finnes, beholdes den; test igjen før et nytt forsøk.",
+    "Opprettingen av Lapis ble avbrutt. Hvis Lapis ble opprettet, beholdes den. Test tilkoblingen før du prøver igjen.",
   "ankiSettings.lapisReady":
     "Lapis er tilgjengelig. Velg den og bruk standardverdiene for tekstfeltene, eller velg en annen notattype.",
-  "ankiSettings.lapisRetry": "Test gjenkjenningen igjen før du prøver å lage Lapis på nytt.",
+  "ankiSettings.lapisRetry": "Test tilkoblingen igjen før du oppretter Lapis på nytt.",
   "ankiSettings.testToContinue": "Test tilkoblingen for å fortsette.",
   "ankiSettings.testBeforeSaving": "Test tilkoblingen før du lagrer.",
   "ankiSettings.choose": "Velg…",
@@ -600,10 +600,10 @@ export const nb: MessageCatalog = {
   "ankiSettings.testingButton": "Tester…",
   "ankiSettings.lapisSource": "Medfølgende Lapis-kildekode og lisens",
   "ankiSettings.lapisCredits":
-    "Lapis av Ruri, itokatsu, kuri og andre bidragsytere. GPL-3.0, ingen garanti. Låst til {commit}. De opprinnelige malene og stilene følger med separat fra tilknytningsspråket til Komori.",
+    "Lapis av Ruri, itokatsu, kuri og de andre bidragsyterne til originalprosjektet. GPL-3.0, uten garanti. Versjon {commit}. De opprinnelige malene og stilene følger med uendret, atskilt fra Komoris feltinnstillinger.",
   "ankiSettings.cardTitle": "Kortoppsett",
   "ankiSettings.cardDescription":
-    "+-knappen i popupen lager et kort fra disse valgene med en gang; rediger det senere i Anki-nettleseren.",
+    "+-knappen i popupen lager et kort fra disse valgene med en gang; rediger det senere under Bla gjennom i Anki.",
   "ankiSettings.deck": "Kortstokk",
   "ankiSettings.deckHint": "Hvor nye kort havner.",
   "ankiSettings.deckChanged": "Denne kortstokken er endret i Anki",
@@ -640,9 +640,9 @@ export const nb: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Lag den medfølgende Lapis Mining-malen og stilen (GPL-3.0, ingen garanti), med de opprinnelige feltene i rekkefølge. Ingen kortstokk eller eksempelnotater importeres. Eksisterende notattyper bevares.",
   "ankiSettings.createLapis": "Lag Lapis",
-  "ankiSettings.upstream": "Opprinnelig kildekode og oppsett",
+  "ankiSettings.upstream": "Opprinnelig prosjekt og oppsett",
   "ankiSettings.license": "GPL-3.0-lisens",
-  "ankiSettings.pinned": "Låst til commit {commit}.",
+  "ankiSettings.pinned": "Versjon {commit}.",
   "ankiSettings.custom": "Egendefinert tekst eller mal",
   "ankiSettings.empty": "La stå tomt",
   "ankiSettings.unavailableDictionary": "Ordbok ikke tilgjengelig (beholdt)",
@@ -653,7 +653,7 @@ export const nb: MessageCatalog = {
     "Bruk et innholdsvalg eller gyldige plassholdere, opptil 4096 UTF-8-byte.",
   "ankiSettings.tags": "Kortmerker",
   "ankiSettings.tagsHint":
-    "Mellomromsdelte tekstmerker med små bokstaver for denne notattypen. La stå tomt for ingen tekstmerker.",
+    "Mellomromsdelte tekstmerker med små bokstaver for denne notattypen. La stå tomt hvis du ikke vil ha tekstmerker.",
   "ankiSettings.addDictionaryTag": "Legg til ordbokmerke",
   "ankiSettings.chooseDictionary": "Velg en ordbok…",
   "ankiSettings.tagValues": "{title} (frekvens-/nivåverdier)",
@@ -825,7 +825,7 @@ export const nb: MessageCatalog = {
   "lookupLanguage.id": "Indonesisk",
   "popupSettings.cjkOnly": "Slå bare opp japansk/CJK-tekst",
   "popupSettings.cjkOnlyHint":
-    "Ignorer automatiske oppslag uten kanji, kana eller hangul. Ordboksøk og eksplisitte lenker er fortsatt tilgjengelige.",
+    "Ignorer automatiske oppslag uten kanji, kana eller hangul. Ordboksøk og lenker fungerer fortsatt.",
   "popupSettings.scanLength": "Oppslagslengde",
   "popupSettings.scanLengthHint":
     "Antall tegn som leses fra ordet under pekeren. Merket tekst slås opp i sin helhet.",
@@ -858,7 +858,7 @@ export const nb: MessageCatalog = {
   "popupSources.noneImported": "Ingen egnede ordbøker er importert.",
   "popupSources.openSettings": "Åpne ordbokinnstillinger",
   "popupSources.dialogDescription":
-    "Alle importerte kilder er tilgjengelige for rollene de støtter. Eksplisitte valg beholder ID-ene sine når rekkefølgen endres; fjernede kilder forblir utilgjengelige.",
+    "Alle importerte ordbøker som støtter dette, vises. Valgene dine beholdes når du endrer rekkefølgen på ordbøkene, og en fjernet ordbok vises som utilgjengelig.",
   "popupSources.apply": "Bruk",
   "popupSources.loadingSources": "Laster inn kilder…",
   "popupSources.availabilityFailed": "Tilgjengeligheten til kildene kunne ikke lastes inn.",
@@ -867,8 +867,7 @@ export const nb: MessageCatalog = {
   "popupSources.selected": "Valgte kilder",
   "popupSources.revision": "Revisjon {revision}",
   "popupSources.unavailableSource": "Kilde ikke tilgjengelig #{id}",
-  "popupSources.noneSelected":
-    "Ingen kilder er valgt. Dette valget gir ingen data for denne rollen.",
+  "popupSources.noneSelected": "Ingen ordbøker er valgt. Popupen viser ikke denne informasjonen.",
   "popupSources.maximum_one": "Maks {count} valgt kilde.",
   "popupSources.maximum_other": "Maks {count} valgte kilder.",
   "dictionarySources.moveFailed": "Komori kunne ikke flytte {title}. Rekkefølgen er uendret.",
@@ -903,14 +902,14 @@ export const nb: MessageCatalog = {
   "dictionarySources.removing": "Fjerner…",
   "dictionarySources.removeDictionary": "Fjern ordbok",
   "dictionarySources.removeDescription":
-    "{title} (revisjon {revision}) slutter å gi treff i oppslag. Den opprinnelige ZIP-filen slettes ikke, og du kan legge den til igjen senere.",
+    "{title} (revisjon {revision}) brukes ikke lenger i oppslag. Den opprinnelige ZIP-filen slettes ikke, og du kan legge den til igjen senere.",
   "dictionarySources.removeTitle": "Fjerne denne ordboken fra Komori?",
   "dictionarySources.removeCount_one": "Fjern ordbok",
   "dictionarySources.removeCount_other": "Fjern {count} ordbøker",
   "dictionarySources.bulkDescription_one":
-    "Denne ordboken slutter å gi treff i oppslag. Den opprinnelige ZIP-filen slettes ikke, og du kan legge den til igjen senere.",
+    "Denne ordboken brukes ikke lenger i oppslag. Den opprinnelige ZIP-filen slettes ikke, og du kan legge den til igjen senere.",
   "dictionarySources.bulkDescription_other":
-    "Disse {count} ordbøkene slutter å gi treff i oppslag. De opprinnelige ZIP-filene slettes ikke, og du kan legge dem til igjen senere.",
+    "Disse {count} ordbøkene brukes ikke lenger i oppslag. De opprinnelige ZIP-filene slettes ikke, og du kan legge dem til igjen senere.",
   "dictionarySources.bulkTitle_one": "Fjerne {count} ordbok fra Komori?",
   "dictionarySources.bulkTitle_other": "Fjerne {count} ordbøker fra Komori?",
   "dictionarySources.toRemove": "Ordbøker som skal fjernes",
@@ -953,7 +952,7 @@ export const nb: MessageCatalog = {
   "starter.jmnedictDescription": "Japanske egennavn: personer, steder, firmaer og verk.",
   "starter.jitenName": "Jiten-frekvens",
   "starter.jitenDescription":
-    "Globale ordfrekvensrangeringer fra japanske medier. Legg til en termordbok for definisjoner.",
+    "Rangering av ordfrekvens i japanske medier. Legg til en termordbok for definisjoner.",
   "starter.definitions": "Definisjoner på",
   "starter.wiktionary": "Wiktionary",
   "starter.wiktionaryDescription": "Ord på {language} med definisjoner på {definitions}.",
@@ -987,7 +986,7 @@ export const nb: MessageCatalog = {
   "starter.alreadyImported":
     "Denne revisjonen er allerede installert. Ingen duplikat ble lagt til.",
   "starter.interrupted":
-    "Nedlastingen eller importen ble avbrutt. Prøv igjen for å fullføre; en installert revisjon dupliseres ikke.",
+    "Nedlastingen eller importen ble avbrutt. Prøv igjen for å fullføre; en versjon som allerede er installert, legges ikke til to ganger.",
   "starter.failed":
     "Nedlastingen eller importen mislyktes. Sjekk tilkoblingen og prøv igjen. De eksisterende ordbøkene dine beholdes.",
   "color.choose": "Velg farge for {label}",
@@ -1019,26 +1018,24 @@ export const nb: MessageCatalog = {
   "noteMenu.delete": "Slett",
   "library.relinked": "Kilden er koblet på nytt",
   "library.relinkedMessage":
-    "{title} er tilgjengelig igjen. Katalogidentiteten i Komori og tilstanden som hører til boken, ble bevart.",
+    "{title} er tilgjengelig igjen. Alt som var lagret for boken, er beholdt.",
   "library.relinkedNoRefresh": "Kilden er koblet på nytt, men biblioteket kunne ikke oppdateres",
   "library.relinkedNoRefreshMessage": "Bruk Prøv igjen for å laste inn den reparerte boken.",
   "library.relinkFailed": "Kunne ikke fullføre ny kobling",
   "library.relinkFailedNative":
-    "Komori kunne ikke fullføre den nye koblingen. Prøv igjen eller velg en annen EPUB.",
+    "Komori kunne ikke koble til denne boken på nytt. Prøv igjen eller velg en annen EPUB.",
   "library.notInLibrary": "Denne boken er ikke lenger i biblioteket.",
   "library.untitled": "Bok uten tittel",
-  "library.noRemovalResult": "Komori returnerte ikke noe resultat for fjerningen.",
+  "library.noRemovalResult": "Komori kunne ikke bekrefte fjerningen.",
   "library.importFailed": "Importen kunne ikke fullføres: {error}",
-  "library.removeFailures_one":
-    "{count} bok kunne ikke fjernes. Vellykkede fjerninger ble beholdt.",
-  "library.removeFailures_other":
-    "{count} bøker kunne ikke fjernes. Vellykkede fjerninger ble beholdt.",
+  "library.removeFailures_one": "{count} bok kunne ikke fjernes.",
+  "library.removeFailures_other": "{count} bøker kunne ikke fjernes.",
   "library.groupNotFound": "Fant ikke gruppen",
   "library.loading": "Laster inn biblioteket…",
   "library.unavailable": "Biblioteket er ikke tilgjengelig",
   "library.empty": "Ingen bøker ennå",
   "library.emptyDescription":
-    "Legg til én eller flere EPUB-filer for å starte biblioteket. Originalene blir der de er.",
+    "Legg til én eller flere EPUB-filer for å komme i gang med biblioteket. Originalene blir der de er.",
   "library.noneFound": "Fant ingen bøker",
   "library.noneFoundHint": "Prøv et annet søk eller filter.",
   "library.selection": "Utvalg i biblioteket",
@@ -1076,12 +1073,11 @@ export const nb: MessageCatalog = {
   "library.bulkTitle_one": "Fjerne {count} bok fra Komori?",
   "library.bulkTitle_other": "Fjerne {count} bøker fra Komori?",
   "library.relinkCanceled": "Ny kobling avbrutt",
-  "library.relinkCanceledMessage": "Biblioteksoppføringen ble ikke endret.",
+  "library.relinkCanceledMessage": "Biblioteket ble ikke endret.",
   "library.relinkInvalid": "Erstatningen er ikke en gyldig EPUB",
   "library.relinkInvalidMessage": "Velg en gyldig EPUB-fil og prøv igjen.",
   "library.relinkDuplicate": "Den EPUB-filen er allerede i biblioteket",
-  "library.relinkDuplicateMessage":
-    "Velg en annen EPUB. Komori slår ikke sammen de to biblioteksoppføringene automatisk.",
+  "library.relinkDuplicateMessage": "Velg en annen EPUB. Komori slår ikke sammen de to bøkene.",
   "library.relinkUnreadable": "Erstatningen kunne ikke leses",
   "library.relinkUnreadableMessage":
     "Sjekk at filen fortsatt finnes og at du har tillatelse til å åpne den, og prøv igjen.",
@@ -1111,14 +1107,14 @@ export const nb: MessageCatalog = {
   "libraryToolbar.sort.progress": "Fremdrift",
   "libraryToolbar.sort.characters": "Tegn",
   "libraryToolbar.sort.words": "Ord",
-  "libraryToolbar.sort.recentHint": "Bruk den kjente leserekkefølgen",
+  "libraryToolbar.sort.recentHint": "Sist åpnet først",
   "libraryToolbar.sort.addedHint": "Nyeste importer først",
   "libraryToolbar.sort.titleHint": "Sorter alfabetisk",
   "libraryToolbar.sort.author": "Forfatter",
   "libraryToolbar.sort.authorHint": "Etter forfatter, så tittel",
   "libraryToolbar.sort.progressHint": "Sorter etter fullføring",
-  "libraryToolbar.sort.charactersHint": "Lengste CJK-bøker først",
-  "libraryToolbar.sort.wordsHint": "Lengste ordtelte bøker først",
+  "libraryToolbar.sort.charactersHint": "Flest tegn først",
+  "libraryToolbar.sort.wordsHint": "Flest ord først",
   "libraryToolbar.cardSeries": "Serie",
   "libraryToolbar.cardLanguage": "Språk",
   "libraryToolbar.cardKanji": "Unike kanji",
@@ -1228,8 +1224,7 @@ export const nb: MessageCatalog = {
   "statistics.rangeFrom": "Fra",
   "statistics.rangeTo": "Til",
   "statistics.back": "Tilbake til biblioteket",
-  "statistics.description":
-    "Leserytmen din, fremdriften i biblioteket og aktivitet per skriftsystem.",
+  "statistics.description": "Lesetempoet ditt, fremgangen i biblioteket og tegnene du har lest.",
   "statistics.range": "Statistikkperiode",
   "statistics.loadFailedDescription":
     "Komori kunne ikke lese leseøktene eller biblioteket ditt. Ingenting ble endret.",
@@ -1352,7 +1347,7 @@ export const nb: MessageCatalog = {
   "statisticsCards.charactersFailed": "Tegnene i biblioteket kunne ikke lastes inn.",
   "statisticsCards.loadingCharacters": "Laster inn tegn…",
   "statisticsCards.noJapanese": "Ingen japanske bøker med opptalte kanji ennå.",
-  "statisticsCards.noChinese": "Ingen kinesiske bøker med opptalte kanji ennå.",
+  "statisticsCards.noChinese": "Ingen kinesiske bøker med opptalte tegn ennå.",
   "statisticsCards.noMatch": "Ingen kanji i biblioteket samsvarer med «{query}».",
   "statisticsCards.kanji": "{character}: i {books}. Slå opp i ordboken",
   "statisticsCards.kanjiCompleted":
@@ -1521,8 +1516,7 @@ export const nb: MessageCatalog = {
   "reader.imageFailed": "Kunne ikke åpne dette bildet. Prøv igjen.",
   "reader.waitAction": "Vent til den gjeldende handlingen i leseren er ferdig.",
   "reader.noteNeedsBook": "Åpne en tilgjengelig bok for å lage et notat.",
-  "reader.noteSelection":
-    "Merk 1–4 096 tegn i boken, vent til merkingen har satt seg, og prøv igjen.",
+  "reader.noteSelection": "Merk opptil 4 096 tegn i boken, og prøv igjen.",
   "reader.skip": "Gå til leseområdet",
   "reader.title": "Komori-leser",
   "reader.noBookmarkYet": "Ingen bokmerker i denne boken ennå.",
@@ -1632,7 +1626,7 @@ export const nb: MessageCatalog = {
   "appearancePanel.vnFixed":
     "Denne boken med fast oppsett beholder de opprinnelige sidene; VN-valgene lagres.",
   "appearancePanel.vnWhole":
-    "Denne delen har ingen avsnitt som trygt kan skilles, og vises i sin helhet.",
+    "Denne delen av boken kan ikke deles opp i avsnitt, så den vises i sin helhet.",
   "appearancePanel.vnInstant":
     "Tekstanimasjon er ikke tilgjengelig i denne nettleseren; teksten vises med en gang.",
   "appearancePanel.footer": "Bunntekst i Leseren",
@@ -1645,9 +1639,9 @@ export const nb: MessageCatalog = {
   "appearancePanel.hideFurigana": "Skjul furigana",
   "appearancePanel.furiganaStyle": "Måte å skjule furigana på",
   "furigana.hide": "Skjul",
-  "furigana.partial": "Delvis",
-  "furigana.toggle": "Veksle",
-  "furigana.full": "Full",
+  "furigana.partial": "Blek",
+  "furigana.toggle": "Ved klikk",
+  "furigana.full": "Ved peking eller klikk",
   "furigana.reveal": "Vis lesemåten for {text}",
   "furigana.conceal": "Skjul lesemåten for {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1712,7 +1706,7 @@ export const nb: MessageCatalog = {
   "fonts.finding": "Finner skriftene på denne datamaskinen…",
   "fonts.listFailed": "Skriftene på denne datamaskinen kunne ikke listes opp.",
   "fonts.uploadedMissing": "Opplastet skrift er ikke tilgjengelig",
-  "fonts.uploadedRemoved": "Denne skriften er ikke lenger importert. Reserveskrifter brukes.",
+  "fonts.uploadedRemoved": "Denne importerte skriften er fjernet. Reserveskrifter brukes.",
   "fonts.invalidName": "Ugyldig navn på skriftfamilie.",
   "fonts.choose": "Velg {name}",
   "fonts.manage": "Administrer skrifter for {name}",
@@ -1750,7 +1744,7 @@ export const nb: MessageCatalog = {
   "background.loading": "Laster inn bakgrunn…",
   "background.choosing": "Velger og klargjør bilde…",
   "background.removing": "Fjerner bakgrunn…",
-  "background.retry": "Prøv bakgrunnen igjen",
+  "background.retry": "Last inn bakgrunnen på nytt",
   "viewport.preparingBook": "Klargjør boken",
   "viewport.findingBook": "Finner boken",
   "viewport.spaceReady": "Leseområdet er klart",
@@ -1767,7 +1761,7 @@ export const nb: MessageCatalog = {
   "viewport.renderFailed":
     "Komori kunne ikke vise denne boken. Gå tilbake til biblioteket og prøv igjen.",
   "viewport.findingWait": "Vent mens Komori finner denne boken i biblioteket.",
-  "viewport.notInLibrary": "Denne katalogboken er ikke i biblioteket.",
+  "viewport.notInLibrary": "Denne boken er ikke i biblioteket.",
   "viewport.libraryFailed":
     "Komori kunne ikke laste inn biblioteket. Gå tilbake til biblioteket og prøv igjen.",
   "viewport.openFromLibrary": "Åpne en bok fra biblioteket når lesing blir tilgjengelig.",
@@ -1795,7 +1789,7 @@ export const nb: MessageCatalog = {
   "notes.order": "Rekkefølge for notater",
   "notes.creationOrder": "Etter opprettelse",
   "notes.readingOrder": "Etter leserekkefølge",
-  "notes.needsBook": "Åpne en katalogbok for å lagre notater.",
+  "notes.needsBook": "Åpne en bok fra biblioteket for å lagre notater.",
   "notes.loading": "Laster inn notater…",
   "notes.reload": "Last inn notater på nytt",
   "notes.savingNotes": "Lagrer notater…",
@@ -1829,7 +1823,7 @@ export const nb: MessageCatalog = {
   "bookmarks.title": "Tittel på bokmerke",
   "bookmarks.remove": "Fjern {title}",
   "bookmarks.save": "Lagre gjeldende sted",
-  "bookmarks.needsBook": "Åpne en katalogbok for å lagre steder.",
+  "bookmarks.needsBook": "Åpne en bok fra biblioteket for å lagre steder.",
   "bookmarks.loading": "Laster inn bokmerker…",
   "bookmarks.reload": "Last inn bokmerker på nytt",
   "bookmarks.saving": "Lagrer bokmerker…",
@@ -1842,8 +1836,7 @@ export const nb: MessageCatalog = {
   "bookmarks.loadFailed": "Kunne ikke laste inn bokmerker. Prøv igjen.",
   "bookmarks.saveFailed": "Kunne ikke lagre bokmerker. Prøv igjen.",
   "bookmarks.bookChanged": "Boken er endret.",
-  "bookmarks.captureFailed":
-    "Kunne ikke registrere dette stedet. Vent til boken har satt seg, og prøv igjen.",
+  "bookmarks.captureFailed": "Kunne ikke lagre dette stedet. Vent litt, og prøv igjen.",
   "bookmarks.duplicate": "Dette stedet har allerede et bokmerke.",
   "bookmarks.saved": "Bokmerket er lagret.",
   "bookmarks.renamed": "Bokmerket har fått nytt navn.",
@@ -1864,13 +1857,13 @@ export const nb: MessageCatalog = {
   "images.none": "Fant ingen bilder.",
   "images.count_one": "{count} bilde",
   "images.count_other": "{count} bilder",
-  "images.retry": "Prøv bildene igjen",
+  "images.retry": "Last inn bildene på nytt",
   "images.truncated": "Bare de første bildene vises.",
   "images.sectionsFailed": "Noen deler kunne ikke leses.",
   "images.open": "Åpne bilde {index}: {name}",
   "images.unavailable": "Bildet er ikke tilgjengelig",
   "images.loading": "Laster inn bilde…",
-  "images.retryThumbnail": "Prøv miniatyrbilde {index} igjen",
+  "images.retryThumbnail": "Last inn miniatyrbilde {index} på nytt",
   "viewer.label": "Bildevisning for boken",
   "viewer.keys":
     "Venstre og Høyre eller musehjulet blar gjennom bilder. Pluss og minus zoomer, R roterer, 0 tilbakestiller, og Escape lukker. Dra eller rull for å panorere et forstørret bilde.",
@@ -1884,7 +1877,7 @@ export const nb: MessageCatalog = {
   "viewer.panArea": "Panoreringsområde for bildet",
   "viewer.image": "Bilde {index}",
   "viewer.displayFailed": "Dette bildet kunne ikke vises.",
-  "viewer.retry": "Prøv bildet igjen",
+  "viewer.retry": "Last inn bildet på nytt",
   "viewer.next": "Neste bilde",
   "viewer.position": "Bilde {index} av {count}",
   "viewer.goTo": "Gå til stedet",
@@ -1910,14 +1903,16 @@ export const nb: MessageCatalog = {
   "imageBlur.reveal": "Vis bilde {index}",
   "imageBlur.reblurHint": "Klikk eller trykk Enter / Space for å gjøre uskarpt igjen",
   "imageBlur.revealHint": "Klikk eller trykk Enter / Space for å vise",
-  "failure.epubNotArchive": "Denne filen er ikke et lesbart EPUB-arkiv.",
-  "failure.epubNoContainer": "Denne EPUB-filen har ingen lesbar pakkebeholder.",
-  "failure.epubBadContainer": "Denne EPUB-filen har en ugyldig pakkebeholder.",
-  "failure.epubNoPackage": "Denne EPUB-filen angir ingen gyldig pakkefil.",
-  "failure.epubUnreadablePackage": "Denne EPUB-filen har ingen lesbare pakkemetadata.",
-  "failure.epubInvalidPackage": "Denne EPUB-filen har ugyldige pakkemetadata.",
+  "failure.epubNotArchive": "Denne filen er ikke en lesbar EPUB.",
+  "failure.epubNoContainer": "Denne EPUB-filen mangler containerfilen (META-INF/container.xml).",
+  "failure.epubBadContainer":
+    "Containerfilen i denne EPUB-filen (META-INF/container.xml) er skadet.",
+  "failure.epubNoPackage":
+    "Containerfilen i denne EPUB-filen peker ikke til en gyldig pakkefil (.opf).",
+  "failure.epubUnreadablePackage": "Pakkefilen (.opf) i denne EPUB-filen kan ikke leses.",
+  "failure.epubInvalidPackage": "Pakkefilen (.opf) i denne EPUB-filen er skadet.",
   "failure.epubBrokenPackage":
-    "Denne EPUB-filen har ugyldige pakkemetadata. Prøv en annen kopi eller reparer den med et EPUB-redigeringsprogram, og koble den så på nytt i biblioteket.",
+    "Pakkefilen (.opf) i denne EPUB-filen er skadet. Prøv en annen kopi eller reparer den med et EPUB-redigeringsprogram, og koble den så på nytt i biblioteket.",
   "failure.chooseEpub": "Velg en EPUB-fil (.epub).",
   "failure.chooseEpubNotFolder": "Velg en EPUB-fil, ikke en mappe.",
   "failure.notAFile": "Den valgte kilden er ikke en fil.",
@@ -1954,7 +1949,7 @@ export const nb: MessageCatalog = {
   "devices.noNetwork": "Ingen nettverk",
   "devices.port": "Port",
   "devices.portInUse": "Port {port} brukes av en annen app.",
-  "devices.failed": "Komori kunne ikke lytte på port {port}.",
+  "devices.failed": "Komori kunne ikke bruke port {port}.",
   "devices.code": "Sammenkoblingskode",
   "devices.newCode": "Ny kode",
   "devices.pairingLocked":

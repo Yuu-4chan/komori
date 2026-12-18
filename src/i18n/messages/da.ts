@@ -128,7 +128,7 @@ export const da: MessageCatalog = {
   "discord.readError": "Komori kunne ikke læse dine Discord-valg. Prøv igen i skrivebordsappen.",
   "discord.saveError": "Komori kunne ikke gemme dette valg. Prøv igen.",
   "discord.enabled": "Vis læsestatus i Discord",
-  "discord.enabledHint": "Mens en bog er åben. Den ryddes efter 60 minutter uden læsning.",
+  "discord.enabledHint": "Mens en bog er åben. Forsvinder efter 60 minutter uden læsning.",
   "discord.showBookTitle": "Bogens titel",
   "discord.showBookProgress": "Fremskridt i bogen",
   "discord.showChapterProgress": "Fremskridt i kapitlet",
@@ -142,7 +142,7 @@ export const da: MessageCatalog = {
   "updates.show": "Vis opdatering",
   "updates.availableTitle": "Komori {version} er tilgængelig",
   "updates.availableDescription":
-    "Du har {current}. Komori lukker for at installere opdateringen og åbner igen.",
+    "Du har {current}. Komori lukkes for at installere opdateringen og åbnes derefter igen.",
   "updates.availableDescriptionPhone": "Du har version {current}.",
   "updates.notes": "Nyheder",
   "updates.install": "Installer og genstart",
@@ -171,10 +171,10 @@ export const da: MessageCatalog = {
   "operation.removing": "Fjerner… {completed} / {total}",
   "operation.adding": "Tilføjer… {completed} / {total}",
   "operation.reclaimFailed":
-    "Fjernelserne blev bevaret, men Komori kunne endnu ikke frigøre pladsen. Det forsøges igen efter din næste fjernelse.",
+    "Elementerne blev fjernet, men Komori kunne endnu ikke frigøre pladsen. Det forsøges igen, næste gang du fjerner noget.",
   "operation.progress": "Handlingens fremskridt",
   "operation.processed": "{completed} / {total} behandlet.",
-  "operation.removeFailures": "Ikke fjernet: {failed}. De vellykkede fjernelser blev bevaret.",
+  "operation.removeFailures": "Ikke fjernet: {failed}. De andre blev fjernet.",
   "operation.entry": "Post {id}",
   "operation.alreadyRemoved": "Allerede fjernet.",
   "operation.couldNotRemove": "Kunne ikke fjernes.",
@@ -244,7 +244,7 @@ export const da: MessageCatalog = {
     "Komori kunne ikke først gemme et øjebliksbillede af din nuværende tilstand, så intet blev gendannet.",
   "backup.previewStale": "Denne forhåndsvisning er ikke længere aktuel. Åbn sikkerhedskopien igen.",
   "backup.restored":
-    "{books}, {sessions} og dine indstillinger er gendannet. Din tidligere tilstand er gemt som øjebliksbilledet Før gendannelse.",
+    "{books}, {sessions} og dine indstillinger er gendannet. Din tidligere tilstand er gemt som øjebliksbilledet »Før gendannelse«.",
   "backup.restoredUnmatched_one":
     "{count} bog i sikkerhedskopien findes ikke i dette bibliotek, så dens læsepositioner blev ikke gendannet: {titles}.",
   "backup.restoredUnmatched_other":
@@ -466,7 +466,7 @@ export const da: MessageCatalog = {
   "shortcuts.vnSpace.availability": "VN-læsetilstand",
   "shortcuts.returnToLibrary": "Tilbage til biblioteket",
   "shortcuts.returnToLibrary.availability":
-    "Separate tryk inden for {seconds} sekunder; opslagsvinduer, dialogbokse og svævende sidepanel lukkes først",
+    "To tryk inden for {seconds} sekunder; opslagsvinduer, dialogbokse og det svævende sidepanel lukkes først",
   "shortcuts.lookupSelection": "Slå markeret tekst i bogen op",
   "shortcuts.lookupSelection.availability": "Slået til; ikke-tom markering i bogen",
   "shortcuts.disabledInPopup": "Slået fra i indstillingerne for opslagsvinduet",
@@ -523,7 +523,7 @@ export const da: MessageCatalog = {
   "ankiError.contentTooLarge":
     "Dette korts ordbogsindhold er for stort. Knyt Glossar til færre ordbøger i Anki-indstillingerne, og prøv igen.",
   "ankiError.storage":
-    "Anki-indstillingerne eller anmodningsposten kunne ikke læses eller gemmes. Genstart Komori, og prøv igen.",
+    "Anki-indstillingerne eller anmodningsloggen kunne ikke læses eller gemmes. Genstart Komori, og prøv igen.",
   "ankiError.incompatible":
     "En eksisterende Lapis har andre felter. Behold den, og vælg en anden notetype, eller tilknyt dens nuværende felter manuelt.",
   "ankiError.rejected":
@@ -568,10 +568,10 @@ export const da: MessageCatalog = {
   "ankiSettings.saved": "Anki-opsætningen er gemt på denne computer.",
   "ankiSettings.saveFailed": "Opsætningen kunne ikke gemmes.",
   "ankiSettings.lapisUncertain":
-    "Oprettelsen af Lapis blev afbrudt. Søgningen er opdateret. Hvis Lapis findes, bevares den; test igen før et nyt forsøg.",
+    "Oprettelsen af Lapis blev afbrudt. Hvis Lapis blev oprettet, bevares den. Test forbindelsen, før du prøver igen.",
   "ankiSettings.lapisReady":
     "Lapis er tilgængelig. Vælg den, og anvend dens standarder for tekstfelter, eller vælg en anden notetype.",
-  "ankiSettings.lapisRetry": "Test genkendelsen igen, før du prøver at oprette Lapis igen.",
+  "ankiSettings.lapisRetry": "Test forbindelsen igen, før du opretter Lapis på ny.",
   "ankiSettings.testToContinue": "Test forbindelsen for at fortsætte.",
   "ankiSettings.testBeforeSaving": "Test forbindelsen, før du gemmer.",
   "ankiSettings.choose": "Vælg…",
@@ -600,7 +600,7 @@ export const da: MessageCatalog = {
   "ankiSettings.testingButton": "Tester…",
   "ankiSettings.lapisSource": "Medfølgende Lapis-kildekode og licens",
   "ankiSettings.lapisCredits":
-    "Lapis af Ruri, itokatsu, kuri og upstream-bidragydere. GPL-3.0, ingen garanti. Fastlåst ved {commit}. De originale skabeloner og stilarter følger med adskilt fra Komoris tilknytningssprog.",
+    "Lapis af Ruri, itokatsu, kuri og de øvrige bidragydere til det oprindelige projekt. GPL-3.0, uden garanti. Version {commit}. De oprindelige skabeloner og typografier følger med uændret, adskilt fra Komoris feltindstillinger.",
   "ankiSettings.cardTitle": "Kortopsætning",
   "ankiSettings.cardDescription":
     "Opslagsvinduets +-knap opretter straks et kort ud fra disse valg; rediger det senere i Ankis browser.",
@@ -612,14 +612,14 @@ export const da: MessageCatalog = {
   "ankiSettings.model": "Notetype",
   "ankiSettings.modelHint": "Felterne nedenfor følger denne notetype.",
   "ankiSettings.lapisMissing":
-    "Lapis mangler. Du kan oprette den medfølgende upstream-notetype eller bruge din egen.",
+    "Lapis mangler. Du kan oprette den medfølgende originale notetype eller bruge din egen.",
   "ankiSettings.createLapisEllipsis": "Opret Lapis…",
   "ankiSettings.useAnother": "Brug en anden notetype",
   "ankiSettings.lapisIncompatible":
     "En eksisterende Lapis har andre felter. Den bevares. Tilknyt dens felter manuelt, eller vælg en anden notetype; de medfølgende standarder er ikke tilgængelige.",
   "ankiSettings.fieldContents": "Feltindhold",
   "ankiSettings.fieldContentsHint":
-    "Vælg, hvad der udfylder hvert felt, eller skriv en skabelon. Et ordbogsvalg bruger dens definitioner fra opslaget; Billede bruger bogens omslag.",
+    "Vælg, hvad der udfylder hvert felt, eller skriv en skabelon. Vælger du en ordbog, bruges dens definitioner fra opslaget; Billede bruger bogens omslag.",
   "ankiSettings.acceptFields": "Accepter nuværende felter",
   "ankiSettings.lapisDefault": "Lapis-standard",
   "ankiSettings.dictionariesFailed":
@@ -639,9 +639,9 @@ export const da: MessageCatalog = {
   "ankiSettings.createLapisDescription":
     "Opret den medfølgende Lapis Mining-skabelon og -stil (GPL-3.0, ingen garanti) med de originale felter i rækkefølge. Der importeres hverken kortsæt eller eksempelnoter. Eksisterende notetyper bevares.",
   "ankiSettings.createLapis": "Opret Lapis",
-  "ankiSettings.upstream": "Upstream-kilde og opsætning",
+  "ankiSettings.upstream": "Oprindeligt projekt og opsætning",
   "ankiSettings.license": "GPL-3.0-licens",
-  "ankiSettings.pinned": "Fastlåst commit {commit}.",
+  "ankiSettings.pinned": "Version {commit}.",
   "ankiSettings.custom": "Egen tekst eller skabelon",
   "ankiSettings.empty": "Lad stå tomt",
   "ankiSettings.unavailableDictionary": "Utilgængelig ordbog (bevaret)",
@@ -652,7 +652,7 @@ export const da: MessageCatalog = {
     "Brug et indholdsvalg eller gyldige pladsholdere, op til 4096 UTF-8-byte.",
   "ankiSettings.tags": "Kortmærker",
   "ankiSettings.tagsHint":
-    "Tekstmærker med små bogstaver adskilt af mellemrum for denne notetype. Lad stå tomt for ingen tekstmærker.",
+    "Tekstmærker med små bogstaver adskilt af mellemrum for denne notetype. Lad feltet stå tomt, hvis du ikke vil have tekstmærker.",
   "ankiSettings.addDictionaryTag": "Tilføj ordbogsmærke",
   "ankiSettings.chooseDictionary": "Vælg en ordbog…",
   "ankiSettings.tagValues": "{title} (frekvens-/niveauværdier)",
@@ -824,7 +824,7 @@ export const da: MessageCatalog = {
   "lookupLanguage.id": "Indonesisk",
   "popupSettings.cjkOnly": "Slå kun japansk/CJK-tekst op",
   "popupSettings.cjkOnlyHint":
-    "Ignorer automatiske opslag uden kanji, kana eller hangul. Ordbogssøgninger og udtrykkelige links er stadig tilgængelige.",
+    "Ignorer automatiske opslag uden kanji, kana eller hangul. Ordbogssøgninger og links virker stadig.",
   "popupSettings.scanLength": "Opslagslængde",
   "popupSettings.scanLengthHint":
     "Tegn, der læses fra ordet under markøren. Markeret tekst slås op i sin helhed.",
@@ -857,7 +857,7 @@ export const da: MessageCatalog = {
   "popupSources.noneImported": "Ingen egnede ordbøger importeret.",
   "popupSources.openSettings": "Åbn ordbogsindstillinger",
   "popupSources.dialogDescription":
-    "Alle importerede kilder er tilgængelige i de roller, de understøtter. Udtrykkelige valg beholder deres id'er, når rækkefølgen ændres; fjernede kilder forbliver utilgængelige.",
+    "Alle importerede ordbøger, der understøtter dette, vises. Dine valg bevares, når du ændrer rækkefølgen af ordbøgerne, og en fjernet ordbog vises som utilgængelig.",
   "popupSources.apply": "Anvend",
   "popupSources.loadingSources": "Indlæser kilder…",
   "popupSources.availabilityFailed": "Kildernes tilgængelighed kunne ikke indlæses.",
@@ -866,7 +866,7 @@ export const da: MessageCatalog = {
   "popupSources.selected": "Valgte kilder",
   "popupSources.revision": "Revision {revision}",
   "popupSources.unavailableSource": "Utilgængelig kilde nr. {id}",
-  "popupSources.noneSelected": "Ingen kilder valgt. Dette valg giver ingen data til denne rolle.",
+  "popupSources.noneSelected": "Ingen ordbøger valgt. Opslagsvinduet viser ikke disse oplysninger.",
   "popupSources.maximum_one": "Højst {count} valgt kilde.",
   "popupSources.maximum_other": "Højst {count} valgte kilder.",
   "dictionarySources.moveFailed": "Komori kunne ikke flytte {title}. Rækkefølgen er uændret.",
@@ -981,7 +981,7 @@ export const da: MessageCatalog = {
   "starter.alreadyImported":
     "Denne revision er allerede installeret. Der blev ikke tilføjet en dublet.",
   "starter.interrupted":
-    "Download eller import blev afbrudt. Prøv igen for at gøre det færdigt; en installeret revision dubleres ikke.",
+    "Download eller import blev afbrudt. Prøv igen for at gøre det færdigt; en version, der allerede er installeret, tilføjes ikke to gange.",
   "starter.failed":
     "Download eller import mislykkedes. Tjek din forbindelse, og prøv igen. Dine eksisterende ordbøger bevares.",
   "color.choose": "Vælg farve for {label}",
@@ -1013,26 +1013,24 @@ export const da: MessageCatalog = {
   "noteMenu.delete": "Slet",
   "library.relinked": "Kilden er forbundet igen",
   "library.relinkedMessage":
-    "{title} er tilgængelig igen. Bogens identitet i Komoris katalog og dens tilstand er bevaret.",
+    "{title} er tilgængelig igen. Alt, hvad der var gemt for bogen, er bevaret.",
   "library.relinkedNoRefresh": "Kilden er forbundet igen, men biblioteket kunne ikke opdateres",
   "library.relinkedNoRefreshMessage": "Brug Prøv igen for at genindlæse den reparerede bog.",
   "library.relinkFailed": "Genforbindelsen kunne ikke fuldføres",
   "library.relinkFailedNative":
-    "Komori kunne ikke fuldføre genforbindelsen. Prøv igen, eller vælg en anden EPUB.",
+    "Komori kunne ikke genforbinde denne bog. Prøv igen, eller vælg en anden EPUB.",
   "library.notInLibrary": "Denne bog er ikke længere i biblioteket.",
   "library.untitled": "Bog uden titel",
-  "library.noRemovalResult": "Komori returnerede intet resultat for fjernelsen.",
+  "library.noRemovalResult": "Komori kunne ikke bekræfte fjernelsen.",
   "library.importFailed": "Importen kunne ikke fuldføres: {error}",
-  "library.removeFailures_one":
-    "{count} bog kunne ikke fjernes. De vellykkede fjernelser blev bevaret.",
-  "library.removeFailures_other":
-    "{count} bøger kunne ikke fjernes. De vellykkede fjernelser blev bevaret.",
+  "library.removeFailures_one": "{count} bog kunne ikke fjernes.",
+  "library.removeFailures_other": "{count} bøger kunne ikke fjernes.",
   "library.groupNotFound": "Gruppen blev ikke fundet",
   "library.loading": "Indlæser dit bibliotek…",
   "library.unavailable": "Biblioteket er ikke tilgængeligt",
   "library.empty": "Ingen bøger endnu",
   "library.emptyDescription":
-    "Tilføj en eller flere EPUB-filer for at starte dit bibliotek. Dine originaler bliver, hvor de er.",
+    "Tilføj en eller flere EPUB-filer for at komme i gang med dit bibliotek. Dine originaler bliver, hvor de er.",
   "library.noneFound": "Ingen bøger fundet",
   "library.noneFoundHint": "Prøv en anden søgning eller et andet filter.",
   "library.selection": "Markering i biblioteket",
@@ -1070,12 +1068,11 @@ export const da: MessageCatalog = {
   "library.bulkTitle_one": "Fjern {count} bog fra Komori?",
   "library.bulkTitle_other": "Fjern {count} bøger fra Komori?",
   "library.relinkCanceled": "Genforbindelse annulleret",
-  "library.relinkCanceledMessage": "Bibliotekets post blev ikke ændret.",
+  "library.relinkCanceledMessage": "Dit bibliotek blev ikke ændret.",
   "library.relinkInvalid": "Erstatningen er ikke en gyldig EPUB",
   "library.relinkInvalidMessage": "Vælg en gyldig EPUB-fil, og prøv igen.",
   "library.relinkDuplicate": "Den EPUB er allerede i dit bibliotek",
-  "library.relinkDuplicateMessage":
-    "Vælg en anden EPUB. Komori fletter ikke de to poster i biblioteket automatisk.",
+  "library.relinkDuplicateMessage": "Vælg en anden EPUB. Komori slår ikke de to bøger sammen.",
   "library.relinkUnreadable": "Erstatningen kunne ikke læses",
   "library.relinkUnreadableMessage":
     "Tjek, at filen stadig findes, og at du har tilladelse til at åbne den, og prøv så igen.",
@@ -1105,14 +1102,14 @@ export const da: MessageCatalog = {
   "libraryToolbar.sort.progress": "Fremskridt",
   "libraryToolbar.sort.characters": "Tegn",
   "libraryToolbar.sort.words": "Ord",
-  "libraryToolbar.sort.recentHint": "Brug den velkendte læserækkefølge",
+  "libraryToolbar.sort.recentHint": "Senest åbnet først",
   "libraryToolbar.sort.addedHint": "Nyeste importer først",
   "libraryToolbar.sort.titleHint": "Sorter alfabetisk",
   "libraryToolbar.sort.author": "Forfatter",
   "libraryToolbar.sort.authorHint": "Efter forfatter, derefter titel",
   "libraryToolbar.sort.progressHint": "Sorter efter fremskridt",
-  "libraryToolbar.sort.charactersHint": "Længste CJK-bøger først",
-  "libraryToolbar.sort.wordsHint": "Længste ordtalte bøger først",
+  "libraryToolbar.sort.charactersHint": "Flest tegn først",
+  "libraryToolbar.sort.wordsHint": "Flest ord først",
   "libraryToolbar.cardSeries": "Serie",
   "libraryToolbar.cardLanguage": "Sprog",
   "libraryToolbar.cardKanji": "Unikke kanji",
@@ -1195,7 +1192,7 @@ export const da: MessageCatalog = {
   "library.desktopOnly": "Åbn Komori i skrivebordsappen for at få adgang til dit bibliotek.",
   "series.save": "Gem serie",
   "series.description_one":
-    "Vælg serien for {count} bog. En serie angivet her erstatter den i bøgernes metadata.",
+    "Vælg serien for {count} bog. En serie angivet her erstatter den i bogens metadata.",
   "series.description_other":
     "Vælg serien for {count} bøger. En serie angivet her erstatter den i bøgernes metadata.",
   "series.title": "Serie",
@@ -1222,7 +1219,7 @@ export const da: MessageCatalog = {
   "statistics.rangeFrom": "Fra",
   "statistics.rangeTo": "Til",
   "statistics.back": "Tilbage til biblioteket",
-  "statistics.description": "Din læserytme, dit fremskridt i biblioteket og din skriftaktivitet.",
+  "statistics.description": "Dit læsetempo, bibliotekets fremskridt og de tegn, du har læst.",
   "statistics.range": "Statistikperiode",
   "statistics.loadFailedDescription":
     "Komori kunne ikke læse dine læsesessioner eller dit bibliotek. Intet blev ændret.",
@@ -1344,7 +1341,7 @@ export const da: MessageCatalog = {
   "statisticsCards.charactersFailed": "Bibliotekets tegn kunne ikke indlæses.",
   "statisticsCards.loadingCharacters": "Indlæser tegn…",
   "statisticsCards.noJapanese": "Ingen japanske bøger med optalte kanji endnu.",
-  "statisticsCards.noChinese": "Ingen kinesiske bøger med optalte kanji endnu.",
+  "statisticsCards.noChinese": "Ingen kinesiske bøger med optalte tegn endnu.",
   "statisticsCards.noMatch": "Ingen kanji i biblioteket matcher »{query}«.",
   "statisticsCards.kanji": "{character}: i {books}. Slå op i ordbogen",
   "statisticsCards.kanjiCompleted":
@@ -1512,8 +1509,7 @@ export const da: MessageCatalog = {
   "reader.imageFailed": "Billedet kunne ikke åbnes. Prøv igen.",
   "reader.waitAction": "Vent, til læserens aktuelle handling er færdig.",
   "reader.noteNeedsBook": "Åbn en tilgængelig bog for at oprette en note.",
-  "reader.noteSelection":
-    "Markér 1–4.096 tegn i bogen, vent, til markeringen falder på plads, og prøv igen.",
+  "reader.noteSelection": "Markér op til 4.096 tegn i bogen, og prøv igen.",
   "reader.skip": "Spring til læseområdet",
   "reader.title": "Komori-læser",
   "reader.noBookmarkYet": "Ingen bogmærker i denne bog endnu.",
@@ -1622,7 +1618,7 @@ export const da: MessageCatalog = {
   "appearancePanel.chapterSwipeThreshold": "Stryg-tærskel for kapitelskift",
   "appearancePanel.vnFixed":
     "Denne bog med fast layout beholder sine originale sider; VN-valgene gemmes.",
-  "appearancePanel.vnWhole": "Dette afsnit har ingen sikkert adskillelige afsnit og vises samlet.",
+  "appearancePanel.vnWhole": "Denne del af bogen kan ikke deles op i afsnit, så den vises samlet.",
   "appearancePanel.vnInstant":
     "Tekstanimation er ikke tilgængelig i denne browser; teksten vises med det samme.",
   "appearancePanel.footer": "Læserens Sidefod",
@@ -1635,9 +1631,9 @@ export const da: MessageCatalog = {
   "appearancePanel.hideFurigana": "Skjul furigana",
   "appearancePanel.furiganaStyle": "Måde at skjule furigana på",
   "furigana.hide": "Skjul",
-  "furigana.partial": "Delvis",
-  "furigana.toggle": "Slå til/fra",
-  "furigana.full": "Fuld",
+  "furigana.partial": "Svag",
+  "furigana.toggle": "Ved klik",
+  "furigana.full": "Ved peg eller klik",
   "furigana.reveal": "Vis læsning for {text}",
   "furigana.conceal": "Skjul læsning for {text}",
   "appearancePanel.prettyWrapUnsupported":
@@ -1703,8 +1699,7 @@ export const da: MessageCatalog = {
   "fonts.finding": "Finder computerens skrifttyper…",
   "fonts.listFailed": "Computerens skrifttyper kunne ikke vises.",
   "fonts.uploadedMissing": "Tilføjet skrifttype er ikke tilgængelig",
-  "fonts.uploadedRemoved":
-    "Denne skrifttype er ikke længere importeret. Reserveskrifttyper bruges.",
+  "fonts.uploadedRemoved": "Denne importerede skrifttype er fjernet. Reserveskrifttyper bruges.",
   "fonts.invalidName": "Ugyldigt navn på skrifttypefamilie.",
   "fonts.choose": "Vælg {name}",
   "fonts.manage": "Administrer skrifttyper for {name}",
@@ -1743,7 +1738,7 @@ export const da: MessageCatalog = {
   "background.loading": "Indlæser baggrund…",
   "background.choosing": "Vælger og forbereder billede…",
   "background.removing": "Fjerner baggrund…",
-  "background.retry": "Prøv baggrunden igen",
+  "background.retry": "Indlæs baggrunden igen",
   "viewport.preparingBook": "Forbereder din bog",
   "viewport.findingBook": "Finder din bog",
   "viewport.spaceReady": "Dit læseområde er klar",
@@ -1760,7 +1755,7 @@ export const da: MessageCatalog = {
   "viewport.renderFailed":
     "Komori kunne ikke vise denne bog. Gå tilbage til dit bibliotek, og prøv igen.",
   "viewport.findingWait": "Vent, mens Komori finder denne bog i biblioteket.",
-  "viewport.notInLibrary": "Denne katalogbog er ikke i dit bibliotek.",
+  "viewport.notInLibrary": "Denne bog er ikke i dit bibliotek.",
   "viewport.libraryFailed":
     "Komori kunne ikke indlæse dit bibliotek. Gå tilbage til dit bibliotek, og prøv igen.",
   "viewport.openFromLibrary": "Åbn en bog fra dit bibliotek, når læsning bliver mulig.",
@@ -1786,7 +1781,7 @@ export const da: MessageCatalog = {
   "notes.order": "Rækkefølge for noter",
   "notes.creationOrder": "Oprettelsesrækkefølge",
   "notes.readingOrder": "Læserækkefølge",
-  "notes.needsBook": "Åbn en katalogbog for at gemme noter.",
+  "notes.needsBook": "Åbn en bog fra dit bibliotek for at gemme noter.",
   "notes.loading": "Indlæser noter…",
   "notes.reload": "Genindlæs noter",
   "notes.savingNotes": "Gemmer noter…",
@@ -1820,7 +1815,7 @@ export const da: MessageCatalog = {
   "bookmarks.title": "Bogmærkets titel",
   "bookmarks.remove": "Fjern {title}",
   "bookmarks.save": "Gem nuværende sted",
-  "bookmarks.needsBook": "Åbn en katalogbog for at gemme steder.",
+  "bookmarks.needsBook": "Åbn en bog fra dit bibliotek for at gemme steder.",
   "bookmarks.loading": "Indlæser bogmærker…",
   "bookmarks.reload": "Genindlæs bogmærker",
   "bookmarks.saving": "Gemmer bogmærker…",
@@ -1833,8 +1828,7 @@ export const da: MessageCatalog = {
   "bookmarks.loadFailed": "Bogmærkerne kunne ikke indlæses. Prøv igen.",
   "bookmarks.saveFailed": "Bogmærkerne kunne ikke gemmes. Prøv igen.",
   "bookmarks.bookChanged": "Bogen er ændret.",
-  "bookmarks.captureFailed":
-    "Dette sted kunne ikke registreres. Vent, til bogen falder på plads, og prøv igen.",
+  "bookmarks.captureFailed": "Dette sted kunne ikke gemmes. Vent et øjeblik, og prøv igen.",
   "bookmarks.duplicate": "Dette sted har allerede et bogmærke.",
   "bookmarks.saved": "Bogmærket er gemt.",
   "bookmarks.renamed": "Bogmærket er omdøbt.",
@@ -1855,13 +1849,13 @@ export const da: MessageCatalog = {
   "images.none": "Ingen billeder fundet.",
   "images.count_one": "{count} billede",
   "images.count_other": "{count} billeder",
-  "images.retry": "Prøv billederne igen",
+  "images.retry": "Indlæs billederne igen",
   "images.truncated": "Kun de første billeder vises.",
   "images.sectionsFailed": "Nogle afsnit kunne ikke læses.",
   "images.open": "Åbn billede {index}: {name}",
   "images.unavailable": "Billedet er ikke tilgængeligt",
   "images.loading": "Indlæser billede…",
-  "images.retryThumbnail": "Prøv miniature {index} igen",
+  "images.retryThumbnail": "Indlæs miniature {index} igen",
   "viewer.label": "Fremviser til bogens billeder",
   "viewer.keys":
     "Venstre og Højre eller musehjulet skifter billede. Plus og minus zoomer, R roterer, 0 nulstiller, og Escape lukker. Træk eller rul for at panorere et zoomet billede.",
@@ -1875,7 +1869,7 @@ export const da: MessageCatalog = {
   "viewer.panArea": "Panoreringsområde for billede",
   "viewer.image": "Billede {index}",
   "viewer.displayFailed": "Dette billede kunne ikke vises.",
-  "viewer.retry": "Prøv billedet igen",
+  "viewer.retry": "Indlæs billedet igen",
   "viewer.next": "Næste billede",
   "viewer.position": "Billede {index} af {count}",
   "viewer.goTo": "Gå til placering",
@@ -1901,14 +1895,14 @@ export const da: MessageCatalog = {
   "imageBlur.reveal": "Vis billede {index}",
   "imageBlur.reblurHint": "Klik eller tryk på Enter / Mellemrum for at sløre igen",
   "imageBlur.revealHint": "Klik eller tryk på Enter / Mellemrum for at vise",
-  "failure.epubNotArchive": "Denne fil er ikke et læsbart EPUB-arkiv.",
-  "failure.epubNoContainer": "Denne EPUB har ingen læsbar pakkecontainer.",
-  "failure.epubBadContainer": "Denne EPUB har en ugyldig pakkecontainer.",
-  "failure.epubNoPackage": "Denne EPUB angiver ikke en gyldig pakkefil.",
-  "failure.epubUnreadablePackage": "Denne EPUB har ingen læsbare pakkemetadata.",
-  "failure.epubInvalidPackage": "Denne EPUB har ugyldige pakkemetadata.",
+  "failure.epubNotArchive": "Denne fil er ikke en læsbar EPUB.",
+  "failure.epubNoContainer": "Denne EPUB mangler sin containerfil (META-INF/container.xml).",
+  "failure.epubBadContainer": "Containerfilen i denne EPUB (META-INF/container.xml) er beskadiget.",
+  "failure.epubNoPackage": "Containerfilen i denne EPUB peger ikke på en gyldig pakkefil (.opf).",
+  "failure.epubUnreadablePackage": "Pakkefilen (.opf) i denne EPUB kan ikke læses.",
+  "failure.epubInvalidPackage": "Pakkefilen (.opf) i denne EPUB er beskadiget.",
   "failure.epubBrokenPackage":
-    "Denne EPUB har ugyldige pakkemetadata. Prøv en anden kopi, eller reparer den med et EPUB-redigeringsprogram, og forbind den så igen i dit bibliotek.",
+    "Pakkefilen (.opf) i denne EPUB er beskadiget. Prøv en anden kopi, eller reparer den med et EPUB-redigeringsprogram, og forbind den så igen i dit bibliotek.",
   "failure.chooseEpub": "Vælg en EPUB-fil (.epub).",
   "failure.chooseEpubNotFolder": "Vælg en EPUB-fil, ikke en mappe.",
   "failure.notAFile": "Den valgte kilde er ikke en fil.",
@@ -1945,7 +1939,7 @@ export const da: MessageCatalog = {
   "devices.noNetwork": "Intet netværk",
   "devices.port": "Port",
   "devices.portInUse": "Port {port} bruges af en anden app.",
-  "devices.failed": "Komori kunne ikke lytte på port {port}.",
+  "devices.failed": "Komori kunne ikke bruge port {port}.",
   "devices.code": "Parringskode",
   "devices.newCode": "Ny kode",
   "devices.pairingLocked":
