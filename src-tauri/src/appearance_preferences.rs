@@ -1148,7 +1148,7 @@ pub async fn save_appearance_preferences(
     // The tray menu follows the interface language at once, and the window and tray the icon.
     if saved {
         crate::window_lifecycle::relabel_tray(&app, language.as_deref().unwrap_or("en"));
-        crate::app_icon::apply(&app, icon.as_deref());
+        crate::app_icon::apply(&app, icon.as_deref(), true);
     }
     Ok(saved)
 }

@@ -13,12 +13,15 @@ Komori keeps its data in `%APPDATA%\app.komori.reader`:
 | `backups\`             | Automatic and manual snapshots (`.komoribackup`) of Komori's own data, if backups are on.                                                                                                                                |
 | `reader-fonts\`        | Downloaded and imported Reader fonts, with their licenses.                                                                                                                                                               |
 | `starter-dictionaries` | A small journal and temporary staging files for starter dictionary downloads.                                                                                                                                            |
+| `app-icons\`           | The app icon chosen in Settings, as an icon file that Komori's shortcuts show.                                                                                                                                           |
 
 The embedded browser engine (WebView2) keeps its own cache in `%LOCALAPPDATA%\app.komori.reader\EBWebView`.
 
 On Android the same files are in Komori's private app storage, which other apps cannot read. Books stay where they are on the phone: Komori keeps Android's read permission for each EPUB you pick, and gives it back when the book leaves the Library. A dictionary ZIP you pick is read once to import it; Komori keeps no permission for it.
 
 When **Launch at startup** is on, Komori adds a `Komori` value under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` (a test copy of Komori with its own app identifier names its value `Komori (<identifier>)`); turning it off, or uninstalling Komori, removes it. The installer also registers, for the current user, Komori in Explorer's Open with for EPUBs (`Software\Classes\Komori.EPUB` and its value under `.epub\OpenWithProgids`) and Explorer's EPUB thumbnail handler (a class under `Software\Classes\CLSID` and `.epub\ShellEx`), which reads each EPUB's cover inside Explorer to show it; uninstalling removes them, while Windows's own thumbnail cache may keep covers it has shown.
+
+When you choose an app icon other than the default, Komori points its own shortcuts (the Start menu entry, Desktop shortcuts and taskbar pins that start this copy of Komori) at that icon, since the Windows taskbar shows a shortcut's icon; choosing the default points them back at Komori itself. Shortcuts you gave another icon are left as they are.
 
 Komori never moves, copies or rewrites your EPUB files or dictionary archives: it reads them read-only. Exported backups are written only to the file you choose. Komori writes no log files.
 
