@@ -133,7 +133,7 @@ it("keeps category navigation, handoffs and history in sync without losing prefe
     ["General", "General Settings"],
     ["Storage", "Storage Settings"],
     ["Shortcuts", "Shortcut Settings"],
-    ["Reader popup", "Reader Popup Settings"],
+    ["Reader Popup", "Reader Popup Settings"],
     ["Dictionary", "Dictionary Settings"],
     ["Anki", "Anki Settings"],
     ["Statistics", "Statistics Settings"],
@@ -152,8 +152,8 @@ it("keeps category navigation, handoffs and history in sync without losing prefe
   await user.click(within(nav).getByRole("button", { name: "Dictionary" }));
   // Every category's content is its cards, with no loose text outside them.
   expect(document.querySelectorAll(".settings-content > p")).toHaveLength(0);
-  await user.click(within(nav).getByRole("button", { name: "Reader popup" }));
-  expect(within(nav).getByRole("button", { name: "Reader popup" })).toHaveAttribute(
+  await user.click(within(nav).getByRole("button", { name: "Reader Popup" }));
+  expect(within(nav).getByRole("button", { name: "Reader Popup" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -190,7 +190,7 @@ it("saves the lookup language chosen on the Dictionary category and keeps it acr
   await user.click(within(nav).getByRole("button", { name: "Dictionary" }));
   expect(language()).toHaveValue("ko");
   // Only this category chooses it.
-  await user.click(within(nav).getByRole("button", { name: "Reader popup" }));
+  await user.click(within(nav).getByRole("button", { name: "Reader Popup" }));
   expect(screen.queryByRole("combobox", { name: "Lookup language" })).toBeNull();
 });
 

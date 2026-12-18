@@ -670,9 +670,9 @@ export const zhTW: MessageCatalog = {
   "popupSettings.style": "彈出視窗樣式",
   "popupSettings.style.standard": "標準",
   "popupSettings.style.dictionary": "詞典",
-  "popupSettings.styleHint.standard": "標準樣式完整顯示每個詞條，包括語音、音調、頻率和Anki操作。",
+  "popupSettings.styleHint.standard": "標準樣式完整顯示每個詞條，包括發音、音調、頻率和Anki操作。",
   "popupSettings.styleHint.dictionary":
-    "詞典樣式只顯示每個詞條及其讀音和釋義，查詞更快，不含語音、音調、頻率和Anki。",
+    "詞典樣式只顯示每個詞條及其讀音和釋義，查詞更快，不含發音、音調、頻率和Anki。",
   "popupSettings.font": "字型",
   "popupSettings.fontHint": "彈出視窗中詞條、讀音和釋義的字型。Komori自帶Zen Old Mincho。",
   "popupSettings.readingPositionDictionary": "詞典樣式一律將讀音顯示在詞的上方。",

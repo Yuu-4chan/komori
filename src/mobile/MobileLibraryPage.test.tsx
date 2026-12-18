@@ -242,7 +242,7 @@ describe("selecting books on the phone", () => {
     library();
     await longPress(await tile("羅生門"), () => tile("羅生門"));
     await userEvent.click(bar().getByRole("button", { name: "Edit…" }));
-    const edit = screen.getByRole("dialog", { name: "Title and author" });
+    const edit = screen.getByRole("dialog", { name: "Title and Author" });
     const title = within(edit).getByRole("textbox", { name: "Title" });
     await userEvent.type(title, "（改）");
     await userEvent.click(within(edit).getByRole("button", { name: "Save" }));
@@ -382,11 +382,11 @@ describe("the phone Library's sheets over a sync", () => {
 
     await longPress(await tile("羅生門"), () => tile("羅生門"));
     await userEvent.click(bar().getByRole("button", { name: "Edit…" }));
-    expect(screen.getByRole("dialog", { name: "Title and author" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Title and Author" })).toBeTruthy();
     vi.mocked(listLibrary).mockResolvedValue([finished, gone]);
     synced();
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Title and author" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Title and Author" })).toBeNull(),
     );
     expect(editBooks).not.toHaveBeenCalled();
   });
@@ -467,27 +467,27 @@ describe("the phone Library's view", () => {
       "--active",
     );
 
-    await view("Status filter", "Completed");
+    await view("Status Filter", "Completed");
     expect(titles(books)).toEqual(["こころ"]);
     expect(books.textContent).toContain("1 book");
     expect(screen.queryByRole("region", { name: "Continue reading" })).toBeNull();
     expect(screen.getByRole("button", { name: "Library view" }).className).toContain("--active");
     await userEvent.click(
-      within(screen.getByRole("region", { name: "Status filter" })).getByRole("button", {
+      within(screen.getByRole("region", { name: "Status Filter" })).getByRole("button", {
         name: "All books",
       }),
     );
 
     const sorted = titles(books);
     await userEvent.click(
-      within(screen.getByRole("region", { name: "Sort books" })).getByRole("button", {
+      within(screen.getByRole("region", { name: "Sort Books" })).getByRole("button", {
         name: "Reverse order",
       }),
     );
     expect(titles(books)).toEqual([...sorted].reverse());
 
     await userEvent.click(
-      within(screen.getByRole("region", { name: "Library layout" })).getByRole("button", {
+      within(screen.getByRole("region", { name: "Library Layout" })).getByRole("button", {
         name: "List view",
       }),
     );
@@ -513,7 +513,7 @@ describe("the phone Library's view", () => {
     );
     expect(counts).toEqual(expect.arrayContaining(["2,500 / 10,000 Ch.", "10,000 / 10,000 Ch."]));
     // The list has the room for the whole word.
-    await view("Library layout", "List view");
+    await view("Library Layout", "List view");
     expect(books.querySelector(".mobile-progress__count")!.textContent).toMatch(/ characters$/);
     expect(books.textContent).not.toContain("漱石全集");
   });
@@ -565,14 +565,14 @@ describe("the phone Library's view", () => {
     // Its view has no grouping, as on the PC.
     await userEvent.click(screen.getByRole("button", { name: "Library view" }));
     const viewSheet = screen.getByRole("dialog", { name: "Library view" });
-    expect(within(viewSheet).queryByRole("region", { name: "Group books" })).toBeNull();
-    expect(within(viewSheet).getByRole("region", { name: "Sort books" })).toBeTruthy();
+    expect(within(viewSheet).queryByRole("region", { name: "Group Books" })).toBeNull();
+    expect(within(viewSheet).getByRole("region", { name: "Sort Books" })).toBeTruthy();
   });
 
   it("groups by series under headings, and a heading selects its books", async () => {
     library();
     await allBooks();
-    await view("Group books", "Series");
+    await view("Group Books", "Series");
     closeSheet();
     const books = await allBooks();
     const headings = [...books.querySelectorAll(".mobile-group-heading")].map(

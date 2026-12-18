@@ -33,7 +33,7 @@ describe("Storage settings", () => {
     expect(sizeOf("Dictionaries")).toHaveTextContent("736 MB");
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Disk space", "Backup"]);
+    ).toEqual(["Disk Space", "Backup"]);
     // Removing something gives its space back, so there is nothing left to reclaim by hand.
     expect(screen.queryByRole("button", { name: /Reclaim/ })).not.toBeInTheDocument();
   });

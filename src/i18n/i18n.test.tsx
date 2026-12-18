@@ -357,6 +357,141 @@ describe("interface language catalogs", () => {
     }
   });
 
+  it("writes titles in title case in every language with capital letters", () => {
+    // Page, category, card, section, panel and dialog titles that name something. Row labels,
+    // descriptions, messages and questions stay in sentence case.
+    const titles = [
+      "settings.title",
+      "settings.general",
+      "settings.storage",
+      "settings.shortcuts",
+      "settings.popup",
+      "settings.dictionary",
+      "settings.statistics",
+      "settings.anki",
+      "settings.discord",
+      "settings.devices",
+      "settings.groupApplication",
+      "settings.groupReading",
+      "settings.groupIntegrations",
+      "settings.generalTitle",
+      "settings.storageTitle",
+      "settings.shortcutsTitle",
+      "settings.popupTitle",
+      "settings.dictionaryTitle",
+      "settings.statisticsTitle",
+      "settings.ankiTitle",
+      "settings.discordTitle",
+      "settings.devicesTitle",
+      "shell.library",
+      "shell.statistics",
+      "shell.settings",
+      "shell.dictionary",
+      "ankiSettings.connectionTitle",
+      "ankiSettings.cardTitle",
+      "ankiSettings.fieldContents",
+      "ankiSettings.duplicates",
+      "ankiSettings.newDeck",
+      "appearance.title",
+      "backup.title",
+      "backup.snapshotsTitle",
+      "devices.title",
+      "devices.paired",
+      "dictionarySources.title",
+      "dictionarySources.installed",
+      "starter.title",
+      "wordAudio.title",
+      "discord.title",
+      "folders.cardTitle",
+      "folders.title",
+      "popupSettings.appearanceTitle",
+      "popupSources.title",
+      "popupSources.select",
+      "appearancePanel.typography",
+      "appearancePanel.pageFlow",
+      "appearancePanel.footer",
+      "appearancePanel.textBehavior",
+      "appearancePanel.touch",
+      "background.title",
+      "fonts.managerTitle",
+      "popupPreview.title",
+      "popupSettings.title",
+      "popupSettings.triggers",
+      "popupSettings.scanning",
+      "reader.title",
+      "readerTheme.title",
+      "readingStatus.thisSession",
+      "readingStatus.thisBook",
+      "readingStatus.toFinish",
+      "shortcuts.title",
+      "shortcuts.shortcut",
+      "shortcuts.action",
+      "shortcuts.availability",
+      "shortcuts.contextLibrary",
+      "shortcuts.contextPages",
+      "shortcuts.contextReader",
+      "shortcuts.contextPopup",
+      "shortcuts.contextLibrarySelection",
+      "shortcuts.contextDictionarySelection",
+      "shortcuts.contextLookup",
+      "shortcuts.contextImageViewer",
+      "shortcuts.contextControls",
+      "startup.title",
+      "statisticsCards.languages",
+      "statisticsCards.completion",
+      "statisticsCards.explorer",
+      "statisticsCards.booksRead",
+      "statistics.daily",
+      "statistics.activity",
+      "statistics.overview",
+      "statisticsSettings.title",
+      "statisticsSettings.recordedTitle",
+      "storage.title",
+      "sync.continueFrom",
+      "sync.connection",
+      "sync.dictionaries",
+      "sync.placeAll",
+      "sync.placePhone",
+      "sync.placePc",
+      "sync.show",
+      "sidebar.appearance",
+      "sidebar.chapters",
+      "sidebar.images",
+      "sidebar.bookmarks",
+      "sidebar.notes",
+      "sidebar.search",
+      "libraryToolbar.statusFilter",
+      "libraryToolbar.groupBooks",
+      "libraryToolbar.sortBooks",
+      "libraryToolbar.layout",
+      "dailyEdit.title",
+      "edit.title",
+      "series.title",
+      "libraryToolbar.visibleOnCards",
+      "popupSources.selectDefinitions",
+      "popupSources.selectFrequency",
+      "popupSources.selectPitch",
+      "popupSources.selectPronunciation",
+    ];
+    // Articles, conjunctions and short prepositions stay lowercase after the first word.
+    const small = new Set(
+      "a aan ab ad af agli ai al albo alla alle allo am an and ao aos as at atau au auf aus aux av avec bei beim bij bis but by chez cho com con các của da dagli dai dal dalla dalle dallo dan dans dari das de degli dei del della delle dello dem den dengan depuis der des desde di die dla do dos du durch e ed een ein eine einem einen einer eines el eller em en entre et ett for fra from från för für gegen gibi gli hacia hasta het i il ile im in ins into için ja ke la las le les lo los lub med met mit na naar nach nas negli nei nel nella nelle nello những no nor nos o och od oder of og ohne om on op or oraz os ou over pada par para pela pelas pelo pelos per po por pour przy på sans seit sem sin sobre sous su sugli sui sul sulla sulle sullo sur tai the theo til till to tot tra u uit um uma un una und une uno unter untuk van vanaf ve vers veya via vom von voor vs và với w we with y ya yang z za ze zu zum zur à às över über ένα έναν ή ανά από για η και μία με μια ο οι που σε στα στη στην στις στο στον στους τα την της το τον του των без в во для за и из или к между на над о об от по под при про с со у через ở".split(
+        " ",
+      ),
+    );
+    for (const language of interfaceLanguages) {
+      const catalog = catalogs[language] as Record<string, string>;
+      for (const key of titles)
+        catalog[key]!.split(/\s+/).forEach((word, index) => {
+          // An elided article (d’, l’, dell’) stays lowercase before the word it joins.
+          const letters = word
+            .replace(/^[^\p{L}{]+/u, "")
+            .replace(/^\p{Ll}{1,5}[’'](?=\p{L})/u, "");
+          if (letters.startsWith("{") || (index > 0 && small.has(letters.toLowerCase()))) return;
+          expect(letters, `${language} ${key}: ${catalog[key]}`).not.toMatch(/^\p{Ll}/u);
+        });
+    }
+  });
   it("never names Yomitan in interface text", () => {
     for (const language of interfaceLanguages)
       for (const [key, text] of Object.entries(catalogs[language]))

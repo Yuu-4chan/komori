@@ -20,7 +20,7 @@ const progress = {
 const live = () => ({ readingMs: 4 * 60_000, unitsRead: 1_200, session: null });
 
 function bookRow(label: string) {
-  const book = screen.getByRole("heading", { name: "This book" }).closest("section")!;
+  const book = screen.getByRole("heading", { name: "This Book" }).closest("section")!;
   return within(book).getByText(label).nextElementSibling;
 }
 
@@ -36,7 +36,7 @@ describe("the Reader pill's statistics", () => {
     expect(bookRow("Reading time")).toHaveTextContent(/^—$/);
     expect(bookRow("Sessions")).toHaveTextContent(/^—$/);
     // The session itself and the book's place are known.
-    const session = screen.getByRole("heading", { name: "This session" }).closest("section")!;
+    const session = screen.getByRole("heading", { name: "This Session" }).closest("section")!;
     expect(within(session).getByText("Reading time").nextElementSibling).toHaveTextContent("4m");
     expect(bookRow("Progress")).toHaveTextContent("5%");
     fail(new Error("catalog busy"));

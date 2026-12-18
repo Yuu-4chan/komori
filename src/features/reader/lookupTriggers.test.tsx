@@ -83,7 +83,7 @@ describe("Lookup trigger preferences", () => {
           </AppearanceProvider>
         </MemoryRouter>,
       );
-      await screen.findByText("Scanning and results");
+      await screen.findByText("Scanning and Results");
       expect(
         screen.queryByRole("switch", { name: "Only look up Japanese/CJK text" }) !== null,
       ).toBe(shown);
@@ -145,7 +145,7 @@ describe("Lookup trigger preferences", () => {
         </MemoryRouter>,
       );
     const view = mount();
-    await screen.findByRole("group", { name: "Lookup triggers" });
+    await screen.findByRole("group", { name: "Lookup Triggers" });
     for (const label of [
       "Keyboard shortcut",
       "Mouse selection",

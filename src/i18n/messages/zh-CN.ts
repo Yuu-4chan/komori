@@ -669,9 +669,9 @@ export const zhCN: MessageCatalog = {
   "popupSettings.style": "弹窗样式",
   "popupSettings.style.standard": "标准",
   "popupSettings.style.dictionary": "词典",
-  "popupSettings.styleHint.standard": "标准样式完整显示每个词条，包括语音、音调、频率和Anki操作。",
+  "popupSettings.styleHint.standard": "标准样式完整显示每个词条，包括发音、音调、频率和Anki操作。",
   "popupSettings.styleHint.dictionary":
-    "词典样式只显示每个词条及其读音和释义，查词更快，不含语音、音调、频率和Anki。",
+    "词典样式只显示每个词条及其读音和释义，查词更快，不含发音、音调、频率和Anki。",
   "popupSettings.font": "字体",
   "popupSettings.fontHint": "弹窗中词条、读音和释义的字体。Komori自带Zen Old Mincho。",
   "popupSettings.readingPositionDictionary": "词典样式始终将读音显示在词的上方。",

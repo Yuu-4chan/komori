@@ -171,7 +171,7 @@ describe("the Library on a phone paired with a PC", () => {
     ).getAllByRole("button");
     expect(choices.map((each) => [each.textContent, each.getAttribute("aria-pressed")])).toEqual([
       ["All3", "true"],
-      ["On this phone2", "false"],
+      ["On This Phone2", "false"],
       ["On PC2", "false"],
     ]);
     await userEvent.click(choices[2]!);
@@ -179,8 +179,8 @@ describe("the Library on a phone paired with a PC", () => {
     fireEvent.click(document.querySelector(".mobile-sheet-layer")!);
     expect(books.querySelector("h2")!.textContent).toBe("On PC");
     expect(titles(books)).toEqual(["それから", "三四郎"]);
-    await choosePlace(/^On this phone/);
-    expect(books.querySelector("h2")!.textContent).toBe("On this phone");
+    await choosePlace(/^On This Phone/);
+    expect(books.querySelector("h2")!.textContent).toBe("On This Phone");
     expect(titles(books)).toEqual(["三四郎", "羅生門"]);
     await choosePlace(/^All/);
     expect(titles(books)).toEqual(["それから", "三四郎", "羅生門"]);
@@ -202,8 +202,8 @@ describe("the Library on a phone paired with a PC", () => {
     await waitFor(() => expect(counts()).toEqual(["All", "4 books"]));
     expect(document.querySelector(".mobile-header .library-summary")).toBeNull();
 
-    await choosePlace(/^On this phone/);
-    expect(counts()).toEqual(["On this phone", "2 books"]);
+    await choosePlace(/^On This Phone/);
+    expect(counts()).toEqual(["On This Phone", "2 books"]);
     await choosePlace(/^On PC/);
     expect(counts()).toEqual(["On PC", "3 books"]);
     expect(document.querySelector(".mobile-books-heading")!.textContent).toBe("On PC3 books");

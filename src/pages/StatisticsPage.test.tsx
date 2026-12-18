@@ -158,7 +158,7 @@ describe("Statistics", () => {
       save: vi.fn(async () => {}),
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     expect(
       within(calendar).queryByRole("button", { name: "Edit daily activity for Removed fourth" }),
     ).not.toBeInTheDocument();
@@ -195,7 +195,7 @@ describe("Statistics", () => {
       session(EN, new Date(2026, 9, 15, 12), 10, 900),
     ]);
     renderPage();
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     const rows = within(calendar).getAllByRole("button", {
       name: "Edit daily activity for Harbor Notes",
     });
@@ -204,7 +204,7 @@ describe("Statistics", () => {
       "900 Ch. · 10m",
     ]);
     fireEvent.click(rows[1]);
-    const dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    const dialog = screen.getByRole("dialog", { name: "Edit Daily Activity" });
     expect(within(dialog).getByRole("textbox", { name: "Characters read" })).toHaveValue("900");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Characters read" }), {
       target: { value: "1000" },
@@ -227,11 +227,11 @@ describe("Statistics", () => {
 
   it("saves amounts typed in another script's digits", async () => {
     renderPage();
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     fireEvent.click(
       within(calendar).getByRole("button", { name: "Edit daily activity for Harbor Notes" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    const dialog = screen.getByRole("dialog", { name: "Edit Daily Activity" });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Words read" }), {
       target: { value: "٣٠٠٠" },
     });
@@ -253,11 +253,11 @@ describe("Statistics", () => {
       save: vi.fn(async () => {}),
     } as unknown as AppearanceStore;
     renderPage(store);
-    const calendar = await screen.findByRole("region", { name: "Atividade diária" });
+    const calendar = await screen.findByRole("region", { name: "Atividade Diária" });
     fireEvent.click(
       within(calendar).getByRole("button", { name: "Editar a atividade diária de Harbor Notes" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Editar a atividade diária" });
+    const dialog = screen.getByRole("dialog", { name: "Editar a Atividade Diária" });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Tempo gasto (minutos)" }), {
       target: { value: "30,5" },
     });
@@ -274,7 +274,7 @@ describe("Statistics", () => {
     const original = await listReadingSessions();
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     await user.click(
       within(calendar).getByRole("button", { name: "Edit daily activity for Harbor Notes" }),
     );
@@ -320,11 +320,11 @@ describe("Statistics", () => {
   it("right-clicks a stable book/day, validates, cancels and saves with refreshed totals", async () => {
     const view = renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     const edit = () =>
       within(calendar).getByRole("button", { name: "Edit daily activity for Harbor Notes" });
     fireEvent.contextMenu(edit().closest("li")!);
-    let dialog = screen.getByRole("dialog", { name: "Edit daily activity" });
+    let dialog = screen.getByRole("dialog", { name: "Edit Daily Activity" });
     expect(dialog).toHaveTextContent("October 15, 2026");
     expect(within(dialog).getByRole("textbox", { name: "Words read" })).toHaveValue("6000");
     await user.clear(within(dialog).getByRole("textbox", { name: "Words read" }));
@@ -384,7 +384,7 @@ describe("Statistics", () => {
     expect(within(calendar).getByRole("complementary", { name: "Day details" })).toHaveTextContent(
       "3,000 Wo.",
     );
-    const metrics = screen.getByRole("region", { name: "Reading activity" });
+    const metrics = screen.getByRole("region", { name: "Reading Activity" });
     expect(
       within(metrics).getByText("Reading time", { selector: "span" }).closest("article"),
     ).toHaveTextContent("1h 30m");
@@ -397,7 +397,7 @@ describe("Statistics", () => {
     view.unmount();
     vi.mocked(listReadingSessions).mockResolvedValue(saved);
     renderPage();
-    const reloaded = await screen.findByRole("region", { name: "Daily activity" });
+    const reloaded = await screen.findByRole("region", { name: "Daily Activity" });
     expect(within(reloaded).getByRole("complementary", { name: "Day details" })).toHaveTextContent(
       "3,000 Wo.",
     );
@@ -406,7 +406,7 @@ describe("Statistics", () => {
   it("makes the month one Tab stop that the arrow keys move through by day and week", async () => {
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     const days = () =>
       Array.from(calendar.querySelectorAll<HTMLElement>(".statistics-calendar__day"));
     const stops = () => days().filter((day) => day.tabIndex >= 0);
@@ -435,7 +435,7 @@ describe("Statistics", () => {
   it("keeps failed edits in the floating editor without exposing native errors, and cancels with Escape", async () => {
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     await user.click(within(calendar).getByRole("button", { name: "October 14: 1h 00m read" }));
     await user.click(
       within(calendar).getByRole("button", { name: "Edit daily activity for 秋の手紙" }),
@@ -461,7 +461,7 @@ describe("Statistics", () => {
   it("shows each range's real reading and the Library's cards", async () => {
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const metrics = await screen.findByRole("region", { name: "Reading activity" });
+    const metrics = await screen.findByRole("region", { name: "Reading Activity" });
     const metric = (label: string) =>
       within(metrics).getByText(label, { selector: "span" }).closest("article")!;
     expect(metric("Reading time")).toHaveTextContent("1h 20m");
@@ -482,7 +482,7 @@ describe("Statistics", () => {
     expect(metric("Reading time")).toHaveTextContent("1h 50m");
     expect(metric("Characters read")).toHaveTextContent("24,000");
 
-    const overview = screen.getByRole("region", { name: "Library overview" });
+    const overview = screen.getByRole("region", { name: "Library Overview" });
     expect(within(overview).getByText("Books").closest("article")).toHaveTextContent("2");
     expect(within(overview).getByText("Completed").closest("article")).toHaveTextContent(
       "50% of library",
@@ -571,7 +571,7 @@ describe("Statistics", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.click(await screen.findByRole("button", { name: "Statistics range: Month" }));
     await user.click(screen.getByRole("menuitemradio", { name: /All time/ }));
-    const explorer = (await screen.findByText("Character explorer")).closest("article")!;
+    const explorer = (await screen.findByText("Character Explorer")).closest("article")!;
     await user.click(within(explorer).getByRole("button", { name: "Chinese" }));
     await waitFor(() =>
       expect(saved).toMatchObject({ statisticsRange: "all", statisticsKanjiScript: "zh" }),
@@ -581,7 +581,7 @@ describe("Statistics", () => {
     expect(
       await screen.findByRole("button", { name: "Statistics range: All time" }),
     ).toBeInTheDocument();
-    const reopened = (await screen.findByText("Character explorer")).closest("article")!;
+    const reopened = (await screen.findByText("Character Explorer")).closest("article")!;
     expect(within(reopened).getByRole("button", { name: "Chinese" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -596,13 +596,13 @@ describe("Statistics", () => {
     ]);
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const metrics = await screen.findByRole("region", { name: "Reading activity" });
+    const metrics = await screen.findByRole("region", { name: "Reading Activity" });
     const metric = (label: string) =>
       within(metrics).getByText(label, { selector: "span" }).closest("article")!;
     await user.click(screen.getByRole("button", { name: "Statistics range: Month" }));
     await user.click(screen.getByRole("menuitemradio", { name: /Today/ }));
     expect(metric("Reading time")).toHaveTextContent("45m");
-    const calendar = screen.getByRole("region", { name: "Daily activity" });
+    const calendar = screen.getByRole("region", { name: "Daily Activity" });
     const details = within(calendar).getByRole("complementary", { name: "Day details" });
     expect(details).toHaveTextContent("45m reading");
 
@@ -615,7 +615,7 @@ describe("Statistics", () => {
     expect(within(calendar).getByRole("button", { name: "November 30: no reading" })).toBeTruthy();
     expect(details).toHaveTextContent("10m reading");
     expect(
-      within(screen.getByRole("region", { name: "Library overview" }))
+      within(screen.getByRole("region", { name: "Library Overview" }))
         .getByText("Current streak")
         .closest("article"),
     ).toHaveTextContent("2 days");
@@ -627,7 +627,7 @@ describe("Statistics", () => {
       session(JA, new Date(2026, 9, 31, 22), 45, 9_000),
     ]);
     renderPage();
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     const details = within(calendar).getByRole("complementary", { name: "Day details" });
     expect(details).toHaveTextContent("45m reading");
     await act(async () => vi.advanceTimersByTimeAsync(15_000));
@@ -638,11 +638,11 @@ describe("Statistics", () => {
   it("shows an earlier month or chosen days, each against the period before", async () => {
     const { container } = renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const metrics = await screen.findByRole("region", { name: "Reading activity" });
+    const metrics = await screen.findByRole("region", { name: "Reading Activity" });
     const metric = (label: string) =>
       within(metrics).getByText(label, { selector: "span" }).closest("article")!;
     const range = container.querySelector<HTMLElement>(".statistics-range")!;
-    const calendar = screen.getByRole("region", { name: "Daily activity" });
+    const calendar = screen.getByRole("region", { name: "Daily Activity" });
     expect(metrics).toHaveTextContent("October 2026");
     // The month field beside the range shows a year's months, back to the first session's;
     // the daily calendar follows.
@@ -697,7 +697,7 @@ describe("Statistics", () => {
   it("shows only the books finished in the range as covers, each opening its own totals", async () => {
     let page = renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const card = await screen.findByRole("region", { name: "Books read" });
+    const card = await screen.findByRole("region", { name: "Books Read" });
     const covers = () => within(card).getAllByRole("button", { name: /秋の手紙|Harbor Notes/ });
     // 秋の手紙 was read this month but not finished.
     expect(covers().map((cover) => cover.getAttribute("aria-label"))).toEqual(["Harbor Notes"]);
@@ -729,7 +729,7 @@ describe("Statistics", () => {
       }),
     ]);
     page = renderPage();
-    const finished = await screen.findByRole("region", { name: "Books read" });
+    const finished = await screen.findByRole("region", { name: "Books Read" });
     expect(
       within(finished)
         .getAllByRole("button", { name: /秋の手紙|Harbor Notes/ })
@@ -767,7 +767,7 @@ describe("Statistics", () => {
       .mockResolvedValueOnce([...books, nightTrain(new Date(2026, 9, 11, 12))]);
     libraryCache.reset();
     page = renderPage();
-    const marked = await screen.findByRole("region", { name: "Books read" });
+    const marked = await screen.findByRole("region", { name: "Books Read" });
     await waitFor(() =>
       expect(
         within(marked)
@@ -802,10 +802,10 @@ describe("Statistics", () => {
       session(JA, new Date(2026, 9, 14, 9), 60, 18_000),
     ]);
     renderPage();
-    const metrics = await screen.findByRole("region", { name: "Reading activity" });
+    const metrics = await screen.findByRole("region", { name: "Reading Activity" });
     expect(within(metrics).getByText("Characters read")).toBeInTheDocument();
     expect(within(metrics).queryByText("Words read")).not.toBeInTheDocument();
-    const overview = screen.getByRole("region", { name: "Library overview" });
+    const overview = screen.getByRole("region", { name: "Library Overview" });
     expect(within(overview).getByText("CJK characters")).toBeInTheDocument();
     expect(within(overview).queryByText("Words counted")).not.toBeInTheDocument();
   });
@@ -813,14 +813,14 @@ describe("Statistics", () => {
   it("shows a calendar day's reading and books, in the range's month", async () => {
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     // The range is the page's one month: the calendar has no switcher of its own.
     expect(within(calendar).queryByRole("button", { name: "Previous month" })).toBeNull();
     expect(within(calendar).getByRole("button", { name: "October 31: no reading" })).toBeTruthy();
     // Today is chosen first.
     const details = within(calendar).getByRole("complementary", { name: "Day details" });
     expect(details).toHaveTextContent("20m reading");
-    expect(within(calendar).getByRole("complementary", { name: "Books read" })).toHaveTextContent(
+    expect(within(calendar).getByRole("complementary", { name: "Books Read" })).toHaveTextContent(
       "Harbor Notes",
     );
     const october14 = within(calendar).getByRole("button", { name: "October 14: 1h 00m read" });
@@ -830,7 +830,7 @@ describe("Statistics", () => {
     await user.click(october14);
     expect(details).toHaveTextContent("1h 00m reading");
     expect(details).toHaveTextContent("18,000 Ch.");
-    expect(within(calendar).getByRole("complementary", { name: "Books read" })).toHaveTextContent(
+    expect(within(calendar).getByRole("complementary", { name: "Books Read" })).toHaveTextContent(
       "山田 花子18,000 Ch. · 1h 00m",
     );
     await user.click(within(calendar).getByRole("button", { name: "October 13: no reading" }));
@@ -870,7 +870,7 @@ describe("Statistics", () => {
     ]);
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const calendar = await screen.findByRole("region", { name: "Daily activity" });
+    const calendar = await screen.findByRole("region", { name: "Daily Activity" });
     const details = within(calendar).getByRole("complementary", { name: "Day details" });
     expect(details).toHaveTextContent("35m reading");
     const devices = within(details).getByRole("list", { name: "Reading by device" });
@@ -881,7 +881,7 @@ describe("Statistics", () => {
     ).toEqual(["This PC20m", "Galaxy S2415m"]);
     expect(screen.getByText("Phone and PC")).toBeInTheDocument();
     // Named by the phone, not as removed from the Library.
-    const phoneBook = within(within(calendar).getByRole("complementary", { name: "Books read" }))
+    const phoneBook = within(within(calendar).getByRole("complementary", { name: "Books Read" }))
       .getAllByText("Phone book")[0]
       .closest("li")!;
     expect(phoneBook).toHaveTextContent("Galaxy S24");
@@ -893,7 +893,7 @@ describe("Statistics", () => {
 
   it("keeps the kanji shown while a library change reloads them, and shows only the newest list", async () => {
     renderPage();
-    const explorer = (await screen.findByText("Character explorer")).closest("article")!;
+    const explorer = (await screen.findByText("Character Explorer")).closest("article")!;
     await within(explorer).findByRole("button", { name: /^日:/ });
     const changed = vi.mocked(onLibraryDetailsUpdated).mock.calls.at(-1)![0] as () => void;
     const answers: ((kanji: LibraryKanji[]) => void)[] = [];
@@ -921,7 +921,7 @@ describe("Statistics", () => {
   it("explores the Library's kanji with search, preview and Dictionary lookup", async () => {
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const explorer = (await screen.findByText("Character explorer")).closest("article")!;
+    const explorer = (await screen.findByText("Character Explorer")).closest("article")!;
     await within(explorer).findByRole("button", { name: /^日: in 2 books, seen in a completed/ });
     expect(within(explorer).getAllByRole("button", { name: /Look up/ })).toHaveLength(48);
     await user.click(within(explorer).getByRole("button", { name: "Show all 72 characters" }));
@@ -975,13 +975,13 @@ describe("Statistics", () => {
       "href",
       "/settings?section=statistics",
     );
-    const metrics = screen.getByRole("region", { name: "Reading activity" });
+    const metrics = screen.getByRole("region", { name: "Reading Activity" });
     // Harbor Notes was marked unread since its last session.
     expect(
       within(metrics).getByText("Books finished", { selector: "span" }).closest("article"),
     ).toHaveTextContent("0");
-    const calendar = screen.getByRole("region", { name: "Daily activity" });
-    expect(within(calendar).getByRole("complementary", { name: "Books read" })).toHaveTextContent(
+    const calendar = screen.getByRole("region", { name: "Daily Activity" });
+    expect(within(calendar).getByRole("complementary", { name: "Books Read" })).toHaveTextContent(
       "A removed book",
     );
   });
@@ -991,7 +991,7 @@ describe("Statistics", () => {
     const view = renderPage();
     expect(screen.getByRole("status")).toHaveTextContent("Loading statistics");
     expect(await screen.findByText(/No reading sessions yet/)).toBeInTheDocument();
-    const metrics = screen.getByRole("region", { name: "Reading activity" });
+    const metrics = screen.getByRole("region", { name: "Reading Activity" });
     expect(
       within(metrics).getByText("Reading time", { selector: "span" }).closest("article"),
     ).toHaveTextContent("0m");
@@ -1008,7 +1008,7 @@ describe("Statistics", () => {
     await waitFor(() =>
       expect(screen.getByText("The library's characters could not be loaded.")).toBeInTheDocument(),
     );
-    expect(await screen.findByText("Reading activity")).toBeInTheDocument();
+    expect(await screen.findByText("Reading Activity")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: /^日: in 2 books/ })).toBeInTheDocument();
   });

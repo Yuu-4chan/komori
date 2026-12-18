@@ -814,9 +814,9 @@ export const ar: MessageCatalog = {
   "popupSettings.style.standard": "قياسي",
   "popupSettings.style.dictionary": "قاموس",
   "popupSettings.styleHint.standard":
-    "يعرض النمط القياسي كل مدخل كاملًا، مع الصوت والنبر والتكرار وإجراءات Anki.",
+    "يعرض النمط القياسي كل مدخل كاملًا، مع النطق والنبر والتكرار وإجراءات Anki.",
   "popupSettings.styleHint.dictionary":
-    "يعرض نمط القاموس كل مدخل مع قراءته وتعريفاته فقط، لبحث سريع دون صوت أو نبر أو تكرار أو Anki.",
+    "يعرض نمط القاموس كل مدخل مع قراءته وتعريفاته فقط، لبحث سريع دون نطق أو نبر أو تكرار أو Anki.",
   "popupSettings.font": "الخط",
   "popupSettings.fontHint":
     "خط المداخل والقراءات والتعريفات في النافذة المنبثقة. يأتي Zen Old Mincho مع Komori.",

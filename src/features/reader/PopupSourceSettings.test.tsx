@@ -149,13 +149,13 @@ describe("popup source policies", () => {
     ]);
     open();
     await screen.findByText("to read");
-    fireEvent.click(await screen.findByRole("button", { name: "Select term dictionaries" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select Term Dictionaries" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Source selection" }), {
       target: { value: "selected" },
     });
     expect(within(screen.getByRole("dialog")).queryByText("TMW")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Select frequency dictionaries" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select Frequency Dictionaries" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Source selection" }), {
       target: { value: "selected" },
     });
@@ -201,21 +201,21 @@ describe("popup source policies", () => {
   it("offers every role and all/explicit/none, saves/reopens, and cancels with keyboard focus restored", async () => {
     const user = userEvent.setup();
     const view = open();
-    await screen.findByRole("button", { name: "Select term dictionaries" });
+    await screen.findByRole("button", { name: "Select Term Dictionaries" });
     await waitFor(() =>
       expect(screen.queryByText("Loading dictionary sources…")).not.toBeInTheDocument(),
     );
     for (const [label, field, id] of [
-      ["term", "readerPopupDefinitionSources", 1],
-      ["frequency", "readerPopupFrequencySources", 2],
-      ["pitch", "readerPopupPitchSources", 3],
-      ["pronunciation", "readerPopupPronunciationSources", 5],
+      ["Term", "readerPopupDefinitionSources", 1],
+      ["Frequency", "readerPopupFrequencySources", 2],
+      ["Pitch", "readerPopupPitchSources", 3],
+      ["Pronunciation", "readerPopupPronunciationSources", 5],
     ] as const) {
       for (const mode of ["selected", "none", "all"] as const) {
-        const opener = screen.getByRole("button", { name: `Select ${label} dictionaries` });
+        const opener = screen.getByRole("button", { name: `Select ${label} Dictionaries` });
         opener.focus();
         await user.keyboard("{Enter}");
-        const dialog = screen.getByRole("dialog", { name: `Select ${label} dictionaries` });
+        const dialog = screen.getByRole("dialog", { name: `Select ${label} Dictionaries` });
         await user.selectOptions(within(dialog).getByRole("combobox"), mode);
         if (mode === "selected") {
           const checkboxes = within(dialog).getAllByRole("checkbox");
@@ -233,7 +233,7 @@ describe("popup source policies", () => {
       }
     }
     const before = view.store.save.mock.lastCall![0];
-    const opener = screen.getByRole("button", { name: "Select term dictionaries" });
+    const opener = screen.getByRole("button", { name: "Select Term Dictionaries" });
     opener.focus();
     await user.keyboard("{Enter}");
     await user.selectOptions(screen.getByRole("combobox", { name: "Source selection" }), "none");
@@ -250,7 +250,7 @@ describe("popup source policies", () => {
     expect(view.store.save.mock.lastCall![0]).toEqual(before);
     view.unmount();
     open(before);
-    await screen.findByRole("button", { name: "Select term dictionaries" });
+    await screen.findByRole("button", { name: "Select Term Dictionaries" });
     expect(await screen.findAllByText(/^All imported sources · /)).toHaveLength(4);
   });
 
@@ -264,7 +264,7 @@ describe("popup source policies", () => {
     act(() => window.dispatchEvent(new Event(dictionariesChanged)));
     await screen.findByText("Definitions · 1 unavailable");
     expect(view.store.save).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Select term dictionaries" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select Term Dictionaries" }));
     expect(screen.getByRole("checkbox", { name: "Unavailable source #99" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Definitions" })).toBeChecked();
   });
@@ -284,7 +284,7 @@ describe("popup source policies", () => {
       readerPopupDefinitionSources: { mode: "selected", ids: [1, 4, 99] },
     });
     await screen.findByText("Webster · 1 unavailable");
-    fireEvent.click(screen.getByRole("button", { name: "Select term dictionaries" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select Term Dictionaries" }));
     expect(screen.queryByRole("checkbox", { name: "Definitions" })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Webster" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Unavailable source #99" })).toBeChecked();
@@ -371,7 +371,7 @@ describe("popup source policies", () => {
 describe("popup source rows", () => {
   it("shows one row per role with its sources and a single Choose control", async () => {
     open({ readerPopupFrequencySources: { mode: "none" } });
-    const choose = await screen.findByRole("button", { name: "Select term dictionaries" });
+    const choose = await screen.findByRole("button", { name: "Select Term Dictionaries" });
     const role = choose.closest(".settings-row")!;
     expect(role).not.toBeNull();
     expect(role.parentElement).toHaveClass("settings-list");
@@ -380,12 +380,12 @@ describe("popup source rows", () => {
     expect(choose).toHaveTextContent("Choose…");
     expect(role).toHaveTextContent("Term dictionaries");
     await waitFor(() => expect(role).toHaveTextContent("All imported sources · Definitions"));
-    const frequency = screen.getByRole("button", { name: "Select frequency dictionaries" });
+    const frequency = screen.getByRole("button", { name: "Select Frequency Dictionaries" });
     expect(frequency.closest(".settings-row")).toHaveTextContent("Frequency dictionariesNone");
     // Pronunciations have a role of their own, listing only dictionaries with them.
     expect(
       screen
-        .getByRole("button", { name: "Select pronunciation dictionaries" })
+        .getByRole("button", { name: "Select Pronunciation Dictionaries" })
         .closest(".settings-row"),
     ).toHaveTextContent("Pronunciation dictionariesAll imported sources · Sounds");
     expect(screen.queryByText("Active sources")).toBeNull();
@@ -462,12 +462,12 @@ describe("real lookup preview", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
     ).toEqual([
-      "Reader lookup popup",
-      "Lookup appearance",
-      "Popup preview",
-      "Dictionary cards",
-      "Lookup triggers",
-      "Scanning and results",
+      "Reader Lookup Popup",
+      "Lookup Appearance",
+      "Popup Preview",
+      "Dictionary Cards",
+      "Lookup Triggers",
+      "Scanning and Results",
     ]);
   });
 
@@ -571,7 +571,7 @@ describe("real lookup preview", () => {
     );
     const view = open();
     await waitFor(() => expect(lookupTerms).toHaveBeenCalledOnce());
-    fireEvent.click(await screen.findByRole("button", { name: "Select frequency dictionaries" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select Frequency Dictionaries" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Source selection" }), {
       target: { value: "none" },
     });

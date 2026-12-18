@@ -1411,7 +1411,7 @@ describe("Anki setup", () => {
     view(<AnkiSettings />);
     await screen.findByRole("button", { name: "Test connection" });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
-    await screen.findByText("Card configuration");
+    await screen.findByText("Card Configuration");
     expect(screen.getByLabelText("Deck")).toHaveValue("Study");
     expect(screen.getByLabelText("Note type")).toHaveValue("Basic");
     expect(api.saveAnki).not.toHaveBeenCalled();

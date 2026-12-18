@@ -114,7 +114,7 @@ const jpdb: DictionarySummary = {
 };
 
 function rows() {
-  return within(screen.getByRole("list", { name: "Installed dictionaries" })).getAllByRole(
+  return within(screen.getByRole("list", { name: "Installed Dictionaries" })).getAllByRole(
     "listitem",
   );
 }
@@ -135,7 +135,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-describe("Dictionary sources", () => {
+describe("Dictionary Sources", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listMock.mockResolvedValue([]);
@@ -161,7 +161,7 @@ describe("Dictionary sources", () => {
     listMock.mockResolvedValue([jitendex, kanjidic]);
     render(<DictionarySources />);
 
-    const list = await screen.findByRole("list", { name: "Installed dictionaries" });
+    const list = await screen.findByRole("list", { name: "Installed Dictionaries" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Jitendex435,448 terms · Revision 2026-08-11");
@@ -186,7 +186,7 @@ describe("Dictionary sources", () => {
       }),
     );
     expect(listMock).toHaveBeenCalledTimes(reads);
-    expect(screen.queryByRole("list", { name: "Installed dictionaries" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Installed Dictionaries" })).not.toBeInTheDocument();
   });
 
   it("shows a change made elsewhere, such as a finished starter download", async () => {
@@ -250,7 +250,7 @@ describe("Dictionary sources", () => {
       "large.zip: Komori could not save this dictionary. Nothing was added.",
     ]);
     expect(notice).not.toHaveClass("library-notice--error");
-    expect(await screen.findByRole("list", { name: "Installed dictionaries" })).toHaveTextContent(
+    expect(await screen.findByRole("list", { name: "Installed Dictionaries" })).toHaveTextContent(
       "Jitendex",
     );
     expect(screen.getByRole("button", { name: /Add dictionaries/ })).toBeEnabled();
@@ -405,7 +405,7 @@ describe("Dictionary sources", () => {
       moveMock.mockReturnValue(pending.promise);
       listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
       expect(screen.queryByRole("button", { name: /^Move / })).not.toBeInTheDocument();
       expect(row("Jitendex")).toHaveAccessibleDescription(
         "Drag the ≡ handle to change the lookup order, or focus a row and press Alt+↑ or Alt+↓.",
@@ -472,7 +472,7 @@ describe("Dictionary sources", () => {
           <DictionarySources />
         </div>,
       );
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
       // A page 100 px tall; rows are 50 px tall and move up as it scrolls.
       const page = screen.getByTestId("page");
       vi.spyOn(page, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 100));
@@ -508,7 +508,7 @@ describe("Dictionary sources", () => {
       moveMock.mockResolvedValue("moved");
       listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
       stackRows();
 
       // A drag from the row's text.
@@ -560,7 +560,7 @@ describe("Dictionary sources", () => {
       moveMock.mockResolvedValue("moved");
       listMock.mockResolvedValue([jitendex, kanjidic, jpdb]);
       render(<DictionarySources />);
-      const list = await screen.findByRole("list", { name: "Installed dictionaries" });
+      const list = await screen.findByRole("list", { name: "Installed Dictionaries" });
       const capture = vi.fn();
       list.setPointerCapture = capture;
       stackRows();
@@ -592,7 +592,7 @@ describe("Dictionary sources", () => {
     it("ignores drags that start on a row's controls", async () => {
       listMock.mockResolvedValue([jitendex, kanjidic]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
       stackRows();
 
       for (const control of [
@@ -614,7 +614,7 @@ describe("Dictionary sources", () => {
       moveMock.mockResolvedValueOnce("failed");
       listMock.mockResolvedValue([jitendex, kanjidic]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
 
       row("KANJIDIC").focus();
       await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
@@ -645,7 +645,7 @@ describe("Dictionary sources", () => {
       moveMock.mockResolvedValue("notFound");
       listMock.mockResolvedValue([jitendex, kanjidic]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
 
       listMock.mockResolvedValue([kanjidic]);
       row("Jitendex").focus();
@@ -662,7 +662,7 @@ describe("Dictionary sources", () => {
       importMock.mockReturnValue(pending.promise);
       listMock.mockResolvedValue([jitendex, kanjidic]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
       await user.click(screen.getByRole("button", { name: "Add dictionaries" }));
       expect(row("KANJIDIC")).not.toHaveClass("settings-source-row--movable");
       expect(handle("KANJIDIC")).toHaveAttribute("data-disabled");
@@ -684,7 +684,7 @@ describe("Dictionary sources", () => {
       importMock.mockReturnValue(pending.promise);
       listMock.mockResolvedValue([jitendex, kanjidic]);
       render(<DictionarySources />);
-      await screen.findByRole("list", { name: "Installed dictionaries" });
+      await screen.findByRole("list", { name: "Installed Dictionaries" });
       stackRows();
       fireEvent.pointerDown(handle("Jitendex"), { button: 0, pointerId: 1, clientY: 25 });
       fireEvent.pointerMove(title("Jitendex"), { pointerId: 1, clientY: 90 });
@@ -1076,7 +1076,7 @@ describe("Dictionary sources", () => {
     render(<DictionarySources />);
     await waitFor(() => expect(listedTitles()).toEqual(["Jitendex", "KANJIDIC"]));
     const box = screen
-      .getByRole("list", { name: "Installed dictionaries" })
+      .getByRole("list", { name: "Installed Dictionaries" })
       .closest(".settings-list")!;
     expect(box).not.toBeNull();
     const add = screen.getByRole("button", { name: "Add dictionaries" });

@@ -756,9 +756,9 @@ export const hi: MessageCatalog = {
   "popupSettings.style.standard": "मानक",
   "popupSettings.style.dictionary": "शब्दकोश",
   "popupSettings.styleHint.standard":
-    "मानक हर प्रविष्टि पूरी दिखाता है, आवाज़, पिच एक्सेंट, आवृत्ति और Anki कार्रवाइयों के साथ।",
+    "मानक हर प्रविष्टि पूरी दिखाता है, उच्चारण, पिच एक्सेंट, आवृत्ति और Anki कार्रवाइयों के साथ।",
   "popupSettings.styleHint.dictionary":
-    "शब्दकोश केवल हर मुख्य शब्द, उसकी रीडिंग और परिभाषाएँ दिखाता है, आवाज़, पिच, आवृत्ति या Anki के बिना तेज़ लुकअप के लिए।",
+    "शब्दकोश केवल हर मुख्य शब्द, उसकी रीडिंग और परिभाषाएँ दिखाता है, उच्चारण, पिच, आवृत्ति या Anki के बिना तेज़ लुकअप के लिए।",
   "popupSettings.font": "फ़ॉन्ट",
   "popupSettings.fontHint":
     "पॉपअप के मुख्य शब्दों, रीडिंग और परिभाषाओं का फ़ॉन्ट। Zen Old Mincho, Komori के साथ आता है।",

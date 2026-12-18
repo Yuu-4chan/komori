@@ -1193,7 +1193,7 @@ describe("the Reader by touch", () => {
             : undefined,
     );
     const { onGoToPosition } = reader();
-    const dialog = await screen.findByRole("dialog", { name: "Continue from" });
+    const dialog = await screen.findByRole("dialog", { name: "Continue From" });
     expect(within(dialog).getByText("A Book")).toBeTruthy();
     const [pc, phone] = within(dialog).getAllByRole("button");
     await waitFor(() => expect(pc!.textContent).toContain("KOMORI-PC"));
@@ -1209,7 +1209,7 @@ describe("the Reader by touch", () => {
     await waitFor(() =>
       expect(onGoToPosition).toHaveBeenCalledWith(conflict.pc.position, expect.any(Function)),
     );
-    expect(screen.queryByRole("dialog", { name: "Continue from" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Continue From" })).toBeNull();
     invoke.mockImplementation(async () => undefined);
   });
 
@@ -1280,7 +1280,7 @@ describe("the Reader by touch", () => {
     expect(within(sheet).getByRole("switch", { name: "Hide furigana" })).toBeInTheDocument();
     for (const name of ["Maximum text width", "Reader max height", "Wheel step", "Pages"])
       expect(within(sheet).queryByRole("group", { name })).toBeNull();
-    expect(within(sheet).queryByText("Background image")).toBeNull();
+    expect(within(sheet).queryByText("Background Image")).toBeNull();
 
     await userEvent.click(within(sheet).getByRole("switch", { name: "Tap a word to look it up" }));
     await userEvent.click(within(sheet).getByRole("switch", { name: "Tap to turn pages" }));

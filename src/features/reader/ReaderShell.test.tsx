@@ -2279,7 +2279,7 @@ describe("Reader shell", () => {
       await screen.findByText("Reader ready");
       await user.click(screen.getByRole("button", { name: "Reader appearance" }));
       const typography = screen.getByRole("region", { name: "Typography" });
-      const pageFlow = screen.getByRole("region", { name: "Page flow" });
+      const pageFlow = screen.getByRole("region", { name: "Page Flow" });
 
       // Theme leads the panel with its swatches, Hojicha chosen, and no editor or description.
       const theme = screen.getByRole("region", { name: "Theme" });
@@ -2379,7 +2379,7 @@ describe("Reader shell", () => {
       );
 
       // Text behavior follows Page flow with paragraph choices before Hide furigana.
-      const textBehavior = screen.getByRole("region", { name: "Text behavior" });
+      const textBehavior = screen.getByRole("region", { name: "Text Behavior" });
       expect(pageFlow.compareDocumentPosition(textBehavior)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(
         within(textBehavior)

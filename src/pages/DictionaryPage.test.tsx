@@ -750,7 +750,7 @@ describe("Dictionary page", () => {
     const input = screen.getByRole("textbox", { name: "Dictionary search" });
     await user.type(input, result.expression);
     await user.click(screen.getByRole("button", { name: /^Search$/ }));
-    const rail = screen.getByRole("complementary", { name: "Dictionary sources" });
+    const rail = screen.getByRole("complementary", { name: "Dictionary Sources" });
     await user.click(await within(rail).findByRole("button", { name: /見本国語辞典/ }));
     expect(within(rail).getByRole("button", { name: /見本国語辞典/ })).toHaveAttribute(
       "aria-pressed",
@@ -1781,7 +1781,7 @@ describe("Dictionary page", () => {
         render(<DictionaryPage />);
         await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "読書する");
         await user.click(screen.getByRole("button", { name: /^Search$/ }));
-        const rail = await screen.findByRole("complementary", { name: "Dictionary sources" });
+        const rail = await screen.findByRole("complementary", { name: "Dictionary Sources" });
         expect(await screen.findByText("reading books")).toBeInTheDocument();
         expect(within(rail).getByRole("button", { name: /All sources/ })).toHaveTextContent("3");
         expect(within(rail).getByRole("button", { name: /Jitendex/ })).toHaveTextContent("2");
@@ -1889,7 +1889,7 @@ describe("Dictionary page", () => {
     act(() => idle.splice(0).forEach((run) => run()));
     expect(shown()).toEqual(labels);
     // Narrowing to one source starts over from its first entries.
-    const rail = screen.getByRole("complementary", { name: "Dictionary sources" });
+    const rail = screen.getByRole("complementary", { name: "Dictionary Sources" });
     await user.click(within(rail).getByRole("button", { name: /Jitendex/ }));
     expect(shown()).toEqual(labels.slice(0, 2));
     act(() => idle.splice(0).forEach((run) => run()));
@@ -1921,7 +1921,7 @@ describe("Dictionary page", () => {
     render(<DictionaryPage />);
     await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "よむ");
     await user.click(screen.getByRole("button", { name: /^Search$/ }));
-    const rail = await screen.findByRole("complementary", { name: "Dictionary sources" });
+    const rail = await screen.findByRole("complementary", { name: "Dictionary Sources" });
     expect(within(rail).getByRole("button", { name: /All sources/ })).toHaveTextContent("4");
     expect(within(rail).getByRole("button", { name: /Jitendex/ })).toHaveTextContent("1");
     expect(within(rail).getByRole("button", { name: /見本国語辞典/ })).toHaveTextContent("3");
@@ -1956,7 +1956,7 @@ describe("Dictionary page", () => {
     await user.type(input, "よむ{Enter}");
     // The search key puts the keyboard away so the results show.
     expect(input).not.toHaveFocus();
-    const chips = await screen.findByRole("group", { name: "Dictionary sources" });
+    const chips = await screen.findByRole("group", { name: "Dictionary Sources" });
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(
       within(chips)
@@ -1979,7 +1979,7 @@ describe("Dictionary page", () => {
     lookupMock.mockImplementation(exact([result]));
     const user = userEvent.setup();
     const { unmount } = render(<DictionaryPage />);
-    const rail = screen.getByRole("complementary", { name: "Dictionary sources" });
+    const rail = screen.getByRole("complementary", { name: "Dictionary Sources" });
     // Before a search no dictionary has matches, so none is listed yet.
     expect(
       await within(rail).findByText("Dictionaries with matches appear here."),
@@ -2129,7 +2129,7 @@ describe("Dictionary page", () => {
     );
     const user = userEvent.setup();
     render(<DictionaryPage />);
-    const rail = await screen.findByRole("complementary", { name: "Dictionary sources" });
+    const rail = await screen.findByRole("complementary", { name: "Dictionary Sources" });
     await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "読む");
     await user.click(screen.getByRole("button", { name: /^Search$/ }));
     await within(rail).findByRole("button", { name: /Jitendex/ });
@@ -2159,7 +2159,7 @@ describe("Dictionary page", () => {
     );
     const user = userEvent.setup();
     render(<DictionaryPage />);
-    const rail = await screen.findByRole("complementary", { name: "Dictionary sources" });
+    const rail = await screen.findByRole("complementary", { name: "Dictionary Sources" });
     await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "読む");
     await user.click(screen.getByRole("button", { name: /^Search$/ }));
     expect(await within(rail).findByRole("button", { name: /Jitendex/ })).toBeInTheDocument();
@@ -2469,7 +2469,7 @@ describe("Dictionary page", () => {
       render(<DictionaryPage />);
       await user.type(screen.getByRole("textbox", { name: "Dictionary search" }), "本");
       await user.click(screen.getByRole("button", { name: /^Search$/ }));
-      const rail = await screen.findByRole("complementary", { name: "Dictionary sources" });
+      const rail = await screen.findByRole("complementary", { name: "Dictionary Sources" });
       await screen.findByRole("article", { name: "Kanji 本" });
       const source = (name: RegExp) => within(rail).getByRole("button", { name });
       expect(source(/All sources/)).toHaveTextContent("2");

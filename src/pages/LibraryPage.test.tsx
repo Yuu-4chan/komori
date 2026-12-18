@@ -1086,7 +1086,7 @@ describe("Library page", () => {
     await screen.findAllByRole("heading", { name: "A Quiet Book" });
     await user.click(screen.getAllByRole("button", { name: "More actions for A Quiet Book" })[0]);
     await user.click(screen.getByRole("menuitem", { name: "Edit…" }));
-    let dialog = screen.getByRole("dialog", { name: "Title and author" });
+    let dialog = screen.getByRole("dialog", { name: "Title and Author" });
     expect(within(dialog).getByText("quiet.epub")).toBeInTheDocument();
     // A book never edited has nothing to return to.
     expect(within(dialog).queryByRole("button", { name: "Use the original" })).toBeNull();
@@ -1112,7 +1112,7 @@ describe("Library page", () => {
       screen.getAllByRole("button", { name: "More actions for The Right Title" })[0],
     );
     await user.click(screen.getByRole("menuitem", { name: "Edit…" }));
-    dialog = screen.getByRole("dialog", { name: "Title and author" });
+    dialog = screen.getByRole("dialog", { name: "Title and Author" });
     const [restoreTitle, restoreAuthor] = within(dialog).getAllByRole("button", {
       name: "Use the original",
     });
@@ -2220,7 +2220,7 @@ describe("Library page", () => {
         await user.click(screen.getByRole("checkbox", { name: "Select Cat Tales 2" }));
         await user.click(screen.getByRole("checkbox", { name: "Select Cat Tales 1" }));
         await user.click(screen.getByRole("button", { name: "Edit…" }));
-        const dialog = screen.getByRole("dialog", { name: "Title and author" });
+        const dialog = screen.getByRole("dialog", { name: "Title and Author" });
         expect(within(dialog).getByText("3 books selected")).toBeInTheDocument();
         // In the order shown, each starting from its own title.
         const titles = () => within(dialog).getAllByRole("textbox", { name: "Title" });
