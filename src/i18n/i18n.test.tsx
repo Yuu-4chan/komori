@@ -226,11 +226,34 @@ describe("interface language catalogs", () => {
     expect(translatorFor("es").compact(1_234, 1)).toBe("1,2K");
     expect(translatorFor("ru").compact(12_345_678, 1)).toBe("12,3 млн");
     expect(translatorFor("pt-BR").compact(1_234_567_890, 1)).toBe("1,2B");
-    // Western durations take one letter a unit, joined to its number.
-    for (const language of latin)
-      expect(translatorFor(language).t("duration.hoursMinutes", { hours: 8, minutes: 20 })).toBe(
-        "8h 20m",
-      );
+    // Durations use each language's own units, a non-breaking space between number and unit
+    // (Brazilian Portuguese joins them); English keeps one letter a unit.
+    const durations = {
+      en: "8h 20m",
+      "pt-BR": "8h 20min",
+      es: "8 h 20 min",
+      fr: "8 h 20 min",
+      it: "8 h 20 min",
+      de: "8 Std. 20 Min.",
+      nl: "8 u 20 min",
+      sv: "8 tim 20 min",
+      nb: "8 t 20 min",
+      da: "8 t. 20 min.",
+      fi: "8 t 20 min",
+      pl: "8 godz. 20 min",
+      tr: "8 sa 20 dk",
+      vi: "8 giờ 20 phút",
+      id: "8 j 20 mnt",
+      ru: "8 ч 20 мин",
+    } as const;
+    for (const [language, duration] of Object.entries(durations))
+      expect(
+        translatorFor(language as InterfaceLanguage).t("duration.hoursMinutes", {
+          hours: 8,
+          minutes: 20,
+        }),
+        language,
+      ).toBe(duration.replace(/(\d) /g, "$1\u00a0"));
     // The approved short units: two letters and a stop in Latin scripts, the language's own
     // words elsewhere.
     const units = {

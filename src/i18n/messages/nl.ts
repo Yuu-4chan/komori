@@ -1314,11 +1314,11 @@ export const nl: MessageCatalog = {
 
   "speed.chars": "{count} Te./h",
   "speed.words": "{count} Wo./h",
-  "duration.minutes": "{minutes}m",
-  "duration.underMinute": "<1m",
-  "duration.hoursMinutes": "{hours}h {minutes}m",
-  "duration.minutesSeconds": "{minutes}m {seconds}s",
-  "duration.hoursMinutesSeconds": "{hours}h {minutes}m {seconds}s",
+  "duration.minutes": "{minutes} min",
+  "duration.underMinute": "< 1 min",
+  "duration.hoursMinutes": "{hours} u {minutes} min",
+  "duration.minutesSeconds": "{minutes} min {seconds} s",
+  "duration.hoursMinutesSeconds": "{hours} u {minutes} min {seconds} s",
   "dailyEdit.invalid": "Voer een geldige dagelijkse hoeveelheid en tijd in.",
   "statistics.desktopOnly": "Open Komori in de desktop-app om je statistieken te zien.",
   "dailyEdit.conflict":
