@@ -123,20 +123,20 @@ it("keeps category navigation, handoffs and history in sync without losing prefe
       .getAllByRole("button")
       .map((button) => button.textContent),
   ).toHaveLength(9);
-  expect(screen.getByRole("heading", { name: "General settings" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "General Settings" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Increase Card size" }));
   await waitFor(() =>
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ libraryCardSize: 210 })),
   );
   // Each category names its own heading, so no language has to fit a name into one template.
   for (const [label, heading] of [
-    ["General", "General settings"],
-    ["Storage", "Storage settings"],
-    ["Shortcuts", "Shortcut settings"],
-    ["Reader popup", "Reader popup settings"],
-    ["Dictionary", "Dictionary settings"],
-    ["Anki", "Anki settings"],
-    ["Statistics", "Statistics settings"],
+    ["General", "General Settings"],
+    ["Storage", "Storage Settings"],
+    ["Shortcuts", "Shortcut Settings"],
+    ["Reader popup", "Reader Popup Settings"],
+    ["Dictionary", "Dictionary Settings"],
+    ["Anki", "Anki Settings"],
+    ["Statistics", "Statistics Settings"],
   ]) {
     const button = within(nav).getByRole("button", { name: label });
     button.focus();
@@ -195,7 +195,7 @@ it("saves the lookup language chosen on the Dictionary category and keeps it acr
 });
 
 it("titles each category in the interface language's own words", async () => {
-  // Brazilian Portuguese says "Configurações gerais", never "Configurações de Geral".
+  // Brazilian Portuguese says "Configurações Gerais", never "Configurações de Geral".
   render(
     <MemoryRouter initialEntries={["/settings?section=general"]}>
       <AppearanceProvider
@@ -205,7 +205,7 @@ it("titles each category in the interface language's own words", async () => {
       </AppearanceProvider>
     </MemoryRouter>,
   );
-  expect(await screen.findByRole("heading", { name: "Configurações gerais" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Configurações Gerais" })).toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Categorias de configurações" });
   await userEvent.click(within(nav).getByRole("button", { name: "Anki" }));
   expect(screen.getByRole("heading", { name: "Configurações do Anki" })).toBeInTheDocument();
