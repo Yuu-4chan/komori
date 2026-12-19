@@ -83,7 +83,7 @@ describe("Lookup trigger preferences", () => {
           </AppearanceProvider>
         </MemoryRouter>,
       );
-      await screen.findByText("Scanning and results");
+      await screen.findByText("Scanning and Results");
       expect(
         screen.queryByRole("switch", { name: "Only look up Japanese/CJK text" }) !== null,
       ).toBe(shown);
@@ -111,7 +111,7 @@ describe("Lookup trigger preferences", () => {
     for (const [field, valid, invalid] of [
       ["readerPopupScanLength", [1, 16, 64], [0, 65]],
       ["readerPopupMaxResults", [1, 32, 64], [0, 65]],
-      ["readerPopupChildLevels", [0, 2, 5], [6]],
+      ["readerPopupChildLevels", [0, 2, 5, 20], [-1, 21]],
     ] as const) {
       for (const value of valid)
         expect(normalizeLookupTriggers({ [field]: value })).toEqual({ [field]: value });
@@ -145,7 +145,7 @@ describe("Lookup trigger preferences", () => {
         </MemoryRouter>,
       );
     const view = mount();
-    await screen.findByRole("group", { name: "Lookup triggers" });
+    await screen.findByRole("group", { name: "Lookup Triggers" });
     for (const label of [
       "Keyboard shortcut",
       "Mouse selection",

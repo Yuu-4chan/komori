@@ -471,6 +471,31 @@ impl Client {
         .await
     }
 
+    /// The PC's Reader fonts a phone can copy; a PC without them answers not found.
+    pub(crate) async fn fonts(&self) -> Result<super::protocol::RemoteFonts, LinkError> {
+        self.json(
+            self.request(reqwest::Method::GET, "/v1/fonts")
+                .timeout(LISTING),
+        )
+        .await
+    }
+
+    /// One file of a PC font, read whole up to `limit` bytes.
+    pub(crate) async fn font_file(
+        &self,
+        source: &str,
+        id: &str,
+        name: &str,
+        limit: usize,
+    ) -> Result<Vec<u8>, LinkError> {
+        let path = format!("/v1/fonts/{source}/{id}/{name}");
+        body_within(
+            self.send(self.request(reqwest::Method::GET, &path)).await?,
+            limit,
+        )
+        .await
+    }
+
     pub(crate) async fn cover(&self, book: &str) -> Result<(String, Vec<u8>), LinkError> {
         let response = self
             .send(

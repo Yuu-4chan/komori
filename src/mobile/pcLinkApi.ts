@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { GroupRename, LibraryBook, LibraryBookProgress } from "../features/library/libraryApi";
 import { libraryCache } from "../features/library/libraryCache";
+import type { ReaderFontChoice, ReaderFontRole } from "../features/reader/fontChoices";
 import type { ReaderLocator } from "../features/reader/renderer";
 import type { MessageKey } from "../i18n/i18n";
 import { pcSession } from "./pcLibrarySession";
@@ -93,6 +94,16 @@ export interface PcDictionary {
   onPhone: boolean;
 }
 
+/** A Reader font the PC reads with that the phone can copy: a Google download or an added font. */
+export interface PcFont {
+  roles: ReaderFontRole[];
+  choice: ReaderFontChoice;
+  family: string;
+  files: { id: string; size: number }[];
+  /** Whether every file of it is on this phone. */
+  onPhone: boolean;
+}
+
 /** A download from the PC under way. */
 export interface PcTransfer {
   kind: "book" | "dictionary";
@@ -160,6 +171,10 @@ export const renamePcGroup = (renames: GroupRename[]) =>
 export const listPcDictionaries = () => invoke<PcDictionary[]>("list_pc_dictionaries");
 export const copyPcDictionary = (id: number) =>
   invoke<"imported" | "alreadyImported">("copy_pc_dictionary", { id });
+/** The PC's Reader fonts in use that this phone can copy; none from an older PC. */
+export const listPcFonts = () => invoke<PcFont[]>("list_pc_fonts");
+/** Copies the files of the PC's font that this phone lacks; choosing it is the caller's. */
+export const copyPcFont = (choice: ReaderFontChoice) => invoke<void>("copy_pc_font", { choice });
 
 /** Whether a sync changed what listing the PC shows: it sent, took or moved something. */
 export const changesPcListing = (sync: PcSync) =>

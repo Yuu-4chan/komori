@@ -378,7 +378,7 @@ function scannedBook(reader: Awaited<ReturnType<typeof openReader>>) {
   };
 }
 
-describe("Reader lookup popup", () => {
+describe("Reader Lookup Popup", () => {
   it("rejects English gestures when CJK only is on and closes an existing English popup when enabled", async () => {
     lookupMock.mockResolvedValue(dokusho);
     const reader = await openReader(true, undefined, { readerPopupCjkOnly: true });

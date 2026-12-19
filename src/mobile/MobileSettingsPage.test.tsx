@@ -76,7 +76,7 @@ describe("Settings on the phone", () => {
     ).toEqual([
       "General",
       "Library",
-      "Reader popup",
+      "Reader Popup",
       "Dictionary",
       "AnkiAnkiDroid",
       "StatisticsAuto",
@@ -164,11 +164,11 @@ describe("Settings on the phone", () => {
 
   it("shows the popup settings that apply to a lookup by touch", () => {
     settings("popup");
-    expect(screen.getByRole("heading", { name: "Lookup appearance" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Scanning and results" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Lookup Appearance" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Scanning and Results" })).toBeTruthy();
     expect(screen.getByText("Scan length")).toBeTruthy();
     expect(screen.getByText("Font size")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Lookup triggers" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Lookup Triggers" })).toBeNull();
     expect(screen.getByText("Popup width")).toBeTruthy();
     expect(screen.getByText("Popup height")).toBeTruthy();
     expect(screen.getByText("Rounded corners")).toBeTruthy();
@@ -190,7 +190,7 @@ describe("Settings on the phone", () => {
     settings("dictionary");
     expect(screen.getByRole("combobox", { name: "Lookup language" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add dictionaries" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Word audio" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Word Audio" })).toBeTruthy();
     expect(screen.queryByText(/Alt\+/)).toBeNull();
   });
   it("shows the version, its updates and the project's page in About", async () => {

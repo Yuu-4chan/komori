@@ -9,6 +9,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { ToggleSetting } from "../components/ui/ToggleSetting";
+import { MobilePcFonts } from "./MobilePcFonts";
 import { rowCounts } from "../features/dictionary/DictionarySources";
 import { timeAgo } from "../features/library/libraryView";
 import { formatSize } from "../features/storage/formatSize";
@@ -19,6 +20,7 @@ import {
   copyPcDictionary,
   getPcLink,
   listPcDictionaries,
+  listPcFonts,
   onPcSynced,
   onPcTransfer,
   pairPc,
@@ -30,6 +32,7 @@ import {
   transferPercent,
   unpairPc,
   type PcDictionary,
+  type PcFont,
   type PcLink,
   type PcStorage,
 } from "./pcLinkApi";
@@ -44,7 +47,7 @@ const validPort = (port: number) => Number.isInteger(port) && port >= 1024 && po
 /**
  * Settings > Sync on the phone: whether it syncs with Komori PC, where the PC is and the code
  * it pairs with, whether the PC answers and when the phone last synced, syncing now, the PC's
- * dictionaries to copy here, and unpairing.
+ * dictionaries and Reader fonts to copy here, and unpairing.
  */
 export function MobileSyncSettings() {
   const { t, percentLabel } = useI18n();
@@ -57,6 +60,7 @@ export function MobileSyncSettings() {
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "checking" });
   const [dictionaries, setDictionaries] = useState<PcDictionary[] | null>(null);
+  const [fonts, setFonts] = useState<PcFont[]>([]);
   const [copying, setCopying] = useState<Record<string, number>>({});
   const [unpairing, setUnpairing] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -98,8 +102,14 @@ export function MobileSyncSettings() {
         return;
       }
       setStatus({ kind: "connected", name: answer.name ?? "" });
-      const listed = await listPcDictionaries();
-      if (current === checks.current) setDictionaries(listed);
+      const [listed, pcFonts] = await Promise.all([
+        listPcDictionaries(),
+        // The fonts are an extra: a PC that cannot list them still shows its dictionaries.
+        listPcFonts().catch(() => []),
+      ]);
+      if (current !== checks.current) return;
+      setDictionaries(listed);
+      setFonts(pcFonts);
     } catch (error) {
       if (current === checks.current) setStatus({ kind: "problem", message: pcErrorKey(error) });
     }
@@ -110,6 +120,7 @@ export function MobileSyncSettings() {
     else {
       checks.current += 1;
       setDictionaries(null);
+      setFonts([]);
     }
   }, [paired, check]);
 
@@ -251,7 +262,7 @@ export function MobileSyncSettings() {
         <h2 className="mobile-section-heading" id="mobile-sync-connection">
           {t("sync.connection")}
         </h2>
-        <div className="mobile-group">
+        <div className="mobile-group mobile-sync__place">
           <div className="mobile-field">
             <label htmlFor={ids.address}>{t("sync.address")}</label>
             <input
@@ -412,6 +423,13 @@ export function MobileSyncSettings() {
               </ul>
             </section>
           ) : null}
+
+          <MobilePcFonts
+            connected={status.kind === "connected"}
+            fonts={fonts}
+            onProblem={setProblem}
+            pcName={pcName}
+          />
 
           {storage ? (
             <section className="mobile-sync__section" aria-labelledby="mobile-sync-storage">

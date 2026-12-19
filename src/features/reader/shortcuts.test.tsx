@@ -111,7 +111,10 @@ describe("shortcut reference and exact dispatch", () => {
     );
     expect(screen.getByRole("button", { name: "Anki" })).not.toHaveAttribute("aria-pressed");
     for (const shortcut of commandShortcuts) {
-      const group = screen.getByRole("heading", { name: shortcut.context }).closest("section")!;
+      // Headings are in title case: "Application Pages" for the "Application pages" context.
+      const group = screen
+        .getByRole("heading", { name: new RegExp(`^${shortcut.context}$`, "i") })
+        .closest("section")!;
       const row = within(group).getByText(shortcut.action).closest("tr")!;
       expect(within(row).getByText(shortcut.binding)).toBeInTheDocument();
     }

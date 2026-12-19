@@ -16,7 +16,7 @@ import type { ReaderBookProgress, ReaderRendererFactory } from "./renderer";
 
 afterEach(() => vi.useRealTimers());
 
-describe("Reader footer", () => {
+describe("Reader Footer", () => {
   it("keeps independent legacy defaults and rejects each malformed loaded choice", () => {
     expect(normalizeAppearancePreferences({})).toEqual({});
     expect(defaultAppearance).toMatchObject(defaultReaderFooter);
@@ -272,12 +272,12 @@ describe("Reader upper status", () => {
     const row = (section: string, label: string) =>
       within(within(panel).getByText(section).closest("section")!).getByText(label).closest("div")!
         .lastChild;
-    expect(row("This session", "Reading time")).toHaveTextContent("30m 00s");
-    expect(row("This session", "Reading speed")).toHaveTextContent("6,000 Ch./h");
-    expect(row("This book", "Progress")).toHaveTextContent("40%");
-    expect(row("This book", "Reading speed")).toHaveTextContent("—");
-    expect(row("To finish", "Characters left")).toHaveTextContent("6,000");
-    expect(row("To finish", "At this session's speed")).toHaveTextContent("1h 00m");
+    expect(row("This Session", "Reading time")).toHaveTextContent("30m 00s");
+    expect(row("This Session", "Reading speed")).toHaveTextContent("6,000 Ch./h");
+    expect(row("This Book", "Progress")).toHaveTextContent("40%");
+    expect(row("This Book", "Reading speed")).toHaveTextContent("—");
+    expect(row("To Finish", "Characters left")).toHaveTextContent("6,000");
+    expect(row("To Finish", "At this session's speed")).toHaveTextContent("1h 00m");
     await userEvent.unhover(button);
     await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
     // Anywhere on the pill, the clock too.

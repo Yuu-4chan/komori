@@ -31,7 +31,7 @@ it("says an uploaded font a picker still uses was removed, not that it is not do
     "Uploaded font unavailable",
   );
   expect(screen.getByRole("status")).toHaveTextContent(
-    "This font is no longer imported. Fallback fonts are in use.",
+    "This imported font was removed. Fallback fonts are in use.",
   );
   expect(screen.getByRole("status")).not.toHaveTextContent("not downloaded");
 });

@@ -81,7 +81,7 @@ describe("Reader bookmarks", () => {
     expect(await screen.findByRole("button", { name: "Jump to Study" })).toBeInTheDocument();
     vi.mocked(adapter.captureBookmark!).mockRejectedValueOnce(Error("private/archive.xhtml"));
     await userEvent.click(screen.getByRole("button", { name: "Save current place" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not capture this place");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save this place");
     expect(screen.queryByText("private/archive.xhtml")).not.toBeInTheDocument();
   });
 

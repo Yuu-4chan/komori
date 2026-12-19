@@ -21,7 +21,7 @@ vi.mock("./libraryApi", () => ({
 const books: LibraryFolder = { id: 1, path: "D:\\Books", availability: "available", books: 12 };
 const drive: LibraryFolder = { id: 2, path: "E:\\Novels", availability: "missing", books: 1 };
 
-describe("Book folders", () => {
+describe("Book Folders", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(listLibraryFolders).mockResolvedValue([]);
@@ -125,7 +125,7 @@ describe("Book folders", () => {
     const box = empty.closest(".settings-list")!;
     expect(box).not.toBeNull();
     expect(box).toContainElement(screen.getByText("Card size"));
-    expect(box).toContainElement(screen.getByText("Book folders"));
+    expect(box).toContainElement(screen.getByText("Book Folders"));
     const add = screen.getByRole("button", { name: "Add folder" });
     expect(box).toContainElement(add);
     expect(add).toHaveClass("button--secondary");

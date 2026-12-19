@@ -33,6 +33,10 @@ use crate::devices::{
 use crate::dictionary::store::{import_pack, open_store, DictionaryStoreState, PackImport};
 use crate::library::{open_catalog, storage_error, CatalogState};
 use crate::pc_listing;
+use crate::reader_fonts::{
+    sharing::{self, CopiedFont, SharedFont},
+    FontChoice, FontState,
+};
 
 const RECORD: &str = "pc-link";
 const TRANSFER_EVENT: &str = "pc-transfer";
@@ -1305,6 +1309,106 @@ pub async fn copy_pc_dictionary(
         PackImport::Imported(_) => "imported",
         PackImport::AlreadyImported => "alreadyImported",
     })
+}
+
+/// A font the PC reads with, and whether the phone has its files.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PcFont {
+    #[serde(flatten)]
+    font: SharedFont,
+    on_phone: bool,
+}
+
+/// The PC's fonts this phone can copy; none from a PC that does not offer them.
+async fn pc_fonts(client: &Client) -> Result<Vec<SharedFont>, String> {
+    match client.fonts().await {
+        Ok(remote) => Ok(remote
+            .fonts
+            .into_iter()
+            .filter_map(sharing::sanitized)
+            .collect()),
+        Err(LinkError::NotFound) => Ok(vec![]),
+        Err(error) => Err(error.code()),
+    }
+}
+
+#[tauri::command]
+pub async fn list_pc_fonts(
+    catalog: State<'_, CatalogState>,
+    fonts: State<'_, FontState>,
+) -> Result<Vec<PcFont>, String> {
+    let database = catalog_path(&catalog);
+    let link = blocking(move || read_link(&database)).await?;
+    let shared = pc_fonts(&link.client()?).await?;
+    let folders = fonts.folders();
+    blocking(move || {
+        Ok(shared
+            .into_iter()
+            .map(|font| PcFont {
+                on_phone: sharing::has_files(&folders, &font.choice, &font.files),
+                font,
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Copies the files of the PC's font that the phone lacks, each verified before it is kept.
+/// Choosing it is the page's, as any font choice is.
+#[tauri::command]
+pub async fn copy_pc_font(
+    app: AppHandle,
+    catalog: State<'_, CatalogState>,
+    choice: FontChoice,
+) -> Result<(), String> {
+    let database = catalog_path(&catalog);
+    let link = blocking(move || read_link(&database)).await?;
+    let client = link.client()?;
+    let font = pc_fonts(&client)
+        .await?
+        .into_iter()
+        .find(|font| font.choice == choice)
+        .ok_or_else(|| LinkError::NotFound.code())?;
+    let folders = app.state::<FontState>().folders();
+    for file in &font.files {
+        let one = [file.clone()];
+        if sharing::has_files(&folders, &choice, &one) {
+            continue;
+        }
+        let fetch = |name: &'static str| {
+            let (source, limit) = (
+                if matches!(choice, FontChoice::Google { .. }) {
+                    "google"
+                } else {
+                    "uploaded"
+                },
+                sharing::file_limit(&choice, name),
+            );
+            let client = &client;
+            let id = file.id.clone();
+            async move {
+                client
+                    .font_file(source, &id, name, limit)
+                    .await
+                    .map_err(|error| error.code())
+            }
+        };
+        let copied = match choice {
+            FontChoice::Google { .. } => CopiedFont::Google {
+                id: file.id.clone(),
+                font: fetch("font.ttf").await?,
+                license: fetch("OFL.txt").await?,
+            },
+            _ => CopiedFont::Uploaded {
+                id: file.id.clone(),
+                data: fetch("font.ttf").await?,
+            },
+        };
+        let app = app.clone();
+        blocking(move || app.state::<FontState>().keep_copied(copied)).await?;
+    }
+    Ok(())
 }
 
 /// A PC book's cover for the Library, from the cache at once. One not here yet is fetched ahead

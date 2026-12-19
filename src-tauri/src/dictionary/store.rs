@@ -985,6 +985,12 @@ fn kana_marker(value: &Value) -> bool {
     }
 }
 
+/// Whether a glossary's JSON text could hold `kana_marker`'s `misc-info`: it says so as written,
+/// or it escapes a character (`\u…`), which could spell it.
+fn may_hold_kana_marker(text: &str) -> bool {
+    text.contains("misc-info") || text.contains("\\u")
+}
+
 /// Whether a term marks its headword as usually written in kana. The glossary is read only when
 /// no tag says so, at most once per term, and is not kept: the lookup reads the glossaries it
 /// returns later.
@@ -1000,8 +1006,15 @@ fn usually_kana(group: &mut TermGroup, limits: GlossaryLimits) -> Result<bool, S
         let marked = match term.kana_marker {
             Some(marked) => marked,
             None if term.stored.is_empty() => kana_marker(&term.glossary),
-            None => parse_glossary(&term.stored, limits.glossary)
-                .is_some_and(|glossary| kana_marker(&glossary)),
+            // Only a glossary whose text could spell the marker is parsed: a kana query's
+            // candidates are thousands of glossaries, nearly none of them Jitendex's.
+            None => inflate_glossary(&term.stored, limits.glossary)
+                .ok()
+                .flatten()
+                .is_some_and(|text| {
+                    may_hold_kana_marker(&text)
+                        && serde_json::from_str(&text).is_ok_and(|glossary| kana_marker(&glossary))
+                }),
         };
         term.kana_marker = Some(marked);
         if marked {
@@ -3623,6 +3636,26 @@ mod tests {
         assert!(!kana_marker(&serde_json::json!([
             "uk: word usually written using kana alone"
         ])));
+    }
+
+    /// A glossary is parsed for the kana marker only when its text could hold it, and every text
+    /// that does hold it passes, escaped or not; most glossaries are never parsed.
+    #[test]
+    fn only_a_glossary_that_could_hold_the_kana_marker_is_parsed() {
+        let marked = [
+            r#"[{"type":"structured-content","content":{"tag":"span","data":{"code":"uk","content":"misc-info"},"content":"kana"}}]"#,
+            r#"[{"type":"structured-content","content":{"tag":"span","data":{"code":"\u0075k","content":"misc\u002dinfo"},"content":"kana"}}]"#,
+        ];
+        for text in marked {
+            assert!(kana_marker(&serde_json::from_str(text).unwrap()), "{text}");
+            assert!(may_hold_kana_marker(text), "{text}");
+        }
+        for text in [
+            r#"["tooth"]"#,
+            r#"[{"type":"structured-content","content":{"tag":"span","data":{"code":"uk"},"content":"kana"}}]"#,
+        ] {
+            assert!(!may_hold_kana_marker(text), "{text}");
+        }
     }
 
     /// With rank-based frequencies, a kana query lists the most frequent word first, even one

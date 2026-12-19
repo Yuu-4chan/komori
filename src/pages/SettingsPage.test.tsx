@@ -123,25 +123,26 @@ it("keeps category navigation, handoffs and history in sync without losing prefe
       .getAllByRole("button")
       .map((button) => button.textContent),
   ).toHaveLength(9);
-  expect(screen.getByRole("heading", { name: "General settings" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "General Settings" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Increase Card size" }));
   await waitFor(() =>
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ libraryCardSize: 210 })),
   );
-  for (const label of [
-    "General",
-    "Storage",
-    "Shortcuts",
-    "Reader popup",
-    "Dictionary",
-    "Anki",
-    "Statistics",
+  // Each category names its own heading, so no language has to fit a name into one template.
+  for (const [label, heading] of [
+    ["General", "General Settings"],
+    ["Storage", "Storage Settings"],
+    ["Shortcuts", "Shortcut Settings"],
+    ["Reader Popup", "Reader Popup Settings"],
+    ["Dictionary", "Dictionary Settings"],
+    ["Anki", "Anki Settings"],
+    ["Statistics", "Statistics Settings"],
   ]) {
     const button = within(nav).getByRole("button", { name: label });
     button.focus();
     await user.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { name: `${label} settings` })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Current settings URL" })).toHaveTextContent(
       "keep=yes",
     );
@@ -151,8 +152,8 @@ it("keeps category navigation, handoffs and history in sync without losing prefe
   await user.click(within(nav).getByRole("button", { name: "Dictionary" }));
   // Every category's content is its cards, with no loose text outside them.
   expect(document.querySelectorAll(".settings-content > p")).toHaveLength(0);
-  await user.click(within(nav).getByRole("button", { name: "Reader popup" }));
-  expect(within(nav).getByRole("button", { name: "Reader popup" })).toHaveAttribute(
+  await user.click(within(nav).getByRole("button", { name: "Reader Popup" }));
+  expect(within(nav).getByRole("button", { name: "Reader Popup" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -189,6 +190,23 @@ it("saves the lookup language chosen on the Dictionary category and keeps it acr
   await user.click(within(nav).getByRole("button", { name: "Dictionary" }));
   expect(language()).toHaveValue("ko");
   // Only this category chooses it.
-  await user.click(within(nav).getByRole("button", { name: "Reader popup" }));
+  await user.click(within(nav).getByRole("button", { name: "Reader Popup" }));
   expect(screen.queryByRole("combobox", { name: "Lookup language" })).toBeNull();
+});
+
+it("titles each category in the interface language's own words", async () => {
+  // Brazilian Portuguese says "Configurações Gerais", never "Configurações de Geral".
+  render(
+    <MemoryRouter initialEntries={["/settings?section=general"]}>
+      <AppearanceProvider
+        store={{ load: async () => ({ interfaceLanguage: "pt-BR" }), save: async () => {} }}
+      >
+        <SettingsPage />
+      </AppearanceProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole("heading", { name: "Configurações Gerais" })).toBeInTheDocument();
+  const nav = screen.getByRole("navigation", { name: "Categorias de configurações" });
+  await userEvent.click(within(nav).getByRole("button", { name: "Anki" }));
+  expect(screen.getByRole("heading", { name: "Configurações do Anki" })).toBeInTheDocument();
 });

@@ -14,8 +14,11 @@ import {
   type AppThemeColors,
   isAppThemeId,
   normalizeAppCustomTheme,
+  readerPanelTokens,
   resolveAppTheme,
+  themeBaseOf,
 } from "./appThemes";
+import { readerPresetThemes } from "../reader/readerThemes";
 
 describe("Application themes", () => {
   const surfaceTokens = [
@@ -49,6 +52,29 @@ describe("Application themes", () => {
     for (const [token, ratio] of Object.entries(lowest(colors, accent)))
       expect(ratio, `${what}: ${token}`).toBeGreaterThanOrEqual(4.5);
   };
+
+  it("gives the Reader's sidebar each Reader theme's colors, readable with any app accent", () => {
+    for (const reader of readerPresetThemes)
+      for (const app of appPresetThemes) {
+        const tokens = readerPanelTokens(reader, app.accent, app.logo);
+        const base = themeBaseOf(reader.background);
+        expect(tokens["--surface-main"], reader.id).toBe(reader.background);
+        // The panel lifts a little from the page, not into another theme.
+        expect(contrast(tokens["--surface-sidebar"]!, reader.background)).toBeLessThan(1.3);
+        expect(tokens["--shadow-float"]).toContain(base === "dark" ? "0.38" : "22, 39, 84");
+        readableEverywhere(
+          {
+            base,
+            background: reader.background,
+            surface: tokens["--surface-card"]!,
+            text: reader.text,
+            logo: app.logo,
+          },
+          app.accent,
+          `${reader.id} with ${app.id}`,
+        );
+      }
+  });
 
   it("keeps every preset's text, accent text and action labels readable on its surfaces", () => {
     for (const theme of appPresetThemes) readableEverywhere(theme, theme.accent, theme.id);

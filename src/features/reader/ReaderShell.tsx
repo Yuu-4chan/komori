@@ -35,6 +35,12 @@ import { Button } from "../../components/ui/Button";
 import type { StepperSource } from "../../components/ui/Stepper";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import {
+  readerPanelTokens,
+  resolveAppAccent,
+  resolveAppTheme,
+  themeBaseOf,
+} from "../appearance/appThemes";
+import {
   acceptsReaderInput,
   arrowScrollDistance,
   arrowTurn,
@@ -160,7 +166,7 @@ export function ReaderShell({
   bookmarkStore,
   noteStore,
 }: ReaderShellProps) {
-  const { t } = useI18n();
+  const { t, inSentence } = useI18n();
   // A floating sidebar starts hidden, so a book opens immersed; the left edge brings it back.
   const [sidebarShown, setSidebarShown] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -289,7 +295,7 @@ export function ReaderShell({
     replacedFont && bookLanguage && !appearance.readerBookFormatting
       ? t("reader.fontChanged", {
           font: fontChoiceLabel(replacedFont),
-          language: languageName(bookLanguage),
+          language: inSentence(languageName(bookLanguage)),
         })
       : "";
   const checkedFaces = useSystemFontFaces([appearance.readerWesternFont, asianFont]);
@@ -546,10 +552,26 @@ export function ReaderShell({
     createReaderCustomTheme,
     updateReaderCustomTheme,
     deleteReaderCustomTheme,
+    theme: appTheme,
+    accentColor,
+    appCustomTheme,
   } = useAppearance();
   // Too narrow to read beside it, a saved pinned sidebar floats and hides like an unpinned one.
   const sidebarPinned = savedSidebarPinned && roomBesideBook;
   const colors = resolveReaderTheme(readerTheme, readerCustomThemes);
+  // The sidebar wears the Reader theme, with the app's accent, so it belongs to the page.
+  const sidebarStyle = useMemo(
+    () =>
+      ({
+        ...readerPanelTokens(
+          colors,
+          resolveAppAccent(appTheme, accentColor),
+          resolveAppTheme(appTheme, appCustomTheme).logo,
+        ),
+        colorScheme: themeBaseOf(colors.background),
+      }) as CSSProperties,
+    [colors, appTheme, accentColor, appCustomTheme],
+  );
   const inputRef = useRef<{
     key: (event: KeyboardEvent, content: boolean) => void;
     wheel: (event: WheelEvent, content: boolean) => void;
@@ -1962,6 +1984,7 @@ export function ReaderShell({
       {/* Before the book, so Shift+Tab from the book reaches the contents. */}
       {!MobileReader && (
         <ReaderSidebar
+          style={sidebarStyle}
           identity={identity}
           pinned={sidebarPinned}
           shown={!sidebarHidden && (sidebarPinned || sidebarShown || dockedViewer)}
@@ -2046,7 +2069,7 @@ export function ReaderShell({
       <div
         className="reader-reading-area"
         ref={readingAreaRef}
-        // The Reader theme colors the book surface; the sidebar keeps the app theme.
+        // The Reader theme colors the book surface, as it does the sidebar.
         style={
           {
             "--reader-page": colors.background,

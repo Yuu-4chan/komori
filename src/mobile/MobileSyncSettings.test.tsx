@@ -18,6 +18,8 @@ vi.mock("./pcLinkApi", async (importOriginal) => ({
   checkPc: vi.fn(),
   listPcDictionaries: vi.fn(),
   copyPcDictionary: vi.fn(),
+  listPcFonts: vi.fn(async () => []),
+  copyPcFont: vi.fn(),
   syncPc: vi.fn(),
   onPcTransfer: vi.fn(async () => () => {}),
   pcStorage: vi.fn(async () => ({ kept: 0, cached: 0, covers: 0 })),
@@ -101,6 +103,55 @@ describe("Sync on the phone", () => {
     await userEvent.click(within(rows[0]!).getByRole("button", { name: "Copy" }));
     expect(api.copyPcDictionary).toHaveBeenCalledWith(4);
     await waitFor(() => expect(rows[0]!.textContent).toContain("On this phone"));
+  });
+
+  it("copies the PC's Reader fonts and uses them where the PC does", async () => {
+    const uploaded = { source: "uploaded" as const, id: "c".repeat(64) };
+    vi.mocked(api.getPcLink).mockResolvedValue(paired);
+    vi.mocked(api.checkPc).mockResolvedValue({ status: "connected", name: "KOMORI-PC" });
+    vi.mocked(api.listPcDictionaries).mockResolvedValue([]);
+    vi.mocked(api.listPcFonts).mockResolvedValue([
+      {
+        roles: ["ja", "popup"],
+        choice: uploaded,
+        family: "Hina Mincho",
+        files: [{ id: uploaded.id, size: 2 * 1024 * 1024 }],
+        onPhone: false,
+      },
+      {
+        roles: ["western"],
+        choice: { source: "google", id: "inter" },
+        family: "Inter",
+        files: [{ id: "inter-400", size: 1024 * 1024 }],
+        onPhone: true,
+      },
+    ]);
+    vi.mocked(api.copyPcFont).mockResolvedValue();
+    sync();
+
+    const list = await screen.findByRole("region", { name: "Fonts on KOMORI-PC" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]!.textContent).toContain("Hina Mincho");
+    expect(rows[0]!.textContent).toContain("Japanese, Reader Popup · 2 MB");
+    // On the phone but not chosen: Copy only chooses it.
+    expect(rows[1]!.textContent).toContain("Western font · 1 MB");
+    await userEvent.click(within(rows[1]!).getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(rows[1]!.textContent).toContain("On this phone"));
+    expect(api.copyPcFont).not.toHaveBeenCalled();
+
+    await userEvent.click(within(rows[0]!).getByRole("button", { name: "Copy" }));
+    expect(api.copyPcFont).toHaveBeenCalledWith(uploaded);
+    await waitFor(() => expect(rows[0]!.textContent).toContain("On this phone"));
+  });
+
+  it("shows no fonts from a PC that cannot list them", async () => {
+    vi.mocked(api.getPcLink).mockResolvedValue(paired);
+    vi.mocked(api.checkPc).mockResolvedValue({ status: "connected", name: "KOMORI-PC" });
+    vi.mocked(api.listPcDictionaries).mockResolvedValue([dictionary]);
+    vi.mocked(api.listPcFonts).mockRejectedValue("otherVersion");
+    sync();
+    expect(await screen.findByRole("region", { name: "Dictionaries on KOMORI-PC" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Fonts on KOMORI-PC" })).toBeNull();
   });
 
   it("shows when it last synced, and syncs now", async () => {

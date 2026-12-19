@@ -104,6 +104,8 @@ function systemFontFor(language?: string | null): string | undefined {
 /** The languages whose books a font is checked for and that keep a font of their own. */
 export type BookFontLanguage = "ja" | "ko" | "zh-Hans" | "zh-Hant";
 export const bookFontLanguages: readonly BookFontLanguage[] = ["ja", "ko", "zh-Hans", "zh-Hant"];
+/** Where a Reader font is used: the Asian font, the one for a language's books, Western or popup. */
+export type ReaderFontRole = "asian" | BookFontLanguage | "western" | "popup";
 
 export function bookFontLanguage(language?: string | null): BookFontLanguage | undefined {
   if (language && /^ja(-|$)/i.test(language)) return "ja";

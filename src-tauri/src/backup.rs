@@ -741,7 +741,7 @@ pub async fn restore_backup(
         );
         // A restored interface language names the tray menu at once.
         crate::window_lifecycle::relabel_tray(&app, crate::interface_text::language(&database));
-        crate::app_icon::apply(&app, crate::app_icon::saved(&database).as_deref());
+        crate::app_icon::apply(&app, crate::app_icon::saved(&database).as_deref(), true);
         crate::discord_presence::reload(&app, &database);
         result
     })

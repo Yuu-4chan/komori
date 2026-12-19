@@ -40,8 +40,8 @@ const languageName = (code: string | null, interfaceLanguage: InterfaceLanguage)
   return name ?? code;
 };
 const starterDescription = (entry: StarterEntry, interfaceLanguage: InterfaceLanguage) => {
-  const { t } = i18n();
-  const language = (code: string | null) => languageName(code, interfaceLanguage);
+  const { t, inSentence } = i18n();
+  const language = (code: string | null) => inSentence(languageName(code, interfaceLanguage));
   if (entry.id.startsWith("wty-")) {
     return pronunciation(entry)
       ? t("starter.wiktionaryIpaDescription", { language: language(entry.language) })

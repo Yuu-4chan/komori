@@ -51,7 +51,7 @@ sources a row of chips. Statistics is the PC page in two columns. Settings has G
 (language, application theme, Restore last book), Library (book folders on the phone and Automatic series), Reader popup (appearance and scanning),
 Dictionary (ZIPs imported from the phone, starter downloads, order, removal and word audio),
 Anki, Statistics (recording, session start Auto, First character read or Manual, jump and
-idle limits), Sync (pairing with a PC, its books, Keep on this phone, copying its dictionaries, and what syncs) and About (version and Check for updates).
+idle limits), Sync (pairing with a PC, its books, Keep on this phone, copying its dictionaries and Reader fonts, and what syncs) and About (version and Check for updates).
 
 ## Library
 
@@ -104,8 +104,9 @@ back. The search stays in the top bar even in an empty Library.
   Appearance, Images, Bookmarks and Notes and, pressed again, return to the chapters; S shows
   the chapters from any panel and, on them, hides or shows the sidebar. Ctrl+F opens Search and R
   goes to the last bookmark; a double Escape shows a floating return warning. After a jump to a
-  far place from Images, Chapters or R, a small pill above the footer
-  offers to return to the previous place or be dismissed.
+  far place from Images, Chapters or R, a floating capsule above the footer
+  offers to return to the previous place or be dismissed. The sidebar and the Reader's
+  notices take the Reader theme's colors.
 - **Appearance.** Rows without explanatory text: Theme (15 presets and up to 32 named
   custom themes), Background image (Choose/Replace, Remove, saved blur 0–40 px),
   Typography (editable Western and Asian font dropdowns holding only usable fonts of
@@ -254,7 +255,7 @@ midnight, so each day's reading counts on that day.
 Nine categories in three groups (Application: General, Storage, Shortcuts; Reading: Reader popup, Dictionary, Statistics; Integrations: Anki, Discord, Devices), each a stack of cards whose settings are rows of one grouped list:
 
 - **General.** Appearance (Application language, App icon (sixteen tinted icons for
-  the taskbar, Alt+Tab and tray; beige by default), then application themes and the
+  the taskbar, Alt+Tab, tray and Komori's own shortcuts; beige by default), then application themes and the
   custom theme, initially Hojicha), Library (card size and book folders) and Startup and behavior (launch
   at startup, start in tray, restore last book, remember window size and position, minimize to tray, middle-click
   autoscroll, check for updates automatically) with an Updates row (version, Check for
@@ -293,7 +294,7 @@ Nine categories in three groups (Application: General, Storage, Shortcuts; Readi
 - **Devices.** Allow phones to connect (off by default) lets phones on the same network pair
   with this PC and read its Library: Address, Port and a Pairing code with New code, then
   Paired phones, each with when it last connected and Remove. A paired phone lists the PC's
-  books, opens or keeps them, can copy its dictionaries, and syncs places, bookmarks, notes,
+  books, opens or keeps them, can copy its dictionaries and the Reader fonts it reads with, and syncs places, bookmarks, notes,
   reading statistics and settings both ways.
 
 The application and Reader themes default to Hojicha. The Library initially sorts

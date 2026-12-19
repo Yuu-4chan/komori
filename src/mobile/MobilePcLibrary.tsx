@@ -241,8 +241,8 @@ export function usePcBookActions() {
 
 /**
  * The PC's status above the Library: Connected · Synced … with Sync now, the last sync until
- * the PC answers in this session, or why it does not with Try again. Once the PC has not
- * answered, the status opens Settings > Sync, which says why and what to do.
+ * the PC answers in this session, or why it does not with Try again. The status opens
+ * Settings > Sync, which also says why the PC does not answer and what to do.
  */
 export function PcStatusRow({
   connection,
@@ -278,29 +278,25 @@ export function PcStatusRow({
   );
   return (
     <div className="mobile-pc-status" aria-live="polite" title={reason}>
-      <span
-        aria-hidden="true"
-        className={
-          connected ? "mobile-sync__dot" : "mobile-sync__dot mobile-sync__dot--disconnected"
-        }
-      />
-      {reason ? (
-        <button
-          aria-description={reason}
-          className="mobile-pc-status__open"
-          onClick={onOpenSync}
-          type="button"
-        >
-          {status}
-          <CaretRightIcon
-            aria-hidden="true"
-            className="mobile-pc-status__caret flip-rtl"
-            weight="bold"
-          />
-        </button>
-      ) : (
-        status
-      )}
+      <button
+        aria-description={reason}
+        className="mobile-pc-status__open"
+        onClick={onOpenSync}
+        type="button"
+      >
+        <span
+          aria-hidden="true"
+          className={
+            connected ? "mobile-sync__dot" : "mobile-sync__dot mobile-sync__dot--disconnected"
+          }
+        />
+        {status}
+        <CaretRightIcon
+          aria-hidden="true"
+          className="mobile-pc-status__caret flip-rtl"
+          weight="bold"
+        />
+      </button>
       <button
         aria-busy={syncing}
         aria-label={t(connected ? "sync.syncNow" : "common.tryAgain")}

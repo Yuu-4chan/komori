@@ -815,7 +815,7 @@ describe("Library page", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("article")).toHaveAttribute("data-catalog-id", "book-1");
     expect(screen.getByRole("status")).toHaveTextContent("Source relinked");
-    expect(screen.getByRole("status")).toHaveTextContent("catalog identity");
+    expect(screen.getByRole("status")).toHaveTextContent("Everything saved for it was kept");
     expect(document.querySelector(".library-book__cover img")).toHaveAttribute("src", coverUrl(1));
   });
 
@@ -861,7 +861,7 @@ describe("Library page", () => {
     await user.click(screen.getByRole("menuitem", { name: "Relink EPUB…" }));
 
     expect(await screen.findByText("Relink canceled")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("library record was not changed");
+    expect(screen.getByRole("status")).toHaveTextContent("Your library was not changed");
     expect(listMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "A Quiet Book" })).toBeInTheDocument();
   });
@@ -984,7 +984,9 @@ describe("Library page", () => {
     try {
       await user.click(await screen.findByRole("button", { name: "Adicionar livros" }));
       expect(
-        await screen.findByText("Este EPUB não indica um arquivo de pacote válido."),
+        await screen.findByText(
+          "O arquivo de contêiner deste EPUB não aponta para um arquivo de pacote (.opf) válido.",
+        ),
       ).toBeInTheDocument();
       // An unexpected I/O error keeps its own detail.
       expect(screen.getByText("Cannot read the source file: denied")).toBeInTheDocument();
@@ -1086,7 +1088,7 @@ describe("Library page", () => {
     await screen.findAllByRole("heading", { name: "A Quiet Book" });
     await user.click(screen.getAllByRole("button", { name: "More actions for A Quiet Book" })[0]);
     await user.click(screen.getByRole("menuitem", { name: "Edit…" }));
-    let dialog = screen.getByRole("dialog", { name: "Title and author" });
+    let dialog = screen.getByRole("dialog", { name: "Title and Author" });
     expect(within(dialog).getByText("quiet.epub")).toBeInTheDocument();
     // A book never edited has nothing to return to.
     expect(within(dialog).queryByRole("button", { name: "Use the original" })).toBeNull();
@@ -1112,7 +1114,7 @@ describe("Library page", () => {
       screen.getAllByRole("button", { name: "More actions for The Right Title" })[0],
     );
     await user.click(screen.getByRole("menuitem", { name: "Edit…" }));
-    dialog = screen.getByRole("dialog", { name: "Title and author" });
+    dialog = screen.getByRole("dialog", { name: "Title and Author" });
     const [restoreTitle, restoreAuthor] = within(dialog).getAllByRole("button", {
       name: "Use the original",
     });
@@ -1305,9 +1307,7 @@ describe("Library page", () => {
     );
     expect(screen.queryByRole("heading", { name: "A Quiet Book" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Another Quiet Book" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "1 book could not be removed. Successful removals were kept.",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("1 book could not be removed.");
     expect(screen.getByRole("alert")).toHaveTextContent("Another Quiet Book");
     expect(screen.getByText("1 book selected")).toBeInTheDocument();
   });
@@ -2220,7 +2220,7 @@ describe("Library page", () => {
         await user.click(screen.getByRole("checkbox", { name: "Select Cat Tales 2" }));
         await user.click(screen.getByRole("checkbox", { name: "Select Cat Tales 1" }));
         await user.click(screen.getByRole("button", { name: "Edit…" }));
-        const dialog = screen.getByRole("dialog", { name: "Title and author" });
+        const dialog = screen.getByRole("dialog", { name: "Title and Author" });
         expect(within(dialog).getByText("3 books selected")).toBeInTheDocument();
         // In the order shown, each starting from its own title.
         const titles = () => within(dialog).getAllByRole("textbox", { name: "Title" });

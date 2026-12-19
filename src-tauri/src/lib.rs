@@ -44,6 +44,8 @@ mod reader_notes;
 mod reading_position;
 mod reading_sessions;
 #[cfg(windows)]
+mod renderer_recovery;
+#[cfg(windows)]
 mod session_end;
 mod startup;
 mod sync;
@@ -230,6 +232,10 @@ pub fn run() {
             #[cfg(mobile)]
             pc_link::copy_pc_dictionary,
             #[cfg(mobile)]
+            pc_link::list_pc_fonts,
+            #[cfg(mobile)]
+            pc_link::copy_pc_font,
+            #[cfg(mobile)]
             android::leave_app,
             #[cfg(mobile)]
             android::window_insets,
@@ -325,8 +331,15 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     app.manage(library_drop::LibraryDropState::default());
     library_drop::install(&window);
+    // A renderer that ends shows Komori again, not WebView2's error page.
+    #[cfg(windows)]
+    renderer_recovery::install(&window);
     window_lifecycle::install(app.handle(), &catalog.database);
-    app_icon::apply(app.handle(), app_icon::saved(&catalog.database).as_deref());
+    app_icon::apply(
+        app.handle(),
+        app_icon::saved(&catalog.database).as_deref(),
+        false,
+    );
     #[cfg(windows)]
     event_target::forward_close_to(&window);
     // Logoff and shutdown save like a close.
@@ -370,13 +383,17 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let catalog_database = catalog.database.clone();
     app.manage(catalog);
     app.manage(backup::BackupState::default());
-    app.manage(reader_fonts::initialize(app.handle())?);
+    let fonts = reader_fonts::initialize(app.handle())?;
+    #[cfg(desktop)]
+    let font_folders = fonts.folders();
+    app.manage(fonts);
     let dictionaries = dictionary::store::initialize_store(app.handle())?;
-    // Paired phones reach the Library and dictionaries through the PC's own server.
+    // Paired phones reach the Library, dictionaries and Reader fonts through the PC's own server.
     #[cfg(desktop)]
     app.manage(devices::start(
         catalog_database,
         dictionaries.database().to_owned(),
+        font_folders,
         app.handle().clone(),
     ));
     app.manage(dictionaries);

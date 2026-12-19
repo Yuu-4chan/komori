@@ -120,6 +120,7 @@ static FONTS: std::sync::LazyLock<Vec<Font>> = std::sync::LazyLock::new(|| {
     catalog.fonts
 });
 pub(crate) mod imports;
+pub(crate) mod sharing;
 fn font(id: &str) -> Option<&'static Font> {
     FONTS.iter().find(|f| f.id == id)
 }

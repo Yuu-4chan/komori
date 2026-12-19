@@ -2279,7 +2279,7 @@ describe("Reader shell", () => {
       await screen.findByText("Reader ready");
       await user.click(screen.getByRole("button", { name: "Reader appearance" }));
       const typography = screen.getByRole("region", { name: "Typography" });
-      const pageFlow = screen.getByRole("region", { name: "Page flow" });
+      const pageFlow = screen.getByRole("region", { name: "Page Flow" });
 
       // Theme leads the panel with its swatches, Hojicha chosen, and no editor or description.
       const theme = screen.getByRole("region", { name: "Theme" });
@@ -2379,7 +2379,7 @@ describe("Reader shell", () => {
       );
 
       // Text behavior follows Page flow with paragraph choices before Hide furigana.
-      const textBehavior = screen.getByRole("region", { name: "Text behavior" });
+      const textBehavior = screen.getByRole("region", { name: "Text Behavior" });
       expect(pageFlow.compareDocumentPosition(textBehavior)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(
         within(textBehavior)
@@ -2444,7 +2444,7 @@ describe("Reader shell", () => {
         within(furiganaStyle)
           .getAllByRole("option")
           .map((option) => option.textContent),
-      ).toEqual(["Hide", "Partial", "Toggle", "Full"]);
+      ).toEqual(["Hide", "Faint", "On click", "On hover or click"]);
       for (const style of ["partial", "toggle", "full", "hide"]) {
         await user.selectOptions(furiganaStyle, style);
         await waitFor(() =>
@@ -2527,9 +2527,9 @@ describe("Reader shell", () => {
         await screen.findByText("Reader ready");
         await user.click(screen.getByRole("button", { name: "Reader appearance" }));
         // The blur's scope shows only while images blur.
-        expect(screen.queryByRole("button", { name: "After ToC" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "After contents" })).not.toBeInTheDocument();
         await user.click(screen.getByRole("switch", { name: "Blur image" }));
-        const mode = screen.getByRole("button", { name: "After ToC" });
+        const mode = screen.getByRole("button", { name: "After contents" });
         await user.click(mode);
         await waitFor(() =>
           expect(setPresentation).toHaveBeenLastCalledWith({

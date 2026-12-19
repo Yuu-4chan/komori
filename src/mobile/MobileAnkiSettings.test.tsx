@@ -115,7 +115,7 @@ describe("Anki on the phone", () => {
       vi.mocked(api.checkNote).mockResolvedValueOnce({ status: "uncertain" } as never);
       settings("anki");
       await userEvent.click(await screen.findByRole("button", { name: "Check outcome for 猫" }));
-      const status = await screen.findByText(/^Still uncertain./);
+      const status = await screen.findByText(/^Still not confirmed./);
       expect(status).toBeVisible();
       cleanup();
 
