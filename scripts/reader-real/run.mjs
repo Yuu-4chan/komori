@@ -664,10 +664,17 @@ scenario("close-reopen", async () => {
   // Within a few lines: the Reader's own first visible point may be a partly shown line apart.
   const near = (p) => p?.section === point.section && Math.abs(p.offset - point.offset) <= 400;
   const storedPoint = await evaluate(`__readerReal.locatorPoint(${JSON.stringify(stored)})`);
+  // The saved locator is the Reader's own reading point, a few lines after the first partly
+  // shown line (about 400 characters on the Release runner); a save made before the scroll
+  // stopped would name earlier text.
+  const savedNear = (p) =>
+    p?.section === point.section &&
+    p.offset >= point.offset - 400 &&
+    p.offset <= point.offset + 1200;
   check(
     continuous,
     "saves where the scroll stopped",
-    near(storedPoint),
+    savedNear(storedPoint),
     `${at(point)} -> ${at(storedPoint)} ${JSON.stringify(stored)}; ${closing}`,
   );
   check(
