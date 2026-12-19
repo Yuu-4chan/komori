@@ -2043,6 +2043,7 @@ export const ptBR: MessageCatalog = {
   "sync.disconnectedShort": "Desconectado",
   "sync.checking": "Conectando…",
   "sync.dictionaries": "Dicionários em {name}",
+  "sync.fonts": "Fontes em {name}",
   "sync.onPhone": "Neste celular",
   "sync.copying": "Copiando, {percent}%",
   "sync.copy": "Copiar",

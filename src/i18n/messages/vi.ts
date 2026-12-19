@@ -1890,6 +1890,7 @@ export const vi: MessageCatalog = {
   "sync.disconnectedShort": "Đã ngắt kết nối",
   "sync.checking": "Đang kết nối…",
   "sync.dictionaries": "Từ Điển Trên {name}",
+  "sync.fonts": "Phông Chữ Trên {name}",
   "sync.onPhone": "Trên điện thoại này",
   "sync.copying": "Đang sao chép, {percent}%",
   "sync.copy": "Sao chép",

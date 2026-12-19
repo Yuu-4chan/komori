@@ -2111,6 +2111,7 @@ export const ar: MessageCatalog = {
   "sync.disconnectedShort": "غير متصل",
   "sync.checking": "جارٍ الاتصال…",
   "sync.dictionaries": "القواميس على {name}",
+  "sync.fonts": "الخطوط على {name}",
   "sync.onPhone": "على هذا الهاتف",
   "sync.copying": "جارٍ النسخ، {percent}‎%‎",
   "sync.copy": "نسخ",

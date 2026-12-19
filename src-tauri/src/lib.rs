@@ -230,6 +230,10 @@ pub fn run() {
             #[cfg(mobile)]
             pc_link::copy_pc_dictionary,
             #[cfg(mobile)]
+            pc_link::list_pc_fonts,
+            #[cfg(mobile)]
+            pc_link::copy_pc_font,
+            #[cfg(mobile)]
             android::leave_app,
             #[cfg(mobile)]
             android::window_insets,
@@ -370,13 +374,17 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let catalog_database = catalog.database.clone();
     app.manage(catalog);
     app.manage(backup::BackupState::default());
-    app.manage(reader_fonts::initialize(app.handle())?);
+    let fonts = reader_fonts::initialize(app.handle())?;
+    #[cfg(desktop)]
+    let font_folders = fonts.folders();
+    app.manage(fonts);
     let dictionaries = dictionary::store::initialize_store(app.handle())?;
-    // Paired phones reach the Library and dictionaries through the PC's own server.
+    // Paired phones reach the Library, dictionaries and Reader fonts through the PC's own server.
     #[cfg(desktop)]
     app.manage(devices::start(
         catalog_database,
         dictionaries.database().to_owned(),
+        font_folders,
         app.handle().clone(),
     ));
     app.manage(dictionaries);

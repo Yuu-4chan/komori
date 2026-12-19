@@ -2078,6 +2078,7 @@ export const ru: MessageCatalog = {
   "sync.disconnectedShort": "Отключено",
   "sync.checking": "Подключение…",
   "sync.dictionaries": "Словари на {name}",
+  "sync.fonts": "Шрифты на {name}",
   "sync.onPhone": "На этом телефоне",
   "sync.copying": "Копирование, {percent}%",
   "sync.copy": "Копировать",

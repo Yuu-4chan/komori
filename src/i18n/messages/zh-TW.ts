@@ -1806,6 +1806,7 @@ export const zhTW: MessageCatalog = {
   "sync.disconnectedShort": "未連線",
   "sync.checking": "正在連線…",
   "sync.dictionaries": "{name}上的詞典",
+  "sync.fonts": "{name}上的字型",
   "sync.onPhone": "已在此手機上",
   "sync.copying": "正在複製，{percent}%",
   "sync.copy": "複製",

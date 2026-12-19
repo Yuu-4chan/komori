@@ -1979,6 +1979,7 @@ export const fi: MessageCatalog = {
   "sync.disconnectedShort": "Ei yhteyttä",
   "sync.checking": "Yhdistetään…",
   "sync.dictionaries": "Sanakirjat: {name}",
+  "sync.fonts": "Fontit: {name}",
   "sync.onPhone": "Tässä puhelimessa",
   "sync.copying": "Kopioidaan, {percent} %",
   "sync.copy": "Kopioi",

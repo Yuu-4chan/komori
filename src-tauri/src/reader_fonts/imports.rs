@@ -4,7 +4,7 @@ use crate::interface_text::{self, Text};
 
 const MAX_IMPORTED: usize = 128;
 // User-selected local fonts can be larger than the curated Google downloads.
-const MAX_IMPORTED_BYTES: usize = 100_000_000;
+pub(super) const MAX_IMPORTED_BYTES: usize = 100_000_000;
 pub(super) fn clean_partial(root: &Path) -> Result<(), String> {
     for entry in fs::read_dir(root).map_err(|_| "Font storage is unavailable.")? {
         let entry = entry.map_err(|_| "Font storage is unavailable.")?;
@@ -40,7 +40,7 @@ pub(super) fn bytes(root: &Path, id: &str) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
-fn metadata(id: String, data: &[u8]) -> Result<DownloadedFont, String> {
+pub(super) fn metadata(id: String, data: &[u8]) -> Result<DownloadedFont, String> {
     // Collections and compressed webfonts are not accepted; one sfnt face per owned file.
     if !data.starts_with(&[0, 1, 0, 0]) && !data.starts_with(b"OTTO") {
         return Err("Choose a TTF or OTF font.".into());
@@ -105,7 +105,7 @@ pub(super) fn list(root: &Path) -> Vec<DownloadedFont> {
     });
     fonts
 }
-fn import(root: &Path, data: &[u8]) -> Result<(), String> {
+pub(super) fn import(root: &Path, data: &[u8]) -> Result<(), String> {
     safe_directory(root)?;
     if data.len() > MAX_IMPORTED_BYTES {
         return Err("Font is too large.".into());

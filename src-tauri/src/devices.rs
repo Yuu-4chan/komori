@@ -35,6 +35,7 @@ const DEVICES_EVENT: &str = "devices-changed";
 use uuid::Uuid;
 
 use crate::library::{open_catalog, storage_error};
+use crate::reader_fonts::sharing::{self, FontFolders};
 use crate::reading_sessions::ReadingDevice;
 use protocol::{decode, encode, Hello, PairFinish, PairStart, PairStarted, Paired};
 
@@ -201,6 +202,8 @@ impl Runtime {
 pub(crate) struct Shared {
     catalog: PathBuf,
     dictionaries: PathBuf,
+    /// The Reader fonts a phone may copy.
+    fonts: FontFolders,
     /// Where the server listens: every interface for phones, loopback in tests.
     bind: IpAddr,
     notify: Option<Notify>,
@@ -214,10 +217,17 @@ pub(crate) struct Shared {
 pub struct DevicesState(Arc<Shared>);
 
 impl Shared {
-    fn new(catalog: PathBuf, dictionaries: PathBuf, bind: IpAddr, notify: Option<Notify>) -> Self {
+    fn new(
+        catalog: PathBuf,
+        dictionaries: PathBuf,
+        fonts: FontFolders,
+        bind: IpAddr,
+        notify: Option<Notify>,
+    ) -> Self {
         Self {
             catalog,
             dictionaries,
+            fonts,
             bind,
             notify,
             runtime: Mutex::new(Runtime::default()),
@@ -744,6 +754,36 @@ fn route(
                 }
             }
         }
+        ("GET", ["v1", "fonts"]) => {
+            let in_use = open_catalog(&shared.catalog)
+                .map(|connection| crate::appearance_preferences::reader_fonts_in_use(&connection));
+            match in_use {
+                Ok(in_use) => http::respond_json(
+                    stream,
+                    200,
+                    &protocol::RemoteFonts {
+                        fonts: sharing::shared_fonts(&shared.fonts, in_use),
+                    },
+                ),
+                Err(message) => {
+                    eprintln!("Komori devices could not list the Reader fonts: {message}");
+                    error(stream, 500, "failed")
+                }
+            }
+        }
+        ("GET", ["v1", "fonts", source, id, name]) => {
+            match sharing::shared_file(&shared.fonts, source, id, name) {
+                Some(bytes) => {
+                    let kind = if *name == "OFL.txt" {
+                        "text/plain"
+                    } else {
+                        "font/ttf"
+                    };
+                    http::respond(stream, 200, kind, &bytes)
+                }
+                None => error(stream, 404, "notFound"),
+            }
+        }
         ("POST", ["v1", "library", "change"]) => change_books(shared, request, stream),
         ("POST", ["v1", "library", "rename"]) => rename_books(shared, request, stream),
         ("POST", ["v1", "sync", "pull"]) => sync_pull(shared, &device, request, stream),
@@ -1085,10 +1125,16 @@ fn pair_finish(
 }
 
 /// Starts the server at launch when devices are allowed.
-pub fn start(catalog: PathBuf, dictionaries: PathBuf, app: AppHandle) -> DevicesState {
+pub fn start(
+    catalog: PathBuf,
+    dictionaries: PathBuf,
+    fonts: FontFolders,
+    app: AppHandle,
+) -> DevicesState {
     let shared = Arc::new(Shared::new(
         catalog,
         dictionaries,
+        fonts,
         IpAddr::V4(Ipv4Addr::UNSPECIFIED),
         Some(Box::new(move |event| {
             let _ = app.emit(event, ());
@@ -1260,9 +1306,12 @@ pub(crate) fn test_server(
     catalog: &std::path::Path,
     dictionaries: &std::path::Path,
 ) -> (Arc<Shared>, u16) {
+    let fonts = catalog.with_file_name("reader-fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
     let shared = Arc::new(Shared::new(
         catalog.to_owned(),
         dictionaries.to_owned(),
+        FontFolders::at(fonts),
         IpAddr::V4(Ipv4Addr::LOCALHOST),
         None,
     ));

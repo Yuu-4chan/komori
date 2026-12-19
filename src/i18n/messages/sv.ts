@@ -1966,6 +1966,7 @@ export const sv: MessageCatalog = {
   "sync.disconnectedShort": "Frånkopplad",
   "sync.checking": "Ansluter…",
   "sync.dictionaries": "Ordböcker på {name}",
+  "sync.fonts": "Typsnitt på {name}",
   "sync.onPhone": "På den här telefonen",
   "sync.copying": "Kopierar, {percent} %",
   "sync.copy": "Kopiera",

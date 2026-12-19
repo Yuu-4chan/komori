@@ -1971,6 +1971,7 @@ export const nb: MessageCatalog = {
   "sync.disconnectedShort": "Frakoblet",
   "sync.checking": "Kobler til…",
   "sync.dictionaries": "Ordbøker på {name}",
+  "sync.fonts": "Skrifter på {name}",
   "sync.onPhone": "På denne telefonen",
   "sync.copying": "Kopierer, {percent} %",
   "sync.copy": "Kopier",

@@ -2047,6 +2047,7 @@ export const it: MessageCatalog = {
   "sync.disconnectedShort": "Disconnesso",
   "sync.checking": "Connessione…",
   "sync.dictionaries": "Dizionari su {name}",
+  "sync.fonts": "Font su {name}",
   "sync.onPhone": "Su questo telefono",
   "sync.copying": "Copia in corso, {percent}%",
   "sync.copy": "Copia",

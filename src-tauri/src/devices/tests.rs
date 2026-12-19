@@ -741,3 +741,74 @@ fn wrong_codes_to_a_running_pc() {
         eprintln!("{answer:?}");
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn a_paired_phone_copies_the_reader_fonts_the_pc_reads_with() {
+    use crate::reader_fonts::sharing::{self, CopiedFont, FontFolders};
+    use crate::reader_fonts::FontChoice;
+    use sha2::{Digest, Sha256};
+
+    let pc = pc();
+    let data = std::fs::read("C:/Windows/Fonts/arial.ttf").unwrap();
+    let id = format!("{:x}", Sha256::digest(&data));
+    let pc_fonts = FontFolders::at(pc.directory.join("reader-fonts"));
+    sharing::keep_copied(
+        &pc_fonts,
+        CopiedFont::Uploaded {
+            id: id.clone(),
+            data: data.clone(),
+        },
+    )
+    .unwrap();
+    let imported = serde_json::json!({ "source": "uploaded", "id": id });
+    open_catalog(&pc.shared.catalog)
+        .unwrap()
+        .execute(
+            "INSERT OR REPLACE INTO preferences (name, value) VALUES ('appearance', ?1)",
+            [serde_json::json!({
+                "readerAsianFontByLanguage": { "ja": imported },
+                "readerPopupFont": imported,
+                // A preset, and a download the PC does not have, are not offered.
+                "readerWesternFont": { "source": "preset", "id": "georgia" },
+                "readerAsianFont": { "source": "google", "id": "inter" },
+            })
+            .to_string()],
+        )
+        .unwrap();
+
+    let unpaired = Client::new("127.0.0.1", pc.port, None, None).unwrap();
+    assert_eq!(run(unpaired.fonts()).unwrap_err(), LinkError::NotPaired);
+    assert_eq!(
+        run(unpaired.font_file("uploaded", &id, "font.ttf", usize::MAX)).unwrap_err(),
+        LinkError::NotPaired
+    );
+
+    let client = paired(&pc, &pair(&pc, &pc.shared.code()).unwrap());
+    let fonts = run(client.fonts()).unwrap().fonts;
+    assert_eq!(fonts.len(), 1);
+    let font = sharing::sanitized(fonts[0].clone()).unwrap();
+    assert_eq!(font.family, "Arial");
+    assert_eq!(font.roles, ["ja", "popup"]);
+    assert_eq!(font.choice, FontChoice::Uploaded { id: id.clone() });
+    assert_eq!(font.files[0].size, data.len() as u64);
+
+    let file = run(client.font_file("uploaded", &id, "font.ttf", data.len())).unwrap();
+    assert_eq!(file, data);
+    for (source, name) in [
+        ("uploaded", "OFL.txt"),
+        ("google", "font.ttf"),
+        ("other", "font.ttf"),
+    ] {
+        assert_eq!(
+            run(client.font_file(source, &id, name, usize::MAX)).unwrap_err(),
+            LinkError::NotFound
+        );
+    }
+
+    let phone = tempdir().unwrap();
+    let phone_fonts = FontFolders::at(phone.path().to_owned());
+    assert!(!sharing::has_files(&phone_fonts, &font.choice, &font.files));
+    sharing::keep_copied(&phone_fonts, CopiedFont::Uploaded { id, data: file }).unwrap();
+    assert!(sharing::has_files(&phone_fonts, &font.choice, &font.files));
+}

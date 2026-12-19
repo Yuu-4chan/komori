@@ -1054,11 +1054,6 @@
   font-size: 0.8125rem;
 }
 
-.mobile-pc-status > span:not(.mobile-sync__dot) {
-  min-width: 0;
-  flex: 1;
-}
-
 .mobile-pc-status small {
   color: var(--text-secondary);
   font-size: inherit;
@@ -1068,15 +1063,20 @@
   font-weight: 600;
 }
 
-/* Disconnected for a reason: the status opens Settings > Sync. */
+/* The status opens Settings > Sync, from the bar's start edge to Sync now. */
 .mobile-pc-status__open {
   min-width: 0;
   min-height: 2.25rem;
   flex: 1;
+  align-self: stretch;
+  margin-block: -0.375rem;
+  margin-inline-start: -0.875rem;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0;
+  gap: 0.5rem;
+  padding-block: 0;
+  padding-inline: 0.875rem 0;
+  border-radius: inherit;
   color: inherit;
   background: none;
   border: 0;
@@ -1084,7 +1084,7 @@
   text-align: start;
 }
 
-.mobile-pc-status__open > span {
+.mobile-pc-status__open > span:not(.mobile-sync__dot) {
   min-width: 0;
   flex: 1;
 }
@@ -1327,6 +1327,27 @@
   opacity: 0.6;
 }
 
+/* Address, Port and Pairing code: the labels share one column, so the boxes start and end
+   together; a long label wraps within it. */
+.mobile-sync__place {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+}
+
+.mobile-sync__place > .mobile-field {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.mobile-sync__place .mobile-field__input {
+  width: 100%;
+}
+
+.mobile-sync__place .mobile-sync__paired {
+  justify-self: end;
+}
+
 .mobile-sync__pair {
   min-width: 0;
   flex: 1 0 13rem;
@@ -1396,7 +1417,8 @@
 }
 
 .mobile-sync__now[aria-busy="true"] svg,
-.mobile-pc-status__action[aria-busy="true"] svg {
+.mobile-pc-status__action[aria-busy="true"] svg,
+.mobile-sync__spinner {
   animation: mobile-spin 0.9s linear infinite;
 }
 

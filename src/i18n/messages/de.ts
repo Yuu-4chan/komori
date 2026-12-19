@@ -2012,6 +2012,7 @@ export const de: MessageCatalog = {
   "sync.disconnectedShort": "Getrennt",
   "sync.checking": "Verbindung wird hergestellt…",
   "sync.dictionaries": "Wörterbücher auf {name}",
+  "sync.fonts": "Schriften auf {name}",
   "sync.onPhone": "Auf diesem Handy",
   "sync.copying": "Wird kopiert, {percent} %",
   "sync.copy": "Kopieren",

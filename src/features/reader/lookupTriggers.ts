@@ -22,7 +22,7 @@ export const readingPositions = [
 export const hoverDelayRange = { min: 0, max: 1200, step: 10 } as const;
 export const scanLengthRange = { min: 1, max: 64, step: 1 } as const;
 export const maxResultsRange = { min: 1, max: 64, step: 1 } as const;
-export const childLevelsRange = { min: 0, max: 5, step: 1 } as const;
+export const childLevelsRange = { min: 0, max: 20, step: 1 } as const;
 export const popupCloseBehaviors = [
   { value: "escape-outside", label: "popupSettings.closeEscapeOutside" },
   { value: "outside", label: "popupSettings.closeOutside" },

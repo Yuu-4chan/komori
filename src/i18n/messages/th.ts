@@ -1876,6 +1876,7 @@ export const th: MessageCatalog = {
   "sync.disconnectedShort": "ไม่ได้เชื่อมต่อ",
   "sync.checking": "กำลังเชื่อมต่อ…",
   "sync.dictionaries": "พจนานุกรมบน {name}",
+  "sync.fonts": "ฟอนต์บน {name}",
   "sync.onPhone": "บนโทรศัพท์เครื่องนี้",
   "sync.copying": "กำลังคัดลอก {percent}%",
   "sync.copy": "คัดลอก",

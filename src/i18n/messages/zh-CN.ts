@@ -1801,6 +1801,7 @@ export const zhCN: MessageCatalog = {
   "sync.disconnectedShort": "未连接",
   "sync.checking": "正在连接…",
   "sync.dictionaries": "{name}上的词典",
+  "sync.fonts": "{name}上的字体",
   "sync.onPhone": "已在此手机上",
   "sync.copying": "正在复制，{percent}%",
   "sync.copy": "复制",

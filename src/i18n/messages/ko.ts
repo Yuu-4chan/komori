@@ -1880,6 +1880,7 @@ export const ko: MessageCatalog = {
   "sync.disconnectedShort": "연결 안 됨",
   "sync.checking": "연결 중…",
   "sync.dictionaries": "{name}의 사전",
+  "sync.fonts": "{name}의 글꼴",
   "sync.onPhone": "이 휴대폰에 있음",
   "sync.copying": "복사 중, {percent}%",
   "sync.copy": "복사",

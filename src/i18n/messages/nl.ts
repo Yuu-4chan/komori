@@ -2032,6 +2032,7 @@ export const nl: MessageCatalog = {
   "sync.disconnectedShort": "Niet verbonden",
   "sync.checking": "Verbinden…",
   "sync.dictionaries": "Woordenboeken op {name}",
+  "sync.fonts": "Lettertypen op {name}",
   "sync.onPhone": "Op deze telefoon",
   "sync.copying": "Kopiëren, {percent}%",
   "sync.copy": "Kopiëren",

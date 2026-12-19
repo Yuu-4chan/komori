@@ -1992,6 +1992,7 @@ export const hi: MessageCatalog = {
   "sync.disconnectedShort": "डिस्कनेक्ट है",
   "sync.checking": "कनेक्ट हो रहा है…",
   "sync.dictionaries": "{name} पर शब्दकोश",
+  "sync.fonts": "{name} पर फ़ॉन्ट",
   "sync.onPhone": "इस फ़ोन पर",
   "sync.copying": "कॉपी हो रहा है, {percent}%",
   "sync.copy": "कॉपी करें",

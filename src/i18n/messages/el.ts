@@ -2032,6 +2032,7 @@ export const el: MessageCatalog = {
   "sync.disconnectedShort": "Αποσυνδεδεμένο",
   "sync.checking": "Σύνδεση…",
   "sync.dictionaries": "Λεξικά στο {name}",
+  "sync.fonts": "Γραμματοσειρές στο {name}",
   "sync.onPhone": "Σε αυτό το τηλέφωνο",
   "sync.copying": "Αντιγραφή, {percent}%",
   "sync.copy": "Αντιγραφή",

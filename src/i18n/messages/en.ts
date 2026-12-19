@@ -2035,6 +2035,7 @@ export const en = {
   "sync.disconnectedShort": "Disconnected",
   "sync.checking": "Connecting…",
   "sync.dictionaries": "Dictionaries on {name}",
+  "sync.fonts": "Fonts on {name}",
   "sync.onPhone": "On this phone",
   "sync.copying": "Copying, {percent}%",
   "sync.copy": "Copy",

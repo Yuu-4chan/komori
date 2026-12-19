@@ -8,8 +8,10 @@ import {
 } from "../dictionary/lookupLanguage";
 import {
   isReaderFontChoice,
+  bookFontLanguages,
   type BookFontLanguage,
   type ReaderFontChoice,
+  type ReaderFontRole,
 } from "../reader/fontChoices";
 import { normalizeReaderFooter, type ReaderFooterPreferences } from "../reader/footerPreferences";
 import { registerWindowFlush } from "../../app/windowLifecycle";
@@ -260,6 +262,8 @@ interface AppearanceContextValue
   readerAsianFontByLanguage: Partial<Record<BookFontLanguage, ReaderFontChoice>>;
   setReaderAsianFontForLanguage: (language: BookFontLanguage, font: ReaderFontChoice) => void;
   setReaderWesternFont: (font: ReaderFontChoice) => void;
+  /** Uses one font wherever `roles` say, as one change. */
+  setReaderFontRoles: (roles: readonly ReaderFontRole[], font: ReaderFontChoice) => void;
   readerFontFamilyGroup1: ReaderSerifFont;
   setReaderFontFamilyGroup1: (font: ReaderSerifFont) => void;
   readerFontFamilyGroup2: ReaderSansFont;
@@ -792,6 +796,23 @@ export function AppearanceProvider({
       },
       setReaderWesternFont: (font: ReaderFontChoice) => {
         if (isReaderFontChoice(font)) update({ readerWesternFont: font });
+      },
+      setReaderFontRoles: (roles: readonly ReaderFontRole[], font: ReaderFontChoice) => {
+        if (!isReaderFontChoice(font) || !roles.length) return;
+        const languages = roles.filter((role): role is BookFontLanguage =>
+          bookFontLanguages.includes(role as BookFontLanguage),
+        );
+        update({
+          ...(roles.includes("asian") && { readerAsianFont: font }),
+          ...(roles.includes("western") && { readerWesternFont: font }),
+          ...(roles.includes("popup") && { readerPopupFont: font }),
+          ...(languages.length && {
+            readerAsianFontByLanguage: {
+              ...readerAsianFontByLanguage,
+              ...Object.fromEntries(languages.map((language) => [language, font])),
+            },
+          }),
+        });
       },
       readerFontFamilyGroup1,
       readerFontFamilyGroup2,

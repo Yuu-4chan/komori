@@ -114,6 +114,14 @@ pub(crate) struct RemoteLibrary {
     pub(crate) books: Vec<RemoteBook>,
 }
 
+/// The PC's Reader fonts in use that a phone can copy. A PC before this request (2.7.1 and
+/// earlier) answers it as not found.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RemoteFonts {
+    pub(crate) fonts: Vec<crate::reader_fonts::sharing::SharedFont>,
+}
+
 /// The most books one change names; the phone sends more in several.
 pub(crate) const MAX_CHANGED_BOOKS: usize = 1_000;
 

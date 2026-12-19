@@ -326,6 +326,42 @@ export function appThemeTokens(colors: AppThemeColors, accent: string): Record<s
   };
 }
 
+/** The shadows of a light page and of a dark one, as `theme.css` sets them for the app. */
+const lightShadows = {
+  "--shadow-xs": "0 2px 5px rgba(22, 39, 84, 0.045)",
+  "--shadow-sm": "0 7px 20px rgba(22, 39, 84, 0.075)",
+  "--shadow-float": "0 10px 32px rgba(22, 39, 84, 0.13), 0 1px 3px rgba(22, 39, 84, 0.06)",
+};
+const darkShadows = {
+  "--shadow-xs": "0 2px 6px rgba(0, 0, 0, 0.18)",
+  "--shadow-sm": "0 8px 24px rgba(0, 0, 0, 0.24)",
+  "--shadow-float": "0 12px 36px rgba(0, 0, 0, 0.38), 0 1px 3px rgba(0, 0, 0, 0.22)",
+};
+
+/**
+ * The Reader's side panel in the Reader theme's colors: its page and text as a theme's, with
+ * the app's accent and logo. The panel lifts a little from the page (toward white on a light
+ * one, toward the text on a dark one), and everything in it keeps the contrast any theme's does.
+ */
+export function readerPanelTokens(
+  reader: { background: string; text: string },
+  accent: string,
+  logo: string,
+): Record<string, string> {
+  const base = themeBaseOf(reader.background);
+  const surface =
+    base === "light"
+      ? mix(reader.background, 55, "#ffffff")
+      : mix(reader.text, 6, reader.background);
+  return {
+    ...appThemeTokens(
+      { base, background: reader.background, surface, text: reader.text, logo },
+      accent,
+    ),
+    ...(base === "light" ? lightShadows : darkShadows),
+  };
+}
+
 /** The contrast every read day's heat keeps against the card. */
 export const heatContrast = 3;
 

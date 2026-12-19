@@ -1899,6 +1899,7 @@ export const ja: MessageCatalog = {
   "sync.disconnectedShort": "未接続",
   "sync.checking": "接続中…",
   "sync.dictionaries": "{name}の辞書",
+  "sync.fonts": "{name}のフォント",
   "sync.onPhone": "このスマートフォンにあり",
   "sync.copying": "コピー中、{percent}%",
   "sync.copy": "コピー",

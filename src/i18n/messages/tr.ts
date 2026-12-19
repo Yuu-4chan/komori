@@ -1963,6 +1963,7 @@ export const tr: MessageCatalog = {
   "sync.disconnectedShort": "Bağlantı kesildi",
   "sync.checking": "Bağlanılıyor…",
   "sync.dictionaries": "Sözlükler: {name}",
+  "sync.fonts": "Yazı Tipleri: {name}",
   "sync.onPhone": "Bu telefonda",
   "sync.copying": "Kopyalanıyor, %{percent}",
   "sync.copy": "Kopyala",

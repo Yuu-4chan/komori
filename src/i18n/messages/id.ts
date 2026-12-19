@@ -1913,6 +1913,7 @@ export const id: MessageCatalog = {
   "sync.disconnectedShort": "Terputus",
   "sync.checking": "Menghubungkan…",
   "sync.dictionaries": "Kamus di {name}",
+  "sync.fonts": "Font di {name}",
   "sync.onPhone": "Di ponsel ini",
   "sync.copying": "Menyalin, {percent}%",
   "sync.copy": "Salin",

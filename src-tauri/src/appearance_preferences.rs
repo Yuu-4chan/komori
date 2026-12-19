@@ -43,7 +43,7 @@ const POPUP_STYLES: [&str; 2] = ["standard", "dictionary"];
 const POPUP_HOVER_DELAYS: std::ops::RangeInclusive<i64> = 0..=1200;
 const POPUP_SCAN_LENGTHS: std::ops::RangeInclusive<i64> = 1..=64;
 const POPUP_MAX_RESULTS: std::ops::RangeInclusive<i64> = 1..=64;
-const POPUP_CHILD_LEVELS: std::ops::RangeInclusive<i64> = 0..=5;
+const POPUP_CHILD_LEVELS: std::ops::RangeInclusive<i64> = 0..=20;
 
 const READER_SERIF_FONTS: [&str; 6] = [
     "yu-mincho",
@@ -1193,6 +1193,30 @@ pub(crate) fn series_from_titles(connection: &Connection) -> bool {
         .unwrap_or(true)
 }
 
+/// The Reader's chosen fonts by where each is used: the Asian font, those picked for Japanese,
+/// Korean and Chinese books, the Western font and the popup's. A font left at its default is
+/// not listed.
+pub(crate) fn reader_fonts_in_use(connection: &Connection) -> Vec<(&'static str, FontChoice)> {
+    let Ok(preferences) = load_from(connection) else {
+        return vec![];
+    };
+    let by_language = preferences
+        .reader_asian_font_by_language
+        .unwrap_or_default();
+    [
+        ("asian", preferences.reader_asian_font),
+        ("ja", by_language.ja),
+        ("ko", by_language.ko),
+        ("zh-Hans", by_language.zh_hans),
+        ("zh-Hant", by_language.zh_hant),
+        ("western", preferences.reader_western_font),
+        ("popup", preferences.reader_popup_font),
+    ]
+    .into_iter()
+    .filter_map(|(role, font)| font.filter(FontChoice::valid).map(|font| (role, font)))
+    .collect()
+}
+
 fn load(database: &Path) -> Result<AppearancePreferences, String> {
     load_from(&open_catalog(database)?)
 }
@@ -2325,7 +2349,7 @@ mod tests {
             ("readerPopupHoverDelay", serde_json::json!([0, 420, 1200])),
             ("readerPopupScanLength", serde_json::json!([1, 16, 64])),
             ("readerPopupMaxResults", serde_json::json!([1, 32, 64])),
-            ("readerPopupChildLevels", serde_json::json!([0, 2, 5])),
+            ("readerPopupChildLevels", serde_json::json!([0, 2, 5, 20])),
             (
                 "readerPopupReadingPosition",
                 serde_json::json!(["beside", "above"]),

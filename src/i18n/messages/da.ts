@@ -1961,6 +1961,7 @@ export const da: MessageCatalog = {
   "sync.disconnectedShort": "Afbrudt",
   "sync.checking": "Opretter forbindelse…",
   "sync.dictionaries": "Ordbøger på {name}",
+  "sync.fonts": "Skrifttyper på {name}",
   "sync.onPhone": "På denne telefon",
   "sync.copying": "Kopierer, {percent}%",
   "sync.copy": "Kopiér",

@@ -311,6 +311,15 @@ describe("the Library on a phone paired with a PC", () => {
     expect(await screen.findByText("Settings ?section=sync")).toBeTruthy();
   });
 
+  it("opens Settings > Sync from the status while connected too", async () => {
+    library(paired);
+    await allBooks();
+    const open = await screen.findByRole("button", { name: /^Connected/ });
+    expect(open).not.toHaveAttribute("aria-description");
+    await userEvent.click(open);
+    expect(await screen.findByText("Settings ?section=sync")).toBeTruthy();
+  });
+
   it("lists the PC once on starting when the start's sync changed nothing, whichever ends first", async () => {
     // The sync ends while the saved listing is still being read…
     let saved: (books: api.PcBook[]) => void = () => {};

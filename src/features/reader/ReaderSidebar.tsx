@@ -71,6 +71,8 @@ interface ReaderSidebarProps {
   notes: ReaderNotesPanelProps;
   notesRef: Ref<HTMLButtonElement>;
   onOpenNotes: () => void;
+  /** The panel's colors: the Reader theme's, with the app's accent. */
+  style?: CSSProperties;
 }
 
 /**
@@ -113,6 +115,7 @@ export function ReaderSidebar({
   notes,
   notesRef,
   onOpenNotes,
+  style,
 }: ReaderSidebarProps) {
   const book = identity.status === "book" ? identity.book : null;
   const { t } = useI18n();
@@ -166,6 +169,7 @@ export function ReaderSidebar({
       ].join(" ")}
       id="reader-sidebar"
       aria-label={t("sidebar.label")}
+      style={style}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onFocus={onFocus}

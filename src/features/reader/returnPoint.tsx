@@ -38,7 +38,7 @@ export function ReaderReturnPoint({
         disabled={busy}
         onClick={onReturn}
       >
-        <ArrowCounterClockwiseIcon aria-hidden="true" size={14} weight="bold" />
+        <ArrowCounterClockwiseIcon aria-hidden="true" size={16} weight="bold" />
         {t("reader.returnTo", { percent })}
       </button>
       <button
@@ -47,7 +47,7 @@ export function ReaderReturnPoint({
         aria-label={t("reader.dismissReturn")}
         onClick={onDismiss}
       >
-        <XIcon aria-hidden="true" size={12} weight="bold" />
+        <XIcon aria-hidden="true" size={13} weight="bold" />
       </button>
     </div>
   );
