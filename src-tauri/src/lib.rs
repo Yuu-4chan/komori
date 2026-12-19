@@ -44,6 +44,8 @@ mod reader_notes;
 mod reading_position;
 mod reading_sessions;
 #[cfg(windows)]
+mod renderer_recovery;
+#[cfg(windows)]
 mod session_end;
 mod startup;
 mod sync;
@@ -329,8 +331,15 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     app.manage(library_drop::LibraryDropState::default());
     library_drop::install(&window);
+    // A renderer that ends shows Komori again, not WebView2's error page.
+    #[cfg(windows)]
+    renderer_recovery::install(&window);
     window_lifecycle::install(app.handle(), &catalog.database);
-    app_icon::apply(app.handle(), app_icon::saved(&catalog.database).as_deref());
+    app_icon::apply(
+        app.handle(),
+        app_icon::saved(&catalog.database).as_deref(),
+        false,
+    );
     #[cfg(windows)]
     event_target::forward_close_to(&window);
     // Logoff and shutdown save like a close.
