@@ -2,6 +2,17 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.8.0
+
+- On the phone, Settings > Sync lists the Reader fonts the PC reads with, and Copy brings one to the phone and uses it where the PC does. This needs the PC on 2.8.0 too.
+- Tapping the PC's status in the phone's Library opens Settings > Sync, and the Address and Port fields there are the same width.
+- The Reader's sidebar and its notices, such as a font changed for a book's language or Press Escape again, take the Reader theme's colours, and the way back to where you were reading is a floating bar above the page.
+- Child popups can open up to 20 levels deep.
+- The app icon you choose now shows on the Windows 11 taskbar, through Komori's Start menu, Desktop and pinned shortcuts.
+- If the page inside Komori's window crashes, Komori reloads it instead of showing an error page.
+- Looking up a single kana such as き is about three times faster with many dictionaries installed.
+- Every interface language reads more naturally: headings are in title case in languages with capital letters, and reading times use each language's own units.
+
 ## 2.7.1
 
 - Changing the Reader's font or its weight while a book is open no longer makes Komori use gigabytes of memory until the book is closed: each font file is loaded once and every section of the book shares it, on the PC and on the phone.
