@@ -339,25 +339,36 @@ const darkShadows = {
 };
 
 /**
- * The Reader's side panel in the Reader theme's colors: its page and text as a theme's, with
- * the app's accent and logo. The panel lifts a little from the page (toward white on a light
- * one, toward the text on a dark one), and everything in it keeps the contrast any theme's does.
+ * The Reader's own surfaces (the side panel, and the dialogs, menus and toolbars it opens) in
+ * the Reader theme's colors alone: its page and text as a theme's, with its text as the accent
+ * and the logo, so nothing in them keeps the app theme's colors. The panel lifts a little from
+ * the page (toward white on a light one, toward the text on a dark one), and everything in it
+ * keeps the contrast any theme's does. The tokens the app's style sheets derive from these at
+ * the root are set here too, since a derived custom property does not follow an override.
  */
-export function readerPanelTokens(
-  reader: { background: string; text: string },
-  accent: string,
-  logo: string,
-): Record<string, string> {
+export function readerPanelTokens(reader: {
+  background: string;
+  text: string;
+}): Record<string, string> {
   const base = themeBaseOf(reader.background);
   const surface =
     base === "light"
       ? mix(reader.background, 55, "#ffffff")
       : mix(reader.text, 6, reader.background);
+  const accent = reader.text;
+  const tokens = appThemeTokens(
+    { base, background: reader.background, surface, text: reader.text, logo: accent },
+    accent,
+  );
   return {
-    ...appThemeTokens(
-      { base, background: reader.background, surface, text: reader.text, logo },
-      accent,
-    ),
+    ...tokens,
+    "--accent-strong": tokens["--accent-ink"]!,
+    "--accent-hover": tokens["--accent-action-hover"]!,
+    "--surface-selected": tokens["--accent-soft"]!,
+    "--border-accent": mix(accent, base === "dark" ? 52 : 38, tokens["--border-soft"]!),
+    "--text-selection": `color-mix(in srgb, ${accent} 34%, transparent)`,
+    "--focus-ring": `2px solid ${tokens["--accent-ink"]!}`,
+    "--popup-shadow": `var(--popup-shadow-${base})`,
     ...(base === "light" ? lightShadows : darkShadows),
   };
 }

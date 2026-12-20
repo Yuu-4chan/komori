@@ -1801,8 +1801,24 @@ describe("Dictionary page", () => {
     });
 
     it("styles a card's inflections as small muted text after its reading", () => {
+      expect(readerCss).toMatch(/\.lookup-entry__note,[^{]*\{[^}]*color: var\(--text-muted\);/);
+      expect(readerCss).toMatch(/\.lookup-entry__note-text \{[^}]*font-size: 12\.5px;/);
+    });
+
+    it("centers a note on its headword whatever the headword's font", () => {
+      // The note's box is a line of the headword's own font and size, so the two share a
+      // baseline; its text rises from there to the middle of the headword's characters.
       expect(readerCss).toMatch(
-        /\.lookup-entry__note \{[^}]*color: var\(--text-muted\);[^}]*font-size: 12\.5px;/,
+        /\.lookup-entry__note,[^{]*\{[^}]*font-family: var\(--popup-font, var\(--font-lookup\)\);[^}]*font-size: var\(--lookup-headword-size\);[^}]*line-height: 1\.15;/,
+      );
+      expect(readerCss).toMatch(
+        /\.lookup-entry__expression \{[^}]*font-size: var\(--lookup-headword-size\);[^}]*line-height: 1\.15;/,
+      );
+      expect(readerCss).toMatch(
+        /\.lookup-entry__note-text \{[^}]*vertical-align: var\(--lookup-note-raise\);/,
+      );
+      expect(readerCss).toMatch(
+        /\.lookup-entry--square \.lookup-entry__headline \{[^}]*--lookup-note-raise: calc\(0\.38 \* var\(--lookup-headword-size\)/,
       );
     });
 

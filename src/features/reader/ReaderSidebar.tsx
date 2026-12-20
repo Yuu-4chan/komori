@@ -170,6 +170,7 @@ export function ReaderSidebar({
       id="reader-sidebar"
       aria-label={t("sidebar.label")}
       style={style}
+      data-theme-scope={style ? "" : undefined}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onFocus={onFocus}

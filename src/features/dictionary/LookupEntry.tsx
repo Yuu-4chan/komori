@@ -33,6 +33,9 @@ import { GlossaryText, termGlossaries } from "./GlossaryText";
  * under its name, which folds them, with their tags beside it. An entry whose imported data cannot be rendered
  * shows a one-line failure in its place.
  */
+/** Headword languages written in square characters, centered on their em box. */
+const squareScripts = new Set<string>(["ja", "zh", "ko"]);
+
 export function LookupEntry(props: Parameters<typeof LookupEntryContent>[0]) {
   return (
     <ErrorBoundary fallback={<LookupEntryFailure expression={props.group.expression} />}>
@@ -128,7 +131,7 @@ function LookupEntryContent({
   return (
     <article
       aria-label={reading ? `${group.expression} (${reading})` : group.expression}
-      className={`lookup-entry${above ? " lookup-entry--furigana" : ""}`}
+      className={`lookup-entry${above ? " lookup-entry--furigana" : ""}${squareScripts.has(language) ? " lookup-entry--square" : ""}`}
     >
       <header className="lookup-entry__header">
         <div className="lookup-entry__headline">
@@ -169,9 +172,11 @@ function LookupEntryContent({
                 lang={language}
                 title={t("lookupEntry.matched", { text: start })}
               >
-                <span className="visually-hidden">{t("lookupEntry.matchedLabel")} </span>
-                <span aria-hidden="true">← </span>
-                {start}
+                <span className="lookup-entry__note-text">
+                  <span className="visually-hidden">{t("lookupEntry.matchedLabel")} </span>
+                  <span aria-hidden="true">← </span>
+                  {start}
+                </span>
               </span>
             ) : null}
             {group.deinflection?.inflections.length ? (
@@ -181,8 +186,12 @@ function LookupEntryContent({
                   inflections: inflectionNames(group.deinflection.inflections),
                 })}
               >
-                <span className="visually-hidden">{t("lookupEntry.inflectedLabel")} </span>
-                {group.deinflection.inflections.map((name) => inflectionNames([name])).join(" · ")}
+                <span className="lookup-entry__note-text">
+                  <span className="visually-hidden">{t("lookupEntry.inflectedLabel")} </span>
+                  {group.deinflection.inflections
+                    .map((name) => inflectionNames([name]))
+                    .join(" · ")}
+                </span>
               </span>
             ) : null}
           </div>

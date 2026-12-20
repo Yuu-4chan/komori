@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { DialogCaption } from "../layout/WindowControls";
 import { useBackdropDismiss } from "./backdropDismiss";
 import { Button } from "./Button";
+import { themeScopeProps, useThemeScope } from "./themeScope";
 
 interface ConfirmDialogProps {
   busy?: boolean;
@@ -52,6 +53,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { t } = useI18n();
+  const scope = useThemeScope();
   const returnFocusRef = useRef<HTMLElement | null>(null);
   // The dialog Komori closed itself, whose queued `close` event is no Cancel: in dev, StrictMode
   // runs the effect's cleanup and then the effect again, so a dialog that mounts open would
@@ -108,6 +110,7 @@ export function ConfirmDialog({
             ? "confirm-dialog confirm-dialog--wide"
             : "confirm-dialog"
       }
+      {...themeScopeProps(scope)}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onCancel();

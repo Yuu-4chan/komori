@@ -23,6 +23,7 @@ import {
   type TooltipRequest,
 } from "../../app/nativeSurfaces";
 import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
+import { ThemeScope, themeScopeOf } from "../ui/themeScope";
 
 const GUTTER = 8;
 
@@ -125,7 +126,7 @@ function Tooltip({ text, rect, target }: { text: string; rect: DOMRect; target: 
   const ref = useRef<HTMLDivElement>(null);
   usePlacement(ref, rect, "center");
   return createPortal(
-    <div aria-hidden="true" className="app-tooltip" ref={ref}>
+    <div aria-hidden="true" className="app-tooltip" ref={ref} style={themeScopeOf(target)}>
       {text}
     </div>,
     containerFor(target),
@@ -197,13 +198,15 @@ function TextMenu({ request, onClose }: { request: MenuRequest; onClose: () => v
       ];
 
   return (
-    <ContextMenu
-      container={containerFor(field ?? target)}
-      items={items}
-      label={t("textMenu.label")}
-      onClose={onClose}
-      position={{ x: request.x, y: request.y }}
-    />
+    <ThemeScope.Provider value={themeScopeOf(field ?? target)}>
+      <ContextMenu
+        container={containerFor(field ?? target)}
+        items={items}
+        label={t("textMenu.label")}
+        onClose={onClose}
+        position={{ x: request.x, y: request.y }}
+      />
+    </ThemeScope.Provider>
   );
 }
 
@@ -306,7 +309,7 @@ function SelectList({
       onKeyDown={onKeyDown}
       ref={ref}
       role="listbox"
-      style={{ minWidth: rect.width }}
+      style={{ ...themeScopeOf(element), minWidth: rect.width }}
     >
       {options.map((option, index) => (
         <div
@@ -399,7 +402,7 @@ function SuggestionList({
       id={id}
       ref={ref}
       role="listbox"
-      style={{ width: rect.width }}
+      style={{ ...themeScopeOf(element), width: rect.width }}
     >
       {options.map((option, index) => (
         <div

@@ -30,6 +30,7 @@ import {
 } from "./fontChoices";
 import { checkSystemFont, listSystemFonts, useReaderFonts } from "./readerFonts";
 import { ReaderFontManager } from "./ReaderFontManager";
+import { useThemeScope } from "../../components/ui/themeScope";
 import { availableFontWeights, resolveFontWeight } from "./fontWeights";
 
 interface FontOption {
@@ -60,6 +61,7 @@ export function FontPicker({
 }) {
   const { fonts } = useReaderFonts();
   const { t } = useI18n();
+  const scope = useThemeScope();
   const uploads = fonts.filter((f) => f.source === "uploaded") as UploadedFont[];
   const chosenLabel = fontChoiceLabel(value, uploads);
   const chosenKey = fontChoiceKey(value);
@@ -292,6 +294,7 @@ export function FontPicker({
     : 0;
   const panelStyle: CSSProperties | undefined = rect
     ? {
+        ...scope,
         left: Math.max(8, Math.min(panelStart, window.innerWidth - panelWidth - 8)),
         width: panelWidth,
         maxHeight: Math.min(400, flip ? above : below),
@@ -383,6 +386,7 @@ export function FontPicker({
               ref={panelRef}
               className="font-picker app-listbox"
               style={panelStyle}
+              data-theme-scope={scope ? "" : undefined}
               onMouseDown={(event) => event.preventDefault()}
               data-placement={flip ? "above" : "below"}
             >

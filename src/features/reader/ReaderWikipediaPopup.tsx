@@ -8,37 +8,51 @@ import { popupThemeStyle } from "./popupThemes";
 import { resolveReaderTheme } from "./readerThemes";
 import { openExternalLink } from "../dictionary/dictionaryApi";
 import { getWikipediaSummary, type WikipediaSummary } from "./wikipedia";
+import { usePopupScanning, type ChildLookupRequest } from "./popupScanning";
 
 /**
  * The Wikipedia page a selection names, in a card where the text menu opened: its title,
  * description and introduction, with a button that opens the page in the browser. It wears the
  * lookup popup's theme (the Popup theme setting, the book's page by default), radius and shadow.
- * Escape, a press outside or leaving the window closes it.
+ * Its text can be selected and copied, and looked up as the book's is, in a lookup popup above
+ * it. Escape, a press outside it and its lookups, or leaving the window closes it; while a lookup
+ * shows, Escape is the lookup's.
  */
 export function ReaderWikipediaPopup({
   text,
   language,
   position,
   onClose,
+  onLookup,
+  lookupId,
+  container,
 }: {
   text: string;
   /** The book's language, or else the interface's. */
   language: string | null;
   position: { x: number; y: number };
   onClose: () => void;
+  /** Looks up text from the card, returning the lookup's id; without it, nothing is looked up. */
+  onLookup?: (request: ChildLookupRequest) => number | undefined;
+  /** The lookup open from the card, by the id `onLookup` returned for it. */
+  lookupId?: number;
+  /** Where the card is placed in the page; the document's body by default. */
+  container?: HTMLElement | null;
 }) {
   const { t } = useI18n();
+  const appearance = useAppearance();
   const {
     readerPopupTheme,
     readerPopupCustomPalette,
     readerPopupRadius,
     readerTheme,
     readerCustomThemes,
-  } = useAppearance();
+  } = appearance;
   const [summary, setSummary] = useState<WikipediaSummary | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  usePopupScanning(card, ".reader-wikipedia__text", onLookup, appearance, lookupId);
 
   useEffect(() => {
     let active = true;
@@ -68,11 +82,14 @@ export function ReaderWikipediaPopup({
   useEffect(() => {
     const returnFocus = document.activeElement as HTMLElement | null;
     card.current?.focus({ preventScroll: true });
+    // The lookups it opens are its own: a press in one keeps it, and Escape closes them first.
+    const lookups = () => document.querySelector(".reader-lookup:not(.reader-lookup--preview)");
     const pointer = (event: MouseEvent) => {
-      if (!card.current?.contains(event.target as Node)) close.current();
+      const target = event.target as Element | null;
+      if (!card.current?.contains(target) && !target?.closest?.(".reader-lookup")) close.current();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || lookups()) return;
       event.preventDefault();
       event.stopPropagation();
       close.current();
@@ -117,7 +134,7 @@ export function ReaderWikipediaPopup({
       ) : summary.status === "found" ? (
         <>
           <div className="reader-wikipedia__header">
-            <div>
+            <div className="reader-wikipedia__text">
               <h2 dir="auto">{summary.title}</h2>
               {summary.description ? <p dir="auto">{summary.description}</p> : null}
             </div>
@@ -135,7 +152,7 @@ export function ReaderWikipediaPopup({
             </button>
           </div>
           {summary.extract ? (
-            <div className="reader-wikipedia__extract">
+            <div className="reader-wikipedia__extract reader-wikipedia__text">
               {summary.extract
                 .split(/\n+/)
                 .filter((paragraph) => paragraph.trim())
@@ -153,6 +170,6 @@ export function ReaderWikipediaPopup({
         </p>
       )}
     </div>,
-    document.body,
+    container ?? document.body,
   );
 }

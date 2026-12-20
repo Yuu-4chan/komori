@@ -53,27 +53,42 @@ describe("Application themes", () => {
       expect(ratio, `${what}: ${token}`).toBeGreaterThanOrEqual(4.5);
   };
 
-  it("gives the Reader's sidebar each Reader theme's colors, readable with any app accent", () => {
-    for (const reader of readerPresetThemes)
-      for (const app of appPresetThemes) {
-        const tokens = readerPanelTokens(reader, app.accent, app.logo);
-        const base = themeBaseOf(reader.background);
-        expect(tokens["--surface-main"], reader.id).toBe(reader.background);
-        // The panel lifts a little from the page, not into another theme.
-        expect(contrast(tokens["--surface-sidebar"]!, reader.background)).toBeLessThan(1.3);
-        expect(tokens["--shadow-float"]).toContain(base === "dark" ? "0.38" : "22, 39, 84");
-        readableEverywhere(
-          {
-            base,
-            background: reader.background,
-            surface: tokens["--surface-card"]!,
-            text: reader.text,
-            logo: app.logo,
-          },
-          app.accent,
-          `${reader.id} with ${app.id}`,
-        );
-      }
+  it("gives the Reader's own surfaces each Reader theme's colors alone, readable", () => {
+    // A light and a dark custom theme with colored text, as well as the presets.
+    const custom = [
+      { id: "gold on black", background: "#1c1a14", text: "#d8b86a" },
+      { id: "plum on cream", background: "#f7f0e6", text: "#6a2a52" },
+    ];
+    for (const reader of [...readerPresetThemes, ...custom]) {
+      const tokens = readerPanelTokens(reader);
+      const base = themeBaseOf(reader.background);
+      expect(tokens["--surface-main"], reader.id).toBe(reader.background);
+      // The panel lifts a little from the page, not into another theme.
+      expect(contrast(tokens["--surface-sidebar"]!, reader.background)).toBeLessThan(1.3);
+      expect(tokens["--shadow-float"]).toContain(base === "dark" ? "0.38" : "22, 39, 84");
+      expect(tokens["--popup-shadow"]).toBe(`var(--popup-shadow-${base})`);
+      // Nothing keeps the app theme's accent: it is the Reader theme's text, and the tokens the
+      // style sheets derive from it at the root are set from it too.
+      expect(tokens["--accent-base"]).toBe(reader.text);
+      expect(tokens["--logo-base"]).toBe(reader.text);
+      expect(tokens["--accent-strong"]).toBe(tokens["--accent-ink"]);
+      expect(tokens["--accent-hover"]).toBe(tokens["--accent-action-hover"]);
+      expect(tokens["--surface-selected"]).toBe(tokens["--accent-soft"]);
+      expect(tokens["--focus-ring"]).toBe(`2px solid ${tokens["--accent-ink"]}`);
+      expect(tokens["--text-selection"]).toContain(reader.text);
+      expect(tokens["--border-accent"]).toMatch(/^#[\da-f]{6}$/);
+      readableEverywhere(
+        {
+          base,
+          background: reader.background,
+          surface: tokens["--surface-card"]!,
+          text: reader.text,
+          logo: reader.text,
+        },
+        reader.text,
+        reader.id,
+      );
+    }
   });
 
   it("keeps every preset's text, accent text and action labels readable on its surfaces", () => {

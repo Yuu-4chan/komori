@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { isTauri } from "@tauri-apps/api/core";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { readerPanelTokens } from "../../features/appearance/appThemes";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ContextMenu } from "./ContextMenu";
+import { ContextToolbar } from "./ContextToolbar";
+import { ThemeScope, themeScopeOf } from "./themeScope";
 
 const appWindow = vi.hoisted(() => ({
   close: vi.fn(async () => undefined),
@@ -131,4 +135,47 @@ it("reopens a busy dialog the browser closed itself, and cancels an idle one", (
   dialog.removeAttribute("open");
   fireEvent(dialog, new Event("close"));
   expect(onCancel).toHaveBeenCalledOnce();
+});
+
+it("wears the colors of the part of the app it opens from, outside it in the page", () => {
+  const scope = readerPanelTokens({ background: "#1c1a14", text: "#d8b86a" });
+  render(
+    <ThemeScope.Provider value={scope}>
+      <ConfirmDialog
+        confirmLabel="Remove"
+        description="Remove this note?"
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        open
+        title="Remove"
+      />
+      <ContextMenu
+        items={[{ label: "Copy", onSelect: vi.fn() }]}
+        label="Menu"
+        onClose={vi.fn()}
+        position={{ x: 10, y: 10 }}
+      />
+      <ContextToolbar
+        items={[{ label: "Copy", onSelect: vi.fn() }]}
+        label="Toolbar"
+        onClose={vi.fn()}
+        position={{ x: 10, y: 10 }}
+      />
+    </ThemeScope.Provider>,
+  );
+  for (const surface of [
+    screen.getByRole("alertdialog"),
+    screen.getByRole("menu", { hidden: true }),
+    screen.getByRole("toolbar", { hidden: true }),
+  ]) {
+    expect(surface.parentElement).toBe(document.body);
+    expect(surface.style.getPropertyValue("--accent-base")).toBe("#d8b86a");
+    expect(surface.style.getPropertyValue("--surface-selected")).toBe(scope["--accent-soft"]);
+    // The tooltips, lists and text menus drawn for an element inside it read them from it.
+    expect(surface).toHaveAttribute("data-theme-scope");
+    const inside = document.createElement("span");
+    surface.append(inside);
+    expect(themeScopeOf(inside)).toMatchObject({ "--accent-base": "#d8b86a" });
+  }
+  expect(themeScopeOf(document.body)).toBeUndefined();
 });
