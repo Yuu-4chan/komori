@@ -2,6 +2,14 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.8.1
+
+- The Reader's sidebar, confirmations such as removals, right-click menus, the colour picker, the Fonts dialog, tooltips and dropdowns all take the Reader theme's colours, with no part of the app theme left. Filled buttons there, such as Save current place, are a soft tint instead of a bright fill.
+- Text in the Wikipedia card can be selected and copied, and its words can be looked up like the book's, in a lookup popup over the card.
+- Right-clicking selected text no longer highlights the first button of the row.
+- The inflection notes, such as -te · progressive, and a common word's stars sit centred beside the headword whatever the popup font.
+- On the phone, the Fonts dialog's tabs fit the screen.
+
 ## 2.8.0
 
 - On the phone, Settings > Sync lists the Reader fonts the PC reads with, and Copy brings one to the phone and uses it where the PC does. This needs the PC on 2.8.0 too.
