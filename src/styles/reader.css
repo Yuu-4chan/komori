@@ -1215,10 +1215,10 @@
   --lookup-headword-line: 38px;
   --lookup-reading-line: 0px;
   --lookup-headword-size: 32px;
-  /* How far a note's text rises from the headword's baseline to sit on its middle: a square
-     character's em box centers 0.38 em above it, a Latin word's lowercase about 0.25 em; the
-     note's own lowercase centers 3.4 px above its baseline. */
-  --lookup-note-raise: calc(0.25 * var(--lookup-headword-size) - 3.4px);
+  /* Where the headword's middle is above its baseline: a square character's em box centers
+     0.38 em above it, a Latin word's lowercase about 0.25 em. The notes and stars beside it
+     rise there from that baseline, less their own middle (`.lookup-entry__note-text`). */
+  --lookup-headword-middle: calc(0.25 * var(--lookup-headword-size));
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1231,7 +1231,7 @@
   --lookup-reading-line: 15px;
 }
 .lookup-entry--square .lookup-entry__headline {
-  --lookup-note-raise: calc(0.38 * var(--lookup-headword-size) - 3.4px);
+  --lookup-headword-middle: calc(0.38 * var(--lookup-headword-size));
 }
 .lookup-entry__word {
   min-width: 0;
@@ -1302,25 +1302,30 @@
   font-family: var(--popup-font, var(--font-lookup));
   font-size: 16px;
 }
-/* A common word's stars, beside the headword. */
+/* A common word's stars, beside the headword, centered on it as its notes are. */
 .lookup-entry__stars {
-  display: inline-flex;
-  gap: 3px;
   /* Popup palettes set a gold that stands out from their page; Application keeps this one. */
   color: var(--popup-star, color-mix(in srgb, #d49b00 72%, var(--text-primary)));
+}
+.lookup-entry__stars-text {
+  display: inline-flex;
+  font-family: var(--font-interface);
+  gap: 3px;
   font-size: 14px;
   font-weight: 700;
+  /* A star and a one-character tag both center about 0.37 em above their baseline. */
+  vertical-align: calc(var(--lookup-headword-middle) - 0.37em);
 }
 .lookup-entry__stars [title] {
   cursor: help;
 }
-/* A note's box is a line of the headword's font, so it sits on the headword's baseline whatever
-   that font's ascent and descent; its text rises from there to the headword's middle. */
+/* A note's or the stars' box is a line of the headword's font, so it sits on the headword's
+   baseline whatever that font's ascent and descent; its text rises from there to the
+   headword's middle. */
 .lookup-entry__note,
-.lookup-entry__word > .lookup-entry__note {
+.lookup-entry__word > :is(.lookup-entry__note, .lookup-entry__stars) {
   max-width: 100%;
   overflow: hidden;
-  color: var(--text-muted);
   font-family: var(--popup-font, var(--font-lookup));
   font-size: var(--lookup-headword-size);
   font-weight: 600;
@@ -1328,11 +1333,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lookup-entry__note {
+  color: var(--text-muted);
+}
 .lookup-entry__note-text {
   font-family: var(--font-interface);
   font-size: 12.5px;
   font-weight: 400;
-  vertical-align: var(--lookup-note-raise);
+  /* Its lowercase centers 0.27 em above its baseline. */
+  vertical-align: calc(var(--lookup-headword-middle) - 0.27em);
 }
 
 /* Voice, Dictionary and Anki: the same plain icons, no box around them. */

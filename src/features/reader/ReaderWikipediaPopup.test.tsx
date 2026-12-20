@@ -101,6 +101,15 @@ it("looks its text up as the book's is, keeps it selectable, and leaves Escape t
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).not.toHaveBeenCalled();
   popup.remove();
+
+  // Neither does a press in the text menu its selection opens: its Copy would go with it.
+  const menu = document.createElement("div");
+  menu.className = "context-menu";
+  menu.append(document.createElement("button"));
+  document.body.append(menu);
+  fireEvent.mouseDown(menu.firstElementChild!);
+  expect(onClose).not.toHaveBeenCalled();
+  menu.remove();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).toHaveBeenCalledOnce();
 });

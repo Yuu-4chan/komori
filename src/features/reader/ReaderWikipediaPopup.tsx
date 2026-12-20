@@ -15,7 +15,7 @@ import { usePopupScanning, type ChildLookupRequest } from "./popupScanning";
  * description and introduction, with a button that opens the page in the browser. It wears the
  * lookup popup's theme (the Popup theme setting, the book's page by default), radius and shadow.
  * Its text can be selected and copied, and looked up as the book's is, in a lookup popup above
- * it. Escape, a press outside it and its lookups, or leaving the window closes it; while a lookup
+ * it. Escape, a press outside it, its lookups and its text menu, or leaving the window closes it; while a lookup
  * shows, Escape is the lookup's.
  */
 export function ReaderWikipediaPopup({
@@ -83,10 +83,12 @@ export function ReaderWikipediaPopup({
     const returnFocus = document.activeElement as HTMLElement | null;
     card.current?.focus({ preventScroll: true });
     // The lookups it opens are its own: a press in one keeps it, and Escape closes them first.
+    // So is the text menu its selection opens: closing under it would take its Copy away.
     const lookups = () => document.querySelector(".reader-lookup:not(.reader-lookup--preview)");
     const pointer = (event: MouseEvent) => {
       const target = event.target as Element | null;
-      if (!card.current?.contains(target) && !target?.closest?.(".reader-lookup")) close.current();
+      if (!card.current?.contains(target) && !target?.closest?.(".reader-lookup, .context-menu"))
+        close.current();
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || lookups()) return;

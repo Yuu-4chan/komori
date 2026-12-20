@@ -77,6 +77,15 @@ describe("Application themes", () => {
       expect(tokens["--focus-ring"]).toBe(`2px solid ${tokens["--accent-ink"]}`);
       expect(tokens["--text-selection"]).toContain(reader.text);
       expect(tokens["--border-accent"]).toMatch(/^#[\da-f]{6}$/);
+      // Filled buttons are toned, not a glaring fill of the text, and their labels read.
+      const card = tokens["--surface-card"]!;
+      for (const fill of [tokens["--button-fill"]!, tokens["--button-fill-hover"]!]) {
+        expect(contrast(fill, card), reader.id).toBeLessThan(2.5);
+        expect(contrast(tokens["--button-fill-text"]!, fill), reader.id).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+      expect(tokens["--button-fill-shadow"]).toBe("none");
       readableEverywhere(
         {
           base,

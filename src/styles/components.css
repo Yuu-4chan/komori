@@ -24,15 +24,25 @@
   transform: scale(0.98);
 }
 
-.button--primary {
-  color: var(--text-on-accent);
-  background: var(--accent-action);
-  box-shadow: 0 5px 13px color-mix(in srgb, var(--accent-base) 22%, transparent);
+/* A filled button takes the accent's action color, or the toned fill a scope sets in its place
+   (the Reader's, whose accent is its text: filled with it, a button would glare). */
+.button--primary,
+.button--danger {
+  color: var(--button-fill-text, var(--text-on-accent));
+  background: var(--button-fill, var(--accent-action));
+  box-shadow: var(
+    --button-fill-shadow,
+    0 5px 13px color-mix(in srgb, var(--accent-base) 22%, transparent)
+  );
 }
 
-.button--primary:not(:disabled):hover {
-  background: var(--accent-action-hover);
-  box-shadow: 0 7px 17px color-mix(in srgb, var(--accent-base) 28%, transparent);
+.button--primary:not(:disabled):hover,
+.button--danger:not(:disabled):hover {
+  background: var(--button-fill-hover, var(--accent-action-hover));
+  box-shadow: var(
+    --button-fill-shadow,
+    0 7px 17px color-mix(in srgb, var(--accent-base) 28%, transparent)
+  );
 }
 
 .button--secondary {
@@ -55,12 +65,6 @@
   background: var(--accent-soft);
 }
 
-.button--danger {
-  color: var(--text-on-accent);
-  background: var(--accent-action);
-  box-shadow: 0 5px 13px color-mix(in srgb, var(--accent-base) 22%, transparent);
-}
-
 /* Remove and Delete in a Settings row take the accent ink; the confirmation holds the filled
    button, in the theme's colours like every other. */
 .button--secondary.button--remove {
@@ -70,11 +74,6 @@
 .button--secondary.button--remove:not(:disabled):hover {
   background: var(--accent-faint);
   border-color: var(--border-accent);
-}
-
-.button--danger:not(:disabled):hover {
-  background: var(--accent-action-hover);
-  box-shadow: 0 7px 17px color-mix(in srgb, var(--accent-base) 28%, transparent);
 }
 
 .button__icon,

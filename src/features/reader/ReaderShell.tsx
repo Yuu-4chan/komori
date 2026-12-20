@@ -35,7 +35,7 @@ import { Button } from "../../components/ui/Button";
 import type { StepperSource } from "../../components/ui/Stepper";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import { readerPanelTokens, themeBaseOf } from "../appearance/appThemes";
-import { ThemeScope } from "../../components/ui/themeScope";
+import { ThemeScope, useThemeScopeOwner } from "../../components/ui/themeScope";
 import {
   acceptsReaderInput,
   arrowScrollDistance,
@@ -593,6 +593,8 @@ export function ReaderShell({
       }) as CSSProperties,
     [colors],
   );
+  // The menus, lists and tooltips drawn for anything in the Reader wear these colors too.
+  useThemeScopeOwner(shellRef, MobileReader ? undefined : sidebarStyle);
   const inputRef = useRef<{
     key: (event: KeyboardEvent, content: boolean) => void;
     wheel: (event: WheelEvent, content: boolean) => void;

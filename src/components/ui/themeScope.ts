@@ -1,4 +1,4 @@
-import { createContext, useContext, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, type CSSProperties, type RefObject } from "react";
 
 /**
  * The colors a part of the app wears instead of the app theme's, as custom properties: the
@@ -14,12 +14,39 @@ export const useThemeScope = () => useContext(ThemeScope);
 export const themeScopeProps = (scope: CSSProperties | undefined) =>
   scope ? { style: scope, "data-theme-scope": "" } : {};
 
+/** Parts of the app whose surfaces wear a scope's colors, though they themselves do not. */
+const owners = new WeakMap<Element, CSSProperties>();
+
 /**
- * The colors of the scope an element sits in, read from the nearest element wearing them: for
- * the tooltips, lists and menus drawn for any element, outside every scope's React tree.
+ * Makes the menus, lists and tooltips drawn for anything inside `root` wear `scope`, while
+ * `root` keeps its own colors: the Reader's, for what its book, cards and popups open.
+ */
+export function useThemeScopeOwner(
+  root: RefObject<Element | null>,
+  scope: CSSProperties | undefined,
+) {
+  useEffect(() => {
+    const element = root.current;
+    if (!element || !scope) return;
+    owners.set(element, scope);
+    return () => {
+      owners.delete(element);
+    };
+  }, [root, scope]);
+}
+
+/**
+ * The colors of the scope an element sits in, read from the nearest element wearing them or
+ * owning them: for the tooltips, lists and menus drawn for any element, outside every scope's
+ * React tree.
  */
 export function themeScopeOf(element: Element | null | undefined): CSSProperties | undefined {
-  const owner = element?.closest<HTMLElement>("[data-theme-scope]");
+  let owner: HTMLElement | null = null;
+  for (let at = element ?? null; at && !owner; at = at.parentElement) {
+    const owned = owners.get(at);
+    if (owned) return owned;
+    if (at.hasAttribute("data-theme-scope")) owner = at as HTMLElement;
+  }
   if (!owner) return undefined;
   const style: Record<string, string> = {};
   for (const name of Array.from(owner.style))

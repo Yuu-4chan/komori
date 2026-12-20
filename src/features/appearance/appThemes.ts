@@ -343,7 +343,8 @@ const darkShadows = {
  * the Reader theme's colors alone: its page and text as a theme's, with its text as the accent
  * and the logo, so nothing in them keeps the app theme's colors. The panel lifts a little from
  * the page (toward white on a light one, toward the text on a dark one), and everything in it
- * keeps the contrast any theme's does. The tokens the app's style sheets derive from these at
+ * keeps the contrast any theme's does; its filled buttons are toned with the text, not filled
+ * with it. The tokens the app's style sheets derive from these at
  * the root are set here too, since a derived custom property does not follow an override.
  */
 export function readerPanelTokens(reader: {
@@ -360,6 +361,13 @@ export function readerPanelTokens(reader: {
     { base, background: reader.background, surface, text: reader.text, logo: accent },
     accent,
   );
+  // Filled buttons are toned with the text rather than filled with it, and cast no glow.
+  const fill = mix(accent, base === "dark" ? 20 : 12, surface);
+  const fillHover = mix(accent, base === "dark" ? 28 : 18, surface);
+  const fillText = readable(tokens["--text-primary"]!, base === "dark" ? "#ffffff" : "#000000", [
+    fill,
+    fillHover,
+  ]);
   return {
     ...tokens,
     "--accent-strong": tokens["--accent-ink"]!,
@@ -369,6 +377,10 @@ export function readerPanelTokens(reader: {
     "--text-selection": `color-mix(in srgb, ${accent} 34%, transparent)`,
     "--focus-ring": `2px solid ${tokens["--accent-ink"]!}`,
     "--popup-shadow": `var(--popup-shadow-${base})`,
+    "--button-fill": fill,
+    "--button-fill-hover": fillHover,
+    "--button-fill-text": fillText,
+    "--button-fill-shadow": "none",
     ...(base === "light" ? lightShadows : darkShadows),
   };
 }

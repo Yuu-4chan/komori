@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRef, type CSSProperties } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -7,7 +8,7 @@ import { readerPanelTokens } from "../../features/appearance/appThemes";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContextMenu } from "./ContextMenu";
 import { ContextToolbar } from "./ContextToolbar";
-import { ThemeScope, themeScopeOf } from "./themeScope";
+import { ThemeScope, themeScopeOf, useThemeScopeOwner } from "./themeScope";
 
 const appWindow = vi.hoisted(() => ({
   close: vi.fn(async () => undefined),
@@ -178,4 +179,27 @@ it("wears the colors of the part of the app it opens from, outside it in the pag
     expect(themeScopeOf(inside)).toMatchObject({ "--accent-base": "#d8b86a" });
   }
   expect(themeScopeOf(document.body)).toBeUndefined();
+});
+
+it("gives what a scope's owner holds its colors without wearing them", () => {
+  const scope = { "--accent-base": "#d8b86a" } as CSSProperties;
+  function Owner() {
+    const root = useRef<HTMLDivElement>(null);
+    useThemeScopeOwner(root, scope);
+    return (
+      <div ref={root}>
+        <p>
+          <span>card text</span>
+        </p>
+      </div>
+    );
+  }
+  const { unmount } = render(<Owner />);
+  const text = screen.getByText("card text");
+  // A menu or tooltip drawn for the Reader's Wikipedia card, say, wears the Reader's colors.
+  expect(themeScopeOf(text)).toBe(scope);
+  expect(text.closest("div")).not.toHaveAttribute("data-theme-scope");
+  expect(text.closest("div")!.style.getPropertyValue("--accent-base")).toBe("");
+  unmount();
+  expect(themeScopeOf(text)).toBeUndefined();
 });

@@ -154,11 +154,17 @@ function LookupEntryContent({
             ) : null}
             {popular.length > 0 && (
               <span className="lookup-entry__stars">
-                {popular.map(({ name, notes }) => (
-                  <span aria-description={notes || undefined} key={name} title={notes || undefined}>
-                    {name}
-                  </span>
-                ))}
+                <span className="lookup-entry__stars-text">
+                  {popular.map(({ name, notes }) => (
+                    <span
+                      aria-description={notes || undefined}
+                      key={name}
+                      title={notes || undefined}
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </span>
               </span>
             )}
             {group.transcriptions.length > 0 && (

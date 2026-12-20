@@ -106,8 +106,9 @@ back. The search stays in the top bar even in an empty Library.
   goes to the last bookmark; a double Escape shows a floating return warning. After a jump to a
   far place from Images, Chapters or R, a floating capsule above the footer
   offers to return to the previous place or be dismissed. The sidebar, its menus, lists and
-  tooltips, the Reader's confirmations, dialogs, right-click toolbar and notices take the
-  Reader theme's colors alone, its text as their accent.
+  tooltips, the Reader's confirmations, dialogs, right-click toolbar, the text menus of its
+  cards and notices take the Reader theme's colors alone, its text as their accent; their
+  filled buttons are toned with the text rather than filled with it.
 - **Appearance.** Rows without explanatory text: Theme (15 presets and up to 32 named
   custom themes), Background image (Choose/Replace, Remove, saved blur 0–40 px),
   Typography (editable Western and Asian font dropdowns holding only usable fonts of
@@ -153,7 +154,8 @@ back. The search stays in the top bar even in an empty Library.
   popup is on), Find in book (the Search panel finding the selection in the book, as the phone's
   toolbar's Search does), Copy (which says it copied), Add note, Highlight (a saved passage with no note) and Wikipedia (a
   card with the page's title, description and introduction, and a button that opens it in the
-  browser, from the Wikipedia of the book's language, whose text can be selected and copied and
+  browser, from the Wikipedia of the book's language, whose text can be selected and copied (a
+  right-click's Copy, or Ctrl+C) and
   is looked up as the book's is, in a lookup popup over the card). A right-click chooses no
   button until an arrow key does; right-clicking a
   book image, or the image viewer, offers Copy image and Save image. Bookmarks and notes
