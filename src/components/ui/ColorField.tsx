@@ -10,6 +10,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { themeScopeProps, useThemeScope } from "./themeScope";
+
 interface ColorFieldProps {
   label: string;
   /** A `#rrggbb` color. */
@@ -139,6 +141,7 @@ function ColorPicker({
   onClose: (refocus: boolean) => void;
 }) {
   const { t } = useI18n();
+  const scope = useThemeScope();
   const ref = useRef<HTMLDivElement>(null);
   // The hue is kept while the color is grey or black, where the color alone loses it.
   const [hsv, setHsv] = useState(() => hexToHsv(value));
@@ -224,7 +227,13 @@ function ColorPicker({
   const hueColor = hsvToHex({ h: hsv.h, s: 1, v: 1 });
   const container = (anchor.closest("dialog[open]") as HTMLElement | null) ?? document.body;
   return createPortal(
-    <div aria-label={t("color.picker", { label })} className="color-picker" ref={ref} role="dialog">
+    <div
+      aria-label={t("color.picker", { label })}
+      className="color-picker"
+      ref={ref}
+      role="dialog"
+      {...themeScopeProps(scope)}
+    >
       <div
         aria-label={t("color.area", { label })}
         aria-valuetext={t("color.areaValue", {

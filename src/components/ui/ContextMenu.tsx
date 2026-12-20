@@ -1,6 +1,8 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { useThemeScope } from "./themeScope";
+
 export interface ContextMenuItem {
   label: string;
   icon?: ReactNode;
@@ -20,6 +22,7 @@ interface ContextMenuProps {
 
 export function ContextMenu({ items, label, onClose, position, container }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const scope = useThemeScope();
   const returnFocusRef = useRef<HTMLElement | null>(null);
   // An owner that renders again passes a new position object and close handler each time;
   // the open menu keeps its focus and listeners until it moves or closes.
@@ -120,7 +123,8 @@ export function ContextMenu({ items, label, onClose, position, container }: Cont
       className="context-menu"
       ref={menuRef}
       role="menu"
-      style={{ left: position.x, top: position.y }}
+      data-theme-scope={scope ? "" : undefined}
+      style={{ ...scope, left: position.x, top: position.y }}
     >
       {items.map((item) => (
         <button

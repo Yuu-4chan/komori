@@ -1214,6 +1214,11 @@
 .lookup-entry__headline {
   --lookup-headword-line: 38px;
   --lookup-reading-line: 0px;
+  --lookup-headword-size: 32px;
+  /* Where the headword's middle is above its baseline: a square character's em box centers
+     0.38 em above it, a Latin word's lowercase about 0.25 em. The notes and stars beside it
+     rise there from that baseline, less their own middle (`.lookup-entry__note-text`). */
+  --lookup-headword-middle: calc(0.25 * var(--lookup-headword-size));
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1224,6 +1229,9 @@
 }
 .lookup-entry--furigana .lookup-entry__headline {
   --lookup-reading-line: 15px;
+}
+.lookup-entry--square .lookup-entry__headline {
+  --lookup-headword-middle: calc(0.38 * var(--lookup-headword-size));
 }
 .lookup-entry__word {
   min-width: 0;
@@ -1248,7 +1256,7 @@
 .lookup-entry__expression {
   color: var(--text-primary);
   font-family: var(--popup-font, var(--font-lookup));
-  font-size: 32px;
+  font-size: var(--lookup-headword-size);
   font-weight: 600;
   line-height: 1.15;
 }
@@ -1294,25 +1302,46 @@
   font-family: var(--popup-font, var(--font-lookup));
   font-size: 16px;
 }
-/* A common word's stars, beside the headword. */
+/* A common word's stars, beside the headword, centered on it as its notes are. */
 .lookup-entry__stars {
-  display: inline-flex;
-  gap: 3px;
   /* Popup palettes set a gold that stands out from their page; Application keeps this one. */
   color: var(--popup-star, color-mix(in srgb, #d49b00 72%, var(--text-primary)));
+}
+.lookup-entry__stars-text {
+  display: inline-flex;
+  font-family: var(--font-interface);
+  gap: 3px;
   font-size: 14px;
   font-weight: 700;
+  /* A star and a one-character tag both center about 0.37 em above their baseline. */
+  vertical-align: calc(var(--lookup-headword-middle) - 0.37em);
 }
 .lookup-entry__stars [title] {
   cursor: help;
 }
-.lookup-entry__note {
+/* A note's or the stars' box is a line of the headword's font, so it sits on the headword's
+   baseline whatever that font's ascent and descent; its text rises from there to the
+   headword's middle. */
+.lookup-entry__note,
+.lookup-entry__word > :is(.lookup-entry__note, .lookup-entry__stars) {
   max-width: 100%;
   overflow: hidden;
-  color: var(--text-muted);
-  font-size: 12.5px;
+  font-family: var(--popup-font, var(--font-lookup));
+  font-size: var(--lookup-headword-size);
+  font-weight: 600;
+  line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lookup-entry__note {
+  color: var(--text-muted);
+}
+.lookup-entry__note-text {
+  font-family: var(--font-interface);
+  font-size: 12.5px;
+  font-weight: 400;
+  /* Its lowercase centers 0.27 em above its baseline. */
+  vertical-align: calc(var(--lookup-headword-middle) - 0.27em);
 }
 
 /* Voice, Dictionary and Anki: the same plain icons, no box around them. */
@@ -1592,12 +1621,10 @@
 }
 .reader-lookup .lookup-entry__headline {
   --lookup-headword-line: 34px;
+  --lookup-headword-size: 28px;
 }
 .reader-lookup .lookup-entry--furigana .lookup-entry__headline {
   --lookup-reading-line: 13px;
-}
-.reader-lookup .lookup-entry__expression {
-  font-size: 28px;
 }
 .reader-lookup .lookup-entry__expression rt {
   font-size: 12px;
@@ -2693,6 +2720,15 @@ blockquote.reader-note-passage {
   .font-manager__toolbar {
     flex-wrap: wrap;
   }
+  /* The collections share the dialog's width evenly, never wider than it. */
+  .font-manager .segmented-control {
+    align-self: stretch;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .font-manager .segmented-control button {
+    padding: 0.3rem 0.45rem;
+    overflow-wrap: break-word;
+  }
 }
 
 /* Editable font suggestions use the shared grouped menu. */
@@ -2775,7 +2811,8 @@ blockquote.reader-note-passage {
 /* The Wikipedia page selected text names, where the text menu opened. */
 .reader-wikipedia {
   position: fixed;
-  z-index: 1200;
+  /* Over the sidebar and under the lookup popups its text opens (6), all in the Reader. */
+  z-index: 5;
   width: min(26rem, calc(100vw - 16px));
   max-height: min(28rem, calc(100vh - 16px));
   overflow-y: auto;

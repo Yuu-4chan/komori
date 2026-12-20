@@ -41,7 +41,6 @@ describe("ContextToolbar", () => {
     // Icons only: the name is the tooltip.
     expect(buttons[0]).toHaveTextContent("");
     expect(buttons[0]).toHaveAttribute("title", "Copy");
-    expect(buttons[0]).toHaveFocus();
   });
 
   it("goes below without room above, and stays inside the window", () => {
@@ -84,9 +83,10 @@ describe("ContextToolbar", () => {
         label="Text"
         items={items(vi.fn(), note)}
         onClose={close}
-        position={{ x: 500, y: 300 }}
+        position={{ x: 500, y: 300, keyboard: true }}
       />,
     );
+    expect(screen.getByRole("button", { name: "Copy" })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("button", { name: "Add note" })).toHaveFocus();
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
@@ -99,6 +99,32 @@ describe("ContextToolbar", () => {
     view.unmount();
     expect(before).toHaveFocus();
     before.remove();
+  });
+
+  it("opened by a right-click, focuses the row, so no button looks chosen", async () => {
+    const user = userEvent.setup();
+    const view = render(
+      <ContextToolbar
+        label="Text"
+        items={items()}
+        onClose={vi.fn()}
+        position={{ x: 500, y: 300 }}
+      />,
+    );
+    expect(screen.getByRole("toolbar", { name: "Text" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Copy" })).toHaveFocus();
+    view.unmount();
+    render(
+      <ContextToolbar
+        label="Text"
+        items={items()}
+        onClose={vi.fn()}
+        position={{ x: 500, y: 300 }}
+      />,
+    );
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("button", { name: "Highlight" })).toHaveFocus();
   });
 
   it("closes on Escape, a press elsewhere and a wheel", async () => {

@@ -499,7 +499,7 @@ describe("Reader Lookup Popup", () => {
       /\.reader-lookup \.lookup-entry__headline\s*\{[^}]*--lookup-headword-line: 34px/,
     );
     expect(readerCss).toMatch(
-      /\.reader-lookup \.lookup-entry__expression\s*\{[^}]*font-size: 28px/,
+      /\.reader-lookup \.lookup-entry__headline\s*\{[^}]*--lookup-headword-size: 28px/,
     );
     expect(readerCss).toMatch(/\.lookup-source__name\s*\{[^}]*font-size: 12px/);
     expect(readerCss).toMatch(/\.lookup-entry__frequencies li\s*\{[^}]*font-size: 12\.5px/);

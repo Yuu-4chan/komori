@@ -14,6 +14,7 @@ import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { TextField } from "../../components/ui/TextField";
+import { themeScopeProps, useThemeScope } from "../../components/ui/themeScope";
 import { useI18n } from "../../i18n/i18n";
 import { googleFonts, type FontCategory } from "./fontChoices";
 import {
@@ -35,6 +36,7 @@ export function ReaderFontManager({
 }) {
   const { t, percentLabel } = useI18n();
   const { fonts, pending, completed, total, error } = useReaderFonts();
+  const scope = useThemeScope();
   const [query, setQuery] = useState("");
   const [chosenTab, setTab] = useState<Tab>(category);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -72,6 +74,7 @@ export function ReaderFontManager({
     <dialog
       ref={dialogRef}
       className="confirm-dialog font-manager"
+      {...themeScopeProps(scope)}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();

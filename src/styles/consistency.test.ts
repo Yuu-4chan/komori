@@ -202,7 +202,9 @@ describe("design tokens", () => {
     expect(found).toEqual([]);
     expect(tokens).not.toMatch(fixedTokens);
     for (const selector of [".button--danger", ".button--secondary.button--remove"]) {
-      const body = rules(components).find((rule) => rule.selector === selector)?.body ?? "";
+      const body =
+        rules(components).find((rule) => rule.selector.split(/,\s*/).includes(selector))?.body ??
+        "";
       expect(body, selector).toMatch(/var\(--(?:text-on-accent|accent-ink)\)/);
     }
   });

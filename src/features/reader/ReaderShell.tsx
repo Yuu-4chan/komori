@@ -34,12 +34,8 @@ import { WindowControls } from "../../components/layout/WindowControls";
 import { Button } from "../../components/ui/Button";
 import type { StepperSource } from "../../components/ui/Stepper";
 import { useAppearance } from "../appearance/AppearanceProvider";
-import {
-  readerPanelTokens,
-  resolveAppAccent,
-  resolveAppTheme,
-  themeBaseOf,
-} from "../appearance/appThemes";
+import { readerPanelTokens, themeBaseOf } from "../appearance/appThemes";
+import { ThemeScope, useThemeScopeOwner } from "../../components/ui/themeScope";
 import {
   acceptsReaderInput,
   arrowScrollDistance,
@@ -235,7 +231,7 @@ export function ReaderShell({
   // The book's own right-click toolbar: on selected text, a saved note or an image. It shows
   // above `x, y` (the pointer, or the selection's start from the keyboard), or below `below`.
   const [bookMenu, setBookMenu] = useState<
-    | ({ x: number; y: number; below?: number } & (
+    | ({ x: number; y: number; below?: number; keyboard?: boolean } & (
         | { kind: "text"; text: string; lookup: ReaderSelection | null }
         | { kind: "image"; element: Element }
         | { kind: "note"; id: string }
@@ -436,6 +432,37 @@ export function ReaderShell({
     },
     [readerPopupWidth, readerPopupHeight, readerPopupChildLevels],
   );
+  // A lookup from the Wikipedia card: a root lookup beside its word, over the card.
+  const openCardLookup = useCallback(
+    (request: ChildLookupRequest) => {
+      const area = viewportRef.current?.getBoundingClientRect();
+      const origin = readingAreaRef.current?.getBoundingClientRect();
+      if (!area || !origin || !triggersRef.current.readerPopupEnabled) return undefined;
+      const shown = placeLookupPopup(request.rect, area, "horizontal", {
+        width: readerPopupWidth,
+        height: readerPopupHeight,
+      });
+      highlightPointerMatchRef.current(null);
+      const id = ++lookupIds.current;
+      setLookups([
+        {
+          id,
+          query: request.query,
+          ...(request.part !== undefined ? { part: request.part } : {}),
+          trigger: request.trigger ?? "pointer",
+          placement: {
+            left: shown.left - origin.left,
+            top: shown.top - origin.top,
+            width: shown.right - shown.left,
+            height: shown.bottom - shown.top,
+            above: shown.bottom <= request.rect.top,
+          },
+        },
+      ]);
+      return id;
+    },
+    [readerPopupWidth, readerPopupHeight],
+  );
   const onSelectionChanged = useCallback(
     (selection: ReaderSelection | null) => {
       if (imageOpen.current || document.querySelector("dialog[open]")) return;
@@ -552,26 +579,22 @@ export function ReaderShell({
     createReaderCustomTheme,
     updateReaderCustomTheme,
     deleteReaderCustomTheme,
-    theme: appTheme,
-    accentColor,
-    appCustomTheme,
   } = useAppearance();
   // Too narrow to read beside it, a saved pinned sidebar floats and hides like an unpinned one.
   const sidebarPinned = savedSidebarPinned && roomBesideBook;
   const colors = resolveReaderTheme(readerTheme, readerCustomThemes);
-  // The sidebar wears the Reader theme, with the app's accent, so it belongs to the page.
+  // The sidebar, and the dialogs, menus and toolbars of the Reader, wear the Reader theme alone,
+  // so they belong to the page.
   const sidebarStyle = useMemo(
     () =>
       ({
-        ...readerPanelTokens(
-          colors,
-          resolveAppAccent(appTheme, accentColor),
-          resolveAppTheme(appTheme, appCustomTheme).logo,
-        ),
+        ...readerPanelTokens(colors),
         colorScheme: themeBaseOf(colors.background),
       }) as CSSProperties,
-    [colors, appTheme, accentColor, appCustomTheme],
+    [colors],
   );
+  // The menus, lists and tooltips drawn for anything in the Reader wear these colors too.
+  useThemeScopeOwner(shellRef, MobileReader ? undefined : sidebarStyle);
   const inputRef = useRef<{
     key: (event: KeyboardEvent, content: boolean) => void;
     wheel: (event: WheelEvent, content: boolean) => void;
@@ -959,18 +982,19 @@ export function ReaderShell({
               x: (start.left + start.right) / 2 + (frame?.left ?? 0),
               y: start.top + (frame?.top ?? 0),
               below: start.bottom + (frame?.top ?? 0),
+              keyboard,
               kind: "text",
               text,
               lookup,
             }
-          : { x, y, kind: "text", text, lookup },
+          : { x, y, keyboard, kind: "text", text, lookup },
       );
     } else if (note) {
       event.preventDefault();
-      setBookMenu({ x, y, kind: "note", id: note });
+      setBookMenu({ x, y, keyboard, kind: "note", id: note });
     } else if (image && !image.hasAttribute("data-komori-image-action")) {
       event.preventDefault();
-      setBookMenu({ x, y, kind: "image", element: image });
+      setBookMenu({ x, y, keyboard, kind: "image", element: image });
     }
   };
   bookNoteMenu.current = (event, contentDocument, id) => {
@@ -1947,423 +1971,438 @@ export function ReaderShell({
     onDeleteCustomTheme: deleteReaderCustomTheme,
   };
   return (
-    <div
-      ref={shellRef}
-      className={
-        MobileReader
-          ? "reader-shell reader-shell--mobile"
-          : `reader-shell reader-shell--${sidebarPinned && !sidebarHidden ? "pinned" : "floating"}`
-      }
-      style={{ "--reader-page": colors.background } as CSSProperties}
-    >
-      <ReaderBackgroundSurface />
-      <a className="skip-link" href="#reader-main">
-        {t("reader.skip")}
-      </a>
-      <h1 className="visually-hidden">{t("reader.title")}</h1>
-      {/* The window has no system frame: the top edge drags it. */}
-      {!MobileReader && (
-        <div aria-hidden="true" className="reader-drag-strip" data-tauri-drag-region />
-      )}
-      {!MobileReader && (!sidebarPinned || sidebarHidden) && (
-        // A hover strip along the window's left edge brings the sidebar back;
-        // a tap does too. Keyboard focus reaches the sidebar itself.
+    <ThemeScope.Provider value={MobileReader ? undefined : sidebarStyle}>
+      <div
+        ref={shellRef}
+        className={
+          MobileReader
+            ? "reader-shell reader-shell--mobile"
+            : `reader-shell reader-shell--${sidebarPinned && !sidebarHidden ? "pinned" : "floating"}`
+        }
+        style={{ "--reader-page": colors.background } as CSSProperties}
+      >
+        <ReaderBackgroundSurface />
+        <a className="skip-link" href="#reader-main">
+          {t("reader.skip")}
+        </a>
+        <h1 className="visually-hidden">{t("reader.title")}</h1>
+        {/* The window has no system frame: the top edge drags it. */}
+        {!MobileReader && (
+          <div aria-hidden="true" className="reader-drag-strip" data-tauri-drag-region />
+        )}
+        {!MobileReader && (!sidebarPinned || sidebarHidden) && (
+          // A hover strip along the window's left edge brings the sidebar back;
+          // a tap does too. Keyboard focus reaches the sidebar itself.
+          <div
+            className="reader-sidebar-hotspot"
+            aria-hidden="true"
+            onPointerEnter={() => {
+              setSidebarHidden(false);
+              setSidebarShown(true);
+            }}
+            onClick={() => {
+              setSidebarHidden(false);
+              setSidebarShown(true);
+            }}
+          />
+        )}
+        {/* Before the book, so Shift+Tab from the book reaches the contents. */}
+        {!MobileReader && (
+          <ReaderSidebar
+            style={sidebarStyle}
+            identity={identity}
+            pinned={sidebarPinned}
+            shown={!sidebarHidden && (sidebarPinned || sidebarShown || dockedViewer)}
+            status={status}
+            progress={status === "ready" ? progress : null}
+            contents={contents}
+            currentEntryId={currentEntryId}
+            navigationBusy={turning}
+            navigationError={navigationError}
+            onSelectEntry={(id) => {
+              stopWheelTurns();
+              const origin = document.activeElement;
+              void jumpRemembering(
+                (settled) => goToContentsEntry(id, settled),
+                (succeeded) => {
+                  // Hand page-turn keys to the book after a jump, unless the reader has
+                  // already moved focus elsewhere. A failed jump leaves focus on the entry.
+                  const focused = document.activeElement;
+                  if (!succeeded || (focused !== origin && focused !== document.body)) return;
+                  if (compactLayout() && !sidebarPinned) setSidebarShown(false);
+                  viewportRef.current?.focus({ preventScroll: true });
+                },
+              );
+            }}
+            view={sidebarView}
+            // A second press returns to the reader controls.
+            onToggleAppearance={() =>
+              setSidebarView((current) => (current === "appearance" ? "main" : "appearance"))
+            }
+            onCloseAppearance={() => {
+              const previous = sidebarView;
+              setSidebarView("main");
+              if (previous === "bookmarks")
+                requestAnimationFrame(() => bookmarksRef.current?.focus());
+              else if (previous === "search")
+                requestAnimationFrame(() => searchRef.current?.focus());
+              else if (previous === "images")
+                requestAnimationFrame(() => imagesRef.current?.focus());
+              else if (previous === "notes") requestAnimationFrame(() => notesRef.current?.focus());
+              else appearanceRef.current?.focus();
+            }}
+            appearanceRef={appearanceRef}
+            searchRef={searchRef}
+            onOpenSearch={openSearch}
+            imagesRef={imagesRef}
+            onOpenImages={() => setSidebarView("images")}
+            images={imagesPanel}
+            search={searchPanel}
+            bookmarksRef={bookmarksRef}
+            onOpenBookmarks={() => setSidebarView("bookmarks")}
+            bookmarks={bookmarksPanel}
+            notesRef={notesRef}
+            onOpenNotes={() => setSidebarView("notes")}
+            notes={notesPanel}
+            onTogglePin={
+              roomBesideBook
+                ? () => {
+                    setReaderSidebarPinned(!sidebarPinned);
+                    setSidebarShown(true);
+                  }
+                : undefined
+            }
+            onPointerEnter={() => {
+              pointerOverSidebar.current = true;
+              setSidebarShown(true);
+            }}
+            onPointerLeave={() => {
+              pointerOverSidebar.current = false;
+              if (!sidebarPinned) setSidebarShown(false);
+            }}
+            onFocus={() => {
+              setSidebarHidden(false);
+              setSidebarShown(true);
+            }}
+            onBlur={(event: FocusEvent<HTMLElement>) => {
+              // Focus moving on to the book, such as after a contents jump, hides it.
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              if (event.relatedTarget && !pointerOverSidebar.current && !sidebarPinned)
+                setSidebarShown(false);
+            }}
+            appearance={appearancePanel}
+          />
+        )}
         <div
-          className="reader-sidebar-hotspot"
-          aria-hidden="true"
-          onPointerEnter={() => {
-            setSidebarHidden(false);
-            setSidebarShown(true);
-          }}
-          onClick={() => {
-            setSidebarHidden(false);
-            setSidebarShown(true);
-          }}
-        />
-      )}
-      {/* Before the book, so Shift+Tab from the book reaches the contents. */}
-      {!MobileReader && (
-        <ReaderSidebar
-          style={sidebarStyle}
-          identity={identity}
-          pinned={sidebarPinned}
-          shown={!sidebarHidden && (sidebarPinned || sidebarShown || dockedViewer)}
-          status={status}
-          progress={status === "ready" ? progress : null}
-          contents={contents}
-          currentEntryId={currentEntryId}
-          navigationBusy={turning}
-          navigationError={navigationError}
-          onSelectEntry={(id) => {
-            stopWheelTurns();
-            const origin = document.activeElement;
-            void jumpRemembering(
-              (settled) => goToContentsEntry(id, settled),
-              (succeeded) => {
-                // Hand page-turn keys to the book after a jump, unless the reader has
-                // already moved focus elsewhere. A failed jump leaves focus on the entry.
-                const focused = document.activeElement;
-                if (!succeeded || (focused !== origin && focused !== document.body)) return;
-                if (compactLayout() && !sidebarPinned) setSidebarShown(false);
-                viewportRef.current?.focus({ preventScroll: true });
-              },
-            );
-          }}
-          view={sidebarView}
-          // A second press returns to the reader controls.
-          onToggleAppearance={() =>
-            setSidebarView((current) => (current === "appearance" ? "main" : "appearance"))
+          className="reader-reading-area"
+          ref={readingAreaRef}
+          // The Reader theme colors the book surface, as it does the sidebar.
+          style={
+            {
+              "--reader-page": colors.background,
+              "--reader-ink": colors.text,
+              "--reader-footer-text": colors.footerText,
+            } as CSSProperties
           }
-          onCloseAppearance={() => {
-            const previous = sidebarView;
-            setSidebarView("main");
-            if (previous === "bookmarks")
-              requestAnimationFrame(() => bookmarksRef.current?.focus());
-            else if (previous === "search") requestAnimationFrame(() => searchRef.current?.focus());
-            else if (previous === "images") requestAnimationFrame(() => imagesRef.current?.focus());
-            else if (previous === "notes") requestAnimationFrame(() => notesRef.current?.focus());
-            else appearanceRef.current?.focus();
-          }}
-          appearanceRef={appearanceRef}
-          searchRef={searchRef}
-          onOpenSearch={openSearch}
-          imagesRef={imagesRef}
-          onOpenImages={() => setSidebarView("images")}
-          images={imagesPanel}
-          search={searchPanel}
-          bookmarksRef={bookmarksRef}
-          onOpenBookmarks={() => setSidebarView("bookmarks")}
-          bookmarks={bookmarksPanel}
-          notesRef={notesRef}
-          onOpenNotes={() => setSidebarView("notes")}
-          notes={notesPanel}
-          onTogglePin={
-            roomBesideBook
-              ? () => {
-                  setReaderSidebarPinned(!sidebarPinned);
+        >
+          {/* In the space kept free above the book's pages, in the Reader theme's colors;
+            a docked image viewer covers the book and shows its own. */}
+          {!MobileReader && !dockedViewer && <WindowControls className="reader-window-controls" />}
+          <ReaderViewport
+            hostRef={hostRef}
+            viewportRef={viewportRef}
+            identity={identity}
+            status={status}
+          />
+          {!MobileReader && status === "ready" && pageTurns.scrollAxis && (
+            <ReaderScrollbar track={scrollTrack} refresh={pageTurns} />
+          )}
+          {MobileReader && (
+            <Suspense fallback={null}>
+              <MobileReader
+                identity={identity}
+                appearance={appearancePanel}
+                ready={status === "ready" && !reflowing}
+                turning={turning}
+                progress={status === "ready" ? progress : null}
+                pageTurns={pageTurns}
+                contents={contents}
+                currentEntryId={currentEntryId}
+                session={session}
+                speed={speed}
+                bookmarks={bookmarks}
+                captureBookmark={captureBookmark}
+                tools={{
+                  images: imagesPanel,
+                  search: searchPanel,
+                  bookmarks: bookmarksPanel,
+                  notes: notesPanel,
+                }}
+                selectionRef={selectionRef}
+                onSelectionAction={(action, contentDocument, note) => {
+                  const clear = () => contentDocument.getSelection()?.removeAllRanges();
+                  if (action === "delete") {
+                    clear();
+                    notes.clearError();
+                    if (note) setDeletingNote(note);
+                    return;
+                  }
+                  // Note on a saved passage opens its note rather than starting another.
+                  if (action === "note" && note) {
+                    clear();
+                    closeLookup();
+                    notes.clearError();
+                    setNoteEditing({ store: noteStore, id: note });
+                    return;
+                  }
+                  if (action === "note" || action === "highlight") {
+                    void createSelectedNote(action).finally(clear);
+                    return;
+                  }
+                  if (action === "copy") {
+                    copyText(contentDocument.getSelection()?.toString() ?? "");
+                    clear();
+                    showFeedback(i18n().t("textMenu.copied"));
+                    return;
+                  }
+                  const lookup = selectionLookup(
+                    contentDocument,
+                    viewportRef.current ?? undefined,
+                    "menu",
+                    triggersRef.current.lookupLanguage,
+                  );
+                  clear();
+                  if (lookup) onSelectionChanged(lookup);
+                }}
+                image={{
+                  viewing: imageOpen.current && !!imageViewer,
+                  jumps: imageJumps,
+                  close: () => {
+                    setImageViewer(null);
+                    bookImageRequest.current?.abort();
+                  },
+                }}
+                touchRef={touchRef}
+                viewportRef={viewportRef}
+                onTurn={(direction) => {
+                  closeLookup();
+                  turnPage(direction);
+                }}
+                onLookUp={(x, y) => triggersRef.current.readerPopupEnabled && lookupAt(x, y)}
+                lookup={{
+                  open: !!lookup,
+                  closedAt: () => lookupPressClosedAt.current,
+                  back: () => (lookups.length > 1 ? closeDeepestLookup() : closeLookup()),
+                }}
+                onScroll={scrolledNatively}
+                onChapterEdge={chapterEdge}
+                onReadOn={(advance) => vnStep.current?.(advance) ?? false}
+                onVnGroupAt={vnGroupAt}
+                onGoToEntry={(id) => {
+                  closeLookup();
+                  void jumpRemembering((settled) => goToContentsEntry(id, settled));
+                }}
+                onGoToOffset={(offset, settled) => {
+                  closeLookup();
+                  void jumpRemembering((done) => goToOffset(offset, done), settled).then(
+                    (started) => {
+                      if (!started) settled(false);
+                    },
+                  );
+                }}
+                onGoToPosition={(locator, settled) => {
+                  closeLookup();
+                  if (!goToPosition(locator, settled)) settled(false);
+                }}
+                onBack={() => navigate(libraryCache.lastPage(), { state: libraryReturn })}
+                onFeedback={showFeedback}
+              />
+            </Suspense>
+          )}
+          {status === "ready" && reflowing && (
+            <p className="reader-layout-status" role="status">
+              {t("reader.layingOut")}
+            </p>
+          )}
+          <span className="visually-hidden" role="status">
+            {t(footerLabel(identity, status))}
+          </span>
+          {!MobileReader && status === "ready" && !reflowing && (
+            <ReaderReadingStatus
+              clock={appearance.readerShowClock}
+              readingTime={appearance.readerShowReadingTime}
+              readingMs={session.readingMs}
+              session={session.state}
+              onToggleSession={() => {
+                session.toggle();
+                // Reading keys keep turning pages after a click on the button.
+                viewportRef.current?.focus({ preventScroll: true });
+              }}
+              manual={appearance.statisticsSessionStart === "manual"}
+              stats={openedId ? { bookId: openedId, progress, live: session.live } : undefined}
+            />
+          )}
+          {status === "ready" && returnPoint && (
+            <ReaderReturnPoint
+              point={returnPoint}
+              busy={turning || reflowing}
+              onReturn={() => {
+                const point = returnPoint;
+                stopWheelTurns();
+                closeLookup();
+                goToBookmark(point.locator, (succeeded) => {
+                  if (succeeded) setReturnPoint((current) => (current === point ? null : current));
+                  viewportRef.current?.focus({ preventScroll: true });
+                });
+              }}
+              onDismiss={() => {
+                setReturnPoint(null);
+                viewportRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          )}
+          {!MobileReader && (
+            <BookProgress
+              progress={status === "ready" ? progress : null}
+              visibility={appearance}
+              speed={speed}
+              stats={
+                openedId && session.state !== "off"
+                  ? { bookId: openedId, progress, live: session.live }
+                  : undefined
+              }
+            />
+          )}
+          {status === "ready" && placeUnreadable && (
+            <div className="reader-place-notice" role="status">
+              <span>{t("reader.placeUnreadable")}</span>
+              <Button tone="secondary" onClick={retryPlace}>
+                {t("common.tryAgain")}
+              </Button>
+            </div>
+          )}
+          <p className="reader-floating-feedback" role="status" aria-live="polite">
+            {escapeWarning ? t("reader.escapeAgain") : feedback}
+          </p>
+          {lookupPopups}
+        </div>
+        {noteDraft && noteDraft.store === noteStore && (
+          <NoteEditor
+            title={t("reader.newNote")}
+            passage={noteDraft.place.passage}
+            busy={notes.busy}
+            error={notes.error}
+            onCancel={() => setNoteDraft(null)}
+            onSave={(body) => {
+              void notes.create(noteDraft.place, body).then((saved) => {
+                if (saved) {
+                  setNoteDraft(null);
+                  // The phone has no sidebar to show it in: it says so and reads on.
+                  if (MobileReader) showFeedback(i18n().t("notes.saved"));
+                  setSidebarHidden(false);
+                  setSidebarView("notes");
                   setSidebarShown(true);
                 }
-              : undefined
-          }
-          onPointerEnter={() => {
-            pointerOverSidebar.current = true;
-            setSidebarShown(true);
-          }}
-          onPointerLeave={() => {
-            pointerOverSidebar.current = false;
-            if (!sidebarPinned) setSidebarShown(false);
-          }}
-          onFocus={() => {
-            setSidebarHidden(false);
-            setSidebarShown(true);
-          }}
-          onBlur={(event: FocusEvent<HTMLElement>) => {
-            // Focus moving on to the book, such as after a contents jump, hides it.
-            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-            if (event.relatedTarget && !pointerOverSidebar.current && !sidebarPinned)
-              setSidebarShown(false);
-          }}
-          appearance={appearancePanel}
-        />
-      )}
-      <div
-        className="reader-reading-area"
-        ref={readingAreaRef}
-        // The Reader theme colors the book surface, as it does the sidebar.
-        style={
-          {
-            "--reader-page": colors.background,
-            "--reader-ink": colors.text,
-            "--reader-footer-text": colors.footerText,
-          } as CSSProperties
-        }
-      >
-        {/* In the space kept free above the book's pages, in the Reader theme's colors;
-            a docked image viewer covers the book and shows its own. */}
-        {!MobileReader && !dockedViewer && <WindowControls className="reader-window-controls" />}
-        <ReaderViewport
-          hostRef={hostRef}
-          viewportRef={viewportRef}
-          identity={identity}
-          status={status}
-        />
-        {!MobileReader && status === "ready" && pageTurns.scrollAxis && (
-          <ReaderScrollbar track={scrollTrack} refresh={pageTurns} />
-        )}
-        {MobileReader && (
-          <Suspense fallback={null}>
-            <MobileReader
-              identity={identity}
-              appearance={appearancePanel}
-              ready={status === "ready" && !reflowing}
-              turning={turning}
-              progress={status === "ready" ? progress : null}
-              pageTurns={pageTurns}
-              contents={contents}
-              currentEntryId={currentEntryId}
-              session={session}
-              speed={speed}
-              bookmarks={bookmarks}
-              captureBookmark={captureBookmark}
-              tools={{
-                images: imagesPanel,
-                search: searchPanel,
-                bookmarks: bookmarksPanel,
-                notes: notesPanel,
-              }}
-              selectionRef={selectionRef}
-              onSelectionAction={(action, contentDocument, note) => {
-                const clear = () => contentDocument.getSelection()?.removeAllRanges();
-                if (action === "delete") {
-                  clear();
-                  notes.clearError();
-                  if (note) setDeletingNote(note);
-                  return;
-                }
-                // Note on a saved passage opens its note rather than starting another.
-                if (action === "note" && note) {
-                  clear();
-                  closeLookup();
-                  notes.clearError();
-                  setNoteEditing({ store: noteStore, id: note });
-                  return;
-                }
-                if (action === "note" || action === "highlight") {
-                  void createSelectedNote(action).finally(clear);
-                  return;
-                }
-                if (action === "copy") {
-                  copyText(contentDocument.getSelection()?.toString() ?? "");
-                  clear();
-                  showFeedback(i18n().t("textMenu.copied"));
-                  return;
-                }
-                const lookup = selectionLookup(
-                  contentDocument,
-                  viewportRef.current ?? undefined,
-                  "menu",
-                  triggersRef.current.lookupLanguage,
-                );
-                clear();
-                if (lookup) onSelectionChanged(lookup);
-              }}
-              image={{
-                viewing: imageOpen.current && !!imageViewer,
-                jumps: imageJumps,
-                close: () => {
-                  setImageViewer(null);
-                  bookImageRequest.current?.abort();
-                },
-              }}
-              touchRef={touchRef}
-              viewportRef={viewportRef}
-              onTurn={(direction) => {
-                closeLookup();
-                turnPage(direction);
-              }}
-              onLookUp={(x, y) => triggersRef.current.readerPopupEnabled && lookupAt(x, y)}
-              lookup={{
-                open: !!lookup,
-                closedAt: () => lookupPressClosedAt.current,
-                back: () => (lookups.length > 1 ? closeDeepestLookup() : closeLookup()),
-              }}
-              onScroll={scrolledNatively}
-              onChapterEdge={chapterEdge}
-              onReadOn={(advance) => vnStep.current?.(advance) ?? false}
-              onVnGroupAt={vnGroupAt}
-              onGoToEntry={(id) => {
-                closeLookup();
-                void jumpRemembering((settled) => goToContentsEntry(id, settled));
-              }}
-              onGoToOffset={(offset, settled) => {
-                closeLookup();
-                void jumpRemembering((done) => goToOffset(offset, done), settled).then(
-                  (started) => {
-                    if (!started) settled(false);
-                  },
-                );
-              }}
-              onGoToPosition={(locator, settled) => {
-                closeLookup();
-                if (!goToPosition(locator, settled)) settled(false);
-              }}
-              onBack={() => navigate(libraryCache.lastPage(), { state: libraryReturn })}
-              onFeedback={showFeedback}
-            />
-          </Suspense>
-        )}
-        {status === "ready" && reflowing && (
-          <p className="reader-layout-status" role="status">
-            {t("reader.layingOut")}
-          </p>
-        )}
-        <span className="visually-hidden" role="status">
-          {t(footerLabel(identity, status))}
-        </span>
-        {!MobileReader && status === "ready" && !reflowing && (
-          <ReaderReadingStatus
-            clock={appearance.readerShowClock}
-            readingTime={appearance.readerShowReadingTime}
-            readingMs={session.readingMs}
-            session={session.state}
-            onToggleSession={() => {
-              session.toggle();
-              // Reading keys keep turning pages after a click on the button.
-              viewportRef.current?.focus({ preventScroll: true });
-            }}
-            manual={appearance.statisticsSessionStart === "manual"}
-            stats={openedId ? { bookId: openedId, progress, live: session.live } : undefined}
-          />
-        )}
-        {status === "ready" && returnPoint && (
-          <ReaderReturnPoint
-            point={returnPoint}
-            busy={turning || reflowing}
-            onReturn={() => {
-              const point = returnPoint;
-              stopWheelTurns();
-              closeLookup();
-              goToBookmark(point.locator, (succeeded) => {
-                if (succeeded) setReturnPoint((current) => (current === point ? null : current));
-                viewportRef.current?.focus({ preventScroll: true });
               });
             }}
-            onDismiss={() => {
-              setReturnPoint(null);
-              viewportRef.current?.focus({ preventScroll: true });
+          />
+        )}
+        {editingNote && (
+          <NoteEditor
+            key={editingNote.id}
+            title={t("notes.editTitle")}
+            passage={editingNote.passage}
+            initial={editingNote.body}
+            busy={notes.busy}
+            error={notes.error}
+            onCancel={() => setNoteEditing(null)}
+            onSave={(body) => {
+              void notes.edit(editingNote.id, body).then((saved) => {
+                if (saved) setNoteEditing(null);
+              });
             }}
           />
         )}
-        {!MobileReader && (
-          <BookProgress
-            progress={status === "ready" ? progress : null}
-            visibility={appearance}
-            speed={speed}
-            stats={
-              openedId && session.state !== "off"
-                ? { bookId: openedId, progress, live: session.live }
-                : undefined
+        {deletingItem && (
+          <DeleteConfirm
+            title={t(deletingItem.body ? "notes.deleteNoteTitle" : "notes.deleteHighlightTitle")}
+            busy={notes.busy}
+            error={notes.error}
+            onCancel={() => setDeletingNote(null)}
+            onConfirm={() =>
+              void notes.remove(deletingItem.id).then((removed) => {
+                if (!removed) return;
+                setDeletingNote(null);
+                showFeedback(i18n().t("notes.removed"));
+              })
             }
           />
         )}
-        {status === "ready" && placeUnreadable && (
-          <div className="reader-place-notice" role="status">
-            <span>{t("reader.placeUnreadable")}</span>
-            <Button tone="secondary" onClick={retryPlace}>
-              {t("common.tryAgain")}
-            </Button>
-          </div>
+        {bookMenu && (
+          <ContextToolbar
+            items={bookMenuItems()}
+            label={t(
+              bookMenu.kind === "text"
+                ? "textMenu.label"
+                : bookMenu.kind === "note"
+                  ? "noteMenu.label"
+                  : "imageActions.label",
+            )}
+            onClose={() => setBookMenu(null)}
+            position={{
+              x: bookMenu.x,
+              y: bookMenu.y,
+              below: bookMenu.below,
+              keyboard: bookMenu.keyboard,
+            }}
+          />
         )}
-        <p className="reader-floating-feedback" role="status" aria-live="polite">
-          {escapeWarning ? t("reader.escapeAgain") : feedback}
-        </p>
-        {lookupPopups}
+        {wikipedia && (
+          <ReaderWikipediaPopup
+            // The book's language names its Wikipedia; a book without one uses the interface's.
+            language={bookLanguage ?? i18n().language}
+            onClose={() => setWikipedia(null)}
+            onLookup={triggers.readerPopupEnabled ? openCardLookup : undefined}
+            lookupId={lookup?.id}
+            // Beside the lookup popups, which show over it.
+            container={shellRef.current}
+            position={{ x: wikipedia.x, y: wikipedia.y }}
+            text={wikipedia.text}
+          />
+        )}
+        {imageOpen.current && imageViewer && (
+          <ReaderImageViewer
+            fileName={bookTitle}
+            session={imageViewer.session}
+            docked={imageViewer.docked}
+            container={shellRef.current}
+            pick={imageViewer.pick}
+            onIndexChange={showViewerIndex}
+            loadImage={loadImage}
+            releaseImage={releaseImage}
+            navigationBusy={turning}
+            forwardArrow={pageTurns.forwardArrow}
+            onJump={(id, signal, settled) => {
+              stopWheelTurns();
+              closeLookup();
+              void jumpRemembering((done) => goToImage(id, signal, done), settled).then(
+                (started) => {
+                  if (!started) settled(false);
+                },
+              );
+              return true;
+            }}
+            onClose={(jumped) => {
+              setImageViewer(null);
+              bookImageRequest.current?.abort();
+              if (jumped) setImageJumps((count) => count + 1);
+              if (jumped)
+                requestAnimationFrame(() => viewportRef.current?.focus({ preventScroll: true }));
+            }}
+          />
+        )}
       </div>
-      {noteDraft && noteDraft.store === noteStore && (
-        <NoteEditor
-          title={t("reader.newNote")}
-          passage={noteDraft.place.passage}
-          busy={notes.busy}
-          error={notes.error}
-          onCancel={() => setNoteDraft(null)}
-          onSave={(body) => {
-            void notes.create(noteDraft.place, body).then((saved) => {
-              if (saved) {
-                setNoteDraft(null);
-                // The phone has no sidebar to show it in: it says so and reads on.
-                if (MobileReader) showFeedback(i18n().t("notes.saved"));
-                setSidebarHidden(false);
-                setSidebarView("notes");
-                setSidebarShown(true);
-              }
-            });
-          }}
-        />
-      )}
-      {editingNote && (
-        <NoteEditor
-          key={editingNote.id}
-          title={t("notes.editTitle")}
-          passage={editingNote.passage}
-          initial={editingNote.body}
-          busy={notes.busy}
-          error={notes.error}
-          onCancel={() => setNoteEditing(null)}
-          onSave={(body) => {
-            void notes.edit(editingNote.id, body).then((saved) => {
-              if (saved) setNoteEditing(null);
-            });
-          }}
-        />
-      )}
-      {deletingItem && (
-        <DeleteConfirm
-          title={t(deletingItem.body ? "notes.deleteNoteTitle" : "notes.deleteHighlightTitle")}
-          busy={notes.busy}
-          error={notes.error}
-          onCancel={() => setDeletingNote(null)}
-          onConfirm={() =>
-            void notes.remove(deletingItem.id).then((removed) => {
-              if (!removed) return;
-              setDeletingNote(null);
-              showFeedback(i18n().t("notes.removed"));
-            })
-          }
-        />
-      )}
-      {bookMenu && (
-        <ContextToolbar
-          items={bookMenuItems()}
-          label={t(
-            bookMenu.kind === "text"
-              ? "textMenu.label"
-              : bookMenu.kind === "note"
-                ? "noteMenu.label"
-                : "imageActions.label",
-          )}
-          onClose={() => setBookMenu(null)}
-          position={{ x: bookMenu.x, y: bookMenu.y, below: bookMenu.below }}
-        />
-      )}
-      {wikipedia && (
-        <ReaderWikipediaPopup
-          // The book's language names its Wikipedia; a book without one uses the interface's.
-          language={bookLanguage ?? i18n().language}
-          onClose={() => setWikipedia(null)}
-          position={{ x: wikipedia.x, y: wikipedia.y }}
-          text={wikipedia.text}
-        />
-      )}
-      {imageOpen.current && imageViewer && (
-        <ReaderImageViewer
-          fileName={bookTitle}
-          session={imageViewer.session}
-          docked={imageViewer.docked}
-          container={shellRef.current}
-          pick={imageViewer.pick}
-          onIndexChange={showViewerIndex}
-          loadImage={loadImage}
-          releaseImage={releaseImage}
-          navigationBusy={turning}
-          forwardArrow={pageTurns.forwardArrow}
-          onJump={(id, signal, settled) => {
-            stopWheelTurns();
-            closeLookup();
-            void jumpRemembering((done) => goToImage(id, signal, done), settled).then((started) => {
-              if (!started) settled(false);
-            });
-            return true;
-          }}
-          onClose={(jumped) => {
-            setImageViewer(null);
-            bookImageRequest.current?.abort();
-            if (jumped) setImageJumps((count) => count + 1);
-            if (jumped)
-              requestAnimationFrame(() => viewportRef.current?.focus({ preventScroll: true }));
-          }}
-        />
-      )}
-    </div>
+    </ThemeScope.Provider>
   );
 }
 
