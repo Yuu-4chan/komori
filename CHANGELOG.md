@@ -2,6 +2,10 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.8.2
+
+- On the phone, the Reader's Contents, Appearance, Images, Search, Bookmarks and Notes sheets and its confirmations take the Reader theme's colours, as the PC's sidebar does.
+
 ## 2.8.1
 
 - The Reader's sidebar, confirmations such as removals, right-click menus, the colour picker, the Fonts dialog, tooltips and dropdowns all take the Reader theme's colours, with no part of the app theme left. Filled buttons there, such as Save current place, are a soft tint instead of a bright fill.
