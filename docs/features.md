@@ -40,7 +40,8 @@ clock and the session time in the top pill, and tap the middle, the clock or the
 buttons, Back, the title and Search at the top, Appearance (the Reader themes with custom themes and New, the PC's Appearance rows but the
 background image, Pages, Maximum text width, Reader max height and Wheel step, and a Touch card:
 Tap a word to look it up, Tap to turn pages and Volume keys turn pages), the chapter and a bookmark toggle at the bottom. Either
-pill opens Contents: Images, Bookmarks, Notes, the chapters and a position slider. A footer
+pill opens Contents: Images, Bookmarks, Notes, the chapters and a position slider. These sheets and
+the Reader's confirmations take the Reader theme's colors, as the PC's sidebar does. A footer
 too wide for one line takes two. The status and navigation bars hide
 while reading. With Tap a word to look it up on, a tap on a word looks it up in the PC's popup, below a word high on the
 screen and above one low on it, tap a word in it for the next lookup, and Back closes the

@@ -594,7 +594,7 @@ export function ReaderShell({
     [colors],
   );
   // The menus, lists and tooltips drawn for anything in the Reader wear these colors too.
-  useThemeScopeOwner(shellRef, MobileReader ? undefined : sidebarStyle);
+  useThemeScopeOwner(shellRef, sidebarStyle);
   const inputRef = useRef<{
     key: (event: KeyboardEvent, content: boolean) => void;
     wheel: (event: WheelEvent, content: boolean) => void;
@@ -1971,7 +1971,7 @@ export function ReaderShell({
     onDeleteCustomTheme: deleteReaderCustomTheme,
   };
   return (
-    <ThemeScope.Provider value={MobileReader ? undefined : sidebarStyle}>
+    <ThemeScope.Provider value={sidebarStyle}>
       <div
         ref={shellRef}
         className={
