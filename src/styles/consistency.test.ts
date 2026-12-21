@@ -86,7 +86,7 @@ describe("shared control finish", () => {
         ? selector
             .split(",")
             .map((part) => part.trim())
-            .filter((part) => /:focus$/.test(part))
+            .filter((part) => part.endsWith(":focus"))
             .filter((part) => {
               const element = part.replace(/:focus$/, "");
               if (byCode.test(element) || ringed(`${element}:focus-visible`)) return false;
@@ -175,7 +175,7 @@ describe("design tokens", () => {
   it("uses the token where a literal font size or radius has a token's value", () => {
     const sizes = tokenValues("font-size-");
     const radii = tokenValues("radius-");
-    for (const [value, name] of [...radii]) radii.set(px(value), name);
+    for (const [value, name] of radii) radii.set(px(value), name);
     const literal = /^[\d.]+(?:rem|px)$/;
     const same = [
       // The phone keeps its own fixed scale; the desktop's sizes grow on wide windows.
@@ -291,7 +291,7 @@ describe("disabled controls", () => {
   it("dims every disabled control, selects included, and lights no hover border on one", () => {
     const dimmed = all.find(
       ({ selector, body }) =>
-        /^:where\(/.test(selector) && /:disabled/.test(selector) && /opacity:/.test(body),
+        selector.startsWith(":where(") && /:disabled/.test(selector) && /opacity:/.test(body),
     );
     expect(dimmed?.selector.split(/[(),\s]+/)).toContain("select");
     expect(dimmed?.body).toMatch(/cursor:\s*not-allowed;/);
