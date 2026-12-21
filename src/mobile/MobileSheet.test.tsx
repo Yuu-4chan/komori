@@ -1,11 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/app", () => ({ onBackButtonPress: vi.fn(async () => ({})) }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 
 const { MobileSheet } = await import("./MobileSheet");
+const { ThemeScope } = await import("../components/ui/themeScope");
 
 function Page({ hidden = false }: { hidden?: boolean }) {
   const [first, setFirst] = useState(false);
@@ -37,6 +38,29 @@ const layer = (name: string) =>
   screen.getByRole("dialog", { name, hidden: true }).parentElement as HTMLElement;
 
 describe("MobileSheet", () => {
+  it("wears the colors of the scope it opens in, such as the Reader's, and none elsewhere", () => {
+    const scope = { "--accent-base": "#c6d0f5", "--surface-main": "#303446" } as CSSProperties;
+    const { unmount } = render(
+      <ThemeScope.Provider value={scope}>
+        <MobileSheet label="Chapters" onClose={() => {}} open>
+          <p>Contents</p>
+        </MobileSheet>
+      </ThemeScope.Provider>,
+    );
+    const sheet = screen.getByRole("dialog", { name: "Chapters" });
+    expect(sheet).toHaveAttribute("data-theme-scope");
+    expect(sheet.style.getPropertyValue("--surface-main")).toBe("#303446");
+    unmount();
+    render(
+      <MobileSheet label="Library" onClose={() => {}} open>
+        <p>Books</p>
+      </MobileSheet>,
+    );
+    const plain = screen.getByRole("dialog", { name: "Library" });
+    expect(plain).not.toHaveAttribute("data-theme-scope");
+    expect(plain.style.getPropertyValue("--surface-main")).toBe("");
+  });
+
   it("takes the focus, makes the page under it inert and gives both back as it closes", () => {
     render(<Page />);
     const open = screen.getByRole("button", { name: "Open" });

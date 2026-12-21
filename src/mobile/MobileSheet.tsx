@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { themeScopeProps, useThemeScope } from "../components/ui/themeScope";
 import { useBackCloser } from "./system";
 
 interface MobileSheetProps {
@@ -60,6 +61,8 @@ export function MobileSheet({
   children,
 }: MobileSheetProps) {
   const shown = open && !hidden;
+  // A sheet the Reader opens wears the Reader theme's colors, as the PC's sidebar does.
+  const scope = useThemeScope();
   useBackCloser(shown, onClose);
   const sheet = useRef<HTMLElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -122,6 +125,7 @@ export function MobileSheet({
         ref={sheet}
         role="dialog"
         tabIndex={-1}
+        {...themeScopeProps(scope)}
       >
         <span aria-hidden="true" className="mobile-sheet__handle" />
         {children}
