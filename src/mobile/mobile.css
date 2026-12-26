@@ -105,8 +105,6 @@
 }
 
 .mobile-header__brand {
-  width: 2.5rem;
-  height: 1.75rem;
   flex: none;
 }
 
@@ -803,8 +801,7 @@
 }
 
 .mobile-about__brand {
-  width: 5rem;
-  height: 3.5rem;
+  width: 64px;
 }
 
 .mobile-about p {

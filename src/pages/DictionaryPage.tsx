@@ -19,6 +19,7 @@ import {
 } from "../features/dictionary/DictionaryResults";
 import { listDictionaries, type DictionarySummary } from "../features/dictionary/dictionaryApi";
 import { suppliesDefinitions } from "../features/dictionary/definitionSources";
+import type { LookupLanguage } from "../features/dictionary/lookupLanguage";
 import { KanjiCard } from "../features/dictionary/KanjiCard";
 import { LookupEntry } from "../features/dictionary/LookupEntry";
 
@@ -50,14 +51,18 @@ function whenIdle(run: () => void): () => void {
 interface DictionaryPageProps {
   /** A search to run as the page opens, such as one the Reader's lookup popup starts. */
   initialQuery?: string;
+  /** The language to search, such as the open book's; else the app's lookup language. */
+  language?: LookupLanguage;
 }
 
-export function DictionaryPage({ initialQuery = "" }: DictionaryPageProps) {
+export function DictionaryPage({ initialQuery = "", language }: DictionaryPageProps) {
   // On the phone the search runs from the keyboard, and the sources are a row of chips.
   const phone = useContext(MobileHeaderContext) !== null;
   const [query, setQuery] = useState(initialQuery);
   const [search, setSearch] = useState<SearchState>({ status: "empty" });
-  const { readerPopupReadingPosition, lookupLanguage } = useAppearance();
+  const appearance = useAppearance();
+  const { readerPopupReadingPosition } = appearance;
+  const lookupLanguage = language ?? appearance.lookupLanguage;
   const japanese = lookupLanguage === "ja";
   const { t } = useI18n();
   const [sources, setSources] = useState<SourcesState>({ status: "loading" });

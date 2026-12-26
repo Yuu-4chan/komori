@@ -573,6 +573,7 @@ describe("custom properties", () => {
   // Set from script, on the element or an ancestor, rather than in a sheet.
   const fromScript = new Set([
     "--border-subtle",
+    "--chart-at",
     "--contents-depth",
     "--keyboard-inset",
     "--popup-font",
@@ -687,6 +688,13 @@ it("sets search excerpts in the interface or lookup font, never a fixed Japanese
   const excerpt = reader.slice(reader.indexOf(".reader-search-result p {"));
   expect(excerpt.slice(0, excerpt.indexOf("}"))).toContain("font-family: var(--font-interface)");
   expect(reader).not.toMatch(/reader-search-result[^{]*\{[^}]*Yu Mincho/);
+});
+
+it("keeps search results inside their panel however long a chapter's title is", () => {
+  for (const selector of [".reader-search-panel {", ".reader-search-results {"]) {
+    const rule = reader.slice(reader.indexOf(selector));
+    expect(rule.slice(0, rule.indexOf("}"))).toContain("grid-template-columns: minmax(0, 1fr)");
+  }
 });
 
 it("gives the Reader's font fields the selects' pop-up button look and its swatch names room", () => {

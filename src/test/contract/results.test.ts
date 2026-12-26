@@ -25,6 +25,7 @@ const libraryBookKeys = {
   progress: true,
   lastReadAt: true,
   language: true,
+  lookupLanguage: true,
   series: true,
   seriesIndex: true,
   seriesManual: true,

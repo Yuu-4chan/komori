@@ -24,6 +24,7 @@ import { AnkiSettings } from "../features/anki/AnkiSettings";
 import { useAppearance } from "../features/appearance/AppearanceProvider";
 import { AppThemeSettings } from "../features/appearance/AppThemeSettings";
 import { DictionarySources } from "../features/dictionary/DictionarySources";
+import { lookupLanguageOf } from "../features/dictionary/lookupLanguage";
 import { WordAudioSettings } from "../features/dictionary/WordAudioSettings";
 import { LibraryFolders } from "../features/library/LibraryFolders";
 import { openExternalLink } from "../features/dictionary/dictionaryApi";
@@ -140,6 +141,7 @@ export function MobileSettingsPage() {
       {section.id === "dictionary" && (
         <>
           <DictionarySources
+            shownLanguage={lookupLanguageOf(searchParams.get("language"))}
             lookupLanguage={lookupLanguage}
             onLookupLanguageChange={setLookupLanguage}
             starterDefinitions={starterDefinitions}

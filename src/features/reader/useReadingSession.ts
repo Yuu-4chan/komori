@@ -42,10 +42,11 @@ export type SessionState = "off" | "waiting" | "counting" | "paused";
  * move, and Manual through `toggle` (the Reader's `P`), which also pauses and resumes a session
  * in every mode; a session paused with `P` stays paused until `P`. A move past the jump limit
  * ends an automatic session, so the next forward move starts a new one, and pauses a manual one.
- * After `idleMinutes` without reading forward, counting stops and that stretch is dropped.
- * A session ends, and the next one begins, when reading resumes after that stop, when the window
- * is shown again after being hidden (or unfocused past the idle limit), when local midnight passes,
- * and when native code refuses a save; so each session stays within one sitting and one day.
+ * After `idleMinutes` without reading forward, counting stops and that stretch is dropped; the
+ * same session goes on at the next forward move. Time with the window hidden or unfocused is
+ * skipped, however long, and never nears that limit or ends the session.
+ * A session ends, and the next one begins, when local midnight passes and when native code
+ * refuses a save; so each session stays within one day.
  * `readingMs` reads the session's active time, `readingSpeed` its speed and `live` the whole
  * session so far.
  */
@@ -140,7 +141,8 @@ export function useReadingSession(
       saved = "";
       show();
     };
-    /** Whether local midnight passed since the session began counting. */
+    /** Whether local midnight passed since the session began counting. One paused with `P` waits
+     * until it counts again. */
     const dayEnded = () => tracker.hasStarted && Date.now() >= nextMidnight(tracker.startedAt);
     // WebView2 stays "visible" while the window is minimized, so the window is asked too.
     let minimized = false;
@@ -151,30 +153,16 @@ export function useReadingSession(
     const shown = () => !hidden() && focused;
     focusedRef.current = shown();
     let wasShown = shown();
-    /** Since when the window is not shown, and whether it was hidden rather than only unfocused. */
-    let awaySince = Date.now();
-    let wasHidden = false;
-    // Hiding counts the shown time up to now and saves; showing again skips the hidden time.
+    // Hiding counts the shown time up to now and saves; showing again skips the time away and
+    // goes on with the same session, unless the day it belongs to is over.
     const visibilityChanged = () => {
       const now = shown();
-      if (!now) wasHidden ||= hidden();
       if (now === wasShown) return;
       tracker.tick(wasShown);
       wasShown = now;
       focusedRef.current = now;
-      if (!now) {
-        awaySince = Date.now();
-        wasHidden = hidden();
-        flush();
-        return;
-      }
-      // A sitting ends when the window is put away, or left past the idle limit or the day.
-      const idleMs = idleMsRef.current;
-      if (
-        tracker.counting &&
-        (wasHidden || (idleMs > 0 && Date.now() - awaySince > idleMs) || dayEnded())
-      )
-        rollover();
+      if (!now) flush();
+      else if (!held && dayEnded()) rollover();
     };
     const stopWatching = watchMinimized((value) => {
       minimized = value;
@@ -199,15 +187,16 @@ export function useReadingSession(
     const timer = setInterval(() => {
       const counting = tracker.counting;
       tracker.tick(shown());
-      if (counting && !tracker.counting) {
-        // Stopped for want of progress: it is saved as it is, and reading again begins the next
-        // session at the next forward move or the button.
-        lastSave = Date.now();
-        rollover();
-      } else if (tracker.counting && shown() && dayEnded()) {
+      if (!held && shown() && dayEnded()) {
         // Local midnight: the rest is read on the new day.
         lastSave = Date.now();
         rollover();
+      } else if (counting && !tracker.counting) {
+        // Stopped for want of progress: saved without that stretch, it goes on at the next
+        // forward move or the button.
+        lastSave = Date.now();
+        void flush();
+        show();
       } else if (Date.now() - lastSave >= saveEveryMs) {
         lastSave = Date.now();
         flush();

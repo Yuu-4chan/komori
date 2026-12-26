@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
-import { getStartupBook } from "./startupApi";
+import { getSetupPending, getStartupBook } from "./startupApi";
 import { scanLibraryFolders } from "../library/libraryApi";
 import { onOpenedFile, takeOpenedFile } from "../reader/openedFiles";
 vi.mock("../reader/openedFiles", async (original) => ({
@@ -15,6 +15,7 @@ vi.mock("../reader/openedFiles", async (original) => ({
 vi.mock("./startupApi", async (original) => ({
   ...(await original<typeof import("./startupApi")>()),
   getStartupBook: vi.fn(),
+  getSetupPending: vi.fn(async () => false),
 }));
 vi.mock("../library/libraryApi", async (original) => ({
   ...(await original<typeof import("../library/libraryApi")>()),
@@ -65,6 +66,21 @@ describe("Startup destination", () => {
       expect(screen.getByLabelText("Route")).toHaveTextContent(`/reader/file/${FILE}`),
     );
     expect(getStartupBook).not.toHaveBeenCalled();
+    expect(getSetupPending).not.toHaveBeenCalled();
+  });
+  it("opens a new installation's setup before the last book", async () => {
+    vi.mocked(getSetupPending).mockResolvedValueOnce(true);
+    mount();
+    await waitFor(() => expect(screen.getByLabelText("Route")).toHaveTextContent("/setup"));
+    expect(getStartupBook).not.toHaveBeenCalled();
+  });
+  it("opens the last book when the setup's state cannot be read", async () => {
+    vi.mocked(getSetupPending).mockRejectedValueOnce(Error("failed"));
+    vi.mocked(getStartupBook).mockResolvedValue(ID);
+    mount();
+    await waitFor(() => expect(screen.getByLabelText("Route")).toHaveTextContent(`/reader/${ID}`), {
+      timeout: 8000,
+    });
   });
   it("opens a book opened from a folder while Komori runs", async () => {
     const FILE = "44444444-4444-4444-8444-444444444444";

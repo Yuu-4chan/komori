@@ -2005,6 +2005,12 @@ scenario("close-deadline", async () => {
 let failed = false;
 try {
   await launch();
+  check(
+    "setup",
+    "a new installation opens in its setup",
+    await until(() => evaluate("location.pathname === '/setup'"), 10000),
+  );
+  await cdp.invoke("finish_setup");
   const database = new DatabaseSync(join(dataDir, "library.sqlite3"), { timeout: 15000 });
   database.prepare("INSERT INTO library_folders (path) VALUES (?)").run(booksDir);
   database.close();

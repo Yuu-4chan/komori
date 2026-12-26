@@ -122,22 +122,20 @@ describe("Reader sessions", () => {
     const first = sessions.at(-1)!;
     expect(first.activeMs).toBeGreaterThanOrEqual(65_000);
     await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
-    // Shown again, the next session begins, so the footer counts from zero.
+    // Shown again, the same session goes on from where it stopped.
     visibility.mockReturnValue("visible");
     fireEvent(document, new Event("visibilitychange"));
     await act(async () => vi.advanceTimersByTimeAsync(45_000));
-    expect(screen.getByLabelText(/Reading time this session: 0m 4\ds/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reading time this session: 1m 5\ds/)).toBeInTheDocument();
     visibility.mockRestore();
 
     view.unmount();
     await act(async () => {});
-    const ids = [...new Set(sessions.map((session) => session.id))];
-    expect(ids).toEqual([first.id, expect.any(String)]);
-    expect(sessions.filter((session) => session.id === first.id).at(-1)).toEqual(first);
+    expect(new Set(sessions.map((session) => session.id))).toEqual(new Set([first.id]));
     const last = sessions.at(-1)!;
-    expect(last.activeMs).toBeGreaterThanOrEqual(44_000);
-    expect(last.activeMs).toBeLessThan(47_000);
-    expect(last).toMatchObject({ unit: "characters", unitsRead: 0, startUnits: 1_400 });
+    expect(last.activeMs).toBeGreaterThanOrEqual(first.activeMs + 44_000);
+    expect(last.activeMs).toBeLessThan(first.activeMs + 47_000);
+    expect(last).toMatchObject({ unit: "characters", unitsRead: 400, startUnits: 1_000 });
   });
 
   it("counts a manual session only while P has started it", async () => {

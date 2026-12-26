@@ -33,6 +33,20 @@ export const defaultInterfaceLanguage: InterfaceLanguage = "en";
 export const isInterfaceLanguage = (value: unknown): value is InterfaceLanguage =>
   interfaceLanguages.some((language) => language === value);
 
+/** The first of the system's language tags Komori has an interface in, by its closest variant. */
+export function systemInterfaceLanguage(tags: readonly string[]): InterfaceLanguage | undefined {
+  for (const tag of tags) {
+    const [primary, ...rest] = tag.toLowerCase().split("-");
+    if (primary === "zh")
+      return rest.some((part) => ["hant", "tw", "hk", "mo"].includes(part)) ? "zh-TW" : "zh-CN";
+    if (primary === "pt") return "pt-BR";
+    if (primary === "no" || primary === "nn") return "nb";
+    const found = interfaceLanguages.find((language) => language === primary);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** Each language named in itself, as the language choice lists them. */
 export const interfaceLanguageNames: Record<InterfaceLanguage, string> = {
   en: "English",

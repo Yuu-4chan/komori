@@ -4,14 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import {
+  chooseBackupFolder,
   createSnapshot,
   deleteSnapshot,
   exportBackup,
   getBackupSettings,
+  getBackupStatus,
   listSnapshots,
   normalizePreview,
   openBackupFile,
   openSnapshot,
+  removeBackupFolder,
   restoreBackup,
   saveBackupSettings,
   type BackupPreview,
@@ -22,13 +25,16 @@ import { libraryCache } from "../library/libraryCache";
 
 vi.mock("./backupApi", async (original) => ({
   ...(await original<typeof import("./backupApi")>()),
+  chooseBackupFolder: vi.fn(),
   createSnapshot: vi.fn(),
   deleteSnapshot: vi.fn(),
   exportBackup: vi.fn(),
   getBackupSettings: vi.fn(),
+  getBackupStatus: vi.fn(),
   listSnapshots: vi.fn(),
   openBackupFile: vi.fn(),
   openSnapshot: vi.fn(),
+  removeBackupFolder: vi.fn(),
   restoreBackup: vi.fn(),
   saveBackupSettings: vi.fn(),
 }));
@@ -73,6 +79,63 @@ describe("Backup settings", () => {
     });
     vi.mocked(listSnapshots).mockResolvedValue([snapshot]);
     vi.mocked(saveBackupSettings).mockResolvedValue(true);
+    vi.mocked(getBackupStatus).mockResolvedValue({
+      failedAt: null,
+      folder: null,
+      copiedAt: null,
+      copyFailedAt: null,
+    });
+  });
+
+  it("shows how the last automatic backup went", async () => {
+    const row = async () =>
+      (await screen.findByText("Last automatic backup")).parentElement!.textContent;
+    const { unmount } = renderBackup();
+    expect(await row()).toMatch(/2025/);
+    expect(await row()).not.toMatch(/Failed/);
+    unmount();
+    vi.mocked(listSnapshots).mockResolvedValue([]);
+    vi.mocked(getBackupStatus).mockResolvedValue({
+      failedAt: 1_759_500_000_000,
+      folder: null,
+      copiedAt: null,
+      copyFailedAt: null,
+    });
+    renderBackup();
+    expect(await row()).toMatch(/^Last automatic backupFailed Oct \d, 2025/);
+  });
+
+  it("keeps copies in a second folder until it is removed", async () => {
+    const user = userEvent.setup();
+    renderBackup();
+    const choose = await screen.findByRole("button", { name: "Choose: Second backup folder" });
+    expect(screen.queryByRole("button", { name: "Remove: Second backup folder" })).toBeNull();
+    // A folder Komori cannot write to is not taken.
+    vi.mocked(chooseBackupFolder).mockResolvedValueOnce("failed");
+    await user.click(choose);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try another folder.");
+
+    vi.mocked(chooseBackupFolder).mockResolvedValueOnce("chosen");
+    vi.mocked(getBackupStatus).mockResolvedValue({
+      failedAt: null,
+      folder: "E:\\Backups",
+      copiedAt: 1_759_400_000_000,
+      copyFailedAt: 1_759_500_000_000,
+    });
+    await user.click(choose);
+    expect(await screen.findByText("E:\\Backups")).toBeInTheDocument();
+    expect(screen.getByText(/^Last copy: .* · Failed /)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    vi.mocked(getBackupStatus).mockResolvedValue({
+      failedAt: null,
+      folder: null,
+      copiedAt: null,
+      copyFailedAt: null,
+    });
+    await user.click(screen.getByRole("button", { name: "Remove: Second backup folder" }));
+    expect(removeBackupFolder).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByText("E:\\Backups")).toBeNull());
   });
 
   it("saves each automatic backup choice at once", async () => {

@@ -42,10 +42,24 @@ function addMonths(date: Date, months: number): Date {
   return new Date(date.getFullYear(), date.getMonth() + months, 1);
 }
 
+/** `date`'s time of day on `day`. */
+function sameTime(day: Date, date: Date): number {
+  return +new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+  );
+}
+
 /**
  * The range's period and the one before it, to compare with: yesterday for today, the month
  * before for a month (this month unless `choice.month`), and the same number of days just
- * before for a custom range (`choice.from` to `choice.to`, in either order).
+ * before for a custom range (`choice.from` to `choice.to`, in either order). A range that `now`
+ * is still in is compared with as much of the one before: yesterday up to this time, the month
+ * before up to this day and time (whole when it is shorter), and so on.
  */
 export function rangePeriods(
   range: StatisticsRange,
@@ -57,7 +71,7 @@ export function rangePeriods(
     const today = startOfDay(now);
     return {
       current: { start: +today, end: +addDays(today, 1) },
-      previous: { start: +addDays(today, -1), end: +today },
+      previous: { start: +addDays(today, -1), end: sameTime(addDays(today, -1), now) },
     };
   }
   if (range === "custom") {
@@ -67,14 +81,161 @@ export function rangePeriods(
     const days = dayCount(first, last);
     return {
       current: { start: +first, end: +addDays(last, 1) },
-      previous: { start: +addDays(first, -days), end: +first },
+      previous: {
+        start: +addDays(first, -days),
+        end: +last === +startOfDay(now) ? sameTime(addDays(last, -days), now) : +first,
+      },
     };
   }
   const month = startOfMonth(choice.month ?? now);
+  const before = addMonths(month, -1);
+  const sameDay = addDays(before, now.getDate() - 1);
   return {
     current: { start: +month, end: +addMonths(month, 1) },
-    previous: { start: +addMonths(month, -1), end: +month },
+    previous: {
+      start: +before,
+      end:
+        +month === +startOfMonth(now) && +startOfMonth(sameDay) === +before
+          ? sameTime(sameDay, now)
+          : +month,
+    },
   };
+}
+
+/** What a period before is compared by. */
+export type ComparedTotals = Pick<
+  ActivitySummary,
+  "activeMs" | "sessions" | "characters" | "characterMs" | "words" | "wordMs"
+>;
+
+const noTotals = (): ComparedTotals => ({
+  activeMs: 0,
+  sessions: 0,
+  characters: 0,
+  characterMs: 0,
+  words: 0,
+  wordMs: 0,
+});
+
+function addTotals(totals: ComparedTotals, session: StoredReadingSession, share = 1) {
+  const { unitsRead, activeMs } = sessionMeasurements(session);
+  totals.sessions += 1;
+  totals.activeMs += activeMs * share;
+  if (session.unit === "characters") {
+    totals.characters += unitsRead * share;
+    totals.characterMs += activeMs * share;
+  } else {
+    totals.words += unitsRead * share;
+    totals.wordMs += activeMs * share;
+  }
+}
+
+/** A period's totals; a session still going at its end counts for its part before it. */
+export function comparedTotals(
+  sessions: readonly StoredReadingSession[],
+  period: Period,
+): ComparedTotals {
+  const totals = noTotals();
+  for (const session of sessions) {
+    if (!inPeriod(session, period) || emptied(session)) continue;
+    const length = session.endedAt - session.startedAt;
+    addTotals(
+      totals,
+      session,
+      length > 0 ? Math.min(1, (period.end - session.startedAt) / length) : 1,
+    );
+  }
+  return totals;
+}
+
+/** What the graph's bars show: time read, characters or words read, or reading speed. */
+export type ChartMeasure = "time" | "characters" | "words" | "speed";
+
+export interface ChartBar {
+  /** The day, or the month's first. */
+  date: Date;
+  totals: ComparedTotals;
+}
+
+/** The most days a graph shows one by one; a longer range shows its months. */
+const MAX_DAY_BARS = 62;
+
+/**
+ * The graph of a range: a month's days, a custom range's days (or its months when long), all
+ * reading's months since the first session, and the last week's days for today.
+ */
+export function chartBars(
+  sessions: readonly StoredReadingSession[],
+  range: StatisticsRange,
+  now: Date,
+  period: Period | null,
+): { by: "day" | "month"; bars: ChartBar[] } {
+  const today = startOfDay(now);
+  let first: Date;
+  let last: Date;
+  let by: "day" | "month" = "day";
+  if (range === "today") {
+    first = addDays(today, 1 - CUSTOM_RANGE_DAYS);
+    last = today;
+  } else if (period) {
+    first = new Date(period.start);
+    last = addDays(startOfDay(new Date(period.end)), -1);
+    if (dayCount(first, last) > MAX_DAY_BARS) by = "month";
+  } else {
+    const began = sessions.reduce((least, session) => Math.min(least, session.startedAt), +today);
+    first = startOfMonth(new Date(began));
+    last = addDays(addMonths(today, 1), -1);
+    if (+first !== +startOfMonth(today)) by = "month";
+  }
+  const bars: ChartBar[] = [];
+  const byKey = new Map<string, ChartBar>();
+  const keyOf = (date: Date) => dayKey(by === "day" ? date : startOfMonth(date));
+  for (
+    let date = by === "day" ? first : startOfMonth(first);
+    date <= last;
+    date = by === "day" ? addDays(date, 1) : addMonths(date, 1)
+  ) {
+    const bar = { date, totals: noTotals() };
+    bars.push(bar);
+    byKey.set(dayKey(date), bar);
+  }
+  const shown = { start: +first, end: +addDays(last, 1) };
+  for (const session of sessions) {
+    if (!inPeriod(session, shown) || emptied(session)) continue;
+    const bar = byKey.get(keyOf(new Date(session.startedAt)));
+    if (bar) addTotals(bar.totals, session);
+  }
+  return { by, bars };
+}
+
+/** A bar's value in milliseconds, units, or units per hour; null for a speed not known yet. */
+export function chartValue(
+  totals: ComparedTotals,
+  measure: ChartMeasure,
+  speedUnit: "characters" | "words",
+): number | null {
+  if (measure === "time") return totals.activeMs;
+  if (measure !== "speed") return totals[measure];
+  return speedUnit === "characters"
+    ? speed(totals.characters, totals.characterMs)
+    : speed(totals.words, totals.wordMs);
+}
+
+/** Round steps up to the first at or above `max`, zero first: at most four above it. */
+export function chartTicks(max: number, measure: ChartMeasure): number[] {
+  const minute = 60_000;
+  const timeSteps = [1, 5, 10, 15, 30, 60, 120, 180, 300].map((minutes) => minutes * minute);
+  const round = (least: number, unit: number) => {
+    const scale = 10 ** Math.floor(Math.log10(Math.max(least / unit, 1)));
+    return unit * scale * ([1, 2, 5, 10].find((step) => step * scale * unit >= least) ?? 10);
+  };
+  const least = Math.max(max, 1) / 4;
+  const step =
+    measure === "time"
+      ? (timeSteps.find((candidate) => candidate >= least) ?? round(least, 60 * minute))
+      : round(least, 1);
+  const count = Math.max(1, Math.ceil(max / step));
+  return Array.from({ length: count + 1 }, (_, index) => index * step);
 }
 
 /** The days from `first` to `last`, both counted, whatever daylight saving does between them. */

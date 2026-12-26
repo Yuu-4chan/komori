@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="src-tauri/icons/app/beige.png" alt="" width="32">
+  <img src="src-tauri/icons/app/twilight.png" alt="" width="32">
   <img src="src-tauri/icons/app/sunrise.png" alt="" width="32">
   <img src="src-tauri/icons/app/peach.png" alt="" width="32">
   <img src="src-tauri/icons/app/butter.png" alt="" width="32">
@@ -30,7 +30,7 @@
   <img src="src-tauri/icons/app/navy.png" alt="" width="32">
   <img src="src-tauri/icons/app/lavender.png" alt="" width="32">
   <img src="src-tauri/icons/app/plum.png" alt="" width="32">
-  <img src="src-tauri/icons/app/twilight.png" alt="" width="32">
+  <img src="src-tauri/icons/app/beige.png" alt="" width="32">
   <img src="src-tauri/icons/app/midnight.png" alt="" width="32">
   <img src="src-tauri/icons/app/charcoal.png" alt="" width="32">
   <img src="src-tauri/icons/app/white.png" alt="" width="32">
@@ -69,8 +69,8 @@
   Readings with furigana, IPA, pitch accent, frequency, tags, kanji cards and nested lookups.
 - **Dictionary.** A full dictionary page with the same results, sources in your order and
   a kanji card for single characters.
-- **Statistics.** Characters (or words) read, time, speed, an activity calendar with
-  editable days, the books you finished with their totals and a finished day you can change,
+- **Statistics.** Characters (or words) read, time and speed, with charts and a comparison
+  with the day or month before, an activity calendar with editable days, the books you finished with their totals and a finished day you can change,
   library overview and a character explorer. In the Reader, the pills show this session's
   and the book's statistics and the time left to finish. Recording pauses while Komori's
   window is in the background or you stop reading for a while.
@@ -87,13 +87,15 @@
   copying files by hand, copies the PC's dictionaries, and keeps reading positions, bookmarks,
   notes and reading statistics in step both ways, so you pick up on one where you stopped on
   the other. It all stays on your own network, with no account or cloud.
-- **At home on Windows.** Application themes, sixteen app icons, launch at startup,
-  minimize to the tray, reopen the last book and remember the window's place.
-- **Your data stays yours.** Automatic snapshots, backup export and import, signed
-  updates you approve, and no telemetry. The interface is available in English, Japanese,
-  Simplified and Traditional Chinese, Korean, German, Spanish, French, Italian, Brazilian
-  Portuguese, Russian, Dutch, Polish, Swedish, Norwegian, Danish, Finnish, Greek, Turkish,
-  Arabic (right to left), Hindi, Thai, Vietnamese and Indonesian.
+- **At home on Windows.** A short setup on the first start, application themes, sixteen app
+  icons, a search for settings, launch at startup, minimize to the tray, reopen the last book
+  and remember the window's place.
+- **Your data stays yours.** Automatic snapshots, with a copy in a second folder if you
+  choose one, backup export and import, signed updates you approve, and no telemetry. The
+  interface is available in English, Japanese, Simplified and Traditional Chinese, Korean,
+  German, Spanish, French, Italian, Brazilian Portuguese, Russian, Dutch, Polish, Swedish,
+  Norwegian, Danish, Finnish, Greek, Turkish, Arabic (right to left), Hindi, Thai,
+  Vietnamese and Indonesian.
 
 ## Install
 

@@ -877,7 +877,9 @@ describe("the Reader by touch", () => {
     expect(within(panel).getByText("Second")).toBeTruthy();
     expect(within(panel).getByText("25%")).toBeTruthy();
     const slider = within(panel).getByRole("slider", { name: "Position in the book" });
+    expect(slider.style.getPropertyValue("--slider-at")).toBe("0.35");
     fireEvent.change(slider, { target: { value: "6000" } });
+    expect(slider.style.getPropertyValue("--slider-at")).toBe("0.6");
     expect(within(panel).getByText("Third")).toBeTruthy();
     expect(within(panel).getByText("6,000 / 10,000 Ch.")).toBeTruthy();
     expect(onGoToOffset).not.toHaveBeenCalled();

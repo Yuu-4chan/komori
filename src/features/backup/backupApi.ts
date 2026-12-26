@@ -153,6 +153,41 @@ export async function saveBackupSettings(settings: BackupSettings): Promise<bool
   return (await invoke("save_backup_settings", { settings })) === true;
 }
 
+/** How the last automatic backup and the copies to the second folder went; times in Unix ms. */
+export interface BackupStatus {
+  /** Set while the last automatic backup could not be saved. */
+  failedAt: number | null;
+  /** The second folder each new snapshot is copied to. */
+  folder: string | null;
+  copiedAt: number | null;
+  /** Set while the last copy could not be written. */
+  copyFailedAt: number | null;
+}
+
+export async function getBackupStatus(): Promise<BackupStatus> {
+  desktop();
+  const status = ((await invoke("get_backup_status")) ?? {}) as Record<string, unknown>;
+  const time = (value: unknown) => (count(value) ? value : null);
+  return {
+    failedAt: time(status.failedAt),
+    folder: typeof status.folder === "string" && status.folder ? status.folder : null,
+    copiedAt: time(status.copiedAt),
+    copyFailedAt: time(status.copyFailedAt),
+  };
+}
+
+/** Picks the second folder natively; `failed` when Komori cannot write there. */
+export async function chooseBackupFolder(): Promise<"chosen" | "canceled" | "failed"> {
+  desktop();
+  const status = await invoke("choose_backup_folder");
+  return status === "chosen" || status === "canceled" ? status : "failed";
+}
+
+export async function removeBackupFolder(): Promise<void> {
+  desktop();
+  await invoke("remove_backup_folder");
+}
+
 export async function listSnapshots(): Promise<Snapshot[]> {
   desktop();
   const listed = await invoke("list_snapshots");

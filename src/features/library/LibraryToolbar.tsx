@@ -362,10 +362,13 @@ export function LibrarySearch({
   query,
   onQueryChange,
   focused = false,
+  label,
   placeholder,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
+  /** What another page's own search looks for, shown in the empty field too. */
+  label?: string;
   placeholder?: string;
   /** Opens focused with the caret after the query, for a search typed on another page. */
   focused?: boolean;
@@ -375,7 +378,7 @@ export function LibrarySearch({
     <label className="book-search">
       <MagnifyingGlassIcon aria-hidden="true" size={18} />
       <input
-        aria-label={t("libraryToolbar.search")}
+        aria-label={label ?? t("libraryToolbar.search")}
         ref={(input) => {
           if (!input || !focused || input.dataset.focused) return;
           input.dataset.focused = "true";
@@ -386,7 +389,7 @@ export function LibrarySearch({
         onKeyDown={(event) => {
           if (searchEscape(event) && query) onQueryChange("");
         }}
-        placeholder={placeholder ?? t("libraryToolbar.searchPlaceholder")}
+        placeholder={placeholder ?? label ?? t("libraryToolbar.searchPlaceholder")}
         spellCheck={false}
         type="search"
         value={query}

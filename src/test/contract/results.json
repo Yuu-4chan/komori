@@ -16,6 +16,7 @@
     "progress": { "unit": "characters", "current": 10, "total": 100, "completedAt": "2026-12-05" },
     "lastReadAt": "2026-12-05T11:00:00Z",
     "language": "ja",
+    "lookupLanguage": "de",
     "series": "Series",
     "seriesIndex": 2.5,
     "seriesManual": true,

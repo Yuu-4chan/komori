@@ -2,8 +2,7 @@ import { PaintBrushIcon } from "@phosphor-icons/react";
 import type { CSSProperties } from "react";
 
 import { isAndroid } from "../../app/platform";
-import { appIcons, appIconSvg } from "../../brand/appIcons";
-import logo from "../../brand/komori.svg?raw";
+import { appIcons } from "../../brand/appIcons";
 import { Card } from "../../components/ui/Card";
 import { ColorField } from "../../components/ui/ColorField";
 import { Select } from "../../components/ui/Select";
@@ -13,12 +12,11 @@ import { useAppearance } from "./AppearanceProvider";
 import { appPresetThemes, type AppThemeColors, type AppThemeId } from "./appThemes";
 import { radioGroupKeyDown, radioTabIndex } from "../../components/ui/radioGroup";
 
-const appIconImages = new Map(
-  appIcons.map(({ id }) => [
-    id,
-    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(appIconSvg(logo, id))}`,
-  ]),
-);
+const appIconImages = import.meta.glob<string>("../../brand/icons/*.svg", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 
 /** A theme drawn small: its page (Background) holding a panel and cards (Surface). */
 function ThemePreview({ colors, accent }: { colors: AppThemeColors; accent: string }) {
@@ -52,6 +50,56 @@ function ThemePreview({ colors, accent }: { colors: AppThemeColors; accent: stri
   );
 }
 
+/** The application themes to choose from, each drawn small; `custom` adds the custom theme. */
+export function AppThemeGrid({ custom = false }: { custom?: boolean }) {
+  const { accentColor, appCustomTheme, setTheme, theme } = useAppearance();
+  const { t } = useI18n();
+  return (
+    <div
+      className="app-theme-grid"
+      role="radiogroup"
+      aria-label={t("appearance.theme")}
+      onKeyDown={radioGroupKeyDown}
+    >
+      {appPresetThemes.map((preset) => (
+        <button
+          aria-checked={theme === preset.id}
+          aria-label={t("appearance.themeName", { name: t(preset.label) })}
+          className="app-theme-option"
+          key={preset.id}
+          onClick={() => setTheme(preset.id)}
+          role="radio"
+          tabIndex={radioTabIndex(theme === preset.id)}
+          type="button"
+        >
+          <ThemePreview accent={preset.accent} colors={preset} />
+          <span className="app-theme-option__label">
+            {t(preset.label)}
+            <small>{t(preset.base === "light" ? "common.light" : "common.dark")}</small>
+          </span>
+        </button>
+      ))}
+      {custom ? (
+        <button
+          aria-checked={theme === "custom"}
+          aria-label={t("appearance.customTheme")}
+          className="app-theme-option"
+          onClick={() => setTheme("custom")}
+          role="radio"
+          tabIndex={radioTabIndex(theme === "custom")}
+          type="button"
+        >
+          <ThemePreview accent={accentColor} colors={appCustomTheme} />
+          <span className="app-theme-option__label">
+            {t("appearance.custom")}
+            <small>{t("appearance.yourColors")}</small>
+          </span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * The application theme gallery: presets drawn as small previews, each with its own accent,
  * and the custom theme with its editor, where the accent is one of its colors.
@@ -65,7 +113,6 @@ export function AppThemeSettings() {
     interfaceLanguage,
     setAccentColor,
     setInterfaceLanguage,
-    setTheme,
     theme,
     updateAppCustomTheme,
   } = useAppearance();
@@ -115,7 +162,7 @@ export function AppThemeSettings() {
                 aria-labelledby="app-icon-label"
                 onKeyDown={radioGroupKeyDown}
               >
-                {appIcons.map(({ id }) => (
+                {appIcons.map((id) => (
                   <button
                     aria-checked={appIcon === id}
                     aria-label={t(`appIcon.${id}`)}
@@ -127,53 +174,14 @@ export function AppThemeSettings() {
                     title={t(`appIcon.${id}`)}
                     type="button"
                   >
-                    <img alt="" src={appIconImages.get(id)} />
+                    <img alt="" src={appIconImages[`../../brand/icons/${id}.svg`]} />
                   </button>
                 ))}
               </div>
             </div>
           )}
         </div>
-        <div
-          className="app-theme-grid"
-          role="radiogroup"
-          aria-label={t("appearance.theme")}
-          onKeyDown={radioGroupKeyDown}
-        >
-          {appPresetThemes.map((preset) => (
-            <button
-              aria-checked={theme === preset.id}
-              aria-label={t("appearance.themeName", { name: t(preset.label) })}
-              className="app-theme-option"
-              key={preset.id}
-              onClick={() => setTheme(preset.id)}
-              role="radio"
-              tabIndex={radioTabIndex(theme === preset.id)}
-              type="button"
-            >
-              <ThemePreview accent={preset.accent} colors={preset} />
-              <span className="app-theme-option__label">
-                {t(preset.label)}
-                <small>{t(preset.base === "light" ? "common.light" : "common.dark")}</small>
-              </span>
-            </button>
-          ))}
-          <button
-            aria-checked={theme === "custom"}
-            aria-label={t("appearance.customTheme")}
-            className="app-theme-option"
-            onClick={() => setTheme("custom")}
-            role="radio"
-            tabIndex={radioTabIndex(theme === "custom")}
-            type="button"
-          >
-            <ThemePreview accent={accentColor} colors={appCustomTheme} />
-            <span className="app-theme-option__label">
-              {t("appearance.custom")}
-              <small>{t("appearance.yourColors")}</small>
-            </span>
-          </button>
-        </div>
+        <AppThemeGrid custom />
 
         {theme === "custom" ? (
           <div className="app-theme-editor" aria-label={t("appearance.customColors")} role="group">

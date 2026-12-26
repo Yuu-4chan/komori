@@ -1,199 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-320 -465 1880 1880" role="img" aria-labelledby="title description">
-  <title id="title">Komori app icon</title>
-  <desc id="description">The Komori logo on a rounded tile.</desc>
-  <defs><linearGradient id="tile-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe7fb"/><stop offset="1" stop-color="#dfe7fb"/></linearGradient>
-    <clipPath id="left-ear-clip" clipPathUnits="userSpaceOnUse">
-      <path d="
-        M 228,19
-        C 220,16 215,19 210,27
-        C 183,69 168,129 169,181
-        C 169,195 171,199 181,200
-        C 323,210 457,290 540,403
-        C 549,415 554,425 558,430
-        C 560,433 563,431 563,426
-        C 562,330 588,242 637,177
-        C 640,173 638,172 630,170
-        C 581,163 523,168 470,187
-        C 407,112 319,46 228,19 Z"/>
-    </clipPath>
-    <linearGradient id="coral-page" gradientUnits="userSpaceOnUse" x1="40" y1="230" x2="540" y2="880">
-      <stop offset="0" stop-color="#4D64B1"/>
-      <stop offset="0.52" stop-color="#4B62AD"/>
-      <stop offset="1" stop-color="#4960AA"/>
-    </linearGradient>
-    <linearGradient id="coral-cover" gradientUnits="userSpaceOnUse" x1="40" y1="750" x2="555" y2="935">
-      <stop offset="0" stop-color="#465DA5"/>
-      <stop offset="1" stop-color="#42599E"/>
-    </linearGradient>
-    <linearGradient id="rose-ear" gradientUnits="userSpaceOnUse" x1="225" y1="30" x2="560" y2="420">
-      <stop offset="0" stop-color="#3E5496"/>
-      <stop offset="1" stop-color="#3A4F8F"/>
-    </linearGradient>
-    <linearGradient id="peach-ear" gradientUnits="userSpaceOnUse" x1="590" y1="415" x2="970" y2="35">
-      <stop offset="0" stop-color="#556EC0"/>
-      <stop offset="1" stop-color="#5169B9"/>
-    </linearGradient>
-    <linearGradient id="cream-page" gradientUnits="userSpaceOnUse" x1="610" y1="260" x2="1110" y2="795">
-      <stop offset="0" stop-color="#6783E3"/>
-      <stop offset="1" stop-color="#6581DF"/>
-    </linearGradient>
-    <linearGradient id="cream-fold" gradientUnits="userSpaceOnUse" x1="525" y1="168" x2="578" y2="296">
-      <stop offset="0" stop-color="#6581DF"/>
-      <stop offset="1" stop-color="#617CD8"/>
-    </linearGradient>
-    <linearGradient id="mauve-tail" gradientUnits="userSpaceOnUse" x1="615" y1="915" x2="1305" y2="505">
-      <stop offset="0" stop-color="#334781"/>
-      <stop offset="0.55" stop-color="#31457E"/>
-      <stop offset="1" stop-color="#30437A"/>
-    </linearGradient>
-    <linearGradient id="pink-petal" gradientUnits="userSpaceOnUse" x1="1170" y1="315" x2="1315" y2="150">
-      <stop offset="0" stop-color="#334781"/>
-      <stop offset="1" stop-color="#30437A"/>
-    </linearGradient>
-    <linearGradient id="sakura-pink" gradientUnits="userSpaceOnUse" x1="780" y1="380" x2="960" y2="610">
-      <stop offset="0" stop-color="#dfe7fb"/>
-      <stop offset="1" stop-color="#dfe7fb"/>
-    </linearGradient>
-  </defs>
-  <rect id="tile" x="-320" y="-465" width="1880" height="1880" rx="420" fill="url(#tile-fill)"/><g id="komori-logo" shape-rendering="geometricPrecision">
-    <path id="cat-tail-and-right-cover" fill="url(#mauve-tail)" d="
-      M 588,929
-      C 581,934 571,929 573,917
-      C 576,901 596,880 623,857
-      C 712,784 832,744 955,739
-      C 1020,739 1071,718 1101,673
-      C 1120,646 1130,619 1136,589
-      C 1148,526 1205,478 1258,477
-      C 1304,474 1337,499 1335,532
-      C 1334,555 1323,569 1305,576
-      C 1264,591 1244,611 1230,640
-      C 1211,680 1204,738 1170,767
-      C 1140,801 1098,825 1057,824
-      C 1002,823 954,821 906,824
-      C 785,830 674,871 588,929 Z"/>
-
-    <g id="left-ear-and-fold" clip-path="url(#left-ear-clip)">
-      <path id="left-cat-ear" fill="url(#rose-ear)" d="M 160,10 H 650 V 440 H 160 Z"/>
-      <path id="center-page-fold" fill="url(#cream-fold)" d="
-        M 518,173
-        C 544,203 569,248 579,292
-        C 580,296 581,296 582,292
-        C 593,253 612,213 642,177
-        C 645,173 643,172 638,170
-        C 600,163 555,164 518,171 Z"/>
-    </g>
-
-    <path id="right-cat-ear" fill="url(#peach-ear)" d="
-      M 946,22
-      C 953,20 958,22 962,30
-      C 983,67 996,128 993,183
-      C 993,195 990,200 981,201
-      C 824,221 682,297 584,425
-      C 580,431 577,434 575,428
-      C 571,341 600,247 648,182
-      C 654,174 657,172 665,175
-      C 677,177 689,181 701,185
-      C 767,104 854,48 946,22 Z"/>
-
-    <path id="left-book-page" fill="url(#coral-page)" d="
-      M 94,221
-      C 261,216 420,282 516,404
-      C 544,440 563,469 563,492
-      L 563,877
-      C 563,883 561,885 557,880
-      C 459,780 326,720 190,722
-      C 132,721 78,734 31,751
-      C 23,754 18,752 18,744
-      L 18,274
-      C 17,240 43,224 94,221 Z"/>
-
-    <path id="left-book-cover" fill="url(#coral-cover)" d="
-      M 27,770
-      C 89,746 145,738 194,741
-      C 336,745 468,798 555,893
-      C 563,902 568,912 565,922
-      C 563,931 556,935 548,929
-      C 441,851 315,813 197,812
-      C 153,812 113,817 73,825
-      C 49,830 31,819 23,803
-      C 17,790 14,776 27,770 Z"/>
-
-    <path id="right-book-page" fill="url(#cream-page)" d="
-      M 575,494
-      C 575,466 606,421 650,381
-      C 754,286 911,228 1047,223
-      C 1097,221 1120,233 1120,268
-      L 1120,576
-      C 1120,652 1065,711 990,714
-      C 828,719 682,779 581,880
-      C 577,885 574,884 574,877
-      L 574,511
-      C 574,505 574,499 575,494 Z"/>
-
-    <g id="sakura" fill="url(#sakura-pink)">
-      <path id="sakura-top-petal" d="
-        M 852,370
-        C 853,368 855,369 858,372
-        L 868,381
-        C 870,383 871,383 873,381
-        L 884,371
-        C 887,368 889,369 892,373
-        C 909,393 911,418 902,439
-        C 895,456 881,471 870,477
-        C 868,479 866,477 862,475
-        C 843,462 832,443 831,422
-        C 830,401 837,383 852,370 Z"/>
-      <path id="sakura-upper-left-petal" d="
-        M 747,438
-        C 785,420 826,443 844,483
-        C 846,488 847,491 843,494
-        C 811,515 780,515 758,498
-        C 746,489 738,478 734,466
-        C 733,464 735,462 738,461
-        L 750,458
-        C 752,458 753,457 752,455
-        L 746,443
-        C 744,440 745,439 747,438 Z"/>
-      <path id="sakura-upper-right-petal" d="
-        M 990,438
-        C 952,420 909,442 891,482
-        C 889,487 887,492 892,495
-        C 923,513 952,515 976,500
-        C 990,491 999,477 1003,466
-        C 1004,464 1002,462 999,461
-        L 987,458
-        C 984,458 983,457 985,455
-        L 992,443
-        C 994,440 992,439 990,438 Z"/>
-      <path id="sakura-lower-left-petal" d="
-        M 853,514
-        C 857,514 858,521 859,526
-        C 866,566 845,603 801,611
-        C 796,612 793,612 793,608
-        L 792,592
-        C 792,590 791,588 788,589
-        L 773,593
-        C 770,594 769,592 769,588
-        C 766,550 800,516 844,514
-        C 847,514 850,514 853,514 Z"/>
-      <path id="sakura-lower-right-petal" d="
-        M 882,514
-        C 879,514 877,520 876,525
-        C 866,566 888,603 931,611
-        C 935,612 938,612 938,608
-        L 939,592
-        C 939,589 940,588 943,589
-        L 958,593
-        C 961,594 962,592 962,588
-        C 965,550 932,517 894,514
-        C 890,514 886,514 882,514 Z"/>
-    </g>
-
-    <path id="floating-petal" fill="url(#pink-petal)" d="
-      M 1314,148
-      C 1319,148 1323,149 1324,156
-      C 1334,231 1269,309 1175,317
-      C 1167,318 1163,318 1162,310
-      C 1149,229 1222,157 1314,148 Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512" shape-rendering="crispEdges">
+  <style>
+    .kb-line { fill: color-mix(in srgb, #5874df 50%, #000000); }
+    .kb-cover { fill: color-mix(in srgb, #5874df 92%, #ffffff); }
+    .kb-coverd { fill: color-mix(in srgb, #5874df 74%, #000000); }
+    .kb-page { fill: color-mix(in srgb, #5874df 12%, #ffffff); }
+    .kb-fold { fill: color-mix(in srgb, #5874df 30%, #ffffff); }
+    .kb-text { fill: color-mix(in srgb, #5874df 48%, #ffffff); }
+    .kb-halo { fill: color-mix(in srgb, #5874df 64%, #ffffff); }
+    .kb-star { fill: color-mix(in srgb, #5874df 16%, #ffffff); }
+    .kb-starh { fill: color-mix(in srgb, #5874df 4%, #ffffff); }
+    .kb-stard { fill: color-mix(in srgb, #5874df 40%, #ffffff); }
+    .kb-spark { fill: color-mix(in srgb, #5874df 72%, #ffffff); }
+    .kb-gem-1 { fill: color-mix(in srgb, #5874df 62%, #000000); }
+    .kb-gem-2 { fill: color-mix(in srgb, #5874df 72%, #000000); }
+    .kb-gem-3 { fill: color-mix(in srgb, #5874df 84%, #000000); }
+    .kb-gem-4 { fill: color-mix(in srgb, #5874df 98%, #ffffff); }
+    .kb-gem-5 { fill: color-mix(in srgb, #5874df 82%, #ffffff); }
+    .band-0 { fill: color-mix(in srgb, #5874df 52%, #fdfeff); }
+    .band-1 { fill: color-mix(in srgb, #5874df 38%, #fdfeff); }
+    .band-2 { fill: color-mix(in srgb, #5874df 26%, #fdfeff); }
+    .band-3 { fill: color-mix(in srgb, #5874df 15%, #fdfeff); }
+  </style>
+  <path class="band-0" d="M5 0h22v1h-22zM3 1h26v1h-26zM2 2h10v1h-10zM20 2h10v1h-10zM1 3h10v1h-10zM12 3h1v1h-1zM19 3h1v1h-1zM21 3h10v1h-10zM1 4h5v1h-5zM7 4h3v1h-3zM11 4h1v1h-1zM20 4h1v1h-1zM22 4h9v1h-9zM0 5h9v1h-9zM10 5h1v1h-1zM21 5h1v1h-1zM23 5h4v1h-4zM28 5h4v1h-4zM0 6h8v1h-8zM9 6h1v1h-1zM22 6h1v1h-1zM24 6h2v1h-2zM29 6h3v1h-3zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM25 7h1v1h-1zM29 7h1v1h-1zM31 7h1v1h-1z"/>
+  <path class="band-1" d="M0 7h1v1h-1zM2 7h1v1h-1zM6 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM0 8h3v1h-3zM6 8h2v1h-2zM24 8h8v1h-8zM0 9h4v1h-4zM5 9h3v1h-3zM24 9h8v1h-8zM0 10h8v1h-8zM24 10h8v1h-8zM0 11h8v1h-8zM24 11h8v1h-8zM0 12h8v1h-8zM24 12h1v1h-1zM26 12h6v1h-6zM0 13h5v1h-5zM6 13h2v1h-2zM9 13h1v1h-1zM22 13h1v1h-1zM24 13h8v1h-8zM0 14h9v1h-9zM10 14h1v1h-1zM21 14h1v1h-1zM23 14h9v1h-9zM1 15h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM11 15h1v1h-1zM27 15h1v1h-1zM29 15h1v1h-1zM31 15h1v1h-1z"/>
+  <path class="band-2" d="M0 15h1v1h-1zM2 15h1v1h-1zM4 15h1v1h-1zM20 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM30 15h1v1h-1zM0 16h4v1h-4zM28 16h4v1h-4zM0 17h3v1h-3zM29 17h3v1h-3zM0 18h3v1h-3zM29 18h3v1h-3zM0 19h2v1h-2zM30 19h2v1h-2zM0 20h2v1h-2zM30 20h2v1h-2zM0 21h2v1h-2zM30 21h2v1h-2zM0 22h2v1h-2zM30 22h2v1h-2zM1 23h1v1h-1zM31 23h1v1h-1z"/>
+  <path class="band-3" d="M0 23h1v1h-1zM30 23h1v1h-1zM0 24h2v1h-2zM30 24h2v1h-2zM0 25h2v1h-2zM30 25h2v1h-2zM0 26h2v1h-2zM30 26h2v1h-2zM1 27h2v1h-2zM7 27h3v1h-3zM22 27h3v1h-3zM29 27h2v1h-2zM1 28h11v1h-11zM20 28h11v1h-11zM2 29h11v1h-11zM19 29h11v1h-11zM3 30h11v1h-11zM18 30h11v1h-11zM5 31h22v1h-22z"/>
+  <path class="kb-halo" d="M12 2h8v1h-8zM11 3h1v1h-1zM20 3h1v1h-1zM10 4h1v1h-1zM21 4h1v1h-1zM9 5h1v1h-1zM22 5h1v1h-1zM8 6h1v1h-1zM23 6h1v1h-1zM8 7h1v1h-1zM23 7h1v1h-1zM8 8h1v1h-1zM23 8h1v1h-1zM8 9h1v1h-1zM23 9h1v1h-1zM8 10h1v1h-1zM23 10h1v1h-1zM8 11h1v1h-1zM23 11h1v1h-1zM8 12h1v1h-1zM23 12h1v1h-1zM8 13h1v1h-1zM23 13h1v1h-1zM9 14h1v1h-1zM22 14h1v1h-1zM10 15h1v1h-1zM21 15h1v1h-1zM11 16h1v1h-1zM20 16h1v1h-1zM13 17h1v1h-1zM18 17h1v1h-1z"/>
+  <path class="kb-line" d="M13 3h6v1h-6zM12 4h2v1h-2zM18 4h2v1h-2zM11 5h1v1h-1zM20 5h1v1h-1zM10 6h1v1h-1zM21 6h1v1h-1zM9 7h2v1h-2zM21 7h2v1h-2zM9 8h1v1h-1zM22 8h1v1h-1zM9 9h1v1h-1zM22 9h1v1h-1zM9 10h1v1h-1zM22 10h1v1h-1zM9 11h1v1h-1zM22 11h1v1h-1zM9 12h2v1h-2zM21 12h2v1h-2zM10 13h1v1h-1zM21 13h1v1h-1zM11 14h1v1h-1zM20 14h1v1h-1zM6 15h4v1h-4zM12 15h2v1h-2zM18 15h2v1h-2zM22 15h4v1h-4zM4 16h2v1h-2zM12 16h8v1h-8zM26 16h2v1h-2zM3 17h1v1h-1zM14 17h4v1h-4zM28 17h1v1h-1zM3 18h1v1h-1zM14 18h4v1h-4zM28 18h1v1h-1zM2 19h1v1h-1zM15 19h2v1h-2zM29 19h1v1h-1zM2 20h1v1h-1zM29 20h1v1h-1zM2 21h1v1h-1zM29 21h1v1h-1zM2 22h1v1h-1zM29 22h1v1h-1zM2 23h1v1h-1zM29 23h1v1h-1zM2 24h1v1h-1zM29 24h1v1h-1zM2 25h1v1h-1zM29 25h1v1h-1zM2 26h1v1h-1zM7 26h3v1h-3zM22 26h3v1h-3zM29 26h1v1h-1zM3 27h4v1h-4zM10 27h2v1h-2zM20 27h2v1h-2zM25 27h4v1h-4zM12 28h1v1h-1zM19 28h1v1h-1zM13 29h1v1h-1zM18 29h1v1h-1zM14 30h4v1h-4z"/>
+  <path class="kb-spark" d="M6 4h1v1h-1zM27 5h1v1h-1zM26 6h3v1h-3zM4 7h1v1h-1zM27 7h1v1h-1zM3 8h3v1h-3zM4 9h1v1h-1zM25 12h1v1h-1zM5 13h1v1h-1z"/>
+  <path class="kb-gem-1" d="M14 4h4v1h-4zM12 5h3v1h-3zM17 5h3v1h-3zM12 6h1v1h-1zM14 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1z"/>
+  <path class="kb-starh" d="M15 5h2v1h-2zM14 7h1v1h-1zM17 7h1v1h-1zM12 8h2v1h-2zM18 8h2v1h-2zM12 12h1v1h-1zM19 12h1v1h-1z"/>
+  <path class="kb-gem-2" d="M11 6h1v1h-1zM13 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM11 7h3v1h-3zM18 7h3v1h-3zM10 8h1v1h-1z"/>
+  <path class="kb-star" d="M15 6h2v1h-2zM15 7h2v1h-2zM14 8h4v1h-4zM13 9h6v1h-6zM13 10h6v1h-6zM13 11h2v1h-2zM17 11h2v1h-2zM13 12h1v1h-1zM18 12h1v1h-1z"/>
+  <path class="kb-stard" d="M11 8h1v1h-1zM20 8h1v1h-1zM12 9h1v1h-1zM19 9h1v1h-1zM15 11h2v1h-2zM14 12h1v1h-1zM17 12h1v1h-1zM12 13h2v1h-2zM18 13h2v1h-2z"/>
+  <path class="kb-gem-3" d="M21 8h1v1h-1zM10 9h2v1h-2zM20 9h2v1h-2zM10 10h3v1h-3zM19 10h3v1h-3zM11 11h1v1h-1zM19 11h1v1h-1zM21 11h1v1h-1z"/>
+  <path class="kb-gem-4" d="M10 11h1v1h-1zM12 11h1v1h-1zM20 11h1v1h-1zM11 12h1v1h-1zM15 12h2v1h-2zM20 12h1v1h-1zM11 13h1v1h-1zM15 13h1v1h-1zM17 13h1v1h-1z"/>
+  <path class="kb-gem-5" d="M14 13h1v1h-1zM16 13h1v1h-1zM20 13h1v1h-1zM12 14h8v1h-8zM14 15h4v1h-4z"/>
+  <path class="kb-page" d="M6 16h5v1h-5zM21 16h5v1h-5zM4 17h9v1h-9zM19 17h9v1h-9zM4 18h1v1h-1zM9 18h5v1h-5zM18 18h5v1h-5zM27 18h1v1h-1zM4 19h11v1h-11zM17 19h11v1h-11zM4 20h1v1h-1zM11 20h4v1h-4zM17 20h4v1h-4zM27 20h1v1h-1zM4 21h11v1h-11zM17 21h11v1h-11zM4 22h1v1h-1zM10 22h5v1h-5zM17 22h5v1h-5zM27 22h1v1h-1zM4 23h2v1h-2zM11 23h4v1h-4zM17 23h4v1h-4zM26 23h2v1h-2zM13 24h2v1h-2zM17 24h2v1h-2zM14 25h1v1h-1zM17 25h1v1h-1z"/>
+  <path class="kb-text" d="M5 18h4v1h-4zM23 18h4v1h-4zM5 20h6v1h-6zM21 20h6v1h-6zM5 22h5v1h-5zM22 22h5v1h-5z"/>
+  <path class="kb-cover" d="M3 19h1v1h-1zM28 19h1v1h-1zM3 20h1v1h-1zM28 20h1v1h-1zM3 21h1v1h-1zM28 21h1v1h-1zM3 22h1v1h-1zM28 22h1v1h-1zM3 23h1v1h-1zM28 23h1v1h-1zM3 24h1v1h-1zM6 24h5v1h-5zM21 24h5v1h-5zM28 24h1v1h-1zM3 25h4v1h-4zM10 25h3v1h-3zM19 25h3v1h-3zM25 25h4v1h-4zM12 26h2v1h-2zM18 26h2v1h-2zM13 27h2v1h-2zM17 27h2v1h-2zM14 28h4v1h-4z"/>
+  <path class="kb-fold" d="M15 20h2v1h-2zM15 21h2v1h-2zM15 22h2v1h-2zM6 23h5v1h-5zM15 23h2v1h-2zM21 23h5v1h-5zM4 24h2v1h-2zM11 24h2v1h-2zM15 24h2v1h-2zM19 24h2v1h-2zM26 24h2v1h-2zM13 25h1v1h-1zM15 25h2v1h-2zM18 25h1v1h-1zM14 26h4v1h-4zM15 27h2v1h-2z"/>
+  <path class="kb-coverd" d="M7 25h3v1h-3zM22 25h3v1h-3zM3 26h4v1h-4zM10 26h2v1h-2zM20 26h2v1h-2zM25 26h4v1h-4zM12 27h1v1h-1zM19 27h1v1h-1zM13 28h1v1h-1zM18 28h1v1h-1zM14 29h4v1h-4z"/>
 </svg>

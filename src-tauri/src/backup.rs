@@ -8,6 +8,8 @@
 //! frontend gets a token, never a path), then the reader confirms and the preview's state is
 //! applied in one transaction, after a snapshot of the current state.
 
+pub(crate) mod copies;
+
 use crate::interface_text::{self, Text};
 use std::{
     collections::{HashMap, HashSet},
@@ -182,6 +184,9 @@ struct BackupBook {
     /// The author set by hand; none shows the book's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     manual_author: Option<String>,
+    /// The language its lookups read, when one was chosen; none follows the book's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lookup_language: Option<String>,
     position: Option<BackupPosition>,
     progress: Option<BackupProgress>,
     bookmarks: Vec<BackupBookmark>,
@@ -332,6 +337,10 @@ impl BackupBook {
             })
             && self.manual_title.as_deref().is_none_or(valid_manual_title)
             && self.manual_author.as_deref().is_none_or(valid_manual_title)
+            && self
+                .lookup_language
+                .as_deref()
+                .is_none_or(crate::book_details::valid_lookup_language)
             && self.position().is_none_or(|position| position.is_valid())
             && self
                 .position
@@ -573,7 +582,10 @@ pub async fn save_backup_settings(
             return Ok(false);
         }
         save_settings(&open_catalog(&database)?, &settings)?;
-        run_automatic(&database, now_ms())?;
+        // The settings are saved whether or not a backup can be; Settings shows how it went.
+        if let Err(error) = copies::back_up(&database, now_ms()) {
+            eprintln!("Komori automatic backup failed: {error}");
+        }
         Ok(true)
     })
     .await
@@ -762,10 +774,15 @@ pub async fn create_snapshot(catalog: State<'_, CatalogState>) -> Result<Snapsho
     let database = catalog.database.clone();
     tauri::async_runtime::spawn_blocking(move || {
         Ok(match take_snapshot(&database, "manual", now_ms()) {
-            Ok(snapshot) => SnapshotResult {
-                status: "created",
-                snapshot: Some(snapshot),
-            },
+            Ok(snapshot) => {
+                if let Err(error) = copies::copy_newest(&database, now_ms()) {
+                    eprintln!("Komori backup copy failed: {error}");
+                }
+                SnapshotResult {
+                    status: "created",
+                    snapshot: Some(snapshot),
+                }
+            }
             Err(_) => SnapshotResult {
                 status: "failed",
                 snapshot: None,
@@ -796,7 +813,7 @@ pub fn start_automatic(database: PathBuf) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(30));
         loop {
-            if let Err(error) = run_automatic(&database, now_ms()) {
+            if let Err(error) = copies::back_up(&database, now_ms()) {
                 eprintln!("Komori automatic backup failed: {error}");
             }
             std::thread::sleep(Duration::from_secs(60 * 60));
@@ -959,11 +976,12 @@ pub(crate) const BACKUP_BOOKS_SQL: &str =
             position.spine_index, position.section_key, position.progress,
             position.updated_at, progress.unit, progress.current_units,
             progress.total_units, progress.updated_at, named.title, authored.author,
-            progress.completed_at
+            progress.completed_at, lookup.language
        FROM books
        LEFT JOIN book_series AS manual ON manual.book_id = books.id
        LEFT JOIN book_titles AS named ON named.book_id = books.id
        LEFT JOIN book_authors AS authored ON authored.book_id = books.id
+       LEFT JOIN book_lookup_languages AS lookup ON lookup.book_id = books.id
        LEFT JOIN reading_positions AS position ON position.book_id = books.id
        LEFT JOIN book_progress AS progress ON progress.book_id = books.id
       ORDER BY books.imported_at, books.id";
@@ -1046,6 +1064,7 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
                     },
                     manual_title: row.get(16)?,
                     manual_author: row.get(17)?,
+                    lookup_language: row.get(19)?,
                     position,
                     progress,
                     bookmarks: Vec::new(),
@@ -1063,6 +1082,9 @@ fn collect(connection: &mut Connection, created_at: i64) -> Result<Backup, Strin
             book.manual_author = book
                 .manual_author
                 .filter(|author| valid_manual_title(author));
+            book.lookup_language = book
+                .lookup_language
+                .filter(|language| crate::book_details::valid_lookup_language(language));
             if book.position().is_some_and(|position| !position.is_valid())
                 || book
                     .position
@@ -1695,6 +1717,7 @@ fn restore(database: &Path, backup: &Backup, now: i64) -> Result<RestoreResult, 
             "book_series",
             "book_titles",
             "book_authors",
+            "book_lookup_languages",
             "reading_positions",
             "book_progress",
             "bookmarks",
@@ -1727,6 +1750,11 @@ fn restore(database: &Path, backup: &Backup, now: i64) -> Result<RestoreResult, 
                 )
                 .map_err(storage_error)?;
         }
+        crate::book_details::choose_lookup_language(
+            &transaction,
+            id,
+            book.lookup_language.as_deref(),
+        )?;
         if let Some(position) = &book.position {
             transaction
                 .execute(

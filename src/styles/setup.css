@@ -1,0 +1,105 @@
+/* A new installation's setup: its own full window, the title bar's strip above it, one centered
+   column that scrolls, and the steps' buttons below. */
+.setup {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-main);
+}
+
+.setup__bar {
+  flex: none;
+  min-height: 2rem;
+  display: flex;
+  justify-content: flex-end;
+  user-select: none;
+}
+
+.setup__content {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.setup__page {
+  width: 100%;
+  max-width: 46rem;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.setup__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.setup__heading h1 {
+  margin: 0;
+  font-size: var(--font-size-5);
+  outline: none;
+}
+
+.setup__footer {
+  flex: none;
+  padding: var(--space-4) var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  border-top: 1px solid var(--border-soft);
+}
+
+.setup__footer > .button:first-child {
+  justify-self: start;
+}
+.setup__footer > .button:last-child {
+  justify-self: end;
+}
+
+.setup__step {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The step's own heading names the card, so its rows stand alone. */
+.setup__books .settings-card {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.setup__books .settings-card__heading {
+  display: none;
+}
+
+.setup--phone .setup__content {
+  padding: calc(var(--safe-area-top) + 1.5rem) calc(var(--safe-area-right) + var(--mobile-gutter))
+    1.5rem calc(var(--safe-area-left) + var(--mobile-gutter));
+}
+
+/* The step stands over the buttons, which long labels fill side by side. */
+.setup--phone .setup__footer {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  padding: 0.75rem calc(var(--safe-area-right) + var(--mobile-gutter))
+    calc(var(--safe-area-bottom) + 0.75rem) calc(var(--safe-area-left) + var(--mobile-gutter));
+}
+.setup--phone .setup__step {
+  grid-area: 1 / 1 / 2 / -1;
+  text-align: center;
+}

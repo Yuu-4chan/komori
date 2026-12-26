@@ -2043,8 +2043,11 @@
   opacity: 0.4;
 }
 
+/* One column, here and in the results, that never grows past the panel, however long a result's
+   chapter title is. */
 .reader-search-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 .reader-search-panel h2 {
@@ -2134,6 +2137,7 @@
 }
 .reader-search-results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 .reader-search-result {
@@ -2488,6 +2492,41 @@
 }
 .reader-floating-feedback:empty {
   display: none;
+}
+/* The one-time hint and the question at the book's end: over the page's foot, above the pill. */
+.reader-notice {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  bottom: calc(var(--reader-pill-space) + 0.7rem);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: min(34rem, calc(100% - 2rem));
+  padding-block: 0.5rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-float);
+  font-size: var(--font-size-2);
+  line-height: 1.45;
+}
+.reader-notice ul {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+  list-style: none;
+}
+.reader-return-point ~ .reader-notice {
+  bottom: calc(var(--reader-return-bottom, 55px) + 38px + 0.625rem);
+}
+.reader-notice ~ .reader-floating-feedback {
+  bottom: calc(var(--reader-pill-space) + 4.7rem);
 }
 /* A saved place that could not be read: stays until it reads, above the floating feedback. */
 .reader-place-notice {

@@ -49,16 +49,16 @@ interface BrandMarkProps {
   className?: string;
 }
 
-// Komori's own static logo, inlined so its colors can follow the application theme.
-const markup = logo.replace(/^<\?xml[^>]*>\s*/u, "");
-
-/** Komori's logo, the book with cat ears also used for the application icon. */
+/**
+ * Komori's logo, the spellbook also drawn on the application icons. Inlined, because its own style
+ * mixes every color from the theme's `--logo-base`.
+ */
 export function BrandMark({ className }: BrandMarkProps) {
   return (
     <span
       className={["brand-mark", className].filter(Boolean).join(" ")}
       aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: markup }}
+      dangerouslySetInnerHTML={{ __html: logo }}
     />
   );
 }

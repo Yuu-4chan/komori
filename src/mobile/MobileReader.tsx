@@ -21,6 +21,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MutableRefObject,
   type ReactNode,
   type RefObject,
@@ -1001,6 +1002,7 @@ function ChaptersSheet({
             onPointerCancel={position.onCancel}
             onPointerUp={position.onCommit}
             step={1}
+            style={{ "--slider-at": position.at / position.total } as CSSProperties}
             type="range"
             value={position.at}
           />

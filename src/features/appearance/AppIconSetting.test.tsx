@@ -1,8 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { appIcons, appIconSvg } from "../../brand/appIcons";
-import logo from "../../brand/komori.svg?raw";
+import { appIcons } from "../../brand/appIcons";
 import { AppearanceProvider } from "./AppearanceProvider";
 import {
   defaultAppearance,
@@ -11,23 +10,27 @@ import {
 } from "./appearancePreferences";
 import { AppThemeSettings } from "./AppThemeSettings";
 
-it("keeps a saved app icon only when it is one of the choices, beige by default", () => {
-  expect(defaultAppearance.appIcon).toBe("beige");
+it("keeps a saved app icon only when it is one of the choices, twilight by default", () => {
+  expect(defaultAppearance.appIcon).toBe("twilight");
   expect(normalizeAppearancePreferences({ appIcon: "teal" })).toEqual({ appIcon: "teal" });
   expect(normalizeAppearancePreferences({ appIcon: "pink", theme: "light" })).toEqual({
     theme: "light",
   });
 });
 
-it("draws every icon on its tile with the sakura cut out in the tile's colours", () => {
-  for (const { id, tile } of appIcons) {
-    const svg = appIconSvg(logo, id);
-    expect(svg).toMatch(/^<svg[^>]*width="1024" height="1024" viewBox="-320 -465 1880 1880"/u);
-    expect(svg).toContain('<rect id="tile"');
-    const sakura = svg.match(/<linearGradient id="sakura-pink"[\s\S]*?<\/linearGradient>/u)![0];
-    expect(sakura).toContain(`stop-color="${tile[0]}"`);
-    expect(svg).not.toMatch(/#(FE7E88|EE657E|FA919E)/iu);
-  }
+it("shows each icon's own picture in Settings", async () => {
+  render(
+    <AppearanceProvider store={{ load: async () => ({}), save: async () => {} }}>
+      <AppThemeSettings />
+    </AppearanceProvider>,
+  );
+  const icons = await screen.findByRole("radiogroup", { name: "App icon" });
+  const pictures = [...icons.querySelectorAll("img")].map((image) => image.getAttribute("src"));
+  expect(pictures).toHaveLength(appIcons.length);
+  expect(new Set(pictures).size).toBe(appIcons.length);
+  pictures.forEach((picture, index) =>
+    expect(picture, appIcons[index]).toMatch(/^data:image\/svg|\.svg/u),
+  );
 });
 
 it("saves the chosen icon from Settings and shows it chosen after a restart", async () => {
@@ -46,7 +49,7 @@ it("saves the chosen icon from Settings and shows it chosen after a restart", as
   );
   const icons = await screen.findByRole("radiogroup", { name: "App icon" });
   expect(icons.querySelectorAll('[role="radio"]')).toHaveLength(appIcons.length);
-  expect(screen.getByRole("radio", { name: "Beige" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("radio", { name: "Twilight" })).toHaveAttribute("aria-checked", "true");
   await user.click(screen.getByRole("radio", { name: "Teal" }));
   await waitFor(() => expect(saved.appIcon).toBe("teal"));
   first.unmount();
@@ -72,12 +75,12 @@ it("makes each choice grid one Tab stop whose arrow keys move the choice", async
   const radios = Array.from(icons.querySelectorAll<HTMLElement>('[role="radio"]'));
   // Only the chosen icon is in the Tab order.
   expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([
-    screen.getByRole("radio", { name: "Beige" }),
+    screen.getByRole("radio", { name: "Twilight" }),
   ]);
-  const beige = radios.indexOf(screen.getByRole("radio", { name: "Beige" }));
-  radios[beige]!.focus();
+  const chosen = radios.indexOf(screen.getByRole("radio", { name: "Twilight" }));
+  radios[chosen]!.focus();
   await user.keyboard("{ArrowRight}");
-  const next = (beige + 1) % radios.length;
+  const next = (chosen + 1) % radios.length;
   expect(radios[next]).toHaveFocus();
   expect(radios[next]).toHaveAttribute("aria-checked", "true");
   await user.keyboard("{End}");

@@ -776,8 +776,11 @@ describe("Komori foundation", () => {
     // The top bar is the same on every page, Settings marked while open.
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Add books" })).toBeEnabled();
-    expect(screen.getByRole("searchbox", { name: "Search books" })).toBeInTheDocument();
+    // Its field searches the settings there, and books everywhere else.
+    expect(screen.getByRole("searchbox", { name: "Search settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Search books" })).not.toBeInTheDocument();
     await user.click(within(dock).getByRole("link", { name: "Dictionary" }));
+    expect(screen.getByRole("searchbox", { name: "Search books" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
     await user.click(within(dock).getByRole("link", { name: "Statistics" }));
     expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();

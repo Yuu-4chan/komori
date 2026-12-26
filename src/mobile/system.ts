@@ -134,9 +134,10 @@ export function useBackCloser(open: boolean, close: () => void) {
 
 /**
  * Android's Back: it closes what opened last, a sheet, menu or dialog, then returns to the page
- * before, and from the Library sends Komori to the background as Android's own apps do. A dialog
- * opened over a sheet (a note's editor over the Notes sheet) closes before the sheet, and a
- * sheet or menu opened from a dialog (a calendar in a book's dialog) before the dialog.
+ * before, and from the Library or the setup sends Komori to the background as Android's own apps
+ * do. A dialog opened over a sheet (a note's editor over the Notes sheet) closes before the
+ * sheet, and a sheet or menu opened from a dialog (a calendar in a book's dialog) before the
+ * dialog.
  */
 export function useBackButton() {
   const navigate = useNavigate();
@@ -155,7 +156,7 @@ export function useBackButton() {
         if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
         return;
       }
-      if (path.current === "/library" || path.current === "/") {
+      if (["/library", "/", "/setup"].includes(path.current)) {
         void invoke("leave_app").catch(() => {});
         return;
       }

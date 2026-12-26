@@ -15,7 +15,7 @@
     <meta name="theme-color" content="#f1eadf" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#171311" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
-    <link rel="icon" href="../assets/icons/beige.png" type="image/png" sizes="128x128" />
+    <link rel="icon" href="../assets/icons/twilight.png" type="image/png" sizes="128x128" />
     <link
       rel="preload"
       href="../assets/fonts/inter-latin-wght-normal.woff2"
@@ -54,6 +54,7 @@
             <p class="toc__group">Start</p>
             <ul>
               <li><a href="#install">Install</a></li>
+              <li><a href="#setup">First start</a></li>
               <li><a href="#books">Add books</a></li>
             </ul>
             <p class="toc__group">Read</p>
@@ -132,6 +133,16 @@
             To uninstall on Windows, use <strong>Installed apps</strong> in Windows Settings; the
             uninstaller asks whether to delete Komori’s data as well. Your EPUB files are never
             touched.
+          </p>
+        </section>
+
+        <section id="setup">
+          <h2>First start</h2>
+          <p>
+            A new installation opens in a short setup: the application language and theme, whether
+            you look words up while reading, in which language and with which dictionaries, and your
+            book folders. Everything in it can be skipped and changed later in Settings. The first
+            book you open then shows, once, how to look a word up and open the menu.
           </p>
         </section>
 
@@ -285,6 +296,10 @@
               <strong>Autoscroll.</strong> Middle-click blank space in a continuous book to start
               scrolling.
             </li>
+            <li>
+              <strong>Finishing a book.</strong> On its last page or so Komori asks whether you
+              finished it, and marks it as completed if you say so.
+            </li>
           </ul>
         </section>
 
@@ -351,7 +366,7 @@
             </table>
           </div>
           <p>
-            Change them in <strong>Settings &gt; Reader popup</strong>, along with the popup’s size,
+            Change them in <strong>Settings &gt; Reader Popup</strong>, along with the popup’s size,
             colors, font and how much text it scans.
           </p>
 
@@ -383,6 +398,11 @@
             Hindi, Thai, Vietnamese or Indonesian. Each has its own dictionaries, and all but
             Chinese, Thai and Vietnamese have their own way of finding the dictionary form of a
             word, such as verb tenses, plurals and cases, or Korean verb endings.
+          </p>
+          <p>
+            A book in another language uses that language’s dictionaries when you have them. To
+            choose it yourself, open the book’s <strong>Appearance</strong> and set
+            <strong>This Book</strong>.
           </p>
         </section>
 
@@ -465,7 +485,7 @@
             <div class="window">
               <img
                 src="../assets/img/windows-statistics.webp"
-                alt="The Statistics page with summary numbers and the books read."
+                alt="The Statistics page with summary numbers and a chart of each day."
                 width="1920"
                 height="1200"
                 loading="lazy"
@@ -474,13 +494,16 @@
           </figure>
           <p>
             Komori records how much you read: characters or words, time and speed. The page shows
-            today, this month or all time, an activity calendar, a library overview and a character
-            explorer whose tiles open their Dictionary search.
+            today, this month or all time, a chart of it over time, an activity calendar, a library
+            overview and a character explorer whose tiles open their Dictionary search. Today is
+            compared with yesterday by the same time, and this month with the same days of the last
+            one.
           </p>
           <ul>
             <li>
-              Recording pauses while Komori’s window is in the background, and stops counting after
-              a few minutes without reading forward, so time away never lowers your speed.
+              Recording pauses while Komori’s window is in the background and goes on when you
+              return. It stops counting after a few minutes without reading forward, so time away
+              never lowers your speed.
             </li>
             <li><kbd>P</kbd> starts or pauses a session by hand.</li>
             <li>Right-click a book in a day’s details to correct what was recorded.</li>
@@ -593,6 +616,7 @@
 
         <section id="settings">
           <h2>Settings</h2>
+          <p>On Windows, the search field at the top finds a setting by its name.</p>
           <figure>
             <div class="window">
               <img
@@ -793,6 +817,10 @@
               <strong>Import</strong> restores one, for moving to a new computer.
             </li>
             <li>
+              On Windows, <strong>Second backup folder</strong> also copies each new snapshot to a
+              folder you choose, such as one on another drive.
+            </li>
+            <li>
               Backups hold Komori’s data, not your books or dictionaries. Keep your EPUB files and
               dictionary archives yourself.
             </li>
@@ -861,7 +889,7 @@
             </li>
             <li>
               Check that <strong>Reader lookup popup</strong> is on in
-              <strong>Settings &gt; Reader popup</strong>, and which triggers are enabled.
+              <strong>Settings &gt; Reader Popup</strong>, and which triggers are enabled.
             </li>
           </ul>
 

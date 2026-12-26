@@ -7600,6 +7600,8 @@ function normalizePresentation(presentation?: ReaderPresentation): NormalizedPre
       isReaderFontChoice(presentation.fontPair.western)
         ? {
             ...presentation.fontPair,
+            // Vertical text stands on its line's center (see `fontPairFaces`).
+            vertical: presentation.writingMode === "vertical" || undefined,
             downloaded: presentation.fontPair.downloaded
               .filter((id) => googleFontFiles.some((f) => f.id === id))
               .sort(),
@@ -7793,7 +7795,7 @@ async function waitForReaderFonts(
   try {
     loading = document.fonts.load(
       `${presentation.fontWeight ?? 400} ${presentation.fontSize ?? readerFontSize.default}px ${presentation.fontPair ? fontPairStack(presentation.fontPair) : '"Komori Reader Inter"'}`,
-      "Reader日本語漢字한글中文",
+      "Reader 日本語漢字한글中文─…",
     );
   } catch {
     return;

@@ -76,6 +76,9 @@ pub struct LibraryBook {
     unique_kanji: Option<i64>,
     /// Words in any other book's text.
     words: Option<i64>,
+    /// The language its lookups read, when one was chosen in the Reader.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lookup_language: Option<String>,
     /// On the phone, whether the book came from the paired PC, as whose book the Library lists it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     from_pc: bool,
@@ -128,6 +131,13 @@ pub fn initialize_catalog(app: &AppHandle) -> Result<CatalogState, String> {
     let database = resolve_database_path(app)?;
     let schema_before = schema_version_at(&database)?;
     let connection = open_at_startup(&database)?;
+    // Only a catalog that did not exist before this start belongs to a new reader. Without the
+    // mark Komori starts as it always did.
+    if schema_before == 0 {
+        if let Err(error) = crate::startup::offer_setup(&connection) {
+            eprintln!("Komori could not offer its setup: {error}");
+        }
+    }
 
     // cfg! (not #[cfg]) keeps these values used in release builds without logging there.
     if cfg!(debug_assertions) {
@@ -654,6 +664,10 @@ fn migrate_catalog(connection: &Connection, version: i64) -> Result<(), String> 
                current_units INTEGER NOT NULL,
                total_units INTEGER NOT NULL,
                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+             );
+             CREATE TABLE IF NOT EXISTS book_completion_declined (
+               book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+               declined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              );",
         )
         .map_err(storage_error)?;
@@ -703,14 +717,16 @@ const BOOK_COLUMNS: &str = "books.id, books.source_path, books.file_name,
                             CASE WHEN named.book_id IS NULL THEN NULL ELSE books.title END,
                             named.book_id IS NOT NULL,
                             CASE WHEN authored.book_id IS NULL THEN NULL ELSE books.author END,
-                            authored.book_id IS NOT NULL, progress.completed_at";
+                            authored.book_id IS NOT NULL, progress.completed_at,
+                            lookup.language";
 const BOOK_SOURCE: &str = "books
      LEFT JOIN book_progress AS progress ON progress.book_id = books.id
      LEFT JOIN reading_positions AS position ON position.book_id = books.id
      LEFT JOIN book_details AS details ON details.book_id = books.id
      LEFT JOIN book_series AS manual ON manual.book_id = books.id
      LEFT JOIN book_titles AS named ON named.book_id = books.id
-     LEFT JOIN book_authors AS authored ON authored.book_id = books.id";
+     LEFT JOIN book_authors AS authored ON authored.book_id = books.id
+     LEFT JOIN book_lookup_languages AS lookup ON lookup.book_id = books.id";
 
 fn list_sql() -> String {
     format!(
@@ -1115,6 +1131,7 @@ fn library_book_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<LibraryBoo
         characters: row.get(16)?,
         unique_kanji: row.get(17)?,
         words: row.get(18)?,
+        lookup_language: row.get(24)?,
         from_pc: false,
     })
 }
@@ -2543,6 +2560,8 @@ pub(crate) mod tests {
                        VALUES ('{id}', 'Series', 1);
                      INSERT INTO book_titles (book_id, title) VALUES ('{id}', 'Title');
                      INSERT INTO book_authors (book_id, author) VALUES ('{id}', 'Author');
+                     INSERT INTO book_lookup_languages (book_id, language) VALUES ('{id}', 'en');
+                     INSERT INTO book_completion_declined (book_id) VALUES ('{id}');
                      INSERT INTO reading_positions (book_id, spine_index, progress)
                        VALUES ('{id}', 1, 0.5);
                      INSERT INTO book_progress (book_id, unit, current_units, total_units)
@@ -2768,6 +2787,7 @@ pub(crate) mod tests {
             characters: None,
             unique_kanji: None,
             words: None,
+            lookup_language: None,
             from_pc: false,
         }
     }
@@ -2910,6 +2930,7 @@ pub(crate) mod tests {
             characters: Some(1200),
             unique_kanji: Some(300),
             words: None,
+            lookup_language: None,
             from_pc: false,
         };
 
@@ -4464,6 +4485,7 @@ mod contract_tests {
             characters: Some(100),
             unique_kanji: Some(20),
             words: Some(30),
+            lookup_language: Some("de".into()),
             from_pc: true,
         };
         assert_eq!(serde_json::to_value(book).unwrap(), fixture["libraryBook"]);
