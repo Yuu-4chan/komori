@@ -803,6 +803,34 @@ export function buildBooks() {
       }),
     );
   }
+  // S31: dropped capitals, a floated element's and a `::first-letter`'s, before a short paragraph.
+  books.push(
+    epub("S31-drop-capitals", {
+      title: "Reader real S31 drop capitals",
+      sections: [
+        {
+          id: "drops",
+          href: "drops.xhtml",
+          doc: xhtml(
+            "drops",
+            `<p id="own"><span class="cap">H</span>ere ${words(60)}</p><p id="after">After ${words(30)}</p>` +
+              `<p id="letter">Here ${words(60)}</p>`,
+            { css: ["drops.css"] },
+          ),
+        },
+      ],
+      navEntries: [["drops.xhtml", "Drops"]],
+      files: [
+        {
+          href: "drops.css",
+          type: "text/css",
+          data:
+            "p{margin:0}.cap{float:left;font-size:250%;margin-top:-1%}" +
+            "#letter:first-letter{float:left;font-size:275%;margin:0 .2em 0 0;line-height:.8}",
+        },
+      ],
+    }),
+  );
   return books;
 }
 
