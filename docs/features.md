@@ -284,7 +284,7 @@ phone's Settings has no search.
 Nine categories in three groups (Application: General, Storage, Shortcuts; Reading: Reader popup, Dictionary, Statistics; Integrations: Anki, Discord, Devices), each a stack of cards whose settings are rows of one grouped list:
 
 - **General.** Appearance (Application language, App icon (sixteen tinted icons for
-  the taskbar, Alt+Tab, tray and Komori's own shortcuts; beige by default), then application themes and the
+  the taskbar, Alt+Tab, tray and Komori's own shortcuts; twilight by default), then application themes and the
   custom theme, initially Hojicha), Library (card size and book folders) and Startup and behavior (launch
   at startup, start in tray, restore last book, remember window size and position, minimize to tray, middle-click
   autoscroll, check for updates automatically) with an Updates row (version, Check for
@@ -366,5 +366,5 @@ grids, `minmax()`, `clamp()` and sensible maximum content widths.
 
 ## Branding
 
-The cat logo and the sixteen tinted app icons sit behind an asset abstraction, so
+The spellbook logo and the sixteen app icons sit behind an asset abstraction, so
 branding can change without changing page layouts.

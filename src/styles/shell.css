@@ -67,16 +67,10 @@
   border-radius: var(--radius-sm);
 }
 
-/* The logo takes the theme's logo color (each theme's own, the custom theme's chosen one), not the
-   accent: a pink gives its own pastel colors, and any other color the same shapes in it. */
+/* The logo mixes its colors from the theme's logo color (--logo-base: each preset's accent, the
+   custom theme's chosen one). It is pixel art on a 32-pixel grid, so its size is that grid's. */
 .brand-mark {
-  --logo-cover: color-mix(in oklab, var(--logo-base, var(--accent-base)) 86%, #ffffff);
-  --logo-ear: color-mix(in oklab, var(--logo-base, var(--accent-base)) 90%, #000000);
-  --logo-ear-light: color-mix(in oklab, var(--logo-base, var(--accent-base)) 58%, #ffffff);
-  --logo-page: color-mix(in oklab, var(--logo-base, var(--accent-base)) 13%, #ffffff);
-  --logo-tail: color-mix(in oklab, var(--logo-base, var(--accent-base)) 55%, #8a5c8f);
-  --logo-petal: color-mix(in oklab, var(--logo-base, var(--accent-base)) 70%, #ffffff);
-  width: 2.5rem;
+  width: 32px;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -85,34 +79,6 @@
 .brand-mark svg {
   width: 100%;
   height: 100%;
-}
-
-.brand-mark :is(#coral-page, #coral-cover) stop {
-  stop-color: var(--logo-cover);
-}
-
-.brand-mark #rose-ear stop {
-  stop-color: var(--logo-ear);
-}
-
-.brand-mark #peach-ear stop {
-  stop-color: var(--logo-ear-light);
-}
-
-.brand-mark :is(#cream-page, #cream-fold) stop {
-  stop-color: var(--logo-page);
-}
-
-.brand-mark #mauve-tail stop {
-  stop-color: var(--logo-tail);
-}
-
-.brand-mark #pink-petal stop {
-  stop-color: var(--logo-petal);
-}
-
-.brand-mark #sakura-pink stop {
-  stop-color: var(--logo-base, var(--accent-base));
 }
 
 .app-topbar__center {

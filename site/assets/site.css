@@ -294,8 +294,8 @@ kbd {
 
 /* The logo in the page's theme accent (assets/logo, drawn by scripts/site-brand.mjs). */
 .brand-mark {
-  width: 44px;
-  aspect-ratio: 1354 / 950;
+  width: 32px;
+  aspect-ratio: 1;
   background: url("logo/hojicha.svg") center / contain no-repeat;
 }
 
@@ -422,11 +422,9 @@ kbd {
 
 /* The app icon in the page's theme (assets/icon, drawn by scripts/site-brand.mjs). */
 .hero__icon {
-  width: 88px;
-  height: 88px;
-  border-radius: 20px;
+  width: 96px;
+  height: 96px;
   background: url("icon/hojicha.svg") center / 100% no-repeat;
-  box-shadow: var(--shadow-md);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1241,9 +1239,8 @@ kbd {
   }
 
   .hero__icon {
-    width: 68px;
-    height: 68px;
-    border-radius: 16px;
+    width: 64px;
+    height: 64px;
   }
 
   .hero h1 {

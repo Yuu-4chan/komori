@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { appIcons } from "../src/brand/appIcons.ts";
+import { bandAt, grid, pixelsOf, tintedIcon, tintedLogo } from "./icon-art.mjs";
 
 /** An 8-bit RGBA, non-interlaced PNG's pixels, as scripts/app-icons.mjs renders them. */
 function decodePng(bytes) {
@@ -41,31 +42,60 @@ function decodePng(bytes) {
 }
 
 const channels = (color) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+const logo = readFileSync("src/brand/komori.svg", "utf8");
+const drawing = pixelsOf(logo);
 
-// Settings draws each icon from appIcons; the taskbar, Alt+Tab and the tray show the PNGs that
-// scripts/app-icons.mjs rendered from it. A palette change without a new render shows one
-// colour in Settings and another on the taskbar.
+// Settings shows the SVGs in src/brand/icons; the taskbar, Alt+Tab and the tray show the PNGs that
+// scripts/app-icons.mjs rendered from them. A changed SVG without a new render shows one icon in
+// Settings and another on the taskbar.
 describe("app icon images", () => {
-  it.each(appIcons.map((icon) => [icon.id, icon]))("%s follows its tile colours", (id, icon) => {
+  it.each(appIcons)("%s is its SVG, pixel for pixel", (id) => {
+    const art = pixelsOf(readFileSync(`src/brand/icons/${id}.svg`, "utf8"));
     const { width, pixel } = decodePng(readFileSync(`src-tauri/icons/app/${id}.png`));
     expect(width).toBe(128);
-    const [first, last = first] = icon.tile.map(channels);
-    // Bare tile along the edges, its gradient running from the top left to the bottom right.
-    for (const [x, y] of [
-      [12, 12],
-      [64, 4],
-      [4, 64],
-      [123, 64],
-      [64, 123],
-      [115, 115],
-    ]) {
-      const t = (x + y + 1) / (2 * width);
-      const expected = first.map((value, index) => value + (last[index] - value) * t);
-      const [red, green, blue, alpha] = pixel(x, y);
-      expect(alpha, `${id} ${x},${y}`).toBe(255);
-      [red, green, blue].forEach((value, index) =>
-        expect(Math.abs(value - expected[index]), `${id} ${x},${y}`).toBeLessThanOrEqual(4),
+    const wrong = [];
+    for (let y = 0; y < grid; y += 1)
+      for (let x = 0; x < grid; x += 1) {
+        // The middle of the pixel's own 4 by 4 block, clear of the reduction's soft edges.
+        const [red, green, blue, alpha] = pixel(x * 4 + 2, y * 4 + 2);
+        const color = art[y][x] && channels(art[y][x]);
+        const near = (value, index) => Math.abs(value - color[index]) <= 12;
+        if (color ? alpha < 243 || ![red, green, blue].every(near) : alpha > 12)
+          wrong.push(`${x},${y}`);
+      }
+    expect(wrong).toEqual([]);
+  });
+
+  it.each(appIcons)("%s is the logo's drawing on a tile of four bands", (id) => {
+    const art = pixelsOf(readFileSync(`src/brand/icons/${id}.svg`, "utf8"));
+    const bands = [5, 10, 18, 26].map((y) => art[y][0]);
+    for (let y = 0; y < grid; y += 1)
+      for (let x = 0; x < grid; x += 1)
+        if (drawing[y][x]) expect(art[y][x], `${x},${y}`).not.toBeNull();
+        else if (art[y][x]) expect(art[y][x], `${x},${y}`).toBe(bands[bandAt(x, y)]);
+  });
+});
+
+describe("the logo", () => {
+  it("takes every color from the theme's logo color", () => {
+    const classes = new Set(drawing.flat().filter(Boolean));
+    for (const name of classes)
+      expect(logo).toMatch(
+        new RegExp(`\\.${name} \\{ fill: color-mix\\(in srgb, var\\(--logo-base, #`, "u"),
       );
+    expect(tintedLogo(logo, "#123456")).not.toContain("var(");
+  });
+
+  it("is on the website in each theme's accent, on its own and on a tile", () => {
+    const tile = readFileSync("src/brand/icons/white.svg", "utf8");
+    for (const name of readdirSync("site/assets/logo")) {
+      const drawn = readFileSync(`site/assets/logo/${name}`, "utf8");
+      const accent = drawn.match(/in srgb, (#[\da-f]{6}) /u)[1];
+      expect(drawn, name).toBe(tintedLogo(logo, accent));
+      const icon = readFileSync(`site/assets/icon/${name}`, "utf8");
+      const bands = [...icon.matchAll(/\.band-\d \{ fill: (.+); \}/gu)].map(([, color]) => color);
+      expect(bands).toHaveLength(4);
+      expect(icon, name).toBe(tintedIcon(logo, tile, accent, bands));
     }
   });
 });

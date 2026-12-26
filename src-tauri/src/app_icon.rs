@@ -1,7 +1,7 @@
 //! The app icon chosen in Settings, shown on the window (taskbar, Alt+Tab), the tray and, on
 //! Windows, Komori's own shortcuts (see `shortcuts`), which the Windows 11 taskbar draws. The
-//! executable keeps the built-in default, `beige`. `scripts/app-icons.mjs` renders these from
-//! `src/brand/appIcons.ts`.
+//! executable keeps the built-in default, `twilight`. `scripts/app-icons.mjs` renders these from
+//! `src/brand/icons`.
 //! Android's launcher icon comes from the package, so only the list of choices applies there.
 #![cfg_attr(mobile, allow(dead_code))]
 use std::path::Path;
@@ -21,7 +21,7 @@ icons!(
     "navy", "plum", "charcoal", "teal", "forest", "twilight", "ocean", "midnight", "beige",
     "white", "butter", "sky", "lavender", "mint", "peach", "sunrise",
 );
-pub(crate) const DEFAULT_APP_ICON: &str = "beige";
+pub(crate) const DEFAULT_APP_ICON: &str = "twilight";
 
 #[cfg(windows)]
 mod shortcuts;
@@ -274,8 +274,7 @@ mod tests {
         let source = include_str!("../../src/brand/appIcons.ts");
         let offered: Vec<&str> = source
             .lines()
-            .filter_map(|line| line.trim().strip_prefix("{ id: \""))
-            .filter_map(|rest| rest.split('"').next())
+            .filter_map(|line| line.trim().strip_prefix('"')?.strip_suffix("\","))
             .collect();
         assert_eq!(offered, APP_ICONS);
         assert!(source.contains(&format!(

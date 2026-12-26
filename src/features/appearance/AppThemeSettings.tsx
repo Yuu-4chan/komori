@@ -2,8 +2,7 @@ import { PaintBrushIcon } from "@phosphor-icons/react";
 import type { CSSProperties } from "react";
 
 import { isAndroid } from "../../app/platform";
-import { appIcons, appIconSvg } from "../../brand/appIcons";
-import logo from "../../brand/komori.svg?raw";
+import { appIcons } from "../../brand/appIcons";
 import { Card } from "../../components/ui/Card";
 import { ColorField } from "../../components/ui/ColorField";
 import { Select } from "../../components/ui/Select";
@@ -13,12 +12,11 @@ import { useAppearance } from "./AppearanceProvider";
 import { appPresetThemes, type AppThemeColors, type AppThemeId } from "./appThemes";
 import { radioGroupKeyDown, radioTabIndex } from "../../components/ui/radioGroup";
 
-const appIconImages = new Map(
-  appIcons.map(({ id }) => [
-    id,
-    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(appIconSvg(logo, id))}`,
-  ]),
-);
+const appIconImages = import.meta.glob<string>("../../brand/icons/*.svg", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 
 /** A theme drawn small: its page (Background) holding a panel and cards (Surface). */
 function ThemePreview({ colors, accent }: { colors: AppThemeColors; accent: string }) {
@@ -164,7 +162,7 @@ export function AppThemeSettings() {
                 aria-labelledby="app-icon-label"
                 onKeyDown={radioGroupKeyDown}
               >
-                {appIcons.map(({ id }) => (
+                {appIcons.map((id) => (
                   <button
                     aria-checked={appIcon === id}
                     aria-label={t(`appIcon.${id}`)}
@@ -176,7 +174,7 @@ export function AppThemeSettings() {
                     title={t(`appIcon.${id}`)}
                     type="button"
                   >
-                    <img alt="" src={appIconImages.get(id)} />
+                    <img alt="" src={appIconImages[`../../brand/icons/${id}.svg`]} />
                   </button>
                 ))}
               </div>

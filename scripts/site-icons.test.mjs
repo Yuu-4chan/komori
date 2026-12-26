@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { defaultAppIcon } from "../src/brand/appIcons.ts";
 
 // scripts/app-icons.mjs renders the app icons into src-tauri/icons/app and copies them to the
 // website, which shows the whole set; a hand copy would fall behind a new or changed icon.
@@ -15,5 +16,15 @@ describe("website app icons", () => {
         ),
         name,
       ).toBe(true);
+  });
+
+  it("has the default one as the favicon", () => {
+    const art = readFileSync(`src/brand/icons/${defaultAppIcon}.svg`, "utf8");
+    expect(readFileSync("site/assets/icon.svg", "utf8")).toBe(art);
+    expect(readFileSync("src-tauri/icons/icon.svg", "utf8")).toBe(art);
+    for (const page of ["site/index.html", "site/docs/index.html"])
+      expect(readFileSync(page, "utf8"), page).toMatch(
+        new RegExp(`<link rel="icon" href="[./]*assets/icons/${defaultAppIcon}\\.png"`, "u"),
+      );
   });
 });

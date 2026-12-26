@@ -1,8 +1,8 @@
 // Renders Komori's app icons from src/brand: each choice's window and tray icon into
 // src-tauri/icons/app/, the default choice as the executable's full icon set, and its Android
 // launcher icons (legacy and adaptive) into src-tauri/icons/android/ and the Android project.
-// Run after changing the logo or the icon palette: node scripts/app-icons.mjs
-import { execFileSync } from "node:child_process";
+// Run after changing the logo, an icon or the default: node scripts/app-icons.mjs
+import { execFile } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
@@ -14,20 +14,28 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adaptiveIconLayers, appIconSvg, appIcons, defaultAppIcon } from "../src/brand/appIcons.ts";
+import { promisify } from "node:util";
+import { appIcons, defaultAppIcon } from "../src/brand/appIcons.ts";
+import { adaptiveIconLayers } from "./icon-art.mjs";
 
 const root = join(import.meta.dirname, "..");
 const icons = join(root, "src-tauri", "icons");
-const logo = readFileSync(join(root, "src", "brand", "komori.svg"), "utf8");
+const brand = join(root, "src", "brand");
+const logo = readFileSync(join(brand, "komori.svg"), "utf8");
+const icon = (id) => readFileSync(join(brand, "icons", `${id}.svg`), "utf8");
 const work = mkdtempSync(join(tmpdir(), "komori-icons-"));
 mkdirSync(join(icons, "app"), { recursive: true });
-const render = (name, source) => {
+const run = promisify(execFile);
+const tauriIcon = (...options) =>
+  run(process.execPath, [join(root, "scripts", "tauri.mjs"), "icon", ...options]);
+/** Every size is reduced from one large picture: pixel art drawn at 24 or 48 px loses its shape. */
+const render = async (name, source) => {
   const svg = join(work, `${name}.svg`);
+  const large = join(work, `${name}-large`);
   const out = join(work, name);
   writeFileSync(svg, source);
-  execFileSync(process.execPath, [join(root, "scripts", "tauri.mjs"), "icon", svg, "-o", out], {
-    stdio: "ignore",
-  });
+  await tauriIcon(svg, "-p", "960", "-o", large);
+  await tauriIcon(join(large, "960x960.png"), "-o", out);
   return { svg, out };
 };
 
@@ -39,11 +47,11 @@ const adaptive = `<?xml version="1.0" encoding="utf-8"?>
   <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
 </adaptive-icon>
 `;
-function renderAndroid() {
+async function renderAndroid() {
   const android = join(icons, "android");
-  const layers = adaptiveIconLayers(logo, defaultAppIcon);
-  const foreground = render("android-foreground", layers.foreground).out;
-  const background = render("android-background", layers.background).out;
+  const layers = adaptiveIconLayers(logo, icon(defaultAppIcon));
+  const foreground = (await render("android-foreground", layers.foreground)).out;
+  const background = (await render("android-background", layers.background)).out;
   rmSync(join(android, "values"), { recursive: true, force: true });
   for (const folder of readdirSync(android).filter((name) => /^mipmap-.+dpi$/u.test(name))) {
     const from = (out) => join(out, "android", folder, "ic_launcher_foreground.png");
@@ -57,18 +65,26 @@ function renderAndroid() {
   });
 }
 
+async function renderIcon(id) {
+  const { svg, out } = await render(id, icon(id));
+  cpSync(join(out, "128x128.png"), join(icons, "app", `${id}.png`));
+  // The website's Settings > App icon picture shows the same set.
+  cpSync(join(out, "128x128.png"), join(root, "site", "assets", "icons", `${id}.png`));
+  if (id !== defaultAppIcon) return;
+  cpSync(svg, join(icons, "icon.svg"));
+  // The website's favicon.
+  cpSync(svg, join(root, "site", "assets", "icon.svg"));
+  cpSync(out, icons, { recursive: true });
+  await renderAndroid();
+}
+
 try {
-  for (const { id } of appIcons) {
-    const { svg, out } = render(id, appIconSvg(logo, id));
-    cpSync(join(out, "128x128.png"), join(icons, "app", `${id}.png`));
-    // The website's Settings > App icon picture shows the same set.
-    cpSync(join(out, "128x128.png"), join(root, "site", "assets", "icons", `${id}.png`));
-    if (id === defaultAppIcon) {
-      cpSync(svg, join(icons, "icon.svg"));
-      cpSync(out, icons, { recursive: true });
-      renderAndroid();
-    }
-  }
+  // A few at a time: each one starts the Tauri command twice.
+  const waiting = [...appIcons];
+  const worker = async () => {
+    while (waiting.length) await renderIcon(waiting.shift());
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
