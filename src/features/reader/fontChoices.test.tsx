@@ -120,6 +120,28 @@ it("restricts Asian aliases to CJK while keeping ordered glyph fallback and fixe
     'font-family: "Komori Reader Inter"',
   );
 });
+it("stands every font of vertical text on one center line, its dashes and dots drawn by Komori", () => {
+  const pair: ReaderFontPair = {
+    asian: { source: "preset", id: "yu-mincho" },
+    western: { source: "preset", id: "georgia" },
+    downloaded: [],
+    weights: { western: 400, asian: 600 },
+  };
+  const vertical = { ...pair, vertical: true };
+  expect(sameFontPair(pair, vertical)).toBe(false);
+  // First in the stack: the first font's metrics are the line's.
+  expect(fontPairStack(vertical)).toBe(`"Komori Vertical Marks", ${fontPairStack(pair)}`);
+  const faces = fontPairFaces(vertical, [400, 700]).split("\n");
+  for (const face of faces)
+    expect(face).toContain("ascent-override: 88%; descent-override: 12%; line-gap-override: 0%;");
+  expect(faces[0]).toContain('font-family: "Komori Vertical Marks"; src: url("');
+  expect(faces[0]).toContain("unicode-range: U+0020,U+2014-2015,U+2025-2026,U+2500-2501;");
+  const asian = faces.filter((face) => face.includes('font-family: "Komori Asian"'));
+  expect(asian).toHaveLength(2);
+  for (const face of asian) expect(face).toContain("U+20000-323AF,U+203B-203C");
+  // Horizontal text keeps its fonts as they are.
+  expect(fontPairFaces(pair)).not.toMatch(/ascent-override|Vertical Marks|U\+203B/);
+});
 it("draws the Vietnamese, Greek and Cyrillic letters the Western font lacks in a Windows serif before any Asian font", () => {
   const pair: ReaderFontPair = {
     asian: defaultAsianFont,

@@ -52,6 +52,56 @@ function ThemePreview({ colors, accent }: { colors: AppThemeColors; accent: stri
   );
 }
 
+/** The application themes to choose from, each drawn small; `custom` adds the custom theme. */
+export function AppThemeGrid({ custom = false }: { custom?: boolean }) {
+  const { accentColor, appCustomTheme, setTheme, theme } = useAppearance();
+  const { t } = useI18n();
+  return (
+    <div
+      className="app-theme-grid"
+      role="radiogroup"
+      aria-label={t("appearance.theme")}
+      onKeyDown={radioGroupKeyDown}
+    >
+      {appPresetThemes.map((preset) => (
+        <button
+          aria-checked={theme === preset.id}
+          aria-label={t("appearance.themeName", { name: t(preset.label) })}
+          className="app-theme-option"
+          key={preset.id}
+          onClick={() => setTheme(preset.id)}
+          role="radio"
+          tabIndex={radioTabIndex(theme === preset.id)}
+          type="button"
+        >
+          <ThemePreview accent={preset.accent} colors={preset} />
+          <span className="app-theme-option__label">
+            {t(preset.label)}
+            <small>{t(preset.base === "light" ? "common.light" : "common.dark")}</small>
+          </span>
+        </button>
+      ))}
+      {custom ? (
+        <button
+          aria-checked={theme === "custom"}
+          aria-label={t("appearance.customTheme")}
+          className="app-theme-option"
+          onClick={() => setTheme("custom")}
+          role="radio"
+          tabIndex={radioTabIndex(theme === "custom")}
+          type="button"
+        >
+          <ThemePreview accent={accentColor} colors={appCustomTheme} />
+          <span className="app-theme-option__label">
+            {t("appearance.custom")}
+            <small>{t("appearance.yourColors")}</small>
+          </span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * The application theme gallery: presets drawn as small previews, each with its own accent,
  * and the custom theme with its editor, where the accent is one of its colors.
@@ -65,7 +115,6 @@ export function AppThemeSettings() {
     interfaceLanguage,
     setAccentColor,
     setInterfaceLanguage,
-    setTheme,
     theme,
     updateAppCustomTheme,
   } = useAppearance();
@@ -134,46 +183,7 @@ export function AppThemeSettings() {
             </div>
           )}
         </div>
-        <div
-          className="app-theme-grid"
-          role="radiogroup"
-          aria-label={t("appearance.theme")}
-          onKeyDown={radioGroupKeyDown}
-        >
-          {appPresetThemes.map((preset) => (
-            <button
-              aria-checked={theme === preset.id}
-              aria-label={t("appearance.themeName", { name: t(preset.label) })}
-              className="app-theme-option"
-              key={preset.id}
-              onClick={() => setTheme(preset.id)}
-              role="radio"
-              tabIndex={radioTabIndex(theme === preset.id)}
-              type="button"
-            >
-              <ThemePreview accent={preset.accent} colors={preset} />
-              <span className="app-theme-option__label">
-                {t(preset.label)}
-                <small>{t(preset.base === "light" ? "common.light" : "common.dark")}</small>
-              </span>
-            </button>
-          ))}
-          <button
-            aria-checked={theme === "custom"}
-            aria-label={t("appearance.customTheme")}
-            className="app-theme-option"
-            onClick={() => setTheme("custom")}
-            role="radio"
-            tabIndex={radioTabIndex(theme === "custom")}
-            type="button"
-          >
-            <ThemePreview accent={accentColor} colors={appCustomTheme} />
-            <span className="app-theme-option__label">
-              {t("appearance.custom")}
-              <small>{t("appearance.yourColors")}</small>
-            </span>
-          </button>
-        </div>
+        <AppThemeGrid custom />
 
         {theme === "custom" ? (
           <div className="app-theme-editor" aria-label={t("appearance.customColors")} role="group">

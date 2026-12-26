@@ -43,6 +43,20 @@ export async function rememberLastBook(id: string): Promise<void> {
     stop();
   }
 }
+/** Whether this new installation's setup has yet to be finished or skipped. */
+export async function getSetupPending(): Promise<boolean> {
+  return isTauri() && (await invoke<unknown>("get_setup_pending")) === true;
+}
+export async function finishSetup(): Promise<void> {
+  if (!isTauri()) return;
+  const writing = invoke<void>("finish_setup");
+  const stop = registerWindowFlush(() => writing);
+  try {
+    await writing;
+  } finally {
+    stop();
+  }
+}
 export async function getStartupBook(): Promise<string | null> {
   if (!isTauri()) return null;
   const id = await invoke<unknown>("get_startup_book");

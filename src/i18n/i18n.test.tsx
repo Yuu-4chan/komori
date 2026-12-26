@@ -406,6 +406,7 @@ describe("interface language catalogs", () => {
       "settings.ankiTitle",
       "settings.discordTitle",
       "settings.devicesTitle",
+      "setup.welcome",
       "shell.library",
       "shell.statistics",
       "shell.settings",

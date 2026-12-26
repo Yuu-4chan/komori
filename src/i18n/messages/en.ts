@@ -35,6 +35,13 @@ export const en = {
   "window.restore": "Restore",
   "window.close": "Close",
 
+  // First start
+  "setup.welcome": "Welcome to Komori",
+  "setup.lookUp": "Look up words while reading",
+  "setup.continue": "Continue",
+  "setup.skip": "Skip setup",
+  "setup.step": "Step {step} of {count}",
+
   // Settings
   "settings.title": "Settings",
   "settings.description": "Make Komori comfortable for the way you read.",

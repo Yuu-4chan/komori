@@ -14,6 +14,13 @@ scrolling page. Application pages switch with Ctrl+D/S/G from Library,
 Dictionary, Settings and Statistics; Ctrl+B returns to the Library from the latter
 three, while the Reader keeps it for bookmarks.
 
+## Setup
+
+A new installation opens in a short setup, on Windows and Android: the application language
+(the system's own to begin with) and theme, whether words are looked up while reading, in which
+language and with which starter dictionaries, and the book folders. Every choice is saved as it
+is made and stays in Settings; Skip setup leaves at once.
+
 ## Android
 
 Komori on an Android phone (Android 10 and later) has its own frame: page headers with the
@@ -252,9 +259,9 @@ and resume on returning; P pauses and resumes a session in every start mode, and
 paused session stays paused. After the minutes set in Settings > Statistics (default 5,
 0 never) without reading forward, counting stops and that stretch is dropped, so time
 away never lowers the speed; the play button then shows, and reading forward or the button
-counts again, in a new session. A session also ends, and the next one begins, when the window is
-shown again after being hidden or minimized (or unfocused past those minutes), and at local
-midnight, so each day's reading counts on that day.
+counts again, in the same session. Time away from the Reader is ignored however long it lasts,
+and returning goes on with the same session. A session ends, and the next one begins, only at
+local midnight, so each day's reading counts on that day.
 
 ## Settings
 

@@ -65,8 +65,8 @@ const latest = (saved: ReadingSession[]) => [
 ];
 const day = (time: number) => dayKey(new Date(time));
 
-describe("a Reader session ends with its sitting", () => {
-  it("begins a new session when the window is shown after being hidden", async () => {
+describe("a Reader session lasts until its day ends", () => {
+  it("begins a new session when the window is shown on a later day", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 1, 21, 0, 0));
     const { saved, read, setShown, close } = openBook();
@@ -91,6 +91,37 @@ describe("a Reader session ends with its sitting", () => {
     }
   });
 
+  it.each([true, false])(
+    "goes on with the session after hours away, past the idle limit (hidden: %s)",
+    async (hides) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 10, 1, 15, 0, 0));
+      const { view, saved, read, setShown, close } = openBook();
+      const away = (value: boolean) =>
+        hides
+          ? setShown(!value)
+          : act(() => {
+              window.dispatchEvent(new Event(value ? "blur" : "focus"));
+            });
+      await read(10);
+      const before = view.result.current.readingMs();
+      away(true);
+      await act(async () => vi.advanceTimersByTimeAsync(3 * 60 * 60_000));
+      expect(view.result.current.readingMs()).toBe(before);
+      expect(view.result.current.state).toBe("counting");
+      away(false);
+      expect(view.result.current.readingMs()).toBe(before);
+      expect(view.result.current.state).toBe("counting");
+      await read(10);
+      await close();
+      const sessions = latest(saved);
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0]!.unitsRead).toBe(60 * 200);
+      expect(sessions[0]!.activeMs).toBeGreaterThan(19 * 60_000);
+      expect(sessions[0]!.activeMs).toBeLessThanOrEqual(20 * 60_000);
+    },
+  );
+
   it("keeps the session through a short focus loss that is not hiding", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 1, 21, 0, 0));
@@ -108,24 +139,27 @@ describe("a Reader session ends with its sitting", () => {
     expect(latest(saved)).toHaveLength(1);
   });
 
-  it("begins a new session when the window was unfocused past the idle limit", async () => {
+  it("goes on with the session when reading resumes after the idle stop", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 1, 21, 0, 0));
-    const { saved, read, close } = openBook();
-    await read(2);
-    act(() => {
-      window.dispatchEvent(new Event("blur"));
-    });
-    await act(async () => vi.advanceTimersByTimeAsync(6 * 60_000));
-    act(() => {
-      window.dispatchEvent(new Event("focus"));
-    });
-    await read(2);
+    vi.setSystemTime(new Date(2026, 10, 1, 15, 0, 0));
+    const { view, saved, read, close } = openBook();
+    await read(10);
+    await act(async () => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(view.result.current.state).toBe("waiting");
+    // Only the stretch without reading is dropped.
+    const kept = view.result.current.readingMs();
+    expect(kept).toBeGreaterThanOrEqual(9.5 * 60_000);
+    expect(saved.at(-1)!.activeMs).toBe(kept);
+    await read(10);
+    expect(view.result.current.state).toBe("counting");
     await close();
-    expect(latest(saved)).toHaveLength(2);
+    const sessions = latest(saved);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.unitsRead).toBe(60 * 200);
+    expect(sessions[0]!.activeMs).toBeGreaterThan(kept + 9 * 60_000);
   });
 
-  it("begins a new session when reading resumes after the idle stop", async () => {
+  it("begins a new session when reading resumes on the next day after the idle stop", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 1, 23, 0, 0));
     const { view, saved, read, close } = openBook();

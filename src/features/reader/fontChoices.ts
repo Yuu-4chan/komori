@@ -2,6 +2,7 @@ import { isAndroid } from "../../app/platform";
 import { i18n, type MessageKey } from "../../i18n/i18n";
 import { chineseScript } from "../library/libraryView";
 import { readerSerifFonts, readerSansFonts, readerInterFace } from "./fontFamilies";
+import verticalMarksUrl from "./fonts/vertical-marks.ttf?inline";
 import catalog from "./googleFontCatalog.json";
 
 export const presetFonts = [...readerSerifFonts, ...readerSansFonts];
@@ -72,6 +73,8 @@ export type ReaderFontPair = {
   uploaded?: UploadedFont[];
   weights?: { western: number; asian: number };
   systemFaces?: SystemFontFace[];
+  /** The text is set vertically, so every font shares one center line. */
+  vertical?: boolean;
 };
 export interface SystemFontFace {
   family: string;
@@ -182,12 +185,42 @@ export const fontChoiceLabel = (font: ReaderFontChoice, uploaded: UploadedFont[]
       : font.source === "google"
         ? googleFonts.find((f) => f.id === font.id)!.family
         : presetFontLabel(font.id);
+/**
+ * A vertical line's center comes from its first font's metrics, and each font's characters stand
+ * off it by as much as their own metrics differ, so a Japanese font after a Western one, or `!?`
+ * set upright across the line, sat beside it. In a vertical section Komori's own marks font
+ * comes first, with the space, the dashes and the dots, which few fonts draw on the center or
+ * joined (`scripts/vertical-marks-font.py`), and every face takes its metrics, a Japanese em box.
+ */
+const VERTICAL_MARKS = '"Komori Vertical Marks"';
+const verticalMarksFace = `@font-face { font-family: ${VERTICAL_MARKS}; src: url("${verticalMarksUrl}"); font-weight: 1 1000; unicode-range: U+0020,U+2014-2015,U+2025-2026,U+2500-2501; font-display: block; }`;
+const VERTICAL_METRICS = "ascent-override: 88%; descent-override: 12%; line-gap-override: 0%; ";
+/** Full-width signs a vertical line takes from the Asian font: ※, ‼, Ⅰ, →, ①, ◇, ♪ and such. */
+const VERTICAL_SIGNS = "U+203B-203C,U+2047-2049,U+2160-2188,U+2190-21FF,U+2460-24FF,U+25A0-27BF";
+/**
+ * The phone's generic serif and sans serif as local faces, since a generic family takes no
+ * metrics of its own.
+ */
+const verticalGenericFaces = (id: string) =>
+  (id === "serif"
+    ? [
+        ["Noto Serif", "NotoSerif", 400, "normal"],
+        ["Noto Serif Bold", "NotoSerif-Bold", 700, "normal"],
+        ["Noto Serif Italic", "NotoSerif-Italic", 400, "italic"],
+        ["Noto Serif Bold Italic", "NotoSerif-BoldItalic", 700, "italic"],
+      ]
+    : [["Roboto", "Roboto-Regular", "100 900", "normal"]]
+  ).map(
+    ([name, postscript, weight, style]) =>
+      `@font-face { font-family: "Komori Western"; src: local("${name}"), local("${postscript}"); font-weight: ${weight}; font-style: ${style}; }`,
+  );
 export const sameFontPair = (a?: ReaderFontPair, b?: ReaderFontPair) =>
   a === b ||
   (!!a &&
     !!b &&
     fontChoiceKey(a.asian) === fontChoiceKey(b.asian) &&
     fontChoiceKey(a.western) === fontChoiceKey(b.western) &&
+    !a.vertical === !b.vertical &&
     a.weights?.western === b.weights?.western &&
     a.weights?.asian === b.weights?.asian &&
     JSON.stringify(a.systemFaces ?? []) === JSON.stringify(b.systemFaces ?? []) &&
@@ -238,6 +271,7 @@ const marksApart = (pair: ReaderFontPair) =>
 export function fontPairStack(pair: ReaderFontPair): string {
   return [
     ...new Set([
+      pair.vertical ? VERTICAL_MARKS : "",
       pair.asian.source === "preset" && ["serif", "sans-serif"].includes(pair.asian.id)
         ? ""
         : '"Komori Asian"',
@@ -295,8 +329,23 @@ export function fontPairFaces(
   pair: ReaderFontPair,
   cssWeights: readonly number[] = [100, 200, 300, 400, 500, 600, 700, 800, 900],
 ): string {
-  if (pair.weights) return weightedFontPairFaces(pair, cssWeights);
-  return baseFontPairFaces(pair);
+  const faces = pair.weights ? weightedFontPairFaces(pair, cssWeights) : baseFontPairFaces(pair);
+  if (!pair.vertical) return faces;
+  const { western } = pair;
+  const generic =
+    isAndroid &&
+    pair.weights &&
+    western.source === "preset" &&
+    ["serif", "sans-serif"].includes(western.id)
+      ? verticalGenericFaces(western.id)
+      : [];
+  return [verticalMarksFace, faces, ...generic]
+    .join("\n")
+    .replaceAll(
+      `unicode-range: ${ASIAN_RANGE};`,
+      `unicode-range: ${ASIAN_RANGE},${VERTICAL_SIGNS};`,
+    )
+    .replaceAll("@font-face { ", `@font-face { ${VERTICAL_METRICS}`);
 }
 function baseFontPairFaces(pair: ReaderFontPair, includeAsian = true): string {
   const parts: string[] = includeAsian || pair.weights ? [...westernFallbackFaces] : [];

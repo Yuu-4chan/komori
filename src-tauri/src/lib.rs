@@ -168,6 +168,8 @@ pub fn run() {
             appearance_preferences::save_appearance_preferences,
             startup::get_startup_preferences,
             startup::save_startup_preferences,
+            startup::get_setup_pending,
+            startup::finish_setup,
             startup::get_startup_book,
             startup::remember_last_book,
             #[cfg(desktop)]

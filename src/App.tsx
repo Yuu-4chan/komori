@@ -5,15 +5,17 @@ import { AppShell } from "./components/layout/AppShell";
 import { DictionaryPage } from "./pages/DictionaryPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SetupPage } from "./pages/SetupPage";
 import { StatisticsPage } from "./pages/StatisticsPage";
-import { getStartupBook } from "./features/startup/startupApi";
+import { getSetupPending, getStartupBook } from "./features/startup/startupApi";
 import { useLibraryImportController, LibraryImportContext } from "./features/library/libraryImport";
 import { useStarterDictionaryNotifications } from "./features/dictionary/useStarterDictionaries";
 import { UpdatesProvider } from "./features/updates/updates";
 import { refreshReaderFonts } from "./features/reader/readerFonts";
 import { onOpenedFile, openedFileRoute, takeOpenedFile } from "./features/reader/openedFiles";
 
-// A book opened from a folder starts Komori in the Reader; otherwise the last book or the Library.
+// A book opened from a folder starts Komori in the Reader; otherwise a new installation
+// starts in its setup, and any other in the last book or the Library.
 // After 2 s without an answer the Library shows; a book opened from a folder that arrives later
 // still opens, since native has already handed it over and would not hand it over again.
 function StartupRoute() {
@@ -35,6 +37,7 @@ function StartupRoute() {
         if (fellBack) navigate(openedFileRoute(opened));
         return openedFileRoute(opened);
       }
+      if (await getSetupPending().catch(() => false)) return "/setup";
       const book = await getStartupBook().catch(() => null);
       return book ? `/reader/${book}` : "/library";
     })().then((found) => {
@@ -110,6 +113,7 @@ export function App() {
               <Route path="settings" element={mobile ? <mobile.Settings /> : <SettingsPage />} />
               <Route path="*" element={<Navigate replace to="/library" />} />
             </Route>
+            <Route path="setup" element={<SetupPage />} />
             <Route path="reader" element={reader} />
             <Route path="reader/:catalogId" element={reader} />
             <Route path="reader/file/:fileId" element={reader} />

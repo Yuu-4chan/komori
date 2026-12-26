@@ -128,6 +128,13 @@ pub fn initialize_catalog(app: &AppHandle) -> Result<CatalogState, String> {
     let database = resolve_database_path(app)?;
     let schema_before = schema_version_at(&database)?;
     let connection = open_at_startup(&database)?;
+    // Only a catalog that did not exist before this start belongs to a new reader. Without the
+    // mark Komori starts as it always did.
+    if schema_before == 0 {
+        if let Err(error) = crate::startup::offer_setup(&connection) {
+            eprintln!("Komori could not offer its setup: {error}");
+        }
+    }
 
     // cfg! (not #[cfg]) keeps these values used in release builds without logging there.
     if cfg!(debug_assertions) {

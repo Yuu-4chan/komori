@@ -30,6 +30,11 @@ export const hi: MessageCatalog = {
   "window.maximize": "बड़ा करें",
   "window.restore": "पुनर्स्थापित करें",
   "window.close": "बंद करें",
+  "setup.welcome": "Komori में आपका स्वागत है",
+  "setup.lookUp": "पढ़ते समय शब्द खोजें",
+  "setup.continue": "जारी रखें",
+  "setup.skip": "सेटअप छोड़ें",
+  "setup.step": "चरण {step} / {count}",
 
   "settings.title": "सेटिंग्स",
   "settings.description": "Komori को अपने पढ़ने के तरीके के हिसाब से आरामदायक बनाएँ।",

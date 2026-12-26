@@ -30,6 +30,11 @@ export const nl: MessageCatalog = {
   "window.maximize": "Maximaliseren",
   "window.restore": "Vorig formaat",
   "window.close": "Sluiten",
+  "setup.welcome": "Welkom bij Komori",
+  "setup.lookUp": "Woorden opzoeken tijdens het lezen",
+  "setup.continue": "Doorgaan",
+  "setup.skip": "Instellen overslaan",
+  "setup.step": "Stap {step} van {count}",
 
   "settings.title": "Instellingen",
   "settings.description": "Stem Komori af op de manier waarop je leest.",
