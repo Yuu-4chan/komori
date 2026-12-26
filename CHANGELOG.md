@@ -2,6 +2,20 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.9.0
+
+- Komori has a new logo, a pixel-art spellbook, and sixteen new app icons. An icon you chose stays chosen, in its new drawing.
+- A new installation starts with a short setup: the language and theme, dictionary lookup with starter dictionaries, and your book folders. Every step can be skipped. The first book then shows once how to look a word up.
+- Each book can have its own lookup language, in the Reader's Appearance settings under This Book.
+- Near the end of a book, Komori asks whether you finished it. If you say no, it does not ask again until you mark the book unread.
+- Statistics has a Reading Over Time chart of time, characters, words or speed. Today is compared with yesterday by the same time, and this month with the same days of the last one.
+- On the PC, the top bar searches the settings while you are in Settings.
+- Settings shows the last automatic backup and any problem with it. On Windows, each snapshot can also be copied to a second folder.
+- Time away from the Reader only pauses the reading session. It no longer ends or resets it, so the counts are still there when you come back. A session ends at midnight.
+- In vertical Japanese text, dashes, ellipses and side-by-side marks stay on the line's centre whatever font is chosen.
+- On the phone, the Reader's progress slider takes the Reader theme's colours.
+- A long chapter title no longer cuts off the Reader's search results.
+
 ## 2.8.2
 
 - On the phone, the Reader's Contents, Appearance, Images, Search, Bookmarks and Notes sheets and its confirmations take the Reader theme's colours, as the PC's sidebar does.
