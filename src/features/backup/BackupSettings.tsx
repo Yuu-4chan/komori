@@ -2,12 +2,14 @@ import {
   ArchiveIcon,
   ClockCounterClockwiseIcon,
   DownloadIcon,
+  FolderOpenIcon,
   HardDriveIcon,
   UploadIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { isAndroid } from "../../app/platform";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
@@ -21,18 +23,22 @@ import { i18n, useI18n, type MessageKey } from "../../i18n/i18n";
 import {
   backupFrequencies,
   backupKeepChoices,
+  chooseBackupFolder,
   createSnapshot,
   defaultBackupSettings,
   deleteSnapshot,
   exportBackup,
   getBackupSettings,
+  getBackupStatus,
   listSnapshots,
   openBackupFile,
   openSnapshot,
+  removeBackupFolder,
   restoreBackup,
   saveBackupSettings,
   type BackupPreview,
   type BackupSettings as Settings,
+  type BackupStatus,
   type PreviewStatus,
   type Snapshot,
 } from "./backupApi";
@@ -85,7 +91,10 @@ export function BackupSettings() {
   const [settingsState, setSettingsState] = useState<"loading" | "loaded" | "failed">("loading");
   // Null until read; "failed" when they could not be, which is not the same as none.
   const [snapshots, setSnapshots] = useState<Snapshot[] | "failed" | null>(null);
-  const [busy, setBusy] = useState<"export" | "import" | "snapshot" | "restore" | null>(null);
+  const [busy, setBusy] = useState<"export" | "import" | "snapshot" | "restore" | "folder" | null>(
+    null,
+  );
+  const [status, setStatus] = useState<BackupStatus | null>(null);
   const [preview, setPreview] = useState<{
     value: BackupPreview;
     source: string;
@@ -104,6 +113,8 @@ export function BackupSettings() {
     } catch {
       setSnapshots("failed");
     }
+    // Whatever changes the snapshots changes how they went.
+    setStatus(await getBackupStatus().catch(() => null));
   }, []);
 
   const active = useRef(true);
@@ -182,6 +193,20 @@ export function BackupSettings() {
             ? "backup.exportFailed"
             : "backup.importFailed",
       );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changeFolder(change: () => Promise<unknown>) {
+    if (busy) return;
+    setBusy("folder");
+    report(null);
+    try {
+      if ((await change()) === "failed") report(null, "backup.exportWriteFailed");
+      setStatus(await getBackupStatus());
+    } catch {
+      report(null, "backup.saveSettingsFailed");
     } finally {
       setBusy(null);
     }
@@ -266,6 +291,11 @@ export function BackupSettings() {
   }
 
   const value = preview?.value;
+  const lastAutomatic = Array.isArray(snapshots)
+    ? snapshots.find((snapshot) => snapshot.kind === "automatic")
+    : undefined;
+  const failed = (time: number | null | undefined) =>
+    time ? t("backup.failedAt", { time: formatTime(time) }) : "";
   return (
     <>
       <Card className="settings-card settings-card--wide">
@@ -315,6 +345,65 @@ export function BackupSettings() {
             />
             <p className="settings-field__hint">{t("backup.keepHint")}</p>
           </div>
+          {status && (settings.automatic || lastAutomatic) ? (
+            <div className="settings-row">
+              <div>
+                <strong>{t("backup.lastAutomatic")}</strong>
+                <span>
+                  {[
+                    lastAutomatic ? formatTime(lastAutomatic.createdAt) : "",
+                    failed(status.failedAt),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || t("backup.noneYet")}
+                </span>
+              </div>
+            </div>
+          ) : null}
+          {status && !isAndroid ? (
+            <div className="settings-row">
+              <div>
+                <strong>{t("backup.secondFolder")}</strong>
+                {status.folder ? (
+                  <>
+                    <span title={status.folder}>{status.folder}</span>
+                    <span>
+                      {[
+                        status.copiedAt
+                          ? t("backup.copiedAt", { time: formatTime(status.copiedAt) })
+                          : "",
+                        failed(status.copyFailedAt),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </>
+                ) : (
+                  <span>{t("backup.secondFolderHint")}</span>
+                )}
+              </div>
+              <div className="library-folders__actions">
+                <Button
+                  aria-label={`${t("background.choose")}: ${t("backup.secondFolder")}`}
+                  disabled={busy !== null}
+                  icon={<FolderOpenIcon aria-hidden="true" weight="bold" />}
+                  onClick={() => void changeFolder(chooseBackupFolder)}
+                  tone="secondary"
+                >
+                  {t("background.choose")}
+                </Button>
+                {status.folder ? (
+                  <RemoveButton
+                    aria-label={`${t("common.remove")}: ${t("backup.secondFolder")}`}
+                    disabled={busy !== null}
+                    onClick={() => void changeFolder(removeBackupFolder)}
+                  >
+                    {t("common.remove")}
+                  </RemoveButton>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {error ? (

@@ -9,7 +9,7 @@ native-feeling desktop style in the manner of macOS.
 
 A floating top bar (also the window's title bar, with the brand, the Library's search,
 Settings and Add books, the same on every page; searching or adding books elsewhere opens the
-Library to show it) and a floating bottom dock (Dictionary, Library, Statistics) around one
+Library to show it, except on Settings, where the field searches the settings) and a floating bottom dock (Dictionary, Library, Statistics) around one
 scrolling page. Application pages switch with Ctrl+D/S/G from Library,
 Dictionary, Settings and Statistics; Ctrl+B returns to the Library from the latter
 three, while the Reader keeps it for bookmarks.
@@ -19,7 +19,9 @@ three, while the Reader keeps it for bookmarks.
 A new installation opens in a short setup, on Windows and Android: the application language
 (the system's own to begin with) and theme, whether words are looked up while reading, in which
 language and with which starter dictionaries, and the book folders. Every choice is saved as it
-is made and stays in Settings; Skip setup leaves at once.
+is made and stays in Settings; Skip setup leaves at once. The first book then opened shows a
+small hint once: how to look a word up and how to open the menu. It goes when closed or with
+the first lookup.
 
 ## Android
 
@@ -99,6 +101,10 @@ back. The search stays in the top bar even in an empty Library.
 - **Explorer thumbnails.** On Windows, folders show each EPUB's cover as its thumbnail, the
   cover the Library shows, whichever app opens EPUBs; another app's thumbnails come back
   when Komori is uninstalled.
+- **Near the end.** Within a book's last page or so (500 characters or 250 words left), a notice
+  asks whether it is finished. Mark as completed marks it; closing the notice keeps the answer
+  with the book until it is marked unread. Nothing is asked about a book already marked
+  completed or one opened from a folder.
 - **Sidebar.** Round Back, Appearance and Pin buttons; the book's card (cover, title,
   author, series when it has one), whose title can be selected and copied; floating tiles for Images, Bookmarks, Notes and Search
   under it; the chapters under a `Chapters` label as a scrolling timeline (read, current, unread) with each entry's
@@ -229,6 +235,9 @@ beside the headword.
 Dutch, Polish, Swedish, Norwegian, Danish, Finnish, Greek, Turkish, Arabic, Hindi, Vietnamese and
 Indonesian lookups start at the word under the pointer like English and find dictionary forms and the
 inflected forms their dictionaries list, and Settings > Dictionary offers their Wiktionary downloads.
+A book keeps its own lookup language once one is chosen for it (Reader appearance > This Book);
+until then it follows the language it is written in when a dictionary for that is installed, else
+the one in Settings.
 Komori's own rules also find words under Turkish suffixes (evlerimizden → ev, gideceğim → gitmek), Finnish
 clitics and possessives (talossanikin → talo), Swedish, Norwegian and Danish genitives (husets → hus), Polish
 past, conditional and adjective endings (zrobiłbym → zrobić), Greek endings, ξανα- and regular past tenses (έγραψα → γράφω), Indonesian affixes
@@ -244,8 +253,11 @@ Only look up Japanese/CJK text is for Japanese, Chinese and Korean; the kanji en
 
 ## Statistics
 
-Range menu (Today, a month back to the first session's or a custom range of days, each compared with the period before, and All time; the choice is kept, as is the character explorer's script); reading activity metrics (characters or words read, time, speed per hour,
-books finished); the daily activity calendar with day details and editable daily
+Range menu (Today, a month back to the first session's or a custom range of days, and All time; today is compared
+with yesterday up to the same time, the month under way with the same days of the month before,
+and any other period with the whole one before it; the choice is kept, as is the character explorer's script); reading activity metrics (characters or words read, time, speed per hour,
+books finished); Reading Over Time, a bar for each day, or each month of a long range, of time, characters,
+words or speed (the choice is kept), with its value on pointing at or moving to a bar; the daily activity calendar with day details and editable daily
 books (right-click or pencil; a book read in two units has a row per unit); Books read: the books finished in the range as covers (read to
 the end, or shown completed in the Library: marked completed or moved to the end), the last
 finished first, each opening a popup with its time, sessions, characters or words read, speed,
@@ -265,6 +277,10 @@ local midnight, so each day's reading counts on that day.
 
 ## Settings
 
+The top bar's search field finds settings here by their names in the interface language; choosing
+one (Enter takes the first) opens its category, scrolls to it and marks it for a moment. The
+phone's Settings has no search.
+
 Nine categories in three groups (Application: General, Storage, Shortcuts; Reading: Reader popup, Dictionary, Statistics; Integrations: Anki, Discord, Devices), each a stack of cards whose settings are rows of one grouped list:
 
 - **General.** Appearance (Application language, App icon (sixteen tinted icons for
@@ -278,7 +294,8 @@ Nine categories in three groups (Application: General, Storage, Shortcuts; Readi
   left), Hindi, Thai, Vietnamese or Indonesian; books, dictionaries and Anki data keep their own
   language and direction.
 - **Storage.** Disk space of the Library and dictionaries (given back automatically on
-  removal), Backup (automatic snapshots, frequency, keep, export, import, create) and
+  removal), Backup (automatic snapshots, frequency, keep, when the last one was made or that it failed, a
+  second folder each new snapshot is copied to, on Windows only, export, import, create) and
   Snapshots (restore with a preview, delete).
 - **Shortcuts.** Every binding by context, on one set of aligned columns.
 - **Reader popup.** In order: Reader lookup popup (enable, popup style, dictionary names,

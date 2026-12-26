@@ -57,6 +57,13 @@ export async function finishSetup(): Promise<void> {
     stop();
   }
 }
+/** Whether the Reader's one hint, for a new installation's first book, has yet to be seen. */
+export async function getReaderHintPending(): Promise<boolean> {
+  return isTauri() && (await invoke<unknown>("get_reader_hint_pending")) === true;
+}
+export async function endReaderHint(): Promise<void> {
+  if (isTauri()) await invoke("end_reader_hint");
+}
 export async function getStartupBook(): Promise<string | null> {
   if (!isTauri()) return null;
   const id = await invoke<unknown>("get_startup_book");

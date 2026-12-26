@@ -124,6 +124,55 @@ pub async fn mark_books_completed(
     .map_err(|error| format!("Book progress task failed: {error}"))?
 }
 
+/// Whether the Reader may ask, near the book's end, if it is finished: not once it was marked
+/// completed, nor after the reader said no (until the book is marked unread).
+#[tauri::command]
+pub async fn get_completion_offer(
+    catalog: State<'_, CatalogState>,
+    id: String,
+) -> Result<bool, String> {
+    let database = catalog.database.clone();
+    tauri::async_runtime::spawn_blocking(move || completion_offer(&open_catalog(&database)?, &id))
+        .await
+        .map_err(|error| format!("Book progress task failed: {error}"))?
+}
+
+fn completion_offer(connection: &Connection, id: &str) -> Result<bool, String> {
+    connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM books WHERE id = ?1)
+                AND NOT EXISTS (SELECT 1 FROM book_progress
+                                 WHERE book_id = ?1 AND completed_at IS NOT NULL)
+                AND NOT EXISTS (SELECT 1 FROM book_completion_declined WHERE book_id = ?1)",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(storage_error)
+}
+
+/// Keeps that the reader closed the question, so this book is not asked about again.
+#[tauri::command]
+pub async fn decline_book_completion(
+    catalog: State<'_, CatalogState>,
+    id: String,
+) -> Result<(), String> {
+    let database = catalog.database.clone();
+    tauri::async_runtime::spawn_blocking(move || decline_completion(&open_catalog(&database)?, &id))
+        .await
+        .map_err(|error| format!("Book progress task failed: {error}"))?
+}
+
+fn decline_completion(connection: &Connection, id: &str) -> Result<(), String> {
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO book_completion_declined (book_id)
+             SELECT id FROM books WHERE id = ?1",
+            [id],
+        )
+        .map(|_| ())
+        .map_err(storage_error)
+}
+
 /// `completed_at` as stored: an ISO time from Unix milliseconds, else now.
 const COMPLETED_AT_SQL: &str = "CASE WHEN ?2 IS NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
                                      ELSE strftime('%Y-%m-%dT%H:%M:%fZ', ?2 / 1000.0, 'unixepoch')
@@ -530,6 +579,28 @@ mod tests {
         )
         .unwrap());
         assert_eq!(completed_at().as_deref(), Some("2026-09-11T14:13:20.000Z"));
+    }
+
+    #[test]
+    fn the_end_of_a_book_asks_until_it_is_marked_or_declined() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join("library.sqlite3");
+        catalog_with_book(&database);
+        let mut connection = open_catalog(&database).unwrap();
+        assert!(completion_offer(&connection, ID).unwrap());
+        assert!(!completion_offer(&connection, "22222222-2222-4222-8222-222222222222").unwrap());
+        // At the last page without being marked, it still asks.
+        assert!(save_progress_to(&connection, ID, &progress("characters", 480, 480)).unwrap());
+        assert!(completion_offer(&connection, ID).unwrap());
+        decline_completion(&connection, ID).unwrap();
+        decline_completion(&connection, ID).unwrap();
+        assert!(!completion_offer(&connection, ID).unwrap());
+        // A book read again from the start may ask again.
+        assert!(crate::reading_sessions::mark_unread(&mut connection, ID).unwrap());
+        assert!(completion_offer(&connection, ID).unwrap());
+        assert!(save_progress_to(&connection, ID, &progress("characters", 470, 480)).unwrap());
+        mark_completed(&connection, &[ID.to_string()], None, now_ms()).unwrap();
+        assert!(!completion_offer(&connection, ID).unwrap());
     }
 
     #[test]

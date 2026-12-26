@@ -12,6 +12,7 @@ import {
   type TermGroup,
   type TermLookup,
 } from "../dictionary/dictionaryApi";
+import { setBookLookupLanguage } from "../library/libraryApi";
 import type { ReaderRendererFactory, ReaderSelection } from "./renderer";
 import { ReaderShell } from "./ReaderShell";
 import type { ReaderIdentity } from "./readerIdentity";
@@ -65,6 +66,11 @@ vi.mock("../dictionary/wordAudio", async (original) => ({
   getWordAudio: vi.fn(),
 }));
 
+vi.mock("../library/libraryApi", async (original) => ({
+  ...(await original<typeof import("../library/libraryApi")>()),
+  setBookLookupLanguage: vi.fn(async () => true),
+}));
+
 vi.mock("../dictionary/dictionaryApi", () => ({
   lookupTerms: vi.fn(),
   lookupKanji: vi.fn(),
@@ -115,6 +121,7 @@ const listMock = vi.mocked(listDictionaries);
 listMock.mockResolvedValue([summary(1, "Jitendex", true)]);
 
 const lookupMock = vi.mocked(lookupTerms);
+const setBookLookupLanguageMock = vi.mocked(setBookLookupLanguage);
 const kanjiMock = vi.mocked(lookupKanji);
 
 function group(expression: string, reading: string, text: string, gloss: string): TermGroup {
@@ -1491,10 +1498,11 @@ describe("Reader Lookup Popup", () => {
     expect(within(popup).getByText("No matches")).toBeInTheDocument();
     expect(within(popup).getByRole("link", { name: "Get dictionaries" })).toHaveAttribute(
       "href",
-      "/settings?section=dictionary",
+      "/settings?section=dictionary&language=it",
     );
     expect(within(popup).queryByRole("button", { name: "Open casa in dictionary" })).toBeNull();
-    // With an Italian dictionary, a Japanese lookup that matches nothing reads as before.
+    expect(lookupMock).toHaveBeenLastCalledWith("casa", undefined, 5);
+    // With an Italian dictionary, the Italian book's lookups read Italian.
     listMock.mockResolvedValue([
       summary(1, "Jitendex", true),
       { ...summary(2, "Dizionario", true), language: "it" },
@@ -1507,6 +1515,61 @@ describe("Reader Lookup Popup", () => {
     ).toBeInTheDocument();
     expect(within(popup).queryByRole("link", { name: "Get dictionaries" })).toBeNull();
     expect(within(popup).getByRole("button", { name: "Open casa in dictionary" })).toBeVisible();
+    expect(lookupMock).toHaveBeenLastCalledWith("casa", undefined, 5, "it");
+  });
+
+  it("reads the lookup language chosen for the book, kept with it", async () => {
+    const book = {
+      id: "11111111-1111-4111-8111-111111111111",
+      title: "Genki",
+      author: null,
+      availability: "available" as const,
+      hasCover: false,
+      language: "en",
+      lookupLanguage: "fr",
+      series: null,
+      seriesIndex: null,
+    };
+    listMock.mockResolvedValue([
+      summary(1, "Jitendex", true),
+      { ...summary(2, "English", true), language: "en" },
+    ]);
+    const reader = await openReader(true, undefined, undefined, {
+      status: "book",
+      book,
+      cover: null,
+    });
+    reader.select(horizontal("casa"));
+    await screen.findByRole("dialog");
+    expect(lookupMock).toHaveBeenLastCalledWith("casa", undefined, 5, "fr");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reader appearance" }));
+    const thisBook = screen.getByRole("region", { name: "This Book" });
+    const choose = (language: string) => {
+      fireEvent.change(within(thisBook).getByRole("combobox", { name: "Lookup language" }), {
+        target: { value: language },
+      });
+    };
+    choose("ja");
+    expect(setBookLookupLanguageMock).toHaveBeenLastCalledWith(book.id, "ja");
+    expect(reader.setLookupTriggers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lookupLanguage: "ja" }),
+    );
+    // The book's own language is followed rather than kept.
+    choose("en");
+    expect(setBookLookupLanguageMock).toHaveBeenLastCalledWith(book.id, null);
+    await waitFor(() =>
+      expect(reader.setLookupTriggers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lookupLanguage: "en" }),
+      ),
+    );
+    // A choice that is not kept returns to the one before.
+    setBookLookupLanguageMock.mockRejectedValueOnce(new Error("disk full"));
+    choose("de");
+    expect(await screen.findByText("The change could not be saved.")).toBeInTheDocument();
+    expect(reader.setLookupTriggers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lookupLanguage: "en" }),
+    );
   });
 
   it("clears a scan on close and never paints its late response", async () => {

@@ -7,7 +7,8 @@
 //! metadata). `book_series` is
 //! reader-owned: a series set by hand, or none, overriding the book's own. `book_titles` and
 //! `book_authors` are reader-owned too: a title or author set by hand, shown instead of the
-//! book's own, which title cleaning never rewrites. All are additive tables keyed by catalog ID that cascade with removal, so an
+//! book's own, which title cleaning never rewrites; `book_lookup_languages` is the language chosen
+//! for a book's lookups. All are additive tables keyed by catalog ID that cascade with removal, so an
 //! older Komori still opens the catalog. Sources are only read.
 
 use std::{path::Path, time::Instant, time::UNIX_EPOCH};
@@ -68,6 +69,11 @@ pub(crate) fn create_tables(connection: &Connection) -> Result<(), String> {
              CREATE TABLE IF NOT EXISTS book_authors (
                book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
                author TEXT NOT NULL,
+               updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+             );
+             CREATE TABLE IF NOT EXISTS book_lookup_languages (
+               book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+               language TEXT NOT NULL,
                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              );",
         )
@@ -433,6 +439,58 @@ fn set_hand(
     }
     .map_err(storage_error)?;
     Ok(count > 0)
+}
+
+/// Keeps the language a book's lookups read, chosen in the Reader; none follows the book's own
+/// language again. Returns whether the book is in the Library.
+#[tauri::command]
+pub async fn set_book_lookup_language(
+    catalog: State<'_, CatalogState>,
+    book_id: String,
+    language: Option<String>,
+) -> Result<bool, String> {
+    let database = catalog.database.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        choose_lookup_language(&open_catalog(&database)?, &book_id, language.as_deref())
+    })
+    .await
+    .map_err(|error| format!("Lookup language task failed: {error}"))?
+}
+
+pub(crate) fn valid_lookup_language(language: &str) -> bool {
+    crate::appearance_preferences::LOOKUP_LANGUAGES.contains(&language)
+}
+
+pub(crate) fn choose_lookup_language(
+    connection: &Connection,
+    id: &str,
+    language: Option<&str>,
+) -> Result<bool, String> {
+    if language.is_some_and(|language| !valid_lookup_language(language)) {
+        return Err("Unknown lookup language.".into());
+    }
+    let known: bool = connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM books WHERE id = ?1)",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(storage_error)?;
+    if !known {
+        return Ok(false);
+    }
+    match language {
+        Some(language) => connection.execute(
+            "INSERT INTO book_lookup_languages (book_id, language) VALUES (?1, ?2)
+             ON CONFLICT(book_id) DO UPDATE
+                SET language = excluded.language,
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+            params![id, language],
+        ),
+        None => connection.execute("DELETE FROM book_lookup_languages WHERE book_id = ?1", [id]),
+    }
+    .map_err(storage_error)?;
+    Ok(true)
 }
 
 /// One book of a renamed group: its series set by hand under the new name with the number it
@@ -1075,6 +1133,32 @@ mod tests {
             .unwrap();
         assert_eq!(left, 0);
     }
+    #[test]
+    fn a_books_lookup_language_is_kept_until_it_follows_the_book_again() {
+        let directory = tempdir().unwrap();
+        let first = directory.path().join("a.epub");
+        book(&first, None, None, &["<p>本</p>"]);
+        let database = directory.path().join("library.sqlite3");
+        let mut connection = open_catalog(&database).unwrap();
+        import_paths(&mut connection, &[first]);
+        let id = listed(&connection)[0]["id"].as_str().unwrap().to_string();
+        assert!(listed(&connection)[0].get("lookupLanguage").is_none());
+
+        assert!(choose_lookup_language(&connection, &id, Some("en")).unwrap());
+        assert!(choose_lookup_language(&connection, &id, Some("fr")).unwrap());
+        drop(connection);
+        let connection = open_catalog(&database).unwrap();
+        assert_eq!(listed(&connection)[0]["lookupLanguage"], "fr");
+
+        // Nothing but a lookup language is kept, and only for a book in the Library.
+        assert!(choose_lookup_language(&connection, &id, Some("auto")).is_err());
+        assert!(!choose_lookup_language(&connection, "unknown", Some("en")).unwrap());
+        assert_eq!(listed(&connection)[0]["lookupLanguage"], "fr");
+
+        assert!(choose_lookup_language(&connection, &id, None).unwrap());
+        assert!(listed(&connection)[0].get("lookupLanguage").is_none());
+    }
+
     #[test]
     fn renaming_a_group_keeps_each_books_volume_and_joins_a_group_of_that_name() {
         let directory = tempdir().unwrap();

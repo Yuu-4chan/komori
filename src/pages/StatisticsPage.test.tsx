@@ -112,7 +112,7 @@ beforeEach(() => {
   libraryCache.reset();
   vi.mocked(listLibrary).mockResolvedValue(books);
   vi.mocked(listReadingSessions).mockResolvedValue([
-    session(JA, new Date(2026, 8, 20, 9), 30, 6_000),
+    session(JA, new Date(2026, 8, 12, 9), 30, 6_000),
     session(JA, new Date(2026, 9, 14, 9), 60, 18_000),
     session(EN, new Date(2026, 9, 15, 8), 20, 6_000, {
       unit: "words",
@@ -458,6 +458,39 @@ describe("Statistics", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("graphs the range's reading by the day or month, in the measure chosen", async () => {
+    const save = vi.fn(async () => {});
+    renderPage({ load: vi.fn(async () => ({})), save } as unknown as AppearanceStore);
+    const chart = await screen.findByRole("region", { name: "Reading Over Time" });
+    const rows = () =>
+      within(chart)
+        .getAllByRole("row")
+        .map((row) => row.textContent);
+    expect(rows()).toEqual(["Wed, Oct 141h 00m", "Thu, Oct 1520m"]);
+    // A bar's value shows while it is pointed at, and by the arrow keys.
+    const slots = chart.querySelectorAll(".reading-chart__slot");
+    expect(slots).toHaveLength(31);
+    fireEvent.pointerEnter(slots[13]);
+    expect(within(chart).getByRole("status")).toHaveTextContent("1h 00mWed, Oct 14");
+    const plot = chart.querySelector(".reading-chart__plot")!;
+    fireEvent.keyDown(plot, { key: "ArrowRight" });
+    expect(within(chart).getByRole("status")).toHaveTextContent("20mThu, Oct 15");
+    fireEvent.pointerLeave(plot);
+    expect(within(chart).queryByRole("status")).toBeNull();
+
+    fireEvent.click(within(chart).getByRole("button", { name: "Characters" }));
+    expect(rows()).toEqual(["Wed, Oct 1418,000"]);
+    fireEvent.click(within(chart).getByRole("button", { name: "Speed" }));
+    expect(rows()).toEqual(["Wed, Oct 1418,000 Ch./h"]);
+    await waitFor(() =>
+      expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ statisticsChart: "speed" })),
+    );
+    // All time reads by the month.
+    fireEvent.click(screen.getByRole("button", { name: "Statistics range: Month" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /All time/ }));
+    expect(rows()).toEqual(["September 202612,000 Ch./h", "October 202618,000 Ch./h"]);
+  });
+
   it("shows each range's real reading and the Library's cards", async () => {
     renderPage();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -465,7 +498,7 @@ describe("Statistics", () => {
     const metric = (label: string) =>
       within(metrics).getByText(label, { selector: "span" }).closest("article")!;
     expect(metric("Reading time")).toHaveTextContent("1h 20m");
-    expect(metric("Reading time")).toHaveTextContent("+167% vs the month before");
+    expect(metric("Reading time")).toHaveTextContent("+167% vs the same days last month");
     expect(metric("Sessions")).toHaveTextContent("2");
     expect(metric("Characters read")).toHaveTextContent("18,000");
     expect(metric("Words read")).toHaveTextContent("6,000");
@@ -520,7 +553,7 @@ describe("Statistics", () => {
     thai.unmount();
     renderPage(store({ statisticsRange: "all" }));
     expect(
-      (await screen.findAllByText("All tracked reading since Sep 20, 2026")).length,
+      (await screen.findAllByText("All tracked reading since Sep 12, 2026")).length,
     ).toBeGreaterThan(0);
   });
 
@@ -666,7 +699,7 @@ describe("Statistics", () => {
     expect(metric("Reading time")).toHaveTextContent("30m");
     expect(metric("Reading time")).not.toHaveTextContent("vs");
     expect(
-      within(calendar).getByRole("button", { name: "September 20: 30m read" }),
+      within(calendar).getByRole("button", { name: "September 12: 30m read" }),
     ).toBeInTheDocument();
     // The arrows move by a month, Escape closes.
     await user.click(monthField);
@@ -717,7 +750,7 @@ describe("Statistics", () => {
 
     // Given a finished day, 秋の手紙 is listed after the book finished later, with all its sessions.
     vi.mocked(listReadingSessions).mockResolvedValueOnce([
-      session(JA, new Date(2026, 8, 20, 9), 30, 6_000),
+      session(JA, new Date(2026, 8, 12, 9), 30, 6_000),
       session(JA, new Date(2026, 9, 14, 9), 60, 18_000, {
         finishedAt: +new Date(2026, 9, 10, 12),
       }),
@@ -840,7 +873,7 @@ describe("Statistics", () => {
     await user.click(screen.getByRole("button", { name: "Month: October 2026" }));
     await user.click(screen.getByRole("button", { name: "September 2026" }));
     expect(
-      within(calendar).getByRole("button", { name: "September 20: 30m read" }),
+      within(calendar).getByRole("button", { name: "September 12: 30m read" }),
     ).toBeInTheDocument();
     expect(details).toHaveTextContent("Sep 1, 2026");
     // Today and All time show this month again, today chosen.

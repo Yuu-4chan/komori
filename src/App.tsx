@@ -9,6 +9,7 @@ import { SetupPage } from "./pages/SetupPage";
 import { StatisticsPage } from "./pages/StatisticsPage";
 import { getSetupPending, getStartupBook } from "./features/startup/startupApi";
 import { useLibraryImportController, LibraryImportContext } from "./features/library/libraryImport";
+import { lookupLanguageOf } from "./features/dictionary/lookupLanguage";
 import { useStarterDictionaryNotifications } from "./features/dictionary/useStarterDictionaries";
 import { UpdatesProvider } from "./features/updates/updates";
 import { refreshReaderFonts } from "./features/reader/readerFonts";
@@ -75,11 +76,14 @@ const mobile =
     : null;
 
 // `/dictionary?q=<text>` opens the Dictionary page searching that text, as the Reader's lookup
-// popup does; each query opens the page afresh.
+// popup does, in the `language` it read; each query opens the page afresh.
 function DictionaryRoute() {
   const [params] = useSearchParams();
   const query = params.get("q") ?? "";
-  return <DictionaryPage initialQuery={query} key={query} />;
+  const language = lookupLanguageOf(params.get("language"));
+  return (
+    <DictionaryPage initialQuery={query} language={language} key={`${language ?? ""} ${query}`} />
+  );
 }
 
 export function App() {

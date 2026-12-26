@@ -163,6 +163,13 @@
   bottom: max(0.75rem, calc(var(--safe-area-bottom) + 0.375rem));
 }
 
+/* The hint and the question at the book's end stay clear of the bottom row while it shows. */
+.reader-shell--mobile:has(.mobile-reader-controls) .reader-notice:not(.reader-return-point ~ *) {
+  bottom: calc(
+    max(0.75rem, calc(var(--safe-area-bottom) + 0.375rem)) + var(--mobile-control) + 0.7rem
+  );
+}
+
 /* The round buttons and the pill between them, drawn and colored as the reading pills are. */
 .mobile-reader-controls__button,
 .mobile-reader-controls__pill {

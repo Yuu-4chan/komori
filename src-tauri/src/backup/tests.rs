@@ -331,6 +331,7 @@ fn state(database: &Path) -> Vec<String> {
         "SELECT book_id || ':' || coalesce(series, '<none>') || ':' || coalesce(series_index, '')
            FROM book_series ORDER BY book_id",
         "SELECT book_id || ':' || title FROM book_titles ORDER BY book_id",
+        "SELECT book_id || ':' || language FROM book_lookup_languages ORDER BY book_id",
         "SELECT book_id || ':' || author FROM book_authors ORDER BY book_id",
         "SELECT book_id || ':' || locator || ':' || label || ':' || excerpt || ':' || created_at
            FROM bookmarks ORDER BY book_id, created_at",
@@ -364,6 +365,7 @@ fn read_state(fixture: &Fixture) {
              INSERT INTO book_series (book_id, series, series_index) VALUES ('{A}', 'Saga', 2);
              INSERT INTO book_series (book_id, series, series_index) VALUES ('{B}', NULL, NULL);
              INSERT INTO book_titles (book_id, title) VALUES ('{B}', 'Renamed B');
+             INSERT INTO book_lookup_languages (book_id, language) VALUES ('{B}', 'fr');
              INSERT INTO book_authors (book_id, author) VALUES ('{A}', 'Right Author');
              INSERT INTO bookmarks (id, book_id, locator, label, excerpt, created_at) VALUES
                ('{GONE}', '{A}',
@@ -422,6 +424,8 @@ fn export_and_restore_return_this_library_to_the_backup_exactly() {
     assert_eq!(backup.books[0].file_size, Some(10));
     assert_eq!(backup.books[0].bookmarks.len(), 1);
     assert_eq!(backup.books[1].manual_title.as_deref(), Some("Renamed B"));
+    assert_eq!(backup.books[0].lookup_language, None);
+    assert_eq!(backup.books[1].lookup_language.as_deref(), Some("fr"));
     assert_eq!(
         backup.books[0].manual_author.as_deref(),
         Some("Right Author")
@@ -463,6 +467,8 @@ fn export_and_restore_return_this_library_to_the_backup_exactly() {
              INSERT INTO reading_positions (book_id, spine_index, progress) VALUES ('{B}', 1, 0.1);
              DELETE FROM book_series WHERE book_id = '{A}';
              DELETE FROM book_titles;
+             DELETE FROM book_lookup_languages;
+             INSERT INTO book_lookup_languages (book_id, language) VALUES ('{A}', 'de');
              DELETE FROM book_authors;
              INSERT INTO book_titles (book_id, title) VALUES ('{A}', 'Renamed A');
              DELETE FROM bookmarks;
@@ -533,6 +539,7 @@ fn matching_prefers_ids_then_file_then_unique_title() {
         author: Some("Author".into()),
         manual_series: None,
         manual_title: None,
+        lookup_language: None,
         manual_author: None,
         position: None,
         progress: None,
@@ -583,6 +590,7 @@ fn ambiguous_file_or_metadata_matches_are_never_guessed_in_either_catalog_order(
         author: Some("Author".into()),
         manual_series: None,
         manual_title: None,
+        lookup_language: None,
         manual_author: None,
         position: None,
         progress: None,

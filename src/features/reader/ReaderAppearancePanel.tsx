@@ -9,6 +9,7 @@ import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { Select } from "../../components/ui/Select";
 import { readerFooterChoices, type ReaderFooterPreferences } from "./footerPreferences";
 import { readerWheelStep, readerChapterWheelThreshold as thresholdRange } from "./navigationInput";
+import { lookupLanguages, type LookupLanguage } from "../dictionary/lookupLanguage";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import {
   readerFontSize,
@@ -102,6 +103,9 @@ export interface ReaderAppearancePanelProps extends ReaderThemeSectionProps {
   /** How far one mouse wheel step scrolls a continuous book, in pixels. */
   wheelStep: number;
   onWheelStepChange: (wheelStep: number) => void;
+  /** The language the open book's lookups read; its row shows only with one. */
+  lookupLanguage?: LookupLanguage;
+  onLookupLanguageChange?: (language: LookupLanguage) => void;
   /**
    * In the phone's Appearance sheet: no heading, theme or background (the sheet shows its own
    * themes), none of the rows for a window, a wheel or pages across, and no hints.
@@ -181,6 +185,8 @@ export function ReaderAppearancePanel({
   onViewModeChange,
   wheelStep,
   onWheelStepChange,
+  lookupLanguage,
+  onLookupLanguageChange,
   touch = false,
   ...theme
 }: ReaderAppearancePanelProps) {
@@ -516,6 +522,24 @@ export function ReaderAppearancePanel({
             )
           ))}
       </section>
+      {lookupLanguage && (
+        <section className="reader-appearance-card" aria-labelledby="reader-appearance-this-book">
+          <h3 className="reader-appearance-card__title" id="reader-appearance-this-book">
+            {t("appearancePanel.thisBook")}
+          </h3>
+          <div className="reader-appearance-rows">
+            <Select
+              label={t("popupSettings.lookupLanguage")}
+              value={lookupLanguage}
+              options={lookupLanguages.map((value) => ({
+                value,
+                label: t(`lookupLanguage.${value}`),
+              }))}
+              onChange={(language) => onLookupLanguageChange?.(language)}
+            />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -17,6 +17,8 @@ const LAST_BOOK: &str = "last-book";
 /// Present from a new catalog's creation until its setup is finished or skipped, so a library
 /// from before the setup existed never meets it, and one closed halfway is offered it again.
 const SETUP: &str = "setup";
+/// Present the same way until the Reader's one hint, in a new reader's first book, was seen.
+const READER_HINT: &str = "reader-hint";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -223,30 +225,31 @@ pub async fn save_startup_preferences(
     .map_err(|e| e.to_string())?
 }
 
-/// Marks a catalog just created as waiting for its setup.
+/// Marks a catalog just created as waiting for its setup and the Reader's hint.
 pub(crate) fn offer_setup(connection: &Connection) -> Result<(), String> {
     connection
         .execute(
-            "INSERT OR IGNORE INTO preferences (name, value) VALUES (?1, 'pending')",
-            [SETUP],
+            "INSERT OR IGNORE INTO preferences (name, value)
+             VALUES (?1, 'pending'), (?2, 'pending')",
+            [SETUP, READER_HINT],
         )
         .map_err(storage_error)?;
     Ok(())
 }
 
-fn setup_pending(connection: &Connection) -> Result<bool, String> {
+fn is_pending(connection: &Connection, name: &str) -> Result<bool, String> {
     connection
         .query_row(
             "SELECT EXISTS (SELECT 1 FROM preferences WHERE name = ?1)",
-            [SETUP],
+            [name],
             |row| row.get(0),
         )
         .map_err(storage_error)
 }
 
-fn end_setup(connection: &Connection) -> Result<(), String> {
+fn end_pending(connection: &Connection, name: &str) -> Result<(), String> {
     connection
-        .execute("DELETE FROM preferences WHERE name = ?1", [SETUP])
+        .execute("DELETE FROM preferences WHERE name = ?1", [name])
         .map_err(storage_error)?;
     Ok(())
 }
@@ -255,7 +258,7 @@ fn end_setup(connection: &Connection) -> Result<(), String> {
 #[tauri::command]
 pub async fn get_setup_pending(catalog: State<'_, CatalogState>) -> Result<bool, String> {
     let database = catalog.database.clone();
-    tauri::async_runtime::spawn_blocking(move || setup_pending(&open_catalog(&database)?))
+    tauri::async_runtime::spawn_blocking(move || is_pending(&open_catalog(&database)?, SETUP))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -263,9 +266,28 @@ pub async fn get_setup_pending(catalog: State<'_, CatalogState>) -> Result<bool,
 #[tauri::command]
 pub async fn finish_setup(catalog: State<'_, CatalogState>) -> Result<(), String> {
     let database = catalog.database.clone();
-    tauri::async_runtime::spawn_blocking(move || end_setup(&open_catalog(&database)?))
+    tauri::async_runtime::spawn_blocking(move || end_pending(&open_catalog(&database)?, SETUP))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Whether the Reader's hint has yet to be seen.
+#[tauri::command]
+pub async fn get_reader_hint_pending(catalog: State<'_, CatalogState>) -> Result<bool, String> {
+    let database = catalog.database.clone();
+    tauri::async_runtime::spawn_blocking(move || is_pending(&open_catalog(&database)?, READER_HINT))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn end_reader_hint(catalog: State<'_, CatalogState>) -> Result<(), String> {
+    let database = catalog.database.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        end_pending(&open_catalog(&database)?, READER_HINT)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -372,12 +394,17 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let connection = open_catalog(&directory.path().join("library.sqlite3")).unwrap();
         // A library from before the setup existed.
-        assert!(!setup_pending(&connection).unwrap());
+        for name in [SETUP, READER_HINT] {
+            assert!(!is_pending(&connection, name).unwrap());
+        }
         offer_setup(&connection).unwrap();
         offer_setup(&connection).unwrap();
-        assert!(setup_pending(&connection).unwrap());
-        end_setup(&connection).unwrap();
-        assert!(!setup_pending(&connection).unwrap());
+        end_pending(&connection, SETUP).unwrap();
+        assert!(!is_pending(&connection, SETUP).unwrap());
+        // The Reader's hint waits for the first book, however the setup ended.
+        assert!(is_pending(&connection, READER_HINT).unwrap());
+        end_pending(&connection, READER_HINT).unwrap();
+        assert!(!is_pending(&connection, READER_HINT).unwrap());
     }
 
     #[test]

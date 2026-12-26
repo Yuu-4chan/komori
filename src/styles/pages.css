@@ -235,6 +235,50 @@
 .settings-content__heading h2 {
   font-size: var(--font-size-4);
 }
+.settings-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-results li + li {
+  border-top: 1px solid var(--border-soft);
+}
+.settings-results button {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 1rem;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: start;
+}
+.settings-results button:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+.settings-results button:focus-visible {
+  outline-offset: -2px;
+}
+.settings-results strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.settings-results strong + span {
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+}
+/* The setting a search opened, marked for a moment. */
+.settings-content [data-found] {
+  background: var(--accent-soft);
+}
+/* A card's heading has no row to fill: its mark gets room and round corners. */
+.settings-content .settings-card__heading[data-found] {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 0.5rem var(--accent-soft);
+}
 .settings-inline-link {
   padding: 0;
   border: 0;

@@ -1,6 +1,7 @@
 import { i18n } from "../../i18n/i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { LookupLanguage } from "../dictionary/lookupLanguage";
 import { runBulkOperation, type RemovalBatch } from "../operations/bulkOperation";
 
 export interface LibraryBook {
@@ -42,6 +43,8 @@ export interface LibraryBook {
   uniqueKanji?: number | null;
   /** Words in any other book, as the Reader counts them. */
   words?: number | null;
+  /** The language its lookups read, when one was chosen in the Reader. */
+  lookupLanguage?: string | null;
 }
 
 /** Whole-book progress as the Reader's footer counts it. */
@@ -105,10 +108,30 @@ export async function markBooksCompleted(ids: string[], completedAt?: number): P
   return invoke<string[]>("mark_books_completed", { ids, completedAt: completedAt ?? null });
 }
 
+/** Whether the Reader may ask, near the book's end, if it is finished. */
+export async function getCompletionOffer(id: string): Promise<boolean> {
+  return isTauri() && (await invoke<unknown>("get_completion_offer", { id })) === true;
+}
+
+/** Keeps that the reader closed that question, so this book is not asked about again. */
+export async function declineBookCompletion(id: string): Promise<void> {
+  requireDesktop();
+  await invoke("decline_book_completion", { id });
+}
+
 /** Changes the day a completed book was finished; false when it is not completed. */
 export async function setBookCompletedDate(bookId: string, completedAt: number): Promise<boolean> {
   requireDesktop();
   return invoke<boolean>("set_book_completed_date", { bookId, completedAt });
+}
+
+/** Keeps the language a book's lookups read; none follows the book's own language again. */
+export async function setBookLookupLanguage(
+  bookId: string,
+  language: LookupLanguage | null,
+): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("set_book_lookup_language", { bookId, language });
 }
 
 /** Resolves one catalog record by ID without loading or checking the whole Library. */

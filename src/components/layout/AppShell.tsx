@@ -17,8 +17,8 @@ import { useI18n } from "../../i18n/i18n";
 /**
  * The application frame. Its top bar is the window's title bar: it drags the window, holds the
  * brand, the Library's search, Settings (marked while open), Add books, and the window controls,
- * and its controls float over the page once it scrolls. On other pages, searching or adding
- * books opens the Library to show it. Below it the page scrolls, and a floating dock of
+ * and its controls float over the page once it scrolls. Settings searches its settings there. On
+ * other pages, searching or adding books opens the Library to show it. Below it the page scrolls, and a floating dock of
  * destinations sits at the bottom, the current one larger.
  */
 export function AppShell() {
@@ -29,6 +29,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const imports = useLibraryImport();
   const onLibrary = pathname === "/library" || pathname === "/";
+  // Settings searches its settings in the same field.
+  const searchesItself = onLibrary || pathname === "/settings";
   // The Library and the Dictionary page scroll long lists with the middle button.
   const autoscrolls = onLibrary || pathname === "/dictionary";
   const { middleClickAutoscroll } = useAppearance();
@@ -103,7 +105,7 @@ export function AppShell() {
           </NavLink>
           <div className="app-topbar__center">
             <div className="app-topbar__search" ref={setSearchSlot}>
-              {onLibrary ? null : <SearchInLibrary />}
+              {searchesItself ? null : <SearchInLibrary />}
             </div>
             <NavLink
               aria-label={t("shell.settings")}

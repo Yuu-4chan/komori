@@ -74,11 +74,14 @@ type ListState =
  * language chooses the lookup language through `onLookupLanguageChange`. */
 export function DictionarySources({
   lookupLanguage = defaultLookupLanguage,
+  shownLanguage,
   onLookupLanguageChange,
   starterDefinitions,
   onStarterDefinitionsChange,
 }: {
   lookupLanguage?: LookupLanguage;
+  /** Another language to show first, such as an open book's without a dictionary. */
+  shownLanguage?: LookupLanguage;
   onLookupLanguageChange?: (language: LookupLanguage) => void;
   starterDefinitions?: DefinitionLanguage | "";
   onStarterDefinitionsChange?: (language: DefinitionLanguage) => void;
@@ -121,8 +124,8 @@ export function DictionarySources({
   // The removal this card ran: it reports that removal's items itself, so the shared notice
   // tells only what the card does not (a failed reclaim). Removals run elsewhere keep theirs.
   const [ownRemoval, setOwnRemoval] = useState<string | null>(null);
-  const [language, setLanguage] = useState(lookupLanguage);
-  useEffect(() => setLanguage(lookupLanguage), [lookupLanguage]);
+  const [language, setLanguage] = useState(shownLanguage ?? lookupLanguage);
+  useEffect(() => setLanguage(shownLanguage ?? lookupLanguage), [shownLanguage, lookupLanguage]);
   const moveHintId = useId();
   // Another operation than this card's own move, which the card names when it refuses a move.
   const blocked =

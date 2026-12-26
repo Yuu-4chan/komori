@@ -70,9 +70,15 @@ import type {
   ReaderSelection,
   ReaderStatus,
 } from "./renderer";
+import { ReaderCompletionOffer, ReaderHint, useReaderHint } from "./ReaderNotices";
 import { ReaderLookupPopup, type ChildLookupRequest } from "./ReaderLookupPopup";
 import { useDefinitionSources } from "../dictionary/definitionSources";
-import { lookupLanguageOf } from "../dictionary/lookupLanguage";
+import { setBookLookupLanguage } from "../library/libraryApi";
+import {
+  isLookupLanguage,
+  lookupLanguageOf,
+  type LookupLanguage,
+} from "../dictionary/lookupLanguage";
 import {
   ReaderReadingStatus,
   ReadingSpeedValue,
@@ -267,8 +273,6 @@ export function ReaderShell({
   const navigate = useNavigate();
   const appearance = useAppearance();
   const { fonts: managedFonts, loaded: fontsListed } = useReaderFonts();
-  // The popup font loads with the book, so the first lookup shows in it at once.
-  usePopupFont(appearance.readerPopupFont, appearance.lookupLanguage);
   // The default Yu Mincho, or the Noto Serif JP that stands in for it on a computer without it.
   const shownAsianFont = useAsianFontFallback(appearance.readerAsianFont);
   const bookLanguage = identity.status === "book" ? identity.book.language : undefined;
@@ -335,7 +339,44 @@ export function ReaderShell({
     )
     .map((f) => ({ id: f.id, family: f.family, weight: f.weight!, style: f.style! }));
   const { readerPopupWidth, readerPopupHeight, readerPopupChildLevels } = appearance;
-  const { lookupLanguage } = appearance;
+  // Lookups read the language chosen for this book, else the book's own when it has a
+  // dictionary, else the app's lookup language.
+  const openBook = identity.status === "book" ? identity.book : null;
+  const [pickedLookupLanguage, setPickedLookupLanguage] = useState<{
+    bookId: string;
+    language: LookupLanguage | null;
+  } | null>(null);
+  const savedLookupLanguage = isLookupLanguage(openBook?.lookupLanguage)
+    ? openBook.lookupLanguage
+    : null;
+  const chosenLookupLanguage =
+    pickedLookupLanguage && pickedLookupLanguage.bookId === openBook?.id
+      ? pickedLookupLanguage.language
+      : savedLookupLanguage;
+  const bookLookupLanguage = lookupLanguageOf(bookLanguage);
+  const otherLanguage =
+    bookLookupLanguage !== appearance.lookupLanguage ? bookLookupLanguage : undefined;
+  const otherDefinitions = useDefinitionSources(otherLanguage !== undefined, otherLanguage);
+  // A book in another lookup language than lookups read, with no dictionary of its own.
+  const bookWithoutDictionary =
+    !chosenLookupLanguage && otherDefinitions === false ? otherLanguage : undefined;
+  const followedLookupLanguage =
+    otherLanguage && otherDefinitions ? otherLanguage : appearance.lookupLanguage;
+  const lookupLanguage = chosenLookupLanguage ?? followedLookupLanguage;
+  const chooseLookupLanguage = (language: LookupLanguage) => {
+    if (!openBook) return;
+    const before = pickedLookupLanguage;
+    // The book's own language, once it is the one followed, needs no choice of its own.
+    const follows = language === bookLookupLanguage && language === followedLookupLanguage;
+    const picked = { bookId: openBook.id, language: follows ? null : language };
+    setPickedLookupLanguage(picked);
+    setBookLookupLanguage(picked.bookId, picked.language).catch(() => {
+      setPickedLookupLanguage((current) => (current === picked ? before : current));
+      showFeedback(i18n().t("devices.saveError"));
+    });
+  };
+  // The popup font loads with the book, so the first lookup shows in it at once.
+  usePopupFont(appearance.readerPopupFont, lookupLanguage);
   const triggerKey = JSON.stringify({ ...normalizeLookupTriggers(appearance), lookupLanguage });
   const triggers = useMemo(() => JSON.parse(triggerKey) as LookupTriggerPreferences, [triggerKey]);
   const triggersRef = useRef(triggers);
@@ -346,11 +387,6 @@ export function ReaderShell({
   const [lookups, setLookups] = useState<Lookup[]>([]);
   // Read once for the book's popups rather than once per lookup.
   const definitionSources = useDefinitionSources(true, lookupLanguage);
-  // A book in another lookup language than lookups read, with no dictionary of its own.
-  const bookLookupLanguage = lookupLanguageOf(bookLanguage);
-  const otherLanguage = bookLookupLanguage !== lookupLanguage ? bookLookupLanguage : undefined;
-  const otherDefinitions = useDefinitionSources(otherLanguage !== undefined, otherLanguage);
-  const bookWithoutDictionary = otherDefinitions === false ? otherLanguage : undefined;
   const lookup = lookups[0] ?? null;
   const lookupOpen = useRef(false);
   // When a press last closed the lookup, so the phone's tap that did reads on no further.
@@ -1202,6 +1238,22 @@ export function ReaderShell({
     if (openedId) void rememberLastBook(openedId);
   }, [openedId]);
 
+  const hint = useReaderHint(status === "ready", lookup !== null);
+  const canLookUp =
+    triggers.readerPopupEnabled &&
+    definitionSources !== false &&
+    (MobileReader ? appearance.readerTapLookup : triggers.readerPopupShiftLookup);
+  const hintLines: MessageKey[] = [
+    ...(canLookUp
+      ? [MobileReader ? ("reader.hintTap" as const) : ("reader.hintShift" as const)]
+      : []),
+    ...(MobileReader
+      ? (["reader.hintMenuTap"] as const)
+      : sidebarPinned
+        ? []
+        : (["reader.hintMenuEdge"] as const)),
+  ];
+
   const session = useReadingSession(
     rendererFactory,
     status === "ready",
@@ -1771,7 +1823,12 @@ export function ReaderShell({
     <ReaderLookupPopup
       key={shown.id}
       onMatch={shown.onMatch}
-      onSearchTerm={(term) => navigate(`/dictionary?q=${encodeURIComponent(term)}`)}
+      onSearchTerm={(term) =>
+        navigate(
+          `/dictionary?q=${encodeURIComponent(term)}` +
+            (lookupLanguage === appearance.lookupLanguage ? "" : `&language=${lookupLanguage}`),
+        )
+      }
       onChildLookup={
         depth < readerPopupChildLevels ? (request) => openChildLookup(depth, request) : undefined
       }
@@ -1785,6 +1842,7 @@ export function ReaderShell({
       placement={shown.placement}
       definitionSources={definitionSources}
       bookWithoutDictionary={bookWithoutDictionary}
+      language={lookupLanguage}
       query={shown.query}
       part={shown.part}
       readerContext={{
@@ -1969,6 +2027,10 @@ export function ReaderShell({
     onCreateCustomTheme: createReaderCustomTheme,
     onCustomThemeChange: updateReaderCustomTheme,
     onDeleteCustomTheme: deleteReaderCustomTheme,
+    // A book opened from a folder keeps no choices of its own.
+    lookupLanguage:
+      openBook && !outsideLibrary && appearance.readerPopupEnabled ? lookupLanguage : undefined,
+    onLookupLanguageChange: chooseLookupLanguage,
   };
   return (
     <ThemeScope.Provider value={sidebarStyle}>
@@ -2274,13 +2336,22 @@ export function ReaderShell({
             />
           )}
           {status === "ready" && placeUnreadable && (
-            <div className="reader-place-notice" role="status">
+            <div className="reader-place-notice" role="status" style={sidebarStyle}>
               <span>{t("reader.placeUnreadable")}</span>
               <Button tone="secondary" onClick={retryPlace}>
                 {t("common.tryAgain")}
               </Button>
             </div>
           )}
+          {status === "ready" && hint.pending && hintLines.length ? (
+            <ReaderHint lines={hintLines} onClose={hint.end} />
+          ) : openedId ? (
+            <ReaderCompletionOffer
+              bookId={openedId}
+              onFeedback={showFeedback}
+              progress={progress}
+            />
+          ) : null}
           <p className="reader-floating-feedback" role="status" aria-live="polite">
             {escapeWarning ? t("reader.escapeAgain") : feedback}
           </p>

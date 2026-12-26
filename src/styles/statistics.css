@@ -1325,3 +1325,147 @@ div.statistics-card__empty p {
   color: var(--accent-ink);
   font-weight: 600;
 }
+
+/* The reading graph: one accent-colored bar per day or month over a few hairlines. */
+.reading-chart__heading {
+  flex-wrap: wrap;
+}
+
+.reading-chart__heading .segmented-control--toolbar {
+  grid-auto-columns: auto;
+}
+
+.reading-chart__heading .segmented-control--toolbar button {
+  padding: 0 0.8rem;
+}
+
+.reading-chart__body {
+  padding: 1.5rem 1.25rem 1rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.reading-chart__ticks {
+  position: relative;
+  min-width: 3.25rem;
+}
+
+.reading-chart__ticks span {
+  position: absolute;
+  inset-inline-end: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(50%);
+}
+
+.reading-chart__plot {
+  position: relative;
+  height: 12.5rem;
+}
+
+.reading-chart__line {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--border-soft);
+}
+
+.reading-chart__bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.reading-chart__slot {
+  min-width: 0;
+  padding-inline: 1px;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.reading-chart__slot--shown {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+.reading-chart__bar {
+  width: 100%;
+  max-width: 24px;
+  min-height: 2px;
+  background: var(--stat-series-1);
+  border-radius: 4px 4px 0 0;
+}
+
+/* Kept inside the plot: at its start edge over the first bar, at its end edge over the last. */
+.reading-chart__tip {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 0.75rem);
+  inset-inline-start: calc(var(--chart-at) * 100%);
+  padding: 0.4rem 0.6rem;
+  display: grid;
+  gap: 0.1rem;
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--font-size-1);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(calc(var(--chart-at) * -100%));
+}
+
+:root[dir="rtl"] .reading-chart__tip {
+  transform: translateX(calc(var(--chart-at) * 100%));
+}
+
+.reading-chart__tip strong {
+  font-size: var(--font-size-2);
+}
+
+.reading-chart__tip span {
+  color: var(--text-muted);
+}
+
+.reading-chart__days {
+  position: relative;
+  grid-column: 2;
+  height: 1.5rem;
+}
+
+.reading-chart__days span {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-start: calc(var(--chart-at) * 100%);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+:root[dir="rtl"] .reading-chart__days span {
+  transform: translateX(50%);
+}
+
+@media (max-width: 680px) {
+  .reading-chart__body {
+    padding: 1.25rem 0.875rem 0.875rem;
+    column-gap: 0.5rem;
+  }
+
+  .reading-chart__ticks {
+    min-width: 2.75rem;
+  }
+
+  .reading-chart__heading .segmented-control--toolbar button {
+    padding: 0 0.6rem;
+  }
+}

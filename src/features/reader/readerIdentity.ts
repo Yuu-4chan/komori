@@ -2,7 +2,15 @@ import type { LibraryBook } from "../library/libraryApi";
 
 type ReaderBook = Pick<
   LibraryBook,
-  "id" | "title" | "author" | "availability" | "hasCover" | "language" | "series" | "seriesIndex"
+  | "id"
+  | "title"
+  | "author"
+  | "availability"
+  | "hasCover"
+  | "language"
+  | "lookupLanguage"
+  | "series"
+  | "seriesIndex"
 >;
 
 export type ReaderIdentity =

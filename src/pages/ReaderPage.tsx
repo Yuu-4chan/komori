@@ -80,6 +80,7 @@ export function ReaderPage({
           availability: found.availability,
           hasCover: found.hasCover,
           language: found.language,
+          lookupLanguage: found.lookupLanguage,
           series: found.series ?? null,
           seriesIndex: found.seriesIndex ?? null,
         };

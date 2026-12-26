@@ -6,6 +6,10 @@ import {
   addDays,
   bestStreakInMonth,
   calendarMonth,
+  chartBars,
+  chartTicks,
+  chartValue,
+  comparedTotals,
   completionOrder,
   currentStreak,
   dayCount,
@@ -18,6 +22,7 @@ import {
   speed,
   startOfDay,
   summarize,
+  type StatisticsRange,
 } from "./statistics";
 import { normalizeSession, type StoredReadingSession } from "./statisticsApi";
 
@@ -120,8 +125,6 @@ describe("statistics", () => {
     expect(speed(month.characters, month.characterMs)).toBe(18_000);
     expect(speed(month.words, month.wordMs)).toBe(6_000);
     expect(speed(10, 59_000)).toBeNull();
-    const previous = summarize(sessions, rangePeriods("month", now).previous);
-    expect(previous).toMatchObject({ sessions: 1, characters: 9_000 });
     const today = summarize(sessions, rangePeriods("today", now).current);
     expect(today).toMatchObject({ sessions: 2, characters: 3_000, words: 2_000 });
     expect(summarize(sessions, rangePeriods("all", now).current).sessions).toBe(4);
@@ -163,6 +166,96 @@ describe("statistics", () => {
       end: +addDays(startOfDay(now), 1),
     });
     expect(dayCount(new Date(2026, 2, 1), new Date(2026, 2, 31))).toBe(31);
+  });
+
+  it("compares a range still going with as much of the one before", () => {
+    const morning = new Date(2026, 9, 15, 10, 30);
+    // Yesterday up to this time, not its whole evening.
+    expect(rangePeriods("today", morning).previous).toEqual({
+      start: +new Date(2026, 9, 14),
+      end: +new Date(2026, 9, 14, 10, 30),
+    });
+    // The month before up to the same day and time; whole when it has no such day.
+    expect(rangePeriods("month", morning).previous).toEqual({
+      start: +new Date(2026, 8, 1),
+      end: +new Date(2026, 8, 15, 10, 30),
+    });
+    expect(rangePeriods("month", new Date(2026, 2, 31, 9)).previous).toEqual({
+      start: +new Date(2026, 1, 1),
+      end: +new Date(2026, 2, 1),
+    });
+    // A month that is over is compared whole.
+    expect(rangePeriods("month", morning, { month: new Date(2026, 7, 1) }).previous).toEqual({
+      start: +new Date(2026, 6, 1),
+      end: +new Date(2026, 7, 1),
+    });
+    // Seven days up to now, and the seven before up to the same time.
+    expect(rangePeriods("custom", morning).previous).toEqual({
+      start: +new Date(2026, 9, 2),
+      end: +new Date(2026, 9, 8, 10, 30),
+    });
+    // A session still going at that time counts for its part before it.
+    const sessions = [
+      session(A, new Date(2026, 9, 14, 9), 30, 6_000),
+      session(A, new Date(2026, 9, 14, 10, 15), 60, 8_000),
+      session(A, new Date(2026, 9, 14, 21), 90, 30_000),
+      session(B, new Date(2026, 9, 14, 8), 10, 900, { unit: "words" }),
+    ];
+    expect(comparedTotals(sessions, rangePeriods("today", morning).previous!)).toEqual({
+      sessions: 3,
+      activeMs: 55 * 60_000,
+      characters: 8_000,
+      characterMs: 45 * 60_000,
+      words: 900,
+      wordMs: 10 * 60_000,
+    });
+  });
+
+  it("charts a range by its days, and a long one by its months", () => {
+    const sessions = [
+      session(A, new Date(2026, 6, 31, 23, 50), 60, 12_000),
+      session(A, new Date(2026, 9, 1, 8), 30, 9_000),
+      session(A, new Date(2026, 9, 1, 20), 30, 6_000),
+      session(B, new Date(2026, 9, 15, 7), 20, 2_000, { unit: "words" }),
+    ];
+    const of = (range: StatisticsRange, choice?: Parameters<typeof rangePeriods>[2]) =>
+      chartBars(sessions, range, now, rangePeriods(range, now, choice).current);
+    const month = of("month");
+    expect([month.by, month.bars.length]).toEqual(["day", 31]);
+    expect(month.bars[0].totals).toMatchObject({ activeMs: 60 * 60_000, characters: 15_000 });
+    expect(month.bars[14].totals).toMatchObject({ words: 2_000, characters: 0 });
+    // Today is shown among the last week's days.
+    const week = of("today");
+    expect(week.bars.map(({ date }) => date.getDate())).toEqual([9, 10, 11, 12, 13, 14, 15]);
+    // Every month since the first session, those without reading too.
+    const all = of("all");
+    expect(all.by).toBe("month");
+    expect(all.bars.map(({ date, totals }) => [date.getMonth(), totals.characters])).toEqual([
+      [6, 12_000],
+      [7, 0],
+      [8, 0],
+      [9, 15_000],
+    ]);
+    expect(all.bars.map(({ totals }) => chartValue(totals, "speed", "characters"))).toEqual([
+      12_000,
+      null,
+      null,
+      15_000,
+    ]);
+    expect(of("custom").bars).toHaveLength(7);
+    const long = of("custom", { from: new Date(2026, 6, 20), to: new Date(2026, 9, 15) });
+    expect([long.by, long.bars.length]).toEqual(["month", 4]);
+    expect(chartBars([], "all", now, null)).toMatchObject({ by: "day" });
+  });
+
+  it("puts the graph's lines on round values", () => {
+    const minutes = (max: number) => chartTicks(max * 60_000, "time").map((tick) => tick / 60_000);
+    expect(minutes(0)).toEqual([0, 1]);
+    expect(minutes(47)).toEqual([0, 15, 30, 45, 60]);
+    expect(minutes(200)).toEqual([0, 60, 120, 180, 240]);
+    expect(minutes(60 * 90)).toEqual([0, 3000, 6000]);
+    expect(chartTicks(17_300, "characters")).toEqual([0, 5_000, 10_000, 15_000, 20_000]);
+    expect(chartTicks(3, "words")).toEqual([0, 1, 2, 3]);
   });
 
   it("builds the month's calendar, heat levels and streaks", () => {

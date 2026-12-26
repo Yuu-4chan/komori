@@ -87,6 +87,8 @@ interface ReaderLookupPopupProps {
    * language supplies definitions: a lookup that matches nothing says so.
    */
   bookWithoutDictionary?: LookupLanguage;
+  /** The language the open book's lookups read; the preview reads the app's lookup language. */
+  language?: LookupLanguage;
 }
 
 /**
@@ -110,6 +112,7 @@ export function ReaderLookupPopup({
   retry = 0,
   definitionSources = null,
   bookWithoutDictionary,
+  language,
 }: ReaderLookupPopupProps) {
   const appearance = useAppearance();
   const i18n = useI18n();
@@ -139,8 +142,12 @@ export function ReaderLookupPopup({
     readerPopupFont,
     readerTheme,
     readerCustomThemes,
-    lookupLanguage,
   } = appearance;
+  const lookupLanguage = language ?? appearance.lookupLanguage;
+  /** The Dictionary settings, showing the dictionaries of `language`. */
+  const dictionarySettings = (language: LookupLanguage) =>
+    "/settings?section=dictionary" +
+    (language === appearance.lookupLanguage ? "" : `&language=${language}`);
   const dictionaryStyle = readerPopupStyle === "dictionary";
   const font = usePopupFont(readerPopupFont, lookupLanguage);
   const [state, setState] = useState<LookupState>({ status: "loading" });
@@ -192,7 +199,13 @@ export function ReaderLookupPopup({
     };
   }, [query, part, onMatch, policyKey, revision, retry, readerPopupMaxResults, lookupLanguage]);
 
-  usePopupScanning(root, ".reader-lookup__body", onChildLookup, appearance, childId);
+  usePopupScanning(
+    root,
+    ".reader-lookup__body",
+    onChildLookup,
+    { ...appearance, lookupLanguage },
+    childId,
+  );
 
   // Inside the Reader, kanji and glossary links open a child popup beside the link.
   const searchTerm = onChildLookup
@@ -282,7 +295,7 @@ export function ReaderLookupPopup({
                   : noDictionaryFor(lookupLanguage)
               }
             />
-            <Link className="button button--secondary" to="/settings?section=dictionary">
+            <Link className="button button--secondary" to={dictionarySettings(lookupLanguage)}>
               {t("dictionaryPage.getDictionaries")}
             </Link>
           </div>
@@ -299,7 +312,10 @@ export function ReaderLookupPopup({
               }
             />
             {bookWithoutDictionary ? (
-              <Link className="button button--secondary" to="/settings?section=dictionary">
+              <Link
+                className="button button--secondary"
+                to={dictionarySettings(bookWithoutDictionary)}
+              >
                 {t("dictionaryPage.getDictionaries")}
               </Link>
             ) : (

@@ -622,6 +622,7 @@ pub(crate) fn mark_unread(connection: &mut Connection, id: &str) -> Result<bool,
     for sql in [
         "DELETE FROM reading_positions WHERE book_id = ?1",
         "DELETE FROM book_progress WHERE book_id = ?1",
+        "DELETE FROM book_completion_declined WHERE book_id = ?1",
         "UPDATE reading_sessions SET finish_cleared = 1, finished_at = NULL WHERE book_id = ?1",
     ] {
         transaction.execute(sql, [id]).map_err(storage_error)?;

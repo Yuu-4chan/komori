@@ -30,12 +30,15 @@ import {
   type DailyEditTarget,
 } from "../features/statistics/DailyActivityEditor";
 import { DayPicker, dayValue, parseDay } from "../features/statistics/DayPicker";
+import { ReadingChart } from "../features/statistics/ReadingChart";
 import { MonthPicker } from "../features/statistics/MonthPicker";
 import { useToday } from "../features/statistics/useToday";
 import {
   addDays,
   bestStreakInMonth,
   calendarMonth,
+  chartBars,
+  comparedTotals,
   completionOrder,
   CUSTOM_RANGE_DAYS,
   currentStreak,
@@ -49,6 +52,7 @@ import {
   startOfMonth,
   summarize,
   type ActivitySummary,
+  type ComparedTotals,
   type StatisticsRange,
 } from "../features/statistics/statistics";
 import {
@@ -86,13 +90,20 @@ type Loaded = {
   books: LibraryBook[];
   sessions: StoredReadingSession[];
   devices: ReadingDevice[];
+  /** When they were read, which a range still going is compared up to. */
+  at: Date;
 };
 
 export function StatisticsPage() {
   const navigate = useNavigate();
   const MobileHeader = useContext(MobileHeaderContext);
   const source = useContext(StatisticsSourceContext);
-  const { statisticsEnabled, statisticsRange: range, setStatistics } = useAppearance();
+  const {
+    statisticsEnabled,
+    statisticsRange: range,
+    statisticsChart,
+    setStatistics,
+  } = useAppearance();
   const { t, tp, language } = useI18n();
   const [data, setData] = useState<Loaded | "loading" | "failed">("loading");
   const [kanji, setKanji] = useState<LibraryKanji[] | null | "failed">(null);
@@ -131,7 +142,7 @@ export function StatisticsPage() {
         listReadingDevices().catch(() => []),
       ]);
       if (version !== loadVersion.current) return;
-      setData({ books, sessions, devices });
+      setData({ books, sessions, devices, at: new Date() });
     } catch {
       if (version === loadVersion.current) setData("failed");
     }
@@ -181,14 +192,15 @@ export function StatisticsPage() {
     // Removed books are named in the interface language.
   }, [loaded, devices, language]);
   const sessions = useMemo(() => loaded?.sessions ?? [], [loaded]);
+  const asOf = loaded && loaded.at > now ? loaded.at : now;
   const periods = useMemo(
     () =>
-      rangePeriods(range, now, {
+      rangePeriods(range, asOf, {
         month: rangeMonth,
         from: parseDay(rangeDays.from) ?? undefined,
         to: parseDay(rangeDays.to) ?? undefined,
       }),
-    [range, now, rangeMonth, rangeDays],
+    [range, asOf, rangeMonth, rangeDays],
   );
   // Books the Library shows completed count as finished, even with no session reading them to the end.
   const completions = useMemo(
@@ -201,8 +213,12 @@ export function StatisticsPage() {
   );
   const finishes = useMemo(() => finishDates(sessions, completions), [sessions, completions]);
   const previous = useMemo(
-    () => (periods.previous ? summarize(sessions, periods.previous, completions) : null),
-    [sessions, periods, completions],
+    () => (periods.previous ? comparedTotals(sessions, periods.previous) : null),
+    [sessions, periods],
+  );
+  const chart = useMemo(
+    () => chartBars(sessions, range, now, periods.current),
+    [sessions, range, now, periods],
   );
   // The daily calendar shows the range's month: a Month range's, a custom range's last day's, else
   // this one; the range is the page's one date.
@@ -356,6 +372,14 @@ export function StatisticsPage() {
               })
             : t("statistics.allTracked");
 
+  // The current month is compared with as many days of the one before.
+  const compared =
+    range !== "month"
+      ? range
+      : +startOfMonth(rangeMonth) === +startOfMonth(now)
+        ? "month-so-far"
+        : "month";
+
   const activityHeading = (
     <SectionHeading
       description={rangeDescription}
@@ -394,14 +418,14 @@ export function StatisticsPage() {
           <MetricCard
             icon={<ClockIcon />}
             label={t("statistics.readingTime")}
-            note={comparison(summary.activeMs, previous?.activeMs, range) ?? daysRead(summary)}
+            note={comparison(summary.activeMs, previous?.activeMs, compared) ?? daysRead(summary)}
             value={formatDuration(summary.activeMs)}
           />
           <MetricCard
             icon={<BookOpenTextIcon />}
             label={t("statistics.sessions")}
             note={
-              comparison(summary.sessions, previous?.sessions, range) ??
+              comparison(summary.sessions, previous?.sessions, compared) ??
               t(
                 summary.devices.length > 1
                   ? "statistics.phoneAndPc"
@@ -424,7 +448,7 @@ export function StatisticsPage() {
               value={numbers.format(summary.words)}
             />
           ) : null}
-          <SpeedCard previous={previous} range={range} summary={summary} />
+          <SpeedCard compared={compared} previous={previous} summary={summary} />
           <MetricCard
             icon={<CheckCircleIcon />}
             label={t("statistics.finished")}
@@ -433,6 +457,24 @@ export function StatisticsPage() {
           />
         </div>
       </section>
+
+      {sessions.length ? (
+        <ReadingChart
+          bars={chart.bars}
+          by={chart.by}
+          description={
+            range === "today"
+              ? formatDays(
+                  dayValue(chart.bars[0].date),
+                  dayValue(chart.bars[chart.bars.length - 1].date),
+                  language,
+                )
+              : rangeDescription
+          }
+          measure={statisticsChart}
+          onMeasureChange={(measure) => setStatistics({ statisticsChart: measure })}
+        />
+      ) : null}
 
       {summary.finishedBooks.length ? (
         <section className="statistics-card" aria-labelledby="statistics-books">
@@ -600,24 +642,26 @@ export function StatisticsPage() {
 function SpeedCard({
   summary,
   previous,
-  range,
+  compared,
 }: {
   summary: ActivitySummary;
-  previous: ActivitySummary | null;
-  range: StatisticsRange;
+  previous: ComparedTotals | null;
+  compared: Compared;
 }) {
   const characters = speed(summary.characters, summary.characterMs);
   const words = speed(summary.words, summary.wordMs);
   const before = previous ? speed(previous.characters, previous.characterMs) : null;
+  const wordsBefore = previous ? speed(previous.words, previous.wordMs) : null;
   const { t } = useI18n();
   const note =
     characters !== null
-      ? (comparison(characters, before ?? undefined, range) ??
+      ? (comparison(characters, before ?? undefined, compared) ??
         (words !== null
           ? t("statistics.wordsPerHour", { count: words })
           : t("statistics.charsPerHour")))
       : words !== null
-        ? t("statistics.wordsPerHour", { count: words })
+        ? (comparison(words, wordsBefore ?? undefined, compared) ??
+          t("statistics.wordsPerHour", { count: words }))
         : t("statistics.afterAMinute");
   return (
     <MetricCard
@@ -637,20 +681,25 @@ function SpeedCard({
   );
 }
 
+/** What the range is compared with: its period before, or as much of it as this one has had. */
+type Compared = StatisticsRange | "month-so-far";
+
 /** "+12% vs the month before", or null when there is nothing to compare with. */
 function comparison(
   current: number,
   previous: number | undefined,
-  range: StatisticsRange,
+  compared: Compared,
 ): string | null {
-  if (range === "all" || previous === undefined || previous <= 0) return null;
+  if (compared === "all" || previous === undefined || previous <= 0) return null;
   const change = Math.round(((current - previous) / previous) * 100);
   const key =
-    range === "today"
+    compared === "today"
       ? "statistics.vsYesterday"
-      : range === "month"
-        ? "statistics.vsMonthBefore"
-        : "statistics.vsPeriodBefore";
+      : compared === "month-so-far"
+        ? "statistics.vsSameDays"
+        : compared === "month"
+          ? "statistics.vsMonthBefore"
+          : "statistics.vsPeriodBefore";
   // The language's own signs and grouping (−12 in Swedish, a direction mark in Arabic).
   return i18n().t(key, { change: i18n().number(change, { signDisplay: "exceptZero" }) });
 }
