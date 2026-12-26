@@ -995,6 +995,57 @@ scenario("image-spread-jumps", async () => {
 });
 
 // A book that forces its bodies vertical reads horizontally in Horizontal, page by page.
+scenario("drop-capitals", async () => {
+  // Where each dropped capital stands against its lines, in pixels, and how many lines it moves.
+  const measured = () =>
+    evaluate(`(() => {
+      const doc = __readerReal.adapter().rendition.getContents()[0].document, view = doc.defaultView;
+      const context = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas").getContext("2d");
+      const glyph = (node, at, style) => {
+        const range = doc.createRange(); range.setStart(node, at); range.setEnd(node, at + 1);
+        const box = range.getBoundingClientRect(), size = parseFloat(style.fontSize);
+        context.font = style.fontStyle + " " + style.fontWeight + " 100px " + style.fontFamily;
+        const m = context.measureText("H"), all = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+        const baseline = box.top + (box.height * m.fontBoundingBoxAscent) / all;
+        return { top: baseline - (m.actualBoundingBoxAscent * size) / 100, baseline, right: box.right };
+      };
+      const one = (id) => {
+        const p = doc.getElementById(id), own = p.querySelector("span");
+        const letter = own ? own.firstChild : p.firstChild, rest = own ? own.nextSibling : p.firstChild;
+        const style = view.getComputedStyle(p), cap = own ? view.getComputedStyle(own) : view.getComputedStyle(p, "::first-letter");
+        const big = glyph(letter, 0, cap), left = p.getBoundingClientRect().left, lines = [];
+        for (let i = own ? 0 : 1; i < rest.length && lines.length < 6; i++) {
+          if (!rest.data[i].trim()) continue;
+          const g = glyph(rest, i, style), r = doc.createRange(); r.setStart(rest, i); r.setEnd(rest, i + 1);
+          if (!lines.length || g.baseline > lines.at(-1).baseline + 4) lines.push({ ...g, left: r.getBoundingClientRect().left });
+        }
+        const moved = lines.filter((line) => line.left > left + 4).length;
+        return { moved, top: big.top - lines[0].top, foot: big.baseline - lines[Math.max(0, moved - 1)].baseline,
+          gap: lines[0].left - big.right, size: parseFloat(cap.fontSize) / parseFloat(style.fontSize) };
+      };
+      return { own: one("own"), letter: one("letter") };
+    })()`);
+  const fits = ({ moved, top, foot, gap }) =>
+    moved >= 2 && Math.abs(top) < 1.5 && Math.abs(foot) < 1.5 && gap > 0.5;
+  const shown = (value) =>
+    JSON.stringify(value, (_, v) => (typeof v === "number" ? +v.toFixed(2) : v));
+  for (const readerLineHeight of [1.3, 1.65, 2.2]) {
+    await open("S31-drop-capitals", { readerLineHeight, readerFontSize: 20 });
+    const { own, letter } = await measured();
+    const label = `drop capitals at line height ${readerLineHeight}`;
+    check(label, "a floated capital stands on whole lines", fits(own), shown(own));
+    check(label, "a ::first-letter capital stands on whole lines", fits(letter), shown(letter));
+  }
+  await open("S31-drop-capitals", { readerBookFormatting: true, readerFontSize: 20 });
+  const { own } = await measured();
+  check(
+    "drop capitals",
+    "Book's formatting leaves the book's own size",
+    own.size === 2.5,
+    shown(own),
+  );
+  await setPreferences({ readerBookFormatting: false });
+});
 scenario("forced-vertical", async () => {
   const label = "forced vertical in horizontal";
   const last = await turnsForward(label, "S13-forced-vertical", "ArrowRight", {

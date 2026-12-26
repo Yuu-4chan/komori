@@ -34,6 +34,7 @@ import {
 import { vnBlocks, vnGroupStarts, type VnBlock } from "./vnGroups";
 import { VnReveal } from "./vnReveal";
 import { applyParagraphLayout } from "./paragraphLayout";
+import { fitDropCaps } from "./dropCaps";
 import { applyHangingIndentLayout } from "./hangingIndentLayout";
 import { prepareReaderContent } from "./contentApi";
 import { installNativeArchive, openNativeArchive } from "./nativeArchive";
@@ -1296,7 +1297,9 @@ class EpubRenderer implements ReaderRenderer {
       if (!this.continuous && !this.fixedLayout) pageTextWidth(contents);
       this.restyleIfStale(contents, false);
       await waitForReaderFonts(contents.document, this.sectionPresentation());
-      if (!this.disposed) contents.resizeCheck?.();
+      if (this.disposed) return;
+      this.fitDropCaps(contents);
+      contents.resizeCheck?.();
     });
     rendition.on("relocated", this.onRelocated);
     rendition.on("resized", this.onResized);
@@ -2376,6 +2379,7 @@ class EpubRenderer implements ReaderRenderer {
       this.registerContentDocuments();
       await Promise.all(displayed.map((contents) => waitForReaderFonts(contents.document, next)));
       if (this.disposed) return;
+      for (const contents of displayed) this.fitDropCaps(contents);
       // Every section shown now names this pair's files: those of a pair left are let go.
       releaseFontFiles(next.fontPair ? fontPairFaces(next.fontPair) : "");
       const host = this.host;
@@ -2491,6 +2495,12 @@ class EpubRenderer implements ReaderRenderer {
     return displayed;
   }
 
+  /** Set a displayed section's dropped capitals over whole lines, once its fonts are in. */
+  private fitDropCaps(contents: EpubPageContents): void {
+    if (!this.fixedLayout && contents.document)
+      fitDropCaps(contents.document, this.sectionPresentation().lineHeight !== undefined);
+  }
+
   private restyleContents(
     book: Book,
     contents: EpubPageContents,
@@ -2544,7 +2554,10 @@ class EpubRenderer implements ReaderRenderer {
         contents.document.querySelector("style[data-komori-page-image-fit]")?.textContent
     )
       return;
-    if (stale) this.restyleContents(book, contents, shown);
+    if (stale) {
+      this.restyleContents(book, contents, shown);
+      this.fitDropCaps(contents);
+    }
     if (measure) contents.resizeCheck?.();
   }
 
