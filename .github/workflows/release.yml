@@ -4,6 +4,9 @@
 # and Android see the update once the draft is published. Running it by hand builds and signs without releasing, and keeps the files as a
 # workflow artifact.
 #
+# The jobs run at the same time and together make every check of validate:release; the release job
+# waits for all of them, so nothing is drafted when one fails.
+#
 # Repository secrets:
 #   TAURI_SIGNING_PRIVATE_KEY           the contents of the updater signing key file
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
@@ -24,11 +27,79 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Formatting, lint, types, CSP, frontend tests, clippy and Rust tests. It is passed no secrets.
+  checks:
+    if: github.repository == 'Yuu-4chan/komori'
+    uses: ./.github/workflows/checks.yml
+
+  # Licences, sources and advisories of the Rust graph (src-tauri/deny.toml), for every platform.
+  cargo-deny:
+    if: github.repository == 'Yuu-4chan/komori'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.98.1
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup default 1.98.1
+
+      # The project's own build of an exact version, used only when it is the file pinned here.
+      - name: Install cargo-deny 0.22.3
+        env:
+          VERSION: 0.22.3
+          SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+        run: |
+          name="cargo-deny-$VERSION-x86_64-unknown-linux-musl"
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$VERSION/$name.tar.gz"
+          echo "$SHA256  $name.tar.gz" | sha256sum --check --strict
+          tar -xzf "$name.tar.gz" "$name/cargo-deny"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      - run: cargo deny --manifest-path src-tauri/Cargo.toml --workspace --locked check
+
+  # The real-engine Reader test builds its own copy of Komori, under its own identifier.
+  reader-real:
+    if: github.repository == 'Yuu-4chan/komori'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Stop at the first failing command, native ones included.
+        shell: pwsh -NoProfile -Command "$PSNativeCommandUseErrorActionPreference = $true; $ErrorActionPreference = 'Stop'; . '{0}'"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.12.1
+
+      - name: Install Rust 1.98.1
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup default 1.98.1
+
+      - run: pnpm install --frozen-lockfile
+
+      # The frontend build writes the notices from each crate's license in its source.
+      - run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+
+      - run: pnpm test:reader-real
+
   windows:
     # Only the public repository holds the signing secrets.
     if: github.repository == 'Yuu-4chan/komori'
     runs-on: windows-2025
-    timeout-minutes: 150
+    timeout-minutes: 60
     defaults:
       run:
         # Stop at the first failing command, native ones included.
@@ -47,7 +118,7 @@ jobs:
 
       - name: Install Rust 1.98.1
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
+          rustup toolchain install 1.98.1 --profile minimal
           rustup default 1.98.1
 
       - name: Check the tag names this version
@@ -60,15 +131,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # The notices test reads each crate's license from its source, so fetch them before the tests.
+      # The frontend build writes the notices from each crate's license in its source.
       - run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
-
-      # validate:release runs cargo deny (src-tauri/deny.toml) and fails on the release runner
-      # without it. An exact version, built from its locked dependency graph.
-      - name: Install cargo-deny 0.22.3
-        run: cargo install cargo-deny --version 0.22.3 --locked
-
-      - run: pnpm validate:release
 
       # The build runs without the signing key: no build script, proc-macro or package step can
       # read it. Only the next step, which runs the Tauri signer alone, has it.
@@ -193,7 +257,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [windows, android]
+    needs: [checks, cargo-deny, reader-real, windows, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

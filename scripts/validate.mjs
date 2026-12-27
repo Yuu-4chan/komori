@@ -69,8 +69,8 @@ const checks = [
 
 // The phone's native code (the `cfg(mobile)` paths, the PC link's phone side) builds only for
 // Android: clippy checks it when this machine has the Android target and NDK, as a developer
-// machine set up for the phone does. Elsewhere, such as the Windows release runner, it is
-// skipped and the evidence says so; the release workflow's Android job builds it.
+// machine set up for the phone does. Elsewhere it is skipped and the evidence says so; the
+// release workflow's Android job builds that code.
 const androidNdk = process.env.NDK_HOME;
 const ndkBin =
   androidNdk &&
@@ -127,16 +127,15 @@ checks.push(
 );
 
 if (profile === "release") {
-  // Licences, sources and RustSec advisories of the Rust graph (`src-tauri/deny.toml`). The
-  // release workflow installs cargo-deny, so there a missing one fails; elsewhere it is skipped.
+  // Licences, sources and RustSec advisories of the Rust graph (`src-tauri/deny.toml`), skipped
+  // where cargo-deny is not installed. The release workflow runs it in a job of its own.
   const cargoDeny = join(
     process.env.CARGO_HOME || join(homedir(), ".cargo"),
     "bin",
     process.platform === "win32" ? "cargo-deny.exe" : "cargo-deny",
   );
-  const cargoDenyRequired = process.env.GITHUB_ACTIONS === "true";
   checks.push(
-    existsSync(cargoDeny) || cargoDenyRequired
+    existsSync(cargoDeny)
       ? {
           name: "cargo-deny",
           command: cargoCommand,

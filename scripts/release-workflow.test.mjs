@@ -2,9 +2,23 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Comment lines dropped: the header names the secrets without using them.
-const workflow = readFileSync(".github/workflows/release.yml", "utf8")
-  .replace(/\r\n/gu, "\n")
-  .replace(/^\s*#.*\n/gmu, "");
+const read = (name) =>
+  readFileSync(`.github/workflows/${name}`, "utf8")
+    .replace(/\r\n/gu, "\n")
+    .replace(/^\s*#.*\n/gmu, "");
+const workflow = read("release.yml");
+const checks = read("checks.yml");
+
+/** Each job of a workflow with its text, by name. */
+function jobs(text) {
+  const body = text.slice(text.indexOf("\njobs:\n") + "\njobs:\n".length);
+  return new Map(
+    body
+      .split(/^(?= {2}\S)/mu)
+      .filter((job) => job.trim())
+      .map((job) => [job.trim().split(":")[0], job]),
+  );
+}
 
 /** Each job's steps as text blocks, with the lines above the first step as the job's own block. */
 function blocks(text) {
@@ -56,8 +70,8 @@ describe("release workflow", () => {
     expect(
       signingKeyLeaks(
         workflow.replace(
-          "    runs-on: windows-2025\n",
-          "    runs-on: windows-2025\n    env:\n      TAURI_SIGNING_PRIVATE_KEY: x\n",
+          /(\n {2}windows:\n(?: {4}.*\n)*? {4}runs-on: .*\n)/u,
+          "$1    env:\n      TAURI_SIGNING_PRIVATE_KEY: x\n",
         ),
       ),
     ).toContain("windows: holds the signing key for more than one step");
@@ -68,15 +82,59 @@ describe("release workflow", () => {
     expect(readFileSync("vite.config.ts", "utf8")).toMatch(/envPrefix: \["VITE_", "TAURI_ENV_"\]/u);
   });
 
-  it("installs an exact cargo-deny before validate:release, so cargo deny runs there", () => {
-    const install = workflow.indexOf("run: cargo install cargo-deny --version ");
-    expect(install).toBeGreaterThan(0);
-    expect(workflow.slice(install)).toMatch(
-      /^run: cargo install cargo-deny --version \d+\.\d+\.\d+ --locked\n/u,
+  it("runs every check of validate:release", () => {
+    // Where each check runs; a check added to validate.mjs needs its place here and in a workflow.
+    const places = {
+      format: [checks, "- run: pnpm format:check\n"],
+      lint: [checks, "- run: pnpm lint\n"],
+      typecheck: [checks, "- run: pnpm typecheck\n"],
+      "production-csp": [checks, "- run: node scripts/check-csp.mjs\n"],
+      "frontend-tests": [checks, "- run: pnpm test:run\n"],
+      "rust-format": [checks, "- run: cargo fmt --all "],
+      // Clippy on all targets checks everything cargo check does.
+      "rust-check": [checks, "--all-targets -- -D warnings\n"],
+      "rust-clippy": [checks, "- run: cargo clippy --workspace "],
+      "rust-tests": [checks, "- run: cargo test --workspace "],
+      // The Android job compiles the phone's native code; clippy on it is a local check.
+      "rust-clippy-android": [workflow, "pnpm tauri android build "],
+      "cargo-deny": [workflow, "- run: cargo deny --manifest-path src-tauri/Cargo.toml "],
+      // Tauri runs the frontend build before the native one.
+      "frontend-build": [workflow, "- run: pnpm tauri:build\n"],
+      "reader-real": [workflow, "- run: pnpm test:reader-real\n"],
+    };
+    const validate = readFileSync("scripts/validate.mjs", "utf8");
+    const names = [...validate.matchAll(/\bname: "([^"]+)"|pnpmCheck\("([^"]+)"/gu)];
+    expect(new Set(names.map(([, name, pnpmName]) => name ?? pnpmName))).toEqual(
+      new Set(Object.keys(places)),
     );
-    expect(install).toBeLessThan(workflow.indexOf("- run: pnpm validate:release"));
-    expect(readFileSync("scripts/validate.mjs", "utf8")).toMatch(
-      /cargoDenyRequired = process\.env\.GITHUB_ACTIONS === "true"/u,
-    );
+    for (const [text, command] of Object.values(places)) expect(text).toContain(command);
+    expect(jobs(workflow).get("checks")).toContain("uses: ./.github/workflows/checks.yml\n");
+    expect(checks).toMatch(/^ {2}workflow_call:\n/mu);
+  });
+
+  it("drafts a release only after every other job, and lets no job go on past a failure", () => {
+    const all = jobs(workflow);
+    const needs = all
+      .get("release")
+      .match(/^ {4}needs: \[(.*)\]\n/mu)[1]
+      .split(", ");
+    expect(new Set([...needs, "release"])).toEqual(new Set(all.keys()));
+    // Without a condition of its own, the release job is skipped when a job it needs fails.
+    expect(all.get("release")).not.toMatch(/^ {4}if:/mu);
+    expect(workflow + checks).not.toMatch(/continue-on-error|always\(\)|cancelled\(\)/u);
+  });
+
+  it("passes no secrets to the checks", () => {
+    expect(jobs(workflow).get("checks")).not.toMatch(/secrets/u);
+  });
+
+  it("runs an exact cargo-deny only when its checksum matches", () => {
+    const deny = jobs(workflow).get("cargo-deny");
+    expect(deny).toMatch(/ VERSION: \d+\.\d+\.\d+\n/u);
+    expect(deny).toMatch(/ SHA256: [0-9a-f]{64}\n/u);
+    const order = ["curl ", "sha256sum --check --strict", "tar -xzf", "- run: cargo deny "];
+    const positions = order.map((step) => deny.indexOf(step));
+    expect(positions.every((position) => position > 0)).toBe(true);
+    expect(positions).toEqual(positions.toSorted((a, b) => a - b));
   });
 });
