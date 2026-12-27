@@ -2,6 +2,10 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.9.2
+
+- The Discord status shows Komori's new logo.
+
 ## 2.9.1
 
 - A large first letter that opens a chapter, as in Pride and Prejudice, stands level with its lines at any line height, and no longer pushes the next paragraph aside.
