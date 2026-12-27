@@ -26,8 +26,12 @@ pub(crate) const RECORD: &str = "discord";
 const CLIENT_ID: &str = "1562070752675766322";
 /// Where the status image leads. Discord loads the image itself; Komori sends only the links.
 const WEBSITE: &str = "https://yuu-4chan.github.io/komori/";
-const ICON: &str =
-    "https://raw.githubusercontent.com/Yuu-4chan/komori/main/src-tauri/icons/128x128@2x.png";
+/// Discord keeps its copy of an image for as long as the address is the same, so the address
+/// carries Komori's version: a new icon shows from the release that brings it.
+const ICON: &str = concat!(
+    "https://raw.githubusercontent.com/Yuu-4chan/komori/main/src-tauri/icons/128x128@2x.png?v=",
+    env!("CARGO_PKG_VERSION")
+);
 /// No reading for this long clears the status.
 /// Long enough for a break while reading, so the status does not come and go.
 const IDLE_AFTER: Duration = Duration::from_secs(60 * 60);
@@ -1059,6 +1063,20 @@ mod tests {
         assert!(Ipc::handshake(refused).is_err());
         let mut huge = Cursor::new([1u32.to_le_bytes(), 70_000u32.to_le_bytes()].concat());
         assert!(read_frame(&mut huge).is_err());
+    }
+
+    /// Discord shows its old copy of an image whose address did not change, so each release has its
+    /// own address, of an icon the repository holds.
+    #[test]
+    fn the_icon_address_changes_with_each_release() {
+        let (image, version) = ICON.split_once("?v=").unwrap();
+        assert_eq!(version, env!("CARGO_PKG_VERSION"));
+        let path = image
+            .strip_prefix("https://raw.githubusercontent.com/Yuu-4chan/komori/main/src-tauri/")
+            .unwrap();
+        assert!(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(path)
+            .is_file());
     }
 
     /// A truncated frame, a body that is not JSON and a pipe that only pings or sends unknown
