@@ -1,18 +1,20 @@
-# Runs validate:task's checks on every pull request and on main: the frontend and the native side
-# at the same time, on Windows as the app is built. It has no secrets and only reads the code, so
-# a pull request from a fork is checked too.
+# Runs validate:task's checks on every pull request and on main, and for each release (release.yml
+# calls it): the frontend, clippy and the Rust tests at the same time, on Windows as the app is
+# built. It has no secrets and only reads the code, so a pull request from a fork is checked too.
 name: Checks
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  # Called by a release, github.workflow is Release: it never waits for main's own run.
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -52,7 +54,7 @@ jobs:
       - run: node scripts/check-csp.mjs
       - run: pnpm test:run
 
-  native:
+  clippy:
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -67,4 +69,19 @@ jobs:
 
       - run: cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check
       - run: cargo clippy --workspace --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+  # Apart from clippy: the tests compile the whole graph again, so nothing is shared between them.
+  rust-tests:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.98.1
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup default 1.98.1
+
       - run: cargo test --workspace --locked --manifest-path src-tauri/Cargo.toml
