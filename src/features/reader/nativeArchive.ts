@@ -1,7 +1,6 @@
 /**
- * A JSZip-shaped EPUB archive whose entries the native side lists and reads (see Reader
- * content access). EPUB.js reads it in place of JSZip, so opening a book transfers the
- * entries it reads rather than its whole archive.
+ * An EPUB archive whose entries the native side lists and reads (see Reader content
+ * access), so opening a book transfers the entries it reads rather than its whole archive.
  */
 import { isAndroid } from "../../app/platform";
 import { EpubResourceLimit, InvalidEpubDocument } from "./epubTolerance";
@@ -16,17 +15,13 @@ const BUNDLE_BYTES = 8 * 1024 * 1024;
 const BUNDLE_ENTRIES = 1_000;
 /** Bytes of text entries read one at a time that a book's session keeps. */
 const KEPT_TEXT_BYTES = 16 * 1024 * 1024;
-/** An empty ZIP: its end-of-central-directory record alone. */
-const EMPTY_ZIP = new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Uint8Array(18)]);
 
 export interface NativeEntry {
   readonly name: string;
-  readonly dir: false;
   /** Its place in the native entry list, which native requests name it by. */
   readonly number: number;
-  /** JSZip's declared size, which the adapter's archive budgets read. */
-  readonly _data: { readonly uncompressedSize: number };
-  async(type: string): Promise<unknown>;
+  /** Its declared size, which the native side never reads past. */
+  readonly size: number;
 }
 
 function failure(status: number) {
@@ -40,7 +35,7 @@ function unavailable(): never {
 }
 
 export class NativeZip {
-  private readonly entries = new Map<string, { number: number; size: number }>();
+  private readonly entries = new Map<string, NativeEntry>();
   /** Entries fetched ahead in bundles, and text entries read alone, kept for the book's
    * session. */
   private readonly prefetched = new Map<number, Promise<Uint8Array>>();
@@ -61,35 +56,25 @@ export class NativeZip {
         entry[1] < 0
       )
         unavailable();
-      this.entries.set(entry[0], { number, size: entry[1] as number });
+      this.entries.set(entry[0], { name: entry[0], number, size: entry[1] as number });
     });
   }
 
-  /** The named file, as JSZip's `file()` returns it, or null. */
-  file(name: string): NativeEntry | null {
-    const entry = this.entries.get(name);
-    if (!entry) return null;
-    return {
-      name,
-      dir: false,
-      number: entry.number,
-      _data: { uncompressedSize: entry.size },
-      async: async (type) => {
-        const bytes = await (type === "string" ? this.readText(entry) : this.read(entry.number));
-        if (type === "uint8array") return bytes;
-        // JSZip keeps a byte order mark in its text output.
-        if (type === "string") return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-        if (type !== "base64") throw new Error(`Unsupported entry type ${type}`);
-        let binary = "";
-        for (let offset = 0; offset < bytes.length; offset += 0x8000)
-          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-        return btoa(binary);
-      },
-    };
+  entry(name: string): NativeEntry | undefined {
+    return this.entries.get(name);
+  }
+
+  /** An entry's text, a byte order mark kept. */
+  async text(entry: NativeEntry): Promise<string> {
+    return new TextDecoder("utf-8", { ignoreBOM: true }).decode(await this.readText(entry));
+  }
+
+  bytes({ number }: NativeEntry): Promise<Uint8Array> {
+    return this.read(number);
   }
 
   /** Fetches the named entries ahead, a few bundle requests for many small documents, and
-   * keeps them for later reads. Each read still counts against the adapter's budgets. */
+   * keeps them for later reads. Each read still counts against the book's budgets. */
   prefetch(names: Iterable<string>) {
     let batch: number[] = [];
     let bytes = 0;
@@ -131,9 +116,9 @@ export class NativeZip {
     return this.prefetched.get(number) ?? this.fetch(`${this.url}/${number}`);
   }
 
-  /** EPUB.js and the adapter each read the package document and stylesheets again as a
-   * book opens; a text entry is read once, within a budget. */
-  private readText(entry: { number: number; size: number }) {
+  /** A chapter is read for its check, its page, its count and searches; a text entry is
+   * fetched once, within a budget. */
+  private readText(entry: NativeEntry) {
     const read = this.read(entry.number);
     if (!this.prefetched.has(entry.number) && this.keptText + entry.size <= KEPT_TEXT_BYTES) {
       this.keptText += entry.size;
@@ -178,24 +163,4 @@ export async function openNativeArchive(url: string, signal: AbortSignal): Promi
   const response = await fetch(url, { signal, cache: "no-store" });
   if (!response.ok) throw failure(response.status);
   return new NativeZip(url, signal, await response.json());
-}
-
-/**
- * EPUB.js builds its archive only as it unarchives what its request method returned. It
- * gets an empty ZIP to build its archive around, and the native archive takes the place of
- * its JSZip before anything reads it. Install before the adapter's tolerance, which reads
- * the archive EPUB.js built.
- */
-export function installNativeArchive(book: {
-  archive?: { zip?: unknown };
-  unarchive(input: unknown, encoding?: unknown): Promise<unknown>;
-}) {
-  const unarchive = book.unarchive.bind(book);
-  book.unarchive = async (input, encoding) => {
-    if (!(input instanceof NativeZip)) throw new InvalidEpubDocument();
-    const opened = unarchive(EMPTY_ZIP, encoding);
-    book.archive!.zip = input;
-    await opened;
-    return input;
-  };
 }

@@ -16,15 +16,14 @@ export interface PageLayout {
   gap: number;
   /** Pages side by side. */
   divisor: 1 | 2;
-  /** Whether two pages are shown where they fit, and the width from which they do. */
-  _spread: boolean;
-  _minSpreadWidth: number;
-  settings: { direction?: string; spread?: string };
+  /** Whether two pages are shown where they fit. */
+  spread: boolean;
 }
 
 /** The gap above and below a vertical page whose page layout is chosen. */
 const CHOSEN_VERTICAL_GAP = 40;
-const MIN_SPREAD_WIDTH = 800;
+/** The width from which two pages fit. */
+export const MIN_SPREAD_WIDTH = 800;
 
 export function newPageLayout(spread: boolean): PageLayout {
   return {
@@ -35,9 +34,7 @@ export function newPageLayout(spread: boolean): PageLayout {
     columnWidth: 0,
     gap: 0,
     divisor: 1,
-    _spread: spread,
-    _minSpreadWidth: MIN_SPREAD_WIDTH,
-    settings: { spread: spread ? "auto" : "none" },
+    spread,
   };
 }
 
@@ -58,7 +55,7 @@ export function sizePages(
   const vertical = axis === "vertical";
   layout.width = width;
   layout.height = height;
-  layout.divisor = !vertical && layout._spread && width >= layout._minSpreadWidth ? 2 : 1;
+  layout.divisor = !vertical && layout.spread && width >= MIN_SPREAD_WIDTH ? 2 : 1;
   layout.gap = fixed
     ? 0
     : vertical && chosen

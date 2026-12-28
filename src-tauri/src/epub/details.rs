@@ -310,7 +310,7 @@ fn count_spine<R: Read + Seek>(
         .filter(|node| node.tag_name().name() == "item")
         .filter_map(|node| Some((node.attribute("id")?, node.attribute("href")?)))
         .collect();
-    // As EPUB.js reads the spine for the Reader's progress: only `linear="yes"` (or no value)
+    // As the Reader reads the spine for its progress: only `linear="yes"` (or no value)
     // is linear.
     let sections: Vec<&str> = document
         .descendants()

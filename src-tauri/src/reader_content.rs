@@ -373,9 +373,9 @@ fn source_failure(id: Uuid, error: &io::Error) -> ContentStatus {
     status
 }
 
-/// Lists the archive's files as EPUB.js's JSZip names them: raw names read as UTF-8 unless a
+/// Lists the archive's files by the names the Reader asks for: raw names read as UTF-8 unless a
 /// Unicode path field names them, folders left out, and a later duplicate replacing an earlier
-/// one. As in JSZip, one encrypted entry, or one compressed other than stored or deflate,
+/// one. One encrypted entry, or one compressed other than stored or deflate,
 /// refuses the whole archive.
 fn list_entries(archive: &mut ZipArchive<SharedFile>) -> Result<Vec<Entry>, ContentStatus> {
     if archive.len() > MAX_ENTRIES {
@@ -554,8 +554,8 @@ impl OpenArchive {
     }
 }
 
-/// Reads one entry within the entry limit and never past its declared size. Like JSZip, it
-/// does not check CRCs.
+/// Reads one entry within the entry limit and never past its declared size. It does not check
+/// CRCs.
 fn read_entry(
     archive: &mut ZipArchive<SharedFile>,
     entry: &Entry,
@@ -576,7 +576,7 @@ fn read_entry(
     } else {
         inflate(file, &mut bytes, declared)?;
     }
-    // JSZip refuses data of any other length than declared, shorter data as damaged.
+    // Data of any other length than declared is refused, shorter data as damaged.
     match bytes.len().cmp(&declared) {
         Ordering::Greater => Err(EntryFailure::TooLarge),
         Ordering::Less => Err(EntryFailure::Damaged),
@@ -1071,7 +1071,7 @@ mod tests {
             ORIGIN
         );
         let entries = index(&listed);
-        // The folder entry is not a file, as JSZip's `file()` does not return folders.
+        // The folder entry is not a file.
         let names: Vec<&str> = entries.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, [CONTAINER, PACKAGE, CHAPTER]);
         for (number, (name, size)) in entries.iter().enumerate() {
@@ -1157,7 +1157,7 @@ mod tests {
     }
 
     #[test]
-    fn entry_names_and_duplicates_follow_jszip() {
+    fn entry_names_are_utf8_and_later_duplicates_win() {
         let directory = tempdir().unwrap();
         let source = directory.path().join("names.epub");
         let database = directory.path().join("library.sqlite3");
@@ -1173,13 +1173,13 @@ mod tests {
             ],
         );
         let mut bytes = fs::read(&source).unwrap();
-        // Many Japanese tools write UTF-8 names without the UTF-8 flag. JSZip still reads them
+        // Many Japanese tools write UTF-8 names without the UTF-8 flag. They are still read
         // as UTF-8, where the zip crate reads code page 437.
         for central in [false, true] {
             let at = header_start(&bytes, central, "Nested/OPS/Text/章.xhtml");
             bytes[at + if central { 9 } else { 7 }] &= !0x08;
         }
-        // A later duplicate name replaces the earlier entry, in JSZip's order.
+        // A later duplicate name replaces the earlier entry, in its place in the list.
         for central in [false, true] {
             let at = header_start(&bytes, central, "Nested/OPS/Text/b.xhtml");
             let name = at + if central { 46 } else { 30 };
@@ -1425,7 +1425,7 @@ mod tests {
         let source = directory.path().join("refused.epub");
         catalog(&database, &id, &source);
         for (offset, value) in [(8, 0x01u16), (10, 14)] {
-            // The encryption flag, then LZMA, which JSZip cannot read either.
+            // The encryption flag, then LZMA, which the Reader does not read either.
             fixture_with(&source, "Refused", &[("extra.txt", b"extra")]);
             patch_central(&source, "extra.txt", offset, &value.to_le_bytes());
             assert_eq!(

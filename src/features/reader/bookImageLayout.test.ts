@@ -127,7 +127,7 @@ describe("publisher book images", () => {
       fitBookImagePage(doc, 1440, 788, true);
       const css = doc.querySelector("style[data-komori-page-image-fit]")!.textContent!;
       expect(css).toContain("align-items: center !important; justify-content: center !important");
-      // The page width is EPUB.js's whole page, padding included, in both modes, so an
+      // The page width is the whole page, padding included, in both modes, so an
       // image page never spills onto a second page.
       expect(css).toContain("width: 1440px !important; height: 788px !important");
       if (writingMode === "horizontal-tb") expect(css).toContain("max-width: 1360px !important");

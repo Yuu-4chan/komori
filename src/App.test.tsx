@@ -16,7 +16,7 @@ import {
   normalizeAppearancePreferences,
 } from "./features/appearance/appearancePreferences";
 
-// The Reader route is code-split. Loading its chunk (EPUB.js and the Reader modules) takes
+// The Reader route is code-split. Loading its chunk (the Reader modules) takes
 // well under a second normally but can take several seconds on a slow, loaded test run.
 const readerChunkTimeout = 10_000;
 

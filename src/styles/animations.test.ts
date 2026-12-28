@@ -17,7 +17,7 @@ function reducedMotionBlock(css: string): string {
 describe("reduced motion", () => {
   it("makes transitions instant, so elements without their own resize at once", () => {
     // Every element transitions all properties by default. A positive duration here once
-    // made EPUB.js's view heights apply a frame late, so a vertical retreat's page move
+    // made the sections' heights apply a frame late, so a vertical retreat's page move
     // was clamped short of a short final page.
     const block = reducedMotionBlock(animations);
     const durations = [...block.matchAll(/transition-duration:\s*([^;!]+)/g)].map((match) =>

@@ -1,6 +1,6 @@
 import type { BookSection } from "./bookSource";
 import type { PageLayout } from "./pageLayout";
-import { boxSpan, placeRange, placeToken, type PageFlow } from "./place";
+import { boxSpan, placeRange, type PageFlow } from "./place";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
 /** The way a view scrolls: down, or sideways for vertical text. */
@@ -33,6 +33,8 @@ export class SectionFrame {
   flow: PageFlow = { axis: "horizontal", rtl: false, width: 0 };
   /** The section's content was measured again and may take other pages. */
   onMeasured?: () => void;
+  /** Follow a link to another place in the book. */
+  followLink?: (path: string) => void;
   private abandon?: () => void;
   private scrolled = 0;
   private resize = () => this.resizeCheck();
@@ -40,7 +42,6 @@ export class SectionFrame {
   constructor(
     readonly section: BookSection,
     container: HTMLElement,
-    private onLink: (frame: SectionFrame, path: string) => void,
   ) {
     const element = container.ownerDocument.createElement("iframe");
     element.setAttribute("sandbox", "allow-same-origin");
@@ -54,7 +55,7 @@ export class SectionFrame {
     return this.element;
   }
 
-  /** The adapter's handle on the section's document, as EPUB.js calls it. */
+  /** What a page and a scrolled section both name the frame holding their document. */
   get contents(): this {
     return this;
   }
@@ -302,19 +303,9 @@ export class SectionFrame {
     if (!this.released) this.onMeasured?.();
   }
 
-  cfiFromRange(range: Range): string {
-    return placeToken(this.document.body, {
-      node: range.startContainer,
-      offset: range.startOffset,
-    });
-  }
-
   range(token: string): Range {
     return placeRange(this.document.body, token);
   }
-
-  /** The adapter takes the section's links by wrapping this. */
-  emit(_type: string, ..._rest: unknown[]): void {}
 
   /** A link to another place in the book is followed by the reader, never by the frame. */
   private followLinks(): void {
@@ -332,7 +323,7 @@ export class SectionFrame {
         } catch {
           // An address that cannot be read is looked for as written.
         }
-        this.onLink(this, path);
+        this.followLink?.(path);
         return false;
       };
     }

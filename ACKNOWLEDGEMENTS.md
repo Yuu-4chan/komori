@@ -31,7 +31,6 @@ Anki note type Komori creates. It is bundled unmodified under GPL-3.0. Lapis bui
 
 ## Libraries
 
-[EPUB.js](https://github.com/futurepress/epub.js) renders books, with a small Komori patch.
 Komori is built with [Tauri](https://tauri.app) and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/),
 [React](https://react.dev), [React Router](https://reactrouter.com) and
 [SQLite](https://sqlite.org) through [rusqlite](https://github.com/rusqlite/rusqlite). Among the

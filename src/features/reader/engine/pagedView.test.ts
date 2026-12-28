@@ -130,6 +130,29 @@ describe("Komori's own pages", () => {
     expect(loaded.filter((index) => index === 2 || index === 3)).toEqual([2, 3]);
   });
 
+  it("turns back to the last page of the section before", async () => {
+    vi.spyOn(SectionFrame.prototype, "measure").mockImplementation(() => 3);
+    const { view } = open({ count: 2 });
+    Object.defineProperties(view.container, {
+      clientWidth: { value: 600 },
+      clientHeight: { value: 800 },
+    });
+    view.sizePages();
+    await view.display("1.xhtml");
+    const page = () => {
+      const { index, displayed } = view.currentLocation()!.start;
+      return [index, displayed.page, displayed.total];
+    };
+    expect(page()).toEqual([1, 1, 3]);
+    await view.prev();
+    expect(page()).toEqual([0, 3, 3]);
+    await view.prev();
+    expect(page()).toEqual([0, 2, 3]);
+    await view.next();
+    await view.next();
+    expect(page()).toEqual([1, 1, 3]);
+  });
+
   it("readies only the next section where memory is short", async () => {
     const { view, loaded } = open({ readiesLast: false });
     await view.display("2.xhtml");
@@ -285,9 +308,9 @@ describe("Komori's own pages", () => {
     });
     await view.display("0.xhtml");
     const [frame] = view.getContents();
-    const followed = vi.spyOn(frame, "emit");
+    const followed = (frame.followLink = vi.fn());
     frame.document.querySelector<HTMLElement>("a")!.click();
-    expect(followed).toHaveBeenCalledWith("linkClicked", "/b.xhtml#n");
+    expect(followed).toHaveBeenCalledWith("/b.xhtml#n");
     expect(frame.document.getElementById("out")!.getAttribute("target")).toBe("_blank");
   });
 });

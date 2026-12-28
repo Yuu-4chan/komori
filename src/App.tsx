@@ -53,7 +53,7 @@ function StartupRoute() {
   return <Navigate replace to={route} />;
 }
 
-// The Reader carries EPUB.js and its ZIP reader; load them only when a book is opened.
+// The Reader carries Komori's book reading and views; load them only when a book is opened.
 const ReaderPage = lazy(() =>
   import("./pages/ReaderPage").then((module) => ({ default: module.ReaderPage })),
 );

@@ -35,7 +35,7 @@ const approved = new Map([
       "http://komori-background.localhost",
     ],
   ],
-  // Application styles/inline presentation and EPUB.js archive stylesheets.
+  // Application styles/inline presentation and stylesheets from the book's archive.
   ["style-src", ["'self'", "'unsafe-inline'", "blob:"]],
   // Bundled/embedded EPUB fonts and Komori-owned font downloads on every platform.
   ["font-src", ["'self'", "data:", "blob:", "komori-font:", "http://komori-font.localhost"]],

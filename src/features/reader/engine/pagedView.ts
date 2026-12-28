@@ -43,7 +43,7 @@ export interface PageLocation {
   end: PagePlace;
 }
 
-interface PagePlace {
+export interface PagePlace {
   index: number;
   href?: string;
   /** The place in the section's text, which `SectionFrame.range` finds. */
@@ -74,7 +74,7 @@ export class PagedView {
   };
   readonly layout: PageLayout;
   readonly container: HTMLElement;
-  _stageSize = { width: 0, height: 0 };
+  area = { width: 0, height: 0 };
   /** The sections shown, in reading order. */
   private frames: SectionFrame[] = [];
   /** Laid out and out of sight, by section. */
@@ -109,18 +109,12 @@ export class PagedView {
     this.settings.axis = rules.fixed ? "horizontal" : rules.axis;
     this.settings.direction = rules.direction;
     this.layout = newPageLayout(rules.spread);
-    this.layout.settings.direction = rules.direction;
     this.linear = source.sections().filter((section) => section.linear);
     this.container = host.ownerDocument.createElement("div");
     this.container.setAttribute("data-komori-pages", "");
     // Clipped rather than hidden: nothing may scroll the pages sideways.
     this.container.style.cssText = "position:relative;width:100%;height:100%;overflow:clip";
     host.append(this.container);
-  }
-
-  /** The adapter reaches the pages through EPUB.js's names for them. */
-  get manager(): this {
-    return this;
   }
 
   on(event: string, listener: Listener): void {
@@ -144,8 +138,8 @@ export class PagedView {
   /** Size the pages for the reading area as it is now. */
   sizePages(): void {
     const { container } = this;
-    this._stageSize = { width: container.clientWidth, height: container.clientHeight };
-    sizePages(this.layout, this._stageSize, {
+    this.area = { width: container.clientWidth, height: container.clientHeight };
+    sizePages(this.layout, this.area, {
       axis: this.settings.axis,
       fixed: this.rules.fixed,
       gap: this.rules.gap(),
@@ -168,10 +162,10 @@ export class PagedView {
     this.moveTo(spread * this.layout.delta);
   }
 
-  direction(direction: string): void {
+  /** Read the other way, laid out again unless the caller is about to. */
+  direction(direction: string, relayout = true): void {
     this.settings.direction = direction;
-    this.layout.settings.direction = direction;
-    this.updateLayout();
+    if (relayout) this.updateLayout();
   }
 
   /** Forget the shown sections. They stay in sight until the next ones show. */
@@ -260,9 +254,7 @@ export class PagedView {
 
   /** Begin a section's frame: loaded, laid out and measured, out of sight. */
   private begin(section: BookSection, ahead: boolean): SectionFrame {
-    const frame = new SectionFrame(section, this.container, (from, path) =>
-      from.emit("linkClicked", path),
-    );
+    const frame = new SectionFrame(section, this.container);
     frame.key = this.keyOf(section.index);
     frame.ready = (async () => {
       const markup = await this.source.markup(section);
@@ -523,7 +515,7 @@ export class PagedView {
   /** Show a section, or the element in it that a target's fragment names. */
   display(target?: string): Promise<unknown> {
     return this.queue(async () => {
-      if (!this._stageSize.width) this.sizePages();
+      if (!this.area.width) this.sizePages();
       const section = this.source.section(target);
       if (!section) throw new Error("No such section");
       const place = (frames: SectionFrame[]) => {

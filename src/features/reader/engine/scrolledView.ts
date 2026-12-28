@@ -81,8 +81,6 @@ export class ScrolledSection {
  */
 export class ScrolledView {
   readonly settings: { axis: ScrollAxis; direction: string };
-  /** The reader's page settings, which a scrolled book has none of. */
-  readonly layout = { height: 0, settings: {} as { direction?: string } };
   readonly container: HTMLElement;
   private places: ScrolledSection[] = [];
   private area = { width: 0, height: 0 };
@@ -127,11 +125,6 @@ export class ScrolledView {
     this.arrangeContainer();
     host.append(this.container);
     this.container.addEventListener("scroll", this.onScroll, { passive: true });
-  }
-
-  /** The adapter reaches the sections through EPUB.js's names for them. */
-  get manager(): this {
-    return this;
   }
 
   on(event: string, listener: Listener): void {
@@ -403,9 +396,7 @@ export class ScrolledView {
   private load(place: ScrolledSection): Promise<void> {
     if (place.displayed || place.unreadable) return Promise.resolve();
     if (place.loading) return place.loading;
-    const frame = new SectionFrame(place.section, place.element, (from, path) =>
-      from.emit("linkClicked", path),
-    );
+    const frame = new SectionFrame(place.section, place.element);
     place.frame = frame;
     const loading = this.layOut(place, frame).finally(() => {
       if (place.loading === loading) place.loading = undefined;

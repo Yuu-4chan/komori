@@ -13,24 +13,15 @@ import {
 } from "./fontChoices";
 import { isFaceWeight } from "./fontWeights";
 import { keepFontFiles, keptFontFiles, releaseFontFiles } from "./fontFiles";
-import ePub, { type Book, type Rendition } from "epubjs";
-import {
-  installEpubTolerance,
-  InvalidEpubDocument,
-  EpubResourceLimit,
-  validateEpubSpine,
-} from "./epubTolerance";
+import { InvalidEpubDocument, EpubResourceLimit } from "./epubTolerance";
 import { applyBookImageLayout, fitBookImagePage, isTextImage, shownText } from "./bookImageLayout";
 import { fillFixedSvgPage, isSvgPage } from "./svgPage";
-import {
-  declaredSide,
-  fixedSpreads,
-  type FixedSpread,
-  type SpreadSide,
-} from "./engine/fixedSpreads";
-import { PagedView } from "./engine/pagedView";
-import { ScrolledView, type SectionRange } from "./engine/scrolledView";
-import type { BookSection, BookSource } from "./engine/bookSource";
+import { EpubBook, type EpubSection } from "./engine/epubBook";
+import type { EpubNavigation, NavigationEntry } from "./engine/epubPackage";
+import { MIN_SPREAD_WIDTH, type PageLayout } from "./engine/pageLayout";
+import { PagedView, type PageLocation, type PagePlace } from "./engine/pagedView";
+import { ScrolledView, type ScrolledSection, type SectionRange } from "./engine/scrolledView";
+import type { SectionFrame } from "./engine/sectionFrame";
 import { isAndroid } from "../../app/platform";
 import {
   isReaderSerifFont,
@@ -47,7 +38,7 @@ import { applyParagraphLayout } from "./paragraphLayout";
 import { fitDropCaps } from "./dropCaps";
 import { applyHangingIndentLayout } from "./hangingIndentLayout";
 import { prepareReaderContent } from "./contentApi";
-import { installNativeArchive, openNativeArchive, type NativeZip } from "./nativeArchive";
+import { openNativeArchive } from "./nativeArchive";
 import {
   findNativeSections,
   measureNativeSections,
@@ -156,18 +147,6 @@ import type { ReaderSearchResults, ReaderSearchScope } from "./renderer";
 
 const unavailable: ReaderPageTurnAvailability = { canAdvance: false, canRetreat: false };
 
-interface DisplayedBookLocation {
-  atStart?: boolean;
-  atEnd?: boolean;
-  start?: {
-    index?: number;
-    href?: string;
-    cfi?: string;
-    displayed?: { page?: number; total?: number };
-  };
-  end?: { index?: number; cfi?: string; displayed?: { page?: number; total?: number } };
-}
-
 interface DisplayedPosition {
   locator: ReaderLocator;
   atEnd: boolean;
@@ -182,8 +161,8 @@ const WEB_LINK = /^https?:\/\//iu;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 
 /**
- * A link EPUB.js leaves alone: an SVG link written with `xlink:href`, or an image map's `area`.
- * Its href, or nothing for a link EPUB.js handles (`a[href]`) or no link at all.
+ * A link the section's frame leaves alone: an SVG link written with `xlink:href`, or an image
+ * map's `area`. Its href, or nothing for a link the frame handles (`a[href]`) or no link at all.
  */
 function otherLinkHref(link: Element): string | undefined {
   if (link.localName === "a" && link.hasAttribute("href")) return undefined;
@@ -191,7 +170,7 @@ function otherLinkHref(link: Element): string | undefined {
   return href?.trim() || undefined;
 }
 
-/** A relative link's place in the book, as EPUB.js gives one: its path and fragment. */
+/** A relative link's place in the book, as the section's frame gives one: its path and fragment. */
 function bookLinkPath(section: Document, href: string): string | undefined {
   const base = section.querySelector("base")?.getAttribute("href") ?? section.baseURI;
   try {
@@ -203,13 +182,12 @@ function bookLinkPath(section: Document, href: string): string | undefined {
 }
 
 /**
- * A book's web link opens in the browser. EPUB.js marks it for a new window, which the
- * section frame's sandbox blocks. A link to anything else outside the book (mail, an app,
- * a script) does nothing; EPUB.js would look for it as a chapter or let the frame follow it.
- * An SVG `xlink:href` link and an image map's `area`, which EPUB.js does not handle, follow
- * the same rules, and one to another place in the book goes to `followInBook` as EPUB.js's
- * own links do. The browser listener runs after the Reader's own, so a click on a VN page
- * still finishes the reveal.
+ * A book's web link opens in the browser: its section's frame marks it for a new window, which
+ * the frame's sandbox blocks. A link to anything else outside the book (mail, an app, a script)
+ * does nothing. An SVG `xlink:href` link and an image map's `area`, which the frame does not
+ * handle, follow the same rules, and one to another place in the book goes to `followInBook` as
+ * the frame's own links do. The browser listener runs after the Reader's own, so a click on a
+ * VN page still finishes the reveal.
  */
 function followBookLinks(section: Document, followInBook: (path: string) => void): void {
   for (const link of section.querySelectorAll<HTMLElement>("a[href]")) {
@@ -248,31 +226,8 @@ interface PagePoint extends TextPoint {
   document: Document;
 }
 
-interface EpubPageContents {
-  document: Document;
-  sectionIndex?: number;
-  cfiFromRange(range: Range): string;
-  range?(cfi: string): Range;
-  /** Measure the text and, when its size changed, expand the view to it at once. */
-  resizeCheck?(): void;
-  /** The content width along a continuous vertical section's reading order. */
-  textWidth?(): number;
-  /** The content height along a continuous horizontal section's reading order. */
-  textHeight?(): number;
-  /** The writing mode of the section's root. */
-  writingMode?(): string;
-  columns?(
-    width: number,
-    height: number,
-    columnWidth: number,
-    gap: number,
-    direction?: string,
-  ): unknown;
-  /** The size a fixed-layout page declares for itself in its viewport meta element. */
-  viewport?(): { width?: string; height?: string };
-  /** Set a style property on the element EPUB.js fits a fixed-layout page in. */
-  css?(property: string, value?: string): unknown;
-}
+/** The book as the Reader shows it: in pages, or scrolled. */
+type BookView = PagedView | ScrolledView;
 
 /** The reading point a presentation change keeps displayed. */
 interface ReflowAnchor {
@@ -283,209 +238,11 @@ interface ReflowAnchor {
 }
 
 /**
- * The part of EPUB.js's view manager that its own next() uses to page vertically, and
- * that lays out its pages.
- */
-interface EpubManager {
-  layout: {
-    height: number;
-    delta?: number;
-    /** A column's width: a page's without its gap two pages across, the whole page's on one. */
-    columnWidth?: number;
-    /** The space between pages, which one page across is its two margins. */
-    gap?: number;
-    /** Pages in a spread: 2 when a double layout has room for two, else 1. */
-    divisor?: number;
-    /** One page's width, its margins included. */
-    pageWidth?: number;
-    _spread?: boolean;
-    _minSpreadWidth?: number;
-    /** The page progression each section is formatted in. */
-    settings?: { direction?: string; spread?: string };
-    /** Lay a section out in pages, as each section renders and when pages change. */
-    format?(contents: EpubPageContents, ...rest: unknown[]): unknown;
-  };
-  /** Pages a section's displayed text in the page progression. */
-  mapping?: { direction?: string };
-  scrollBy(x: number, y: number, silent?: boolean): void;
-  /** The size EPUB.js lays its pages out in, measured just before each layout. */
-  _stageSize?: { width: number; height: number };
-  /**
-   * The axis of the last section EPUB.js displayed, vertical for vertical writing, and
-   * the page progression it pages and positions sections in. A continuous view adds
-   * sections within its offset of the reading area.
-   */
-  settings?: { axis?: string; direction?: string; offset?: number };
-  /** Lay the pages out again and reformat the displayed views. */
-  updateLayout?(): void;
-  /** The size new views are created at, which a layout sets to the page size. */
-  viewSettings?: { width?: number; height?: number };
-  /** Set the page progression and lay the pages out again. */
-  direction?(direction: string): void;
-  /** Remove every displayed view, so the next display renders its section afresh. */
-  clear?(): void;
-  /** Follow a window resize: clear the views, lay the pages out again, and report it. */
-  resize?(width?: number, height?: number, epubcfi?: string): void;
-  /** Called by each section as it loads, before EPUB.js formats it with the layout. */
-  updateAxis?(axis: string, forceUpdate?: boolean): void;
-  /** The element the views are laid out in, which a continuous book scrolls. */
-  container?: HTMLElement;
-  /**
-   * The displayed sections and the text each shows, found by laying the views out again
-   * and measuring their text up to the page on every call.
-   */
-  currentLocation?(): unknown;
-  views?: {
-    all(): EpubView[];
-    displayed(): EpubView[];
-    first?(): EpubView | undefined;
-    last?(): EpubView | undefined;
-    remove(view: EpubView): void;
-    /** Remove a section's view from the page, as clearing and trimming do. */
-    destroy?(view: EpubView): void;
-    /** Make the displayed views visible, once a navigation has laid them out. */
-    show?(): void;
-  };
-  createView?(...args: unknown[]): EpubView;
-  /** Show the section after a displayed one, as a fixed-layout spread's second page does. */
-  handleNextPrePaginated?(
-    forceRight: boolean,
-    section: EpubSection,
-    action: (section: EpubSection) => Promise<unknown>,
-  ): unknown;
-  /** Show a section before the displayed ones. */
-  prepend?(section: EpubSection, forceRight?: boolean): Promise<unknown>;
-  /** Show a section after the displayed ones, forced onto a spread's right side if asked. */
-  add?(section: EpubSection, forceRight?: boolean): Promise<unknown>;
-  /** Show the next page or spread, as a turn forward does. */
-  next?(): Promise<unknown> | undefined;
-  /** Show the previous page or spread, as a turn back does. */
-  prev?(): Promise<unknown> | undefined;
-  /** Show a section, at a CFI or fragment in it when given. */
-  display?(section: EpubSection, target?: string): Promise<unknown>;
-  scrollTo?(x: number, y: number, silent?: boolean): void;
-  stage?: {
-    overflow(overflow: string): void;
-    /** Scroll from the right for a right-to-left progression. */
-    direction?(direction: string): void;
-  };
-  overflow?: string;
-  /** The rendition's queue, where EPUB.js adds and removes sections after a scroll. */
-  q?: { enqueue(task: () => unknown): Promise<unknown> };
-  /** Continuous view: the writing mode EPUB.js converts right-to-left scroll offsets by. */
-  writingMode?: string;
-  updateWritingMode?(mode: string): void;
-  /** Continuous view: add a view for a section after the others, without rendering it. */
-  append?(section: EpubSection): EpubView;
-  /** Continuous view: remove a section that has scrolled far out of view. */
-  erase?(view: EpubView, above?: EpubView[]): void;
-  /** Continuous view: keep the text in view when a section added before it renders. */
-  counter?(bounds: unknown): void;
-  /** Continuous view: remove sections outside the visible range. */
-  trim?(): Promise<unknown>;
-  /**
-   * Continuous view: add the sections before and after the views while the reading area
-   * lies within its offset of either end, and render them.
-   */
-  check?(...args: unknown[]): Promise<unknown>;
-  /** Continuous view: check, in its queue, until no section is added. */
-  fill?(): Promise<unknown>;
-  /** Refresh the sections that intersect the current scroll position. */
-  update?(offset?: number): Promise<unknown>;
-  /** What each view loads its section with. */
-  request?: unknown;
-}
-
-/** A spine section as EPUB.js's view manager shows it. */
-interface EpubSection {
-  index: number;
-  href?: string;
-  /** Whether the section is in the reading order, where turns pass through it. */
-  linear?: boolean;
-  /** The spine item's properties, such as the side of a spread a page is set on. */
-  properties?: string[];
-  /** The linear sections before and after it, which EPUB.js adds views for. */
-  prev(): unknown;
-  next(): unknown;
-}
-
-/** One section shown by EPUB.js's view manager. */
-interface EpubView {
-  section: EpubSection;
-  element: HTMLElement;
-  contents?: EpubPageContents;
-  /** Whether a spread view rounds its section up to whole spreads, as EPUB.js does. */
-  settings?: { axis?: string; forceEvenPages?: boolean };
-  display(request?: unknown): Promise<unknown>;
-  /** Make the view visible; EPUB.js forces a layout of the whole book each time. */
-  show?(): void;
-  hide?(): void;
-  /** Remove the section's frame, keeping the view in place at its size. */
-  destroy?(): void;
-  /** Its section is rendered in it. */
-  displayed?: boolean;
-  /** The section's frame, from the start of its rendering until it is removed. */
-  iframe?: HTMLIFrameElement;
-  /** Lock the view's fixed axis to a page size and expand it to its content. */
-  size?(width?: number, height?: number): void;
-  /** The view's width, a fixed-layout view's page width. */
-  width?(): number;
-  expand?(force?: boolean): void;
-  reframe?(width: number, height: number): void;
-  lockedWidth?: number;
-  lockedHeight?: number;
-  /** The size EPUB.js last framed the view at, and whether it must frame it again. */
-  _width?: number;
-  _height?: number;
-  _needsReframe?: boolean;
-  /** The layout the view's section is formatted with. */
-  layout?: { name?: string };
-  /** Where the view lies in the view manager's container. */
-  offset?(): { left: number; top: number };
-  /** Where a CFI or fragment lies in the view's section. */
-  locationOf?(target: string): { left: number; top: number };
-}
-
-/**
- * Where a CFI's character or a fragment's element starts across a right-to-left view. EPUB.js
- * measures a target's left edge, which in right-to-left text is where the word or block ends,
- * one page later when the block runs over a page.
- */
-function rightToLeftPoint(view: EpubView, target: string): number | undefined {
-  const document = view.contents?.document;
-  if (!document) return undefined;
-  if (!target.startsWith("epubcfi(")) {
-    const id = decodeURIComponent(target.split("#")[1] ?? "");
-    const element = id ? document.getElementById(id) : null;
-    return element ? element.getBoundingClientRect().right - 1 : undefined;
-  }
-  const range = view.contents?.range?.(target);
-  const node = range?.startContainer;
-  if (!range || !node) return undefined;
-  if (node.nodeType !== Node.TEXT_NODE)
-    return (node as Element).getBoundingClientRect?.().right - 1 || undefined;
-  const text = node as Text;
-  const at = Math.min(range.startOffset, Math.max(0, text.length - 1));
-  const character = document.createRange();
-  character.setStart(text, at);
-  character.setEnd(text, Math.min(text.length, at + 1));
-  const box = character.getBoundingClientRect();
-  return box.width || box.height ? box.left + box.width / 2 : undefined;
-}
-
-/**
  * The width inside a paginated page's margins, which images fit in. Two pages across,
- * EPUB.js's columnWidth excludes the gap; one page across it is the whole page.
+ * `columnWidth` excludes the gap; one page across it is the whole page.
  */
-export function pageInnerWidth(layout: EpubManager["layout"]): number | undefined {
-  if (layout.pageWidth !== undefined && layout.gap !== undefined)
-    return Math.max(1, layout.pageWidth - layout.gap);
-  return layout.columnWidth;
-}
-
-/** EPUB.js's layout, which formats each section for the view manager. */
-interface EpubLayout {
-  format(contents: EpubPageContents, section?: unknown, axis?: string): unknown;
+export function pageInnerWidth({ pageWidth, gap }: Pick<PageLayout, "pageWidth" | "gap">): number {
+  return Math.max(1, pageWidth - gap);
 }
 
 /** How long the host's size must stay unchanged before the book follows it. */
@@ -500,13 +257,10 @@ const CONTINUOUS_PAGE = 0.9;
 /** How long a search jump's match stays marked, fading out over its last second. */
 const SEARCH_MATCH_MS = 3500;
 /**
- * The most linear sections a continuous book keeps loaded. Each section is a frame, and
- * WebView2 loads no more than 1000 frames in a page, so a longer book keeps only the
- * sections near its reading area loaded.
+ * The most linear sections of a book whose text is all read before the first page needs it. A
+ * longer one shows first: its chapters are found around the section shown until then.
  */
-const LOADED_SECTIONS_LIMIT = 400;
-/** How many sections on each side of those in view a long continuous book keeps loaded. */
-const LOADED_SECTIONS_REACH = 24;
+const QUICKLY_READ_SECTIONS = 400;
 /** The most sections a chapter view lays out whole in its own view, for an exact length. */
 const WHOLE_CHAPTER_SECTIONS = 60;
 /**
@@ -514,27 +268,26 @@ const WHOLE_CHAPTER_SECTIONS = 60;
  * around its section instead, which can differ where sections between them hold no text.
  */
 const LOCAL_CHAPTERS_AFTER_MS = 500;
-/**
- * How many sections' views a continuous book groups together. Laying out the book after a
- * section changes size lays out that section's group and the groups, so the cost of a
- * section's layout grows with the book's length divided by this, plus this.
- */
-const CONTINUOUS_VIEW_GROUP = 32;
-/** EPUB.js's padding on the left and right of a vertical page, in pixels. */
+/** The automatic margin on the left and right of a vertical page, in pixels. */
 const VERTICAL_PAGE_MARGIN = 20;
 /** The host's custom property for a continuous vertical book's left and right margin. */
 const SIDE_INSET = "--reader-side-inset";
 /** The host's custom property for the tallest the reading area may be. */
 const MAX_HEIGHT = "--reader-max-height";
 
-// EPUB.js, including its spine and resource URLs, stays inside this module.
+// The book's own paths and its section documents stay inside this module and the engine.
 export function epubRendererFactory(catalogId: string): ReaderRendererFactory {
   return () => new EpubRenderer(catalogId);
 }
 
 class EpubRenderer implements ReaderRenderer {
-  private book?: Book;
-  private rendition?: Rendition;
+  private book?: EpubBook;
+  /** The view the book shows in: one of the two, by the view mode. */
+  private pages?: PagedView;
+  private scroll?: ScrolledView;
+  private get rendition(): BookView | undefined {
+    return this.pages ?? this.scroll;
+  }
   private disposed = false;
   private host?: HTMLElement;
   private request?: AbortController;
@@ -566,10 +319,10 @@ class EpubRenderer implements ReaderRenderer {
     this.notePaint.clear();
   }
 
-  private paintNotes(contents: EpubPageContents) {
+  private paintNotes(contents: SectionFrame) {
     const { document, sectionIndex } = contents;
     if (!document || sectionIndex === undefined || this.notePaint.has(document)) return;
-    const section = this.book?.spine.get(sectionIndex) as { href?: string } | null;
+    const section = this.book?.section(sectionIndex);
     if (!section?.href) return;
     const notes = this.noteHighlights.filter(
       (note) =>
@@ -618,7 +371,7 @@ class EpubRenderer implements ReaderRenderer {
   /** Sections of text that follow a lone image page on its spread. */
   private textPartners = new Set<number>();
   /** The anchors of contents entries in each spine section, "" for its start, with their labels. */
-  private headingTargets = new Map<unknown, Map<string, string[]>>();
+  private headingTargets = new Map<EpubSection, Map<string, string[]>>();
   /** Each heading image's content shift, measured once from the archive by path. */
   private inkShifts = new Map<string, Promise<InkShift | undefined>>();
   /** The contents entry of the last successful jump, current until the next settled turn. */
@@ -627,22 +380,18 @@ class EpubRenderer implements ReaderRenderer {
   /** The book's own page progression and forward arrow, which a chosen writing mode replaces. */
   private bookDirection: "ltr" | "rtl" = "ltr";
   private bookForwardArrow: "ArrowLeft" | "ArrowRight" = "ArrowRight";
-  /** The paginated horizontal section EPUB.js last formatted sets itself right to left. */
+  /** The paginated horizontal section last laid out sets itself right to left. */
   private sectionRtl = false;
-  /** EPUB.js is turning a paginated page, which may take it into another section. */
-  private turningPage = false;
-  /** Remove the views a paginated turn kept in view, as the next section's view shows. */
-  private releaseHeldViews?: () => void;
   /** Fixed-layout pages keep their own writing mode. */
   private fixedLayout = false;
   private blurBoundary?: ImageBlurBoundary;
   private imageBlur = new ImageBlurSession(
     () => this.refreshImageBlur(),
-    () => this.ready && !this.disposed && !this.turnPending && !this.layoutPending,
+    () => this.ready && !this.disposed && !this.turnPending,
   );
   private furigana = new FuriganaSession(
     () => this.refreshFurigana(),
-    () => this.ready && !this.disposed && !this.turnPending && !this.layoutPending,
+    () => this.ready && !this.disposed && !this.turnPending,
   );
 
   private furiganaDocument(document: Document, index: number) {
@@ -655,13 +404,10 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   private refreshFurigana() {
-    let index = -1;
-    this.book?.spine.each((section: { document?: Document }) => {
-      index++;
-      if (section.document) this.furiganaDocument(section.document, index);
-    });
-    for (const contents of (this.rendition?.getContents() ?? []) as unknown as EpubPageContents[])
-      this.furiganaDocument(contents.document, contents.sectionIndex ?? -1);
+    for (const { document, index } of this.book?.sections() ?? [])
+      if (document) this.furiganaDocument(document, index);
+    for (const contents of this.rendition?.getContents() ?? [])
+      this.furiganaDocument(contents.document, contents.sectionIndex);
   }
 
   getImageBlurBoundary() {
@@ -684,13 +430,10 @@ class EpubRenderer implements ReaderRenderer {
 
   private refreshImageBlur() {
     if (!this.book || !this.rendition || this.disposed) return;
-    let index = -1;
-    this.book.spine.each((section: { document?: Document }) => {
-      index++;
-      if (section.document) this.blurDocument(section.document, index);
-    });
-    for (const contents of this.rendition.getContents() as unknown as EpubPageContents[])
-      this.blurDocument(contents.document, contents.sectionIndex ?? -1);
+    for (const { document, index } of this.book.sections())
+      if (document) this.blurDocument(document, index);
+    for (const contents of this.rendition.getContents())
+      this.blurDocument(contents.document, contents.sectionIndex);
   }
   private lastSpineIndex = 0;
   private firstSpineIndex = -1;
@@ -830,37 +573,16 @@ class EpubRenderer implements ReaderRenderer {
   private shownChapter?: number;
   /** Sections collapsed outside the shown chapter, and how much of each is clipped before it. */
   private collapsedViews = new WeakSet<Element>();
-  /** A long continuous book's views given an estimated size, until each is rendered. */
-  private estimatedViews = new WeakSet<Element>();
   private layoutWatchers = new Set<(layingOut: boolean) => void>();
-  /** Every section of a long book is being added at once (addEverySection). */
-  private addingSections = false;
   private clippedStarts = new WeakMap<Element, number>();
   /** Section views kept from scrolling themselves while a chapter view clips them. */
   private pinnedViews = new WeakSet<Element>();
-  /** Each section's shown extent along the reading order as last measured. */
-  private sectionExtents = new WeakMap<Element, number>();
-  /** The views a continuous book lays out again, which fit their text once all are sized. */
-  private deferredExpansions?: Set<EpubView>;
   /** A continuous book's reading area and its size, until it resizes. */
   private areaSize?: { element: HTMLElement; clientWidth: number; clientHeight: number };
   private areaObserver?: { element: HTMLElement; observer: ResizeObserver };
-  /** Whether a continuous book has too many sections to keep them all loaded. */
-  private limitsLoadedSections = false;
-  /** Loaded sections whose content hooks have run, which a long book may release. */
-  private renderedViews = new WeakSet<EpubView>();
-  /** The section a continuous book was last asked to show, kept loaded with those near it. */
-  private keptSection?: number;
   /**
-   * While a continuous book opens, the spine indexes EPUB.js adds its sections within, so
-   * the reading point shows without the whole book laid out first.
-   */
-  private openingSections?: { from: number; to: number };
-  /** The rest of a continuous book loading after it shows, until it has. */
-  private sectionsLoading?: Promise<void>;
-  /**
-   * Whether the book is vertical: declared in its package, or found in a section EPUB.js
-   * rendered vertically. A continuous book scrolls along one axis for all its sections.
+   * Whether the book is vertical: declared in its package, or found in its first section of
+   * text. A continuous book scrolls along one axis for all its sections.
    */
   private bookVertical = false;
   /** The book's axis is known: declared, read from its first text section, or fixed pages. */
@@ -869,10 +591,8 @@ class EpubRenderer implements ReaderRenderer {
   private bookAxisReading: Promise<void> | undefined;
   /** Counts presentation changes, so one waiting for the axis read yields to a later one. */
   private presentationRequests = 0;
-  /** A continuous turn has scrolled and waits for EPUB.js to settle before it publishes. */
+  /** A continuous turn has scrolled and waits for its sections to settle before it publishes. */
   private scrolledTurn = false;
-  /** The book's section hooks before any rendition added its own. */
-  private sectionHooks: unknown[] = [];
   /** The last published reading point, which a scroll keeping it in view does not change. */
   private published?: { spineIndex: number; progress: number };
   /** Runs the book's own links as the Reader's jumps; without it the adapter follows them. */
@@ -887,7 +607,6 @@ class EpubRenderer implements ReaderRenderer {
     published?: { spineIndex: number; progress: number };
   };
   private scrollContainer?: HTMLElement;
-  private sectionSizes?: ResizeObserver;
   private scrollTimer?: ReturnType<typeof setTimeout>;
   /** The reader scrolled the book since its reading point was last published. */
   private readerScrolled = false;
@@ -902,7 +621,6 @@ class EpubRenderer implements ReaderRenderer {
   private reflowAnchor?: ReflowAnchor;
   /** The first character of the last settled page, which a change of host size keeps. */
   private settledAnchor?: ReflowAnchor;
-  private restoreAxis?: () => void;
   /** The latest presentation requested while a host reflow was laying the book out. */
   private skippedPresentation?: ReaderPresentation;
   /** The host size the book was last laid out and positioned for. */
@@ -911,17 +629,8 @@ class EpubRenderer implements ReaderRenderer {
   private hostSizeTimer?: ReturnType<typeof setTimeout>;
   private ready = false;
   private turnPending = false;
-  private layoutPendingValue = false;
   private ownWorkValue = false;
   private layoutWaiters: Array<() => void> = [];
-  /** EPUB.js is laying the book out again after a size change. */
-  private get layoutPending(): boolean {
-    return this.layoutPendingValue;
-  }
-  private set layoutPending(value: boolean) {
-    this.layoutPendingValue = value;
-    if (!value) this.wakeLayoutWaiters();
-  }
   /**
    * The adapter is moving the book on its own, not for the Reader: following the reading
    * area's new size, pairing image pages once they are known, or showing a continuous book
@@ -935,7 +644,7 @@ class EpubRenderer implements ReaderRenderer {
     if (!value) this.wakeLayoutWaiters();
   }
   private wakeLayoutWaiters(): void {
-    if ((this.layoutPendingValue || this.ownWorkValue) && !this.disposed) return;
+    if (this.ownWorkValue && !this.disposed) return;
     const waiters = this.layoutWaiters;
     this.layoutWaiters = [];
     for (const wake of waiters) wake();
@@ -947,32 +656,12 @@ class EpubRenderer implements ReaderRenderer {
    * navigation is still refused.
    */
   private async layoutSettled(): Promise<void> {
-    while ((this.layoutPending || this.ownWork) && !this.disposed)
+    while (this.ownWork && !this.disposed)
       await new Promise<void>((wake) => this.layoutWaiters.push(wake));
   }
-  /** Counts EPUB.js's resizes, so only the latest one's display ends its layout. */
-  private resizeRevision = 0;
-  /** EPUB.js has shown its own location after a window resize since the host was followed. */
-  private resizeDisplaced = false;
   private locationRevision = 0;
   private onRelocated = () => {
-    this.layoutPending = false;
     void this.refreshPageTurns();
-  };
-  private onResized = () => {
-    if (this.readerScrolled && !this.resizeDisplaced) this.settleScrollNow();
-    this.areaSize = undefined;
-    this.invalidateSelection();
-    // EPUB.js follows a window resize to its own location, a paragraph start that can
-    // lie pages earlier. The book returns to its settled reading point once the host's
-    // size settles.
-    this.layoutPending = true;
-    this.resizeDisplaced = true;
-    this.locationRevision++;
-    this.onPageTurnsChanged?.(unavailable);
-    void this.endResizeLayout(++this.resizeRevision);
-    // Even when the host's size is followed already, or is back to the one followed.
-    this.scheduleHostSize();
   };
 
   constructor(private readonly catalogId: string) {}
@@ -1020,53 +709,31 @@ class EpubRenderer implements ReaderRenderer {
     signal.addEventListener("abort", () => request.abort(), { once: true });
     if (signal.aborted) request.abort();
 
-    let book: Book | undefined;
+    let book: EpubBook | undefined;
     try {
-      // The UUID URL has no .epub suffix, so tell EPUB.js explicitly that it is an archive.
-      // Only this exact URL is requested: it lists the archive's entries, which the native
-      // archive then reads under it as EPUB.js asks for them.
-      book = ePub({
-        openAs: "epub",
-        replacements: "blobUrl",
-        requestMethod: async (url: string) => {
-          if (url !== access.url) throw new Error("Unexpected EPUB request");
-          return openNativeArchive(url, request.signal);
-        },
-      });
+      // Only this exact URL is requested: it lists the archive's entries, which are then read
+      // under it as the book asks for them.
+      const zip = await openNativeArchive(access.url, request.signal);
+      if (signal.aborted || this.disposed) return "error";
+      const opened = await EpubBook.open(zip, i18n().t("reader.unreadableChapter"));
+      book = opened;
+      if (signal.aborted || this.disposed) return "error";
       this.book = book;
-      installNativeArchive(book as unknown as Parameters<typeof installNativeArchive>[0]);
-      installEpubTolerance(
-        book as unknown as Parameters<typeof installEpubTolerance>[0],
-        undefined,
-        i18n().t("reader.unreadableChapter"),
-      );
-      await book.open(access.url, "epub");
-      await book.opened;
-      if (signal.aborted || this.disposed) return "error";
       // Navigation values stay in this adapter; React receives session-local IDs only.
-      const navigation = await book.loaded.navigation.catch(() => undefined);
+      const navigation = await book.navigation();
       if (signal.aborted || this.disposed) return "error";
-      const fromNavigation = await this.normalizeContents(navigation?.toc, book, navigation);
+      const fromNavigation = await this.normalizeContents(navigation.toc, book, navigation);
       let contents = fromNavigation.entries;
-      const packaging = (book as unknown as { package?: { navPath?: string; ncxPath?: string } })
-        .package;
-      if (
-        (fromNavigation.leadsNowhere || !this.destinations.size) &&
-        packaging?.navPath &&
-        packaging.ncxPath
-      ) {
-        // EPUB.js reads only an EPUB 3 book's navigation document. One that is missing,
-        // unreadable or names a file the book lacks, as an editor's unfinished placeholder
-        // does, leaves its EPUB 2 NCX to list the contents when that leads to more places.
-        const ncx = await (
-          book as unknown as { loadNavigation(packaging: object): Promise<{ toc?: unknown }> }
-        )
-          .loadNavigation({ ...packaging, navPath: "" })
-          .catch(() => undefined);
+      const { navPath, ncxPath } = book.contents;
+      if ((fromNavigation.leadsNowhere || !this.destinations.size) && navPath && ncxPath) {
+        // An EPUB 3 navigation document that is missing, unreadable or names a file the book
+        // lacks, as an editor's unfinished placeholder does, leaves the book's EPUB 2 NCX to
+        // list the contents when that leads to more places.
+        const { toc } = await book.navigation(ncxPath);
         if (signal.aborted || this.disposed) return "error";
         const destinations = this.destinations;
         this.destinations = new Map();
-        const listed = await this.normalizeContents(ncx?.toc, book, navigation, packaging.ncxPath);
+        const listed = await this.normalizeContents(toc, book, navigation, ncxPath);
         if (this.destinations.size > destinations.size) contents = listed.entries;
         else this.destinations = destinations;
       }
@@ -1080,7 +747,7 @@ class EpubRenderer implements ReaderRenderer {
       collectLabels(contents);
       if (signal.aborted || this.disposed) return "error";
       for (const [entryId, destination] of this.destinations) {
-        const target = book.spine.get(destination);
+        const target = book.section(destination);
         if (!target) continue;
         const anchors = this.headingTargets.get(target) ?? new Map<string, string[]>();
         this.headingTargets.set(target, anchors);
@@ -1091,45 +758,28 @@ class EpubRenderer implements ReaderRenderer {
       // One native reading serves this check, the counts and the image pairs.
       await this.readNativeMeasures(book, access.url);
       if (signal.aborted || this.disposed) return "error";
-      await validateEpubSpine(
-        book as unknown as Parameters<typeof validateEpubSpine>[0],
-        signal,
-        this.nativelyRead(book),
-      );
+      await book.check(signal, this.nativelyRead(book));
       if (signal.aborted || this.disposed) return "error";
-      this.blurBoundary = this.destinations.size
-        ? await spineTocBoundary(book, navigation)
-        : undefined;
-      if (signal.aborted || this.disposed) return "error";
+      this.blurBoundary = this.destinations.size ? spineTocBoundary(book, navigation) : undefined;
       onContentsChanged?.(contents);
 
       const initial = await firstDisplayableSection(book, signal);
-      let spineIndex = -1;
-      book.spine.each((section: { linear?: boolean }) => {
-        spineIndex += 1;
-        if (section.linear) {
-          if (this.firstSpineIndex < 0) this.firstSpineIndex = spineIndex;
-          this.lastSpineIndex = spineIndex;
-          this.linearSections++;
-        }
-      });
+      for (const { linear, index } of book.sections()) {
+        if (!linear) continue;
+        if (this.firstSpineIndex < 0) this.firstSpineIndex = index;
+        this.lastSpineIndex = index;
+        this.linearSections++;
+      }
       if (signal.aborted || this.disposed) return "error";
       if (!initial) throw new Error("No readable section");
 
-      const declared = await declaredWritingMode(book);
+      const declared = declaredWritingMode(book);
       // A declared vertical mode; a declared horizontal one only decides the axis below.
       const writingMode = declared === "horizontal-tb" ? null : declared;
-      const { package: opf, displayOptions } = book as unknown as {
-        package?: { metadata?: { direction?: string; layout?: string } };
-        displayOptions?: { fixedLayout?: string };
-      };
-      const metadata = opf?.metadata;
-      this.bookDirection = metadata?.direction === "rtl" ? "rtl" : "ltr";
+      this.bookDirection = book.contents.direction === "rtl" ? "rtl" : "ltr";
       this.bookForwardArrow =
         writingMode === "vertical-rl" || this.bookDirection === "rtl" ? "ArrowLeft" : "ArrowRight";
-      // EPUB.js lays out pre-paginated pages from either declaration.
-      this.fixedLayout =
-        metadata?.layout === "pre-paginated" || displayOptions?.fixedLayout === "true";
+      this.fixedLayout = book.fixedLayout;
       this.presentation = this.normalize(presentation);
       this.continuous = this.presentation.viewMode !== "paginated";
       this.chapterView = this.presentation.viewMode === "semi-continuous" || this.vnView;
@@ -1142,20 +792,15 @@ class EpubRenderer implements ReaderRenderer {
         await this.readBookAxis(book, host, signal);
       if (signal.aborted || this.disposed) return "error";
       if (writingMode) {
-        // EPUB.js measures <html> rather than a vertically styled <body> for
-        // every displayed section. Keep that axis correct after TOC jumps too.
-        book.spine.hooks.content.register((document: Document) => {
+        // The mode shows on <html>, which a section's axis is read from, even where the book
+        // sets it on <body> alone.
+        book.onSection((document) => {
           document.documentElement.style.writingMode = writingMode;
         });
       }
-      // Each section is styled before EPUB.js lays it out, so it opens on the right page.
-      // EPUB.js waits for the book's font-weight and text-indent rules before it
-      // serializes the section.
-      const opened = book;
-      const styleSection = (
-        document: Document,
-        section?: { url?: string; index?: number; document?: Document },
-      ) => {
+      // Each section is styled before it is laid out, so it opens on the right page, once the
+      // book's font-weight and text-indent rules are read.
+      const styleSection = (document: Document, section: EpubSection) => {
         const headingImages = this.fixedLayout
           ? []
           : applyHeadingCentering(document, this.headingTargets.get(section));
@@ -1165,37 +810,26 @@ class EpubRenderer implements ReaderRenderer {
         // a tap reads on from, and keeps it for a whole long press.
         document.documentElement.style.setProperty("-webkit-tap-highlight-color", "transparent");
         applyPresentation(document, this.sectionPresentation());
-        let index = section?.index ?? -1;
-        if (index < 0) {
-          let ordinal = -1;
-          book!.spine.each((candidate: { document?: Document }) => {
-            ordinal++;
-            if (candidate === section || candidate.document === document) index = ordinal;
-          });
-        }
-        this.blurDocument(document, index);
-        this.furiganaDocument(document, index);
-        this.styleSectionDocument(document, index);
+        this.blurDocument(document, section.index);
+        this.furiganaDocument(document, section.index);
+        this.styleSectionDocument(document, section.index);
         return Promise.all([
-          this.collectStyleRules(opened, document, section?.url).then((rules) => {
+          this.collectStyleRules(opened, document, section.url).then((rules) => {
             if (this.disposed) return;
             this.styleRules.set(document, rules);
             applyBookStyles(document, rules, this.sectionPresentation());
           }),
-          this.centerHeadingInk(opened, headingImages, section?.url),
+          this.centerHeadingInk(opened, headingImages, section.url),
         ]);
       };
-      book.spine.hooks.content.register(
-        (document: Document, section?: { url?: string; index?: number; document?: Document }) => {
-          // On the phone the font files are fetched once, before the first section asks.
-          const pair = this.sectionPresentation().fontPair;
-          const fonts = pair ? keepFontFiles(fontPairFaces(pair)) : undefined;
-          return fonts
-            ? fonts.then(() => styleSection(document, section))
-            : styleSection(document, section);
-        },
-      );
-      this.sectionHooks = [...sectionHookList(book)];
+      book.onSection((document, section) => {
+        // On the phone the font files are fetched once, before the first section asks.
+        const pair = this.sectionPresentation().fontPair;
+        const fonts = pair ? keepFontFiles(fontPairFaces(pair)) : undefined;
+        return fonts
+          ? fonts.then(() => styleSection(document, section))
+          : styleSection(document, section);
+      });
 
       // Pairs known before the first page is drawn never draw it twice.
       if (!this.continuous && !this.fixedLayout && this.allNativelyRead(book)) {
@@ -1203,17 +837,13 @@ class EpubRenderer implements ReaderRenderer {
         if (measures) await this.pairMeasuredPages(book, measures);
       }
       if (signal.aborted || this.disposed) return "error";
-      const rendition = await this.render(book, host);
-      if (signal.aborted || this.disposed) return "error";
+      const rendition = this.render(book, host);
       const saved = normalizeReaderLocator(await position?.initial.catch(() => null));
       if (signal.aborted || this.disposed) return "error";
       // A missing, stale, or unresolvable position quietly opens the authored start.
-      if (saved) await this.limitOpening(book, saved.spineIndex);
       if (!saved || !(await this.restore(rendition, book, saved))) {
         if (signal.aborted || this.disposed) return "error";
-        const index = (book.spine.get(initial) as { index?: number } | null)?.index;
-        await this.limitOpening(book, index);
-        if (signal.aborted || this.disposed) return "error";
+        const index = book.section(initial)?.index;
         await rendition.display(initial);
         if (this.continuous && index !== undefined) await this.showSectionStart(rendition, index);
       }
@@ -1222,12 +852,11 @@ class EpubRenderer implements ReaderRenderer {
       if (signal.aborted || this.disposed) return "error";
       await this.refreshPageTurns();
       this.ready = true;
-      this.ownScroll()?.rest();
+      this.scroll?.rest();
       this.showBook();
       this.updateVnReveal();
       await this.refreshPageTurns();
       this.observeHost(host);
-      this.loadRemainingSections();
       this.keepSectionText(book);
       // The book-wide count runs after the first page is visible and never blocks a turn.
       if (onProgressChanged || onContentsChanged) void this.countProgress(book);
@@ -1243,128 +872,49 @@ class EpubRenderer implements ReaderRenderer {
           ? "invalid"
           : "error";
     } finally {
-      // An in-flight EPUB.js operation may settle after disposal. Release anything
-      // it created after the first cleanup and remove any late iframe mount.
+      // The book may still have been opening when the Reader closed it.
       if (this.disposed) {
-        if (book) releaseBook(book);
+        book?.dispose();
         host.replaceChildren();
-        this.sectionHooks = [];
       }
     }
   }
 
-  /**
-   * Render the book into the host in the current view mode: EPUB.js's paginated view
-   * manager, or its continuous one, which scrolls through the sections, of the whole book
-   * or of one chapter at a time.
-   */
-  private async render(book: Book, host: HTMLElement): Promise<Rendition> {
-    if (ownPagesChosen())
-      return this.continuous ? this.renderOwnScroll(book, host) : this.renderOwnPages(book, host);
-    const options = {
-      width: "100%",
-      height: "100%",
-      // EPUB.js's iframe sandbox excludes scripts and popups by default.
-      allowScriptedContent: false,
-      ...(!this.continuous &&
-        this.presentation.pageLayout && {
-          spread: this.presentation.pageLayout === "single" ? "none" : "auto",
-        }),
-      // Paginated pages a reflowable book whatever rendition:flow it declares, which EPUB.js
-      // would otherwise take; fixed-layout pages keep their own layout.
-      ...(!this.continuous && !this.fixedLayout && { flow: "paginated" }),
-      // A continuous book lays out every linear section as it opens and keeps them all,
-      // so it scrolls the whole book at its full length: EPUB.js adds sections within
-      // its offset of the reading area and removes those beyond it.
-      ...(this.continuous && {
-        manager: "continuous",
-        flow: "scrolled",
-        offset: Number.POSITIVE_INFINITY,
-        // Its images take the reading area's size limits (see sizeContinuousImages), so
-        // EPUB.js does not lay each section out to limit them to the section.
-        limitImages: false,
-        // A section that changes size lays out its group of views and the groups rather
-        // than every section of the book.
-        groupViews: CONTINUOUS_VIEW_GROUP,
-      }),
-    };
-    // EPUB.js copies each option's descriptor, so it reads the gap afresh on every
-    // layout, including after a window resize.
-    // EPUB.js measures the host as its view manager attaches and sizes its views to it,
-    // so a paginated book rendered after a continuous vertical one must not keep that
-    // book's inset, which would leave its pages' last lines outside the narrower views.
-    this.applyHostHeight();
-    this.applyHostInset();
-    Object.defineProperty(options, "gap", {
-      get: () => this.pageGap(),
-      configurable: true,
-      enumerable: true,
-    });
-    const rendition = book.renderTo(host, options);
-    this.rendition = rendition;
-    await rendition.started;
-    // EPUB.js attaches its view manager to the host next, in its queue.
-    await (rendition as unknown as EpubManager).q?.enqueue(() => undefined);
-    if (this.disposed) return rendition;
-    // EPUB.js finds a location's edge words in every view, continuous ones included.
-    halveTextRanges((this.manager() as { mapping?: TextRangeMapping } | undefined)?.mapping);
-    this.followAxis();
-    this.followPageLayout();
-    this.followSectionDirection();
-    if (!this.continuous) {
-      this.followTurnHandover();
-      this.followLocationReuse();
-      this.followImageSpreads();
-      if (this.fixedLayout) this.followFixedSpreads();
-    }
-    this.followWritingMode();
-    if (this.continuous) this.followScrolling(rendition);
-    this.applyHostInset();
-    rendition.hooks?.content?.register(async (contents: EpubPageContents) => {
-      if (this.disposed) return;
-      if (!this.continuous && !this.fixedLayout) pageTextWidth(contents);
-      await this.prepareSection(contents);
-      if (!this.disposed) contents.resizeCheck?.();
-    });
-    this.followRendition(rendition);
-    return rendition;
-  }
-
-  private followRendition(rendition: Rendition): void {
-    rendition.on("relocated", this.onRelocated);
-    rendition.on("resized", this.onResized);
-    rendition.on("rendered", this.onRendered);
-  }
-
   /** Make a section just loaded ready to be measured: its links, style, fonts and capitals. */
-  private async prepareSection(contents: EpubPageContents): Promise<void> {
-    followBookLinks(contents.document, (path) =>
-      (contents as unknown as { emit?: (type: string, href: string) => void }).emit?.(
-        "linkClicked",
-        path,
-      ),
-    );
-    this.followInternalLinks(contents);
+  private async prepareSection(contents: SectionFrame): Promise<void> {
+    const follow = (path: string) => this.followInBook(path);
+    contents.followLink = follow;
+    followBookLinks(contents.document, follow);
     this.restyleIfStale(contents, false);
     await waitForReaderFonts(contents.document, this.sectionPresentation());
     if (!this.disposed) this.fitDropCaps(contents);
   }
 
-  /** Show the book in Komori's own pages, which EPUB.js only reads the sections for. */
-  private async renderOwnPages(book: Book, host: HTMLElement): Promise<Rendition> {
+  /** Show the book in the view its view mode asks for. */
+  private render(book: EpubBook, host: HTMLElement): BookView {
     this.sectionRtl = false;
     this.applyHostHeight();
     this.applyHostInset();
-    const { metadata } =
-      (book as unknown as { package?: { metadata?: { spread?: string } } }).package ?? {};
+    const rendition = this.continuous
+      ? this.renderScroll(book, host)
+      : this.renderPages(book, host);
+    rendition.hooks.content.register((contents) =>
+      this.disposed ? undefined : this.prepareSection(contents),
+    );
+    rendition.on("relocated", this.onRelocated);
+    rendition.on("rendered", this.onRendered);
+    return rendition;
+  }
+
+  private renderPages(book: EpubBook, host: HTMLElement): PagedView {
     const pages = new PagedView(
       host,
-      bookSource(book),
+      book,
       {
         fixed: this.fixedLayout,
         spread: this.presentation.pageLayout
           ? this.presentation.pageLayout === "double"
-          : metadata?.spread !== "none",
+          : book.contents.spread !== "none",
         axis: this.displayedMode() === "vertical" ? "vertical" : "horizontal",
         direction: this.bookDirection,
         gap: () => this.pageGap(),
@@ -1383,28 +933,17 @@ class EpubRenderer implements ReaderRenderer {
       // A phone has less memory for sections out of sight.
       !isAndroid,
     );
-    const rendition = pages as unknown as Rendition;
-    this.rendition = rendition;
-    // Destroying the book destroys the pages with it, as it does EPUB.js's own.
-    (book as unknown as { rendition?: unknown }).rendition = rendition;
+    this.pages = pages;
     this.applyPageLayout();
     pages.sizePages();
     this.followWritingMode();
-    pages.hooks.content.register((contents) =>
-      this.disposed ? undefined : this.prepareSection(contents as unknown as EpubPageContents),
-    );
-    this.followRendition(rendition);
-    return rendition;
+    return pages;
   }
 
-  /** Show the book in Komori's own scrolled sections, which EPUB.js only reads. */
-  private async renderOwnScroll(book: Book, host: HTMLElement): Promise<Rendition> {
-    this.sectionRtl = false;
-    this.applyHostHeight();
-    this.applyHostInset();
+  private renderScroll(book: EpubBook, host: HTMLElement): ScrolledView {
     const scroll = new ScrolledView(
       host,
-      bookSource(book),
+      book,
       {
         axis: this.scrollsHorizontally() ? "horizontal" : "vertical",
         direction: this.bookDirection,
@@ -1431,26 +970,18 @@ class EpubRenderer implements ReaderRenderer {
       // A phone has less memory for sections out of sight.
       !isAndroid,
     );
-    const rendition = scroll as unknown as Rendition;
-    this.rendition = rendition;
-    // Destroying the book destroys the view with it, as it does EPUB.js's own.
-    (book as unknown as { rendition?: unknown }).rendition = rendition;
-    this.limitsLoadedSections = true;
+    this.scroll = scroll;
     // Counted already, when the view is rendered again.
     const text = this.sectionText;
     if (text) scroll.estimate(text.characters, text.imagePages);
     this.followWritingMode();
-    scroll.hooks.content.register((contents) =>
-      this.disposed ? undefined : this.prepareSection(contents as unknown as EpubPageContents),
-    );
     this.scrollContainer = scroll.container;
     scroll.container.addEventListener("scroll", this.onScroll, { passive: true });
     if (typeof ResizeObserver !== "undefined") {
       this.scrollExtent = new ResizeObserver(this.notifyScroll);
       this.scrollExtent.observe(scroll.container);
     }
-    this.followRendition(rendition);
-    return rendition;
+    return scroll;
   }
 
   /**
@@ -1478,38 +1009,31 @@ class EpubRenderer implements ReaderRenderer {
         ];
   }
 
-  /**
-   * Replace the rendition with one in the current view mode. Its sections render afresh
-   * from the book's section documents, which keep their presentation.
-   */
-  private async renderAgain(book: Book, host: HTMLElement): Promise<Rendition> {
+  /** Show the book again in the current view mode, its sections with the presentation they have. */
+  private renderAgain(book: EpubBook, host: HTMLElement): BookView {
     const previous = this.rendition;
     previous?.off("relocated", this.onRelocated);
-    previous?.off("resized", this.onResized);
     previous?.off("rendered", this.onRendered);
     this.vnReveal.clear();
     this.releaseScrolling();
-    this.releaseHeldViews?.();
     this.shownChapter = undefined;
+    this.pages = undefined;
+    this.scroll = undefined;
     try {
       previous?.destroy();
     } finally {
       host.replaceChildren();
     }
-    // Each rendition adds its own section hooks; keep only the new one's.
-    const hooks = sectionHookList(book);
-    hooks.splice(0, hooks.length, ...this.sectionHooks);
-    const rendition = await this.render(book, host);
+    const rendition = this.render(book, host);
     this.restyleSections(book, rendition);
     return rendition;
   }
 
   /**
-   * What the real-engine suite reads of the displayed book, whichever engine shows it: each
-   * displayed section, in reading order, and how far the pages are scrolled.
+   * What the real-engine suite reads of the displayed book: each displayed section, in reading
+   * order, and how far the pages are scrolled.
    */
   inspect(): {
-    engine: "own" | "epubjs";
     sections: Array<{
       index: number;
       /** The section's box in the scrolling element, which its frame can be larger than. */
@@ -1519,16 +1043,14 @@ class EpubRenderer implements ReaderRenderer {
     }>;
     scroll: [number, number];
   } {
-    const { container, views } = this.manager() ?? {};
-    const pages = this.ownPages();
+    const { container, views } = this.rendition ?? {};
     return {
-      engine: pages || this.ownScroll() ? "own" : "epubjs",
       sections: (views?.all() ?? []).flatMap(({ section, element, iframe, contents }) =>
         iframe && contents?.document && iframe.style.visibility !== "hidden"
           ? [{ index: section.index, view: element, frame: iframe, document: contents.document }]
           : [],
       ),
-      scroll: pages?.scroll ?? [container?.scrollLeft ?? 0, container?.scrollTop ?? 0],
+      scroll: this.pages?.scroll ?? [container?.scrollLeft ?? 0, container?.scrollTop ?? 0],
     };
   }
 
@@ -1559,32 +1081,19 @@ class EpubRenderer implements ReaderRenderer {
   private thumbnails = new Map<string, { blob: Blob; width: number; height: number }>();
   private thumbnailBytes = 0;
 
-  /** Check the declared entry size before reading image or section payloads. */
-  /** An archive entry's size before decompression: null when missing, undefined when unknown. */
-  private imageEntrySize(path: string): number | null | undefined {
-    const zip = (
-      this.book?.archive as unknown as {
-        zip?: { file(path: string): { _data?: { uncompressedSize?: number } } | null };
-      }
-    )?.zip;
-    if (!zip) return undefined;
-    const entry = zip.file(decodeURIComponent(path.replace(/^\//, "")));
-    return entry ? (entry._data?.uncompressedSize ?? 0) : null;
-  }
-
   private checkImageEntry(path: string, limit: number) {
-    const size = this.imageEntrySize(path);
-    if (size === null || (size ?? 0) > limit) throw Error("Image entry unavailable");
+    const entry = this.book?.entry(path);
+    if (!entry || entry.size > limit) throw Error("Image entry unavailable");
   }
 
   /** Whether an `img` shows a spacer: a small raster file of a few pixels. */
   private async spacerImage(element: Element, base: string): Promise<boolean> {
     if (element.localName !== "img") return false;
     const path = imageArchivePath(element.getAttribute("src") ?? "", base);
-    const size = path && this.imageEntrySize(path);
-    if (!path || typeof size !== "number" || size > SPACER_BYTES) return false;
+    const entry = path && this.book?.entry(path);
+    if (!entry || entry.size > SPACER_BYTES) return false;
     try {
-      const blob = await this.book?.archive.request(path, "blob");
+      const blob = await this.book?.blob(path);
       return blob instanceof Blob && isSpacerRaster(new Uint8Array(await blob.arrayBuffer()));
     } catch {
       return false;
@@ -1606,8 +1115,7 @@ class EpubRenderer implements ReaderRenderer {
       if (this.disposed || signal.aborted || revision !== this.imageRevision)
         throw Error("Images cancelled");
     };
-    const sections: Array<{ linear?: boolean; url?: string }> = [];
-    book.spine.each((section: (typeof sections)[number]) => sections.push(section));
+    const sections = book.sections();
     const result: ReaderImages = { items: [], truncated: false, failedSections: 0 };
     // Books repeat one spacer on every page: read each small file once.
     const spacers = new Map<string, Promise<boolean>>();
@@ -1621,7 +1129,7 @@ class EpubRenderer implements ReaderRenderer {
       }
       try {
         this.checkImageEntry(section.url, IMAGE_DOCUMENT_BYTES);
-        const document = (await book.load(section.url)) as Document;
+        const document = await book.document(section.url);
         check();
         if (!document?.documentElement) throw Error("Image section unavailable");
         bytes += new XMLSerializer().serializeToString(document.documentElement).length;
@@ -1656,9 +1164,7 @@ class EpubRenderer implements ReaderRenderer {
           let label = i18n().t("reader.section", { number: spineIndex + 1 });
           let labelSection = -1;
           for (const [entryId, destination] of this.destinations) {
-            const index = sections.indexOf(
-              book.spine.get(destination) as (typeof sections)[number],
-            );
+            const index = book.section(destination)?.index ?? -1;
             if (index < 0 || index > spineIndex || index < labelSection) continue;
             if (index === spineIndex) {
               const fragment = destination.split("#")[1];
@@ -1695,9 +1201,9 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async imageAt(element: Element, signal: AbortSignal) {
-    const contents = (
-      this.rendition?.getContents() as unknown as EpubPageContents[] | undefined
-    )?.find((item) => item.document === element.ownerDocument);
+    const contents = this.rendition
+      ?.getContents()
+      ?.find((item) => item.document === element.ownerDocument);
     if (!contents || contents.sectionIndex === undefined) return null;
     const ordinal = imageElements(element.ownerDocument).indexOf(element);
     if (ordinal < 0) return null;
@@ -1754,7 +1260,7 @@ class EpubRenderer implements ReaderRenderer {
       const path = imageArchivePath(href, base);
       if (!path) throw Error("Image resource unavailable");
       this.checkImageEntry(path, IMAGE_BYTES);
-      const blob = await this.book?.archive.request(path, "blob");
+      const blob = await this.book?.blob(path);
       check();
       if (!(blob instanceof Blob) || (totalBytes += blob.size) > IMAGE_BYTES)
         throw Error("Image resource limit");
@@ -1858,8 +1364,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async goToImage(id: string, signal: AbortSignal): Promise<boolean> {
-    if (this.sectionsLoading) await this.sectionsLoaded();
-    if (this.layoutPending || this.ownWork) await this.layoutSettled();
+    if (this.ownWork) await this.layoutSettled();
     const destination = this.imageDestinations.get(id);
     const book = this.book;
     const rendition = this.rendition;
@@ -1869,18 +1374,16 @@ class EpubRenderer implements ReaderRenderer {
       !!destination &&
       !destination.signal.aborted &&
       this.imageDestinations.get(id) === destination;
-    if (!book || !rendition || !this.ready || !valid() || this.turnPending || this.layoutPending)
-      return false;
+    if (!book || !rendition || !this.ready || !valid() || this.turnPending) return false;
     this.turnPending = true;
     this.invalidateSelection();
     this.onPageTurnsChanged?.(unavailable);
     try {
-      const section = book.spine.get(destination!.spineIndex) as { href?: string } | null;
+      const section = book.section(destination!.spineIndex);
       if (!section?.href) return false;
-      const relocation = this.waitForRelocation(rendition);
       await rendition.display(section.href);
       if (!valid()) return false;
-      if (this.continuous) await this.managerSettled();
+      if (this.continuous) await this.scrollSettled();
       if (!valid()) return false;
       const contents = sectionContents(rendition, destination!.spineIndex);
       const image = contents && imageElements(contents.document)[destination!.ordinal];
@@ -1892,11 +1395,11 @@ class EpubRenderer implements ReaderRenderer {
         const range = contents.document.createRange();
         range.selectNode(image);
         range.collapse(true);
-        await this.displayPoint(rendition, contents, range, section.href, relocation, valid);
+        await this.displayPoint(contents, range, section.href, valid);
       }
       if (!valid()) return false;
       await this.refreshPageTurns();
-      await this.publishLocation(undefined, valid);
+      await this.publishLocation(valid);
       return valid();
     } catch {
       return false;
@@ -1908,14 +1411,13 @@ class EpubRenderer implements ReaderRenderer {
   }
   /** The sections native code found a query nowhere in, which a search need not read. */
   private async sectionsWithout(
-    book: Book,
+    book: EpubBook,
     query: string,
     searched: Array<{ spineIndex: number; url: string }>,
   ): Promise<Set<number>> {
     if (!this.contentUrl) return new Set();
-    const zip = archiveZip(book);
     const asked = searched.flatMap(({ spineIndex, url }) => {
-      const entry = zip?.file?.(sectionEntryName(url))?.number;
+      const entry = book.entry(url)?.number;
       return entry === undefined ? [] : [{ spineIndex, entry }];
     });
     const found = await findNativeSections(
@@ -1964,7 +1466,7 @@ class EpubRenderer implements ReaderRenderer {
     let end: ChapterStart | undefined;
     if (scope === "chapter") {
       // Snapshot the real chapter at submission, including multiple anchors in one section.
-      if (this.turnPending || this.layoutPending) throw Error("Navigation pending");
+      if (this.turnPending) throw Error("Navigation pending");
       const place = await this.displayedLocator();
       check();
       const chapters = await this.sectionChapterList(book);
@@ -1980,15 +1482,14 @@ class EpubRenderer implements ReaderRenderer {
       start = chapters[index];
       end = chapters[index + 1];
     }
-    const sections: Array<{ linear?: boolean; url?: string }> = [];
-    book.spine.each((section: (typeof sections)[number]) => sections.push(section));
+    const sections = book.sections();
     const results: ReaderSearchResults = { matches: [], truncated: false };
     // Each contents destination's section, found once for the whole search.
     const destinationSections = new Map<string, number>();
     const destinationSection = (destination: string) => {
       let index = destinationSections.get(destination);
       if (index === undefined) {
-        index = sections.indexOf(book.spine.get(destination) as (typeof sections)[number]);
+        index = book.section(destination)?.index ?? -1;
         destinationSections.set(destination, index);
       }
       return index;
@@ -2008,7 +1509,7 @@ class EpubRenderer implements ReaderRenderer {
         if (empty.has(spineIndex)) continue;
         check();
         // Read original archive documents, with no appearance rules or resource rewrites.
-        const document = (await book.load(url)) as Document;
+        const document = await book.document(url);
         check();
         if (!document?.body) throw Error("Section unavailable");
         const mapped = searchText(document);
@@ -2110,8 +1611,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async goToSearchResult(id: string, signal: AbortSignal): Promise<boolean> {
-    if (this.sectionsLoading) await this.sectionsLoaded();
-    if (this.layoutPending || this.ownWork) await this.layoutSettled();
+    if (this.ownWork) await this.layoutSettled();
     const destination = this.searchDestinations.get(id);
     const rendition = this.rendition;
     const book = this.book;
@@ -2121,36 +1621,24 @@ class EpubRenderer implements ReaderRenderer {
       !!destination &&
       !destination.signal.aborted &&
       this.searchDestinations.get(id) === destination;
-    if (
-      !destination ||
-      !rendition ||
-      !book ||
-      !this.ready ||
-      !valid() ||
-      this.turnPending ||
-      this.layoutPending
-    )
+    if (!destination || !rendition || !book || !this.ready || !valid() || this.turnPending)
       return false;
     this.turnPending = true;
     this.invalidateSelection();
     this.onPageTurnsChanged?.(unavailable);
     try {
-      const section = book.spine.get(destination.spineIndex) as {
-        href?: string;
-        url?: string;
-      } | null;
+      const section = book.section(destination.spineIndex);
       if (!section?.href || !section.url) return false;
-      const original = searchText((await book.load(section.url)) as Document);
+      const original = searchText(await book.document(section.url));
       if (
         !valid() ||
         original.text.slice(destination.offset, destination.offset + destination.text.length) !==
           destination.text
       )
         return false;
-      const relocation = this.waitForRelocation(rendition);
       await rendition.display(section.href);
       if (!valid()) return false;
-      if (this.continuous) await this.managerSettled();
+      if (this.continuous) await this.scrollSettled();
       if (!valid()) return false;
       const contents = sectionContents(rendition, destination.spineIndex);
       const mapped = contents && searchText(contents.document);
@@ -2164,11 +1652,11 @@ class EpubRenderer implements ReaderRenderer {
         return false;
       this.jumpedEntryId = undefined;
       this.reflowAnchor = undefined;
-      await this.displayPoint(rendition, contents, point, section.href, relocation, valid);
+      await this.displayPoint(contents, point, section.href, valid);
       if (!valid()) return false;
       await this.refreshPageTurns();
       if (!valid()) return false;
-      await this.publishLocation(undefined, valid);
+      await this.publishLocation(valid);
       if (!valid()) return false;
       const last = mapped?.point(destination.offset + destination.text.length - 1);
       if (last) {
@@ -2190,12 +1678,12 @@ class EpubRenderer implements ReaderRenderer {
     const saved = this.bookmarkSections.get(index);
     if (saved) return saved;
     const book = this.book;
-    const section = book?.spine.get(index) as { url?: string } | null;
+    const section = book?.section(index);
     const result = (async () => {
       if (!book || !section?.url || this.disposed) return null;
       try {
         // Original archive document, unaffected by injected appearance or iframe/blob URLs.
-        const document = (await book.load(section.url)) as Document;
+        const document = await book.document(section.url);
         if (this.disposed || !document?.documentElement) return null;
         const source = new XMLSerializer().serializeToString(document.documentElement);
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
@@ -2222,18 +1710,11 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async captureBookmark(): Promise<ReaderBookmarkPlace | null> {
-    if (!this.ready || this.disposed || this.turnPending || this.layoutPending) return null;
+    if (!this.ready || this.disposed || this.turnPending) return null;
     const point = await this.displayedLocator();
     if (!point || this.disposed) return null;
     const section = await this.bookmarkSection(point.locator.spineIndex);
-    if (
-      !section ||
-      this.disposed ||
-      this.turnPending ||
-      this.layoutPending ||
-      !point.locator.sectionKey
-    )
-      return null;
+    if (!section || this.disposed || this.turnPending || !point.locator.sectionKey) return null;
     // The excerpt starts at the page's first displayed character, else at the text fraction.
     const pageStart = point.pageStart;
     const shown =
@@ -2260,16 +1741,9 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async captureNote(): Promise<NotePassage | null> {
-    if (
-      !this.ready ||
-      this.disposed ||
-      this.turnPending ||
-      this.layoutPending ||
-      !this.rendition ||
-      !this.book
-    )
+    if (!this.ready || this.disposed || this.turnPending || !this.rendition || !this.book)
       return null;
-    const displayed = this.rendition.getContents() as unknown as EpubPageContents[];
+    const displayed = this.rendition.getContents();
     for (const contents of displayed) {
       const document = contents.document;
       const selection = document?.getSelection();
@@ -2279,7 +1753,7 @@ class EpubRenderer implements ReaderRenderer {
       if (!document.body?.contains(range.commonAncestorContainer)) continue;
       const passage = notePassage(range);
       const progress = textProgress(document, range.startContainer, range.startOffset);
-      const section = this.book.spine.get(contents.sectionIndex) as { href?: string } | null;
+      const section = this.book.section(contents.sectionIndex);
       if (!passage || progress === null || !section?.href) return null;
       const revision = this.locationRevision;
       const original = await this.bookmarkSection(contents.sectionIndex);
@@ -2289,7 +1763,6 @@ class EpubRenderer implements ReaderRenderer {
         !original ||
         this.disposed ||
         this.turnPending ||
-        this.layoutPending ||
         revision !== this.locationRevision ||
         !currentRange ||
         current?.isCollapsed ||
@@ -2298,9 +1771,7 @@ class EpubRenderer implements ReaderRenderer {
         currentRange.endContainer !== range.endContainer ||
         currentRange.endOffset !== range.endOffset ||
         notePassage(currentRange) !== passage ||
-        !((this.rendition?.getContents() ?? []) as unknown as EpubPageContents[]).some(
-          (item) => item.document === document,
-        )
+        !(this.rendition?.getContents() ?? []).some((item) => item.document === document)
       )
         return null;
       return {
@@ -2317,25 +1788,16 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async goToBookmark(value: ReaderBookmarkLocator): Promise<boolean> {
-    if (this.sectionsLoading) await this.sectionsLoaded();
-    if (this.layoutPending || this.ownWork) await this.layoutSettled();
+    if (this.ownWork) await this.layoutSettled();
     const locator = normalizeBookmarkLocator(value);
     const rendition = this.rendition;
     const book = this.book;
-    if (
-      !locator ||
-      !rendition ||
-      !book ||
-      !this.ready ||
-      this.disposed ||
-      this.turnPending ||
-      this.layoutPending
-    )
+    if (!locator || !rendition || !book || !this.ready || this.disposed || this.turnPending)
       return false;
     this.turnPending = true;
     this.onPageTurnsChanged?.(unavailable);
     try {
-      const section = book.spine.get(locator.spineIndex) as { href?: string } | null;
+      const section = book.section(locator.spineIndex);
       if (!section?.href || sectionKey(section.href) !== locator.sectionKey) return false;
       const original = await this.bookmarkSection(locator.spineIndex);
       if (!original || original.contentKey !== locator.contentKey || this.disposed) return false;
@@ -2355,29 +1817,19 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   async goToOffset(offset: number): Promise<boolean> {
-    if (this.sectionsLoading) await this.sectionsLoaded();
     const counts = this.progressCounts;
     return this.goToLocator(counts && offsetLocator(counts, offset));
   }
 
   async goToPosition(value: ReaderLocator): Promise<boolean> {
-    if (this.sectionsLoading) await this.sectionsLoaded();
     return this.goToLocator(normalizeReaderLocator(value));
   }
 
   private async goToLocator(locator: ReaderLocator | null | undefined): Promise<boolean> {
-    if (this.layoutPending || this.ownWork) await this.layoutSettled();
+    if (this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
     const book = this.book;
-    if (
-      !locator ||
-      !rendition ||
-      !book ||
-      !this.ready ||
-      this.disposed ||
-      this.turnPending ||
-      this.layoutPending
-    )
+    if (!locator || !rendition || !book || !this.ready || this.disposed || this.turnPending)
       return false;
     this.turnPending = true;
     this.onPageTurnsChanged?.(unavailable);
@@ -2411,59 +1863,36 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /**
-   * A link to another place in the book jumps there as a contents entry does. EPUB.js would
-   * display the place itself, which a chapter or VN view, showing only part of the book,
-   * leaves unseen.
+   * A link to another place in the book jumps there as a contents entry does, so that a chapter
+   * or VN view, showing only part of the book, shows the part that holds it.
    */
-  private followInternalLinks(contents: EpubPageContents): void {
-    const emitter = contents as unknown as { emit?: (type: string, ...rest: unknown[]) => void };
-    const emit = emitter.emit?.bind(emitter);
-    if (!emit) return;
-    emitter.emit = (type, ...rest) => {
-      if (type !== "linkClicked") {
-        emit(type, ...rest);
-        return;
-      }
-      const book = this.book as unknown as
-        { path?: { relative(path: string): string } } | undefined;
-      const href = typeof rest[0] === "string" ? rest[0] : "";
-      const relative = href && book?.path ? book.path.relative(href) : href;
-      if (!relative) return;
-      if (this.linkHandler) this.linkHandler(relative);
-      else void this.goToDestination(relative);
-    };
+  private followInBook(path: string): void {
+    const destination = this.book?.relative(path);
+    if (!destination) return;
+    if (this.linkHandler) this.linkHandler(destination);
+    else void this.goToDestination(destination);
   }
 
   private async goToDestination(destination: string, entryId?: string): Promise<boolean> {
-    // A jump finds the rest of a continuous book laid out, as a book always shows whole,
-    // or in a long book, its destination's section added.
-    if (this.sectionsLoading)
-      await this.sectionAdded(
-        (this.book?.spine.get(destination) as { index?: number } | null | undefined)?.index,
-      );
-    if (this.layoutPending || this.ownWork) await this.layoutSettled();
+    if (this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
-    if (!rendition || this.disposed || this.turnPending || this.layoutPending) return false;
+    if (!rendition || this.disposed || this.turnPending) return false;
     this.turnPending = true;
     this.jumpedEntryId = undefined;
     this.reflowAnchor = undefined;
     this.onPageTurnsChanged?.(unavailable);
     try {
-      // EPUB.js resolves the authored href, including a fragment, in its own spine.
-      const section = this.book?.spine.get(destination) as { index?: number } | null | undefined;
+      const section = this.book?.section(destination);
       if (!section) return false;
-      const relocation = this.waitForRelocation(rendition);
       // A continuous book shows every section already and scrolls to the fragment itself.
       await rendition.display(this.continuous ? destination.split("#")[0] : destination);
       if (this.disposed) return false;
-      if (this.continuous) await this.managerSettled();
+      if (this.continuous) await this.scrollSettled();
       if (this.disposed) return false;
       const fragment = destination.split("#")[1];
       if (fragment) {
-        // EPUB.js can display the section yet leave a vertical fragment at its
-        // first page. Its CFI resolver uses the rendered heading's actual range.
         const id = decodeURIComponent(fragment);
-        const shown = rendition.getContents() as unknown as EpubPageContents[];
+        const shown = rendition.getContents();
         // A continuous book shows several sections, which can share IDs.
         const contents =
           shown.find(
@@ -2476,14 +1905,7 @@ class EpubRenderer implements ReaderRenderer {
           range.collapse(true);
           if (this.continuous && !anchor.textContent?.trim())
             await this.scrollToPoint(contents, anchor);
-          else
-            await this.displayPoint(
-              rendition,
-              contents,
-              range,
-              destination.split("#")[0],
-              relocation,
-            );
+          else await this.displayPoint(contents, range, destination.split("#")[0]);
         } else if (this.continuous && section.index !== undefined) {
           // A fragment the section lacks opens the section's start, where the count puts it.
           if (!(await this.showSectionStart(rendition, section.index))) return false;
@@ -2495,7 +1917,7 @@ class EpubRenderer implements ReaderRenderer {
       await this.refreshPageTurns();
       // The chosen entry stays current even when another entry shares its position.
       this.jumpedEntryId = entryId;
-      await this.publishLocation(relocation);
+      await this.publishLocation();
       return true;
     } catch {
       return false;
@@ -2539,26 +1961,16 @@ class EpubRenderer implements ReaderRenderer {
       await this.refreshPageTurns();
       return;
     }
-    // A new layout lays out the whole of a continuous book, once the rest of it has loaded.
-    if (this.sectionsLoading) {
-      await this.sectionsLoaded();
-      if (this.disposed) return;
-      if (this.turnPending) {
-        this.skippedPresentation = presentation;
-        return;
-      }
-    }
     this.turnPending = true;
     this.invalidateSelection();
     this.onPageTurnsChanged?.(unavailable);
     try {
       // Repeated changes return to the same point rather than to each reflowed page's
       // first character, which would creep backwards with every larger size or spacing.
-      // While a window resize settles, EPUB.js shows its own earlier place: the settled
-      // reading point is the one to keep.
+      // While a resize settles, the last settled point is the one to keep.
       const anchor =
         this.reflowAnchor ??
-        (this.resizeDisplaced ? this.settledAnchor : undefined) ??
+        (this.reflowPending() ? this.settledAnchor : undefined) ??
         (await this.displayedAnchor());
       if (this.disposed) return;
       const marginChanged = next.sideMargin !== this.presentation.sideMargin;
@@ -2568,14 +1980,14 @@ class EpubRenderer implements ReaderRenderer {
       const modeChanged = next.writingMode !== this.presentation.writingMode;
       const viewChanged = next.viewMode !== this.presentation.viewMode;
       const groupsChanged = next.vnParagraphs !== this.presentation.vnParagraphs;
-      // Continuous and chapter views share EPUB.js's continuous view manager.
-      const managerChanged =
+      // Continuous and chapter views share one view.
+      const engineChanged =
         (next.viewMode === "paginated") !== (this.presentation.viewMode === "paginated");
-      // A new writing mode or view manager renders the section afresh; read which one is
+      // A new writing mode or view renders the section afresh; read which one is
       // shown first.
       const shownIndex =
-        modeChanged || managerChanged
-          ? (anchor?.spineIndex ?? (await this.currentBookLocation(rendition))?.start?.index)
+        modeChanged || engineChanged
+          ? (anchor?.spineIndex ?? rendition.currentLocation()?.start.index)
           : undefined;
       if (this.disposed) return;
       if (next.vnParagraphs !== this.presentation.vnParagraphs) {
@@ -2584,7 +1996,7 @@ class EpubRenderer implements ReaderRenderer {
       }
       this.vnReveal.clear();
       // Only what is in view is laid out again at once.
-      if (!managerChanged && !modeChanged) this.ownScroll()?.discard();
+      if (!engineChanged && !modeChanged) this.scroll?.discard();
       this.presentation = next;
       this.continuous = next.viewMode !== "paginated";
       this.chapterView = next.viewMode === "semi-continuous" || this.vnView;
@@ -2615,71 +2027,49 @@ class EpubRenderer implements ReaderRenderer {
       // Images fit the reading area the host now has, not the one they were styled for.
       for (const contents of displayed)
         this.styleSectionDocument(contents.document, contents.sectionIndex);
-      if (managerChanged && host) {
-        // EPUB.js's view manager is chosen with its rendition, so render the book again.
-        const href =
-          shownIndex === undefined
-            ? undefined
-            : (book.spine.get(shownIndex) as { href?: string } | null)?.href;
-        const shown = await this.renderAgain(book, host);
-        if (this.disposed) return;
+      if (engineChanged && host) {
+        const href = shownIndex === undefined ? undefined : book.section(shownIndex)?.href;
+        const shown = this.renderAgain(book, host);
         if (href) {
-          const relocation = this.waitForRelocation(shown);
           await shown.display(href);
-          if (!this.continuous) await this.navigatedLocation(shown, relocation);
           if (this.disposed) return;
         }
         if (!anchor && this.continuous && shownIndex !== undefined)
           await this.showSectionStart(shown, shownIndex);
         if (this.disposed) return;
       } else if (modeChanged) {
-        // EPUB.js takes a section's axis from its root's writing mode only as it renders
-        // the section, so show the section again, in the new page direction.
-        this.manager()?.clear?.();
-        // EPUB.js sizes new views to the host it last measured, so a continuous book
-        // leaving or entering the vertical mode is measured again, without or with its
-        // side inset and scrolling along its new axis, before its sections are shown.
+        // A section takes its axis from its root's writing mode as it is laid out first, so
+        // show the section again, in the new page direction.
+        rendition.clear();
+        // A continuous book leaving or entering the vertical mode is measured again, without
+        // or with its side inset and scrolling along its new axis, before its sections show.
         const insetChanged = this.applyHostInset();
         const axisChanged = this.followScrollAxis();
         if (insetChanged || axisChanged || heightChanged || hostMoved) this.layOutAgain();
         this.followWritingMode();
-        const href =
-          shownIndex === undefined
-            ? undefined
-            : (book.spine.get(shownIndex) as { href?: string } | null)?.href;
+        const href = shownIndex === undefined ? undefined : book.section(shownIndex)?.href;
         if (href) {
-          const relocation = this.waitForRelocation(rendition);
           await rendition.display(href);
-          if (!this.continuous) await this.navigatedLocation(rendition, relocation);
           if (this.disposed) return;
         }
       } else {
-        // Horizontal pages take their margins from EPUB.js's column gap, and a
+        // Horizontal pages take their margins from the gap between their columns, and a
         // continuous vertical book from the host's sides. A max height resizes the host.
         if (marginChanged || heightChanged || widthChanged || pagesChanged) {
           this.applyPageLayout();
           this.applyHostInset();
           this.layOutAgain();
-          await this.matchImageSpread(rendition);
+          await this.matchImageSpread();
           if (this.disposed) return;
         }
-        // EPUB.js would otherwise expand the view to the reflowed text a frame later. A
-        // continuous book's views are measured together.
-        if (this.ownScroll()) this.ownScroll()!.measureAgain();
-        else if (this.continuous) {
-          const documents = new Set(displayed.map((contents) => contents.document));
-          this.expandViews(
-            this.manager()
-              ?.views?.all()
-              .filter((view) => view.contents && documents.has(view.contents.document)) ?? [],
-          );
-        } else for (const contents of displayed) contents.resizeCheck?.();
+        // Pages are counted again at once, before the text reports its new size.
+        if (this.scroll) this.scroll.measureAgain();
+        else for (const contents of displayed) contents.resizeCheck();
       }
       // The book already follows the host's new height, so its observer has nothing to do.
       if ((heightChanged || widthChanged || pagesChanged || hostMoved) && host)
         this.anchoredSize = hostSize(host);
-      const current = this.rendition ?? rendition;
-      if (anchor) await this.displayAnchor(current, book, anchor);
+      if (anchor) await this.displayAnchor(this.rendition ?? rendition, book, anchor);
       if (this.disposed) return;
       if (this.chapterView && this.shownChapter === undefined) await this.showReadingChapter();
       if (this.disposed) return;
@@ -2700,63 +2090,55 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /**
-   * Style every section EPUB.js has loaded, which it renders again when revisited, and
+   * Style every section loaded so far, whose markup is shown again when revisited, and
    * every displayed one, with the current presentation. Returns the displayed sections.
    */
-  private restyleSections(book: Book, rendition: Rendition): EpubPageContents[] {
+  private restyleSections(book: EpubBook, rendition: BookView): SectionFrame[] {
     const shown = this.sectionPresentation();
-    let index = -1;
-    book.spine.each((section: { document?: Document }) => {
-      index++;
-      if (!section.document) return;
-      this.blurDocument(section.document, index);
-      applyPresentation(section.document, shown);
-      this.furiganaDocument(section.document, index);
-      this.styleSectionDocument(section.document, index);
-      applyBookStyles(section.document, this.styleRules.get(section.document), shown);
-    });
+    for (const { document, index } of book.sections()) {
+      if (!document) continue;
+      this.blurDocument(document, index);
+      applyPresentation(document, shown);
+      this.furiganaDocument(document, index);
+      this.styleSectionDocument(document, index);
+      applyBookStyles(document, this.styleRules.get(document), shown);
+    }
     // Sections laid out ahead are laid out again, in the new style.
-    this.ownPages()?.discardKept();
-    const displayed = rendition.getContents() as unknown as EpubPageContents[];
+    this.pages?.discardKept();
+    const displayed = rendition.getContents();
     for (const contents of displayed) this.restyleContents(book, contents, shown);
     return displayed;
   }
 
   /** Set a displayed section's dropped capitals over whole lines, once its fonts are in. */
-  private fitDropCaps(contents: EpubPageContents): void {
-    if (!this.fixedLayout && contents.document)
+  private fitDropCaps(contents: SectionFrame): void {
+    if (!this.fixedLayout)
       fitDropCaps(contents.document, this.sectionPresentation().lineHeight !== undefined);
   }
 
   private restyleContents(
-    book: Book,
-    contents: EpubPageContents,
+    book: EpubBook,
+    contents: SectionFrame,
     shown: NormalizedPresentation,
   ): void {
     applyPresentation(contents.document, shown);
-    this.furiganaDocument(contents.document, contents.sectionIndex ?? -1);
-    this.blurDocument(contents.document, contents.sectionIndex ?? -1);
+    this.furiganaDocument(contents.document, contents.sectionIndex);
+    this.blurDocument(contents.document, contents.sectionIndex);
     this.styleSectionDocument(contents.document, contents.sectionIndex);
     // A displayed document is serialized from its section's, which holds the rules.
-    const section =
-      contents.sectionIndex === undefined
-        ? null
-        : (book.spine.get(contents.sectionIndex) as { document?: Document } | null);
-    const rules =
-      this.styleRules.get(contents.document) ??
-      (section?.document ? this.styleRules.get(section.document) : undefined);
+    const own = book.section(contents.sectionIndex)?.document;
+    const rules = this.styleRules.get(contents.document) ?? (own && this.styleRules.get(own));
     applyBookStyles(contents.document, rules, shown);
   }
 
   /**
-   * EPUB.js serializes a section as it starts rendering a view, and a continuous book
-   * renders views as it scrolls. A view serialized before a presentation change but
-   * loaded after it would keep the old presentation, so it is styled again as it is
-   * rendered, and EPUB.js resizes it to its new text, unless the caller measures it next.
-   * Its images are sized again for the displayed document, whose side padding the
-   * section's own document lacks; only a changed presentation restyles it whole.
+   * A section's markup is read as its frame starts loading, which can be before a presentation
+   * change that it finishes loading after. It would keep the old presentation, so it is styled
+   * again as it shows and measured again, unless the caller measures it next. Its images are
+   * sized again for the displayed document, whose side padding the section's own document
+   * lacks; only a changed presentation restyles it whole.
    */
-  private restyleIfStale(contents: EpubPageContents | undefined, measure = true): void {
+  private restyleIfStale(contents: SectionFrame | undefined, measure = true): void {
     const book = this.book;
     const root = contents?.document?.documentElement;
     if (!book || !contents || !root || this.disposed) return;
@@ -2785,7 +2167,7 @@ class EpubRenderer implements ReaderRenderer {
       this.restyleContents(book, contents, shown);
       this.fitDropCaps(contents);
     }
-    if (measure) contents.resizeCheck?.();
+    if (measure) contents.resizeCheck();
   }
 
   /** Size a section's images and show VN's pointer for the current presentation. */
@@ -2822,25 +2204,22 @@ class EpubRenderer implements ReaderRenderer {
 
   /** A continuous section may be many screens tall, but its images fit one reading area. */
   private sizeContinuousImages(document: Document, index?: number): void {
-    const element = this.scrollContainer ?? this.manager()?.container ?? this.host;
+    const element = this.scrollContainer ?? this.rendition?.container ?? this.host;
     const area = element && (this.continuous ? this.readingArea(element) : element);
     applyContinuousImageSizing(
       document,
       this.continuous && !this.fixedLayout ? area?.clientWidth : undefined,
       this.continuous && !this.fixedLayout ? area?.clientHeight : undefined,
     );
-    // The width inside a page's margins. Two pages across, EPUB.js's columnWidth already
-    // excludes the gap and its adjustImages() subtracts body padding (the same gap) again,
-    // collapsing large-margin images; one page across, columnWidth is the whole page, the
-    // margins included. A page is pageWidth wide either way, the gap its two margins.
-    // Correct this width limit; fixed pages keep EPUB.js's sizing.
-    const manager = this.manager();
+    // Images fit inside the chosen margins of a horizontal page, not the page's whole width.
+    const pages = this.pages;
+    const layout = pages?.layout;
     const width =
-      !this.continuous &&
+      layout &&
       !this.fixedLayout &&
-      manager?.settings?.axis === "horizontal" &&
+      pages.settings.axis === "horizontal" &&
       this.presentation.sideMargin !== undefined
-        ? pageInnerWidth(manager.layout)
+        ? pageInnerWidth(layout)
         : undefined;
     if (!this.fixedLayout) {
       const horizontal = !document.documentElement.style.writingMode.startsWith("vertical");
@@ -2849,21 +2228,20 @@ class EpubRenderer implements ReaderRenderer {
       const alone =
         index !== undefined &&
         index >= 0 &&
-        !this.continuous &&
         this.presentation.pageLayout === "double" &&
-        manager?.settings?.axis === "horizontal" &&
-        (manager.layout.divisor ?? 1) >= 2 &&
+        pages?.settings.axis === "horizontal" &&
+        pages.layout.divisor === 2 &&
         this.imagePartner(index) === undefined;
       fitBookImagePage(
         document,
         horizontal
           ? this.continuous
             ? area?.clientWidth
-            : ((alone ? manager?.layout.delta : manager?.layout.pageWidth) ?? area?.clientWidth)
+            : ((alone ? layout?.delta : layout?.pageWidth) ?? area?.clientWidth)
           : !this.continuous
             ? area?.clientWidth
             : undefined,
-        !this.continuous ? manager?.layout.height : horizontal ? area?.clientHeight : undefined,
+        !this.continuous ? layout?.height : horizontal ? area?.clientHeight : undefined,
         !this.continuous,
         // Semi-continuous view clears two em before a chapter's first section.
         this.continuous && this.chapterView && !this.vnView
@@ -2918,7 +2296,7 @@ class EpubRenderer implements ReaderRenderer {
   /**
    * A continuous vertical book keeps its margin on the left and right of the reading
    * area, where its text scrolls in and out, up to a quarter of its width. The automatic
-   * margin is EPUB.js's for the sides of a vertical page. The Reader's stylesheet pads
+   * margin is the one at the sides of a vertical page. The Reader's stylesheet pads
    * the host by the inset. Returns whether the inset changed.
    */
   private applyHostInset(): boolean {
@@ -2935,7 +2313,7 @@ class EpubRenderer implements ReaderRenderer {
 
   /**
    * A chosen max height caps the host's height, which the Reader's stylesheet centers in
-   * the reading area, so EPUB.js lays its pages or columns out no taller than it.
+   * the reading area, so its pages or columns are laid out no taller than it.
    */
   private applyHostHeight(): void {
     const style = this.host?.style;
@@ -2958,15 +2336,13 @@ class EpubRenderer implements ReaderRenderer {
     const width = this.presentation.maxWidth;
     // Each page is its text and its margins.
     const gap = 2 * (this.presentation.sideMargin ?? 20);
-    const availableWidth =
-      this.host?.parentElement?.clientWidth || this.manager()?._stageSize?.width || 800;
-    const spreadMinimum = this.manager()?.layout?._minSpreadWidth ?? 800;
+    const availableWidth = this.host?.parentElement?.clientWidth || this.pages?.area.width || 800;
     const pages =
       !this.continuous &&
       this.displayedMode() !== "vertical" &&
       this.presentation.pageLayout === "double" &&
-      availableWidth >= spreadMinimum &&
-      (width === undefined || (width + gap) * 2 >= spreadMinimum)
+      availableWidth >= MIN_SPREAD_WIDTH &&
+      (width === undefined || (width + gap) * 2 >= MIN_SPREAD_WIDTH)
         ? 2
         : 1;
     return { availableWidth, gap, pages };
@@ -2980,125 +2356,30 @@ class EpubRenderer implements ReaderRenderer {
     return Math.max(0, Math.min(this.presentation.maxWidth ?? fits, fits));
   }
 
-  /** Refresh EPUB.js's spread choice without changing the rendition or reading anchor. */
+  /** Show two pages or one, as the reader chose, without changing the page being read. */
   private applyPageLayout(): void {
-    const layout = this.manager()?.layout;
-    if (!layout || this.continuous || !this.presentation.pageLayout) return;
-    layout._spread =
-      this.presentation.pageLayout === "double" && this.manager()?.settings?.axis !== "vertical";
-    if (layout.settings)
-      layout.settings.spread = this.presentation.pageLayout === "single" ? "none" : "auto";
+    const pages = this.pages;
+    if (!pages || !this.presentation.pageLayout) return;
+    pages.layout.spread =
+      this.presentation.pageLayout === "double" && pages.settings.axis !== "vertical";
     this.applyHostHeight();
   }
 
-  /** Vertical CSS columns follow the existing pagination axis, one column a turn. */
-  private followPageLayout(): void {
-    const layout = (this.rendition as unknown as { _layout?: EpubLayout })?._layout;
-    const format = layout?.format?.bind(layout);
-    if (!layout || !format) return;
-    layout.format = (contents, section, axis) => {
-      if (
-        !this.continuous &&
-        !this.fixedLayout &&
-        this.presentation.pageLayout &&
-        (axis === "vertical" || contents.writingMode?.().startsWith("vertical"))
-      ) {
-        const area = this.manager()?._stageSize;
-        if (area && contents.columns)
-          return contents.columns(area.width, area.height, area.height - 40, 40, "ltr");
-      }
-      return format(contents, section, axis);
-    };
-    this.applyPageLayout();
-  }
-
-  /**
-   * Lay the pages out again at the host's size. EPUB.js formats the displayed views at
-   * the new size, but it keeps each view's fixed axis, such as a horizontal page's height,
-   * at the size it was created with, rebuilding views only after a window resize. Size
-   * them to the new pages too, so a taller page is not cut off at its old height. A
-   * continuous book's views fit their text once all are formatted and sized.
-   */
+  /** Lay the book out again at the host's size. */
   private layOutAgain(): void {
-    const own = this.ownScroll();
-    if (own) {
-      this.areaSize = undefined;
-      own.updateLayout();
-      return;
-    }
-    const manager = this.manager();
-    const deferred = new Set<EpubView>();
-    this.deferredExpansions = deferred;
-    try {
-      manager?.updateLayout?.();
-      this.areaSize = undefined;
-      const { width, height } = manager?.viewSettings ?? {};
-      for (const view of manager?.views?.all() ?? []) {
-        if (typeof view.size === "function") view.size(width, height);
-      }
-    } finally {
-      this.deferredExpansions = undefined;
-    }
-    this.expandViews(deferred);
-  }
-
-  /**
-   * Fit continuous views to their text, measuring every one before resizing any: each
-   * measurement made after another view was resized lays the whole book out again.
-   */
-  private expandViews(views: Iterable<EpubView>): void {
-    const fits = Array.from(views, (view) => ({ view, size: this.fittedSize(view) }));
-    for (const { view, size } of fits) {
-      if (!size) {
-        view.expand?.();
-        continue;
-      }
-      // EPUB.js frames a view again when its size changed. Vertical text is compared with
-      // its frame's own size, as Komori's expansion of it does.
-      const frame = view.settings?.axis === "horizontal" ? view.iframe?.style : undefined;
-      const width = frame ? parseFloat(frame.width) : view._width;
-      const height = frame ? parseFloat(frame.height) : view._height;
-      if (view._needsReframe || size.width !== width || size.height !== height)
-        view.reframe?.(size.width, size.height);
-    }
-  }
-
-  /**
-   * The size a loaded continuous view expands to: its text's extent along the reading
-   * order and its locked size across it. A fixed-layout page, or a view without its text,
-   * is left to EPUB.js.
-   */
-  private fittedSize(view: EpubView): { width: number; height: number } | undefined {
-    const contents = view.contents;
-    if (!this.continuous || !view.iframe || !contents || view.layout?.name === "pre-paginated")
-      return undefined;
-    if (view.settings?.axis === "horizontal") {
-      const height = view.lockedHeight;
-      if (this.fixedLayout || !this.scrollsHorizontally() || !contents.textWidth) return undefined;
-      if (height === undefined || !Number.isFinite(height) || height <= 0) return undefined;
-      // textWidth() rounds to the nearest pixel. Reserve its fractional remainder so the
-      // last line is not clipped by the iframe's edge.
-      const width = Math.ceil(contents.textWidth() + 0.5);
-      return Number.isFinite(width) && width >= 0 ? { width, height } : undefined;
-    }
-    const width = view.lockedWidth;
-    if (width === undefined || !contents.textHeight) return undefined;
-    return { width, height: contents.textHeight() };
+    this.areaSize = undefined;
+    this.rendition?.updateLayout();
   }
 
   /** Show the page holding a reflow's reading point, which later reflows keep too. */
-  private async displayAnchor(rendition: Rendition, book: Book, anchor: ReflowAnchor) {
+  private async displayAnchor(rendition: BookView, book: EpubBook, anchor: ReflowAnchor) {
     this.reflowAnchor = anchor;
-    const href = (book.spine.get(anchor.spineIndex) as { href?: string } | null)?.href;
+    const href = book.section(anchor.spineIndex)?.href;
     // A continuous book may have its target beyond the loaded viewport after a
-    // manager change or reflow. Bring that section on screen before aligning its
+    // view change or reflow. Bring that section on screen before aligning its
     // saved character; otherwise an unloaded iframe silently leaves the old point.
     if (this.continuous && href) {
-      if (
-        !this.manager()
-          ?.views?.all()
-          .some((view) => view.section.index === anchor.spineIndex)
-      )
+      if (!this.scroll?.views.all().some((view) => view.section.index === anchor.spineIndex))
         await rendition.display(href);
       if (this.disposed || !(await this.showSectionStart(rendition, anchor.spineIndex))) return;
     }
@@ -3107,21 +2388,19 @@ class EpubRenderer implements ReaderRenderer {
       contents &&
       (anchorPoint(contents, anchor) ?? pointAtProgress(contents.document, anchor.progress));
     if (contents && point && href) {
-      const relocation = this.waitForRelocation(rendition);
-      await this.displayPoint(rendition, contents, point, href, relocation);
+      await this.displayPoint(contents, point, href);
     }
   }
 
   /** Follow the host's size once it settles, such as after the Reader's sidebar is pinned. */
   private observeHost(host: HTMLElement): void {
     this.anchoredSize = hostSize(host);
-    this.resizeDisplaced = false;
     void this.displayedAnchor().then((anchor) => {
       this.settledAnchor ??= anchor;
     });
     if (typeof ResizeObserver === "undefined") return;
     this.hostObserver = new ResizeObserver(() => {
-      if (this.readerScrolled && !this.resizeDisplaced) this.settleScrollNow();
+      if (this.readerScrolled) this.settleScrollNow();
       this.scheduleHostSize();
     });
     this.hostObserver.observe(host);
@@ -3135,43 +2414,19 @@ class EpubRenderer implements ReaderRenderer {
     this.hostSizeTimer = setTimeout(() => void this.followHostSize(), HOST_SIZE_SETTLE_MS);
   }
 
-  /**
-   * EPUB.js answers a resize by displaying its own location and then reporting where it
-   * is. A report that finds no location, as while a drag resizes the views, never
-   * relocates, so the layout also ends once that display and its report are done. The
-   * host's size is then followed from the settled reading point either way.
-   */
-  private async endResizeLayout(revision: number): Promise<void> {
-    const queue = (this.rendition as unknown as EpubManager | undefined)?.q;
-    if (!queue) return;
-    // EPUB.js queues its display just after announcing the resize, and its report as
-    // that display ends; the report reads the location on the next frame.
-    await Promise.resolve();
-    await queue.enqueue(() => undefined);
-    await queue.enqueue(() => undefined);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    if (this.disposed || !this.layoutPending || revision !== this.resizeRevision) return;
-    this.layoutPending = false;
-    void this.refreshPageTurns();
-  }
-
-  /** The host's size changed, or EPUB.js followed a window resize, since the book followed it. */
+  /** The host's size changed since the book was last laid out for it. */
   private reflowPending(): boolean {
     const host = this.host;
     const anchored = this.anchoredSize;
     if (!host || !anchored) return false;
     const size = hostSize(host);
-    return this.resizeDisplaced || size.width !== anchored.width || size.height !== anchored.height;
+    return size.width !== anchored.width || size.height !== anchored.height;
   }
 
   /**
-   * EPUB.js lays the book out again only when the window resizes, and then shows the
-   * start of the paragraph it last reported, which can lie pages before the reading
-   * point. When the host's size changes, by a window resize or by the Reader's own
-   * layout, lay it out at the new size and show the page holding the last settled page's
-   * first character, like a presentation change, after EPUB.js's own display. That point
-   * is kept from before the change: EPUB.js measures its container again whenever its
-   * location is read, so a page measured after the change has already moved.
+   * When the host's size changes, by a window resize or by the Reader's own layout, lay the
+   * book out at the new size and show the page holding the last settled page's first
+   * character, like a presentation change. That point is kept from before the change.
    */
   private async followHostSize(): Promise<void> {
     const rendition = this.rendition;
@@ -3181,7 +2436,7 @@ class EpubRenderer implements ReaderRenderer {
     if (!rendition || !book || !host || !anchored || !this.ready || this.disposed) return;
     this.applyHostHeight();
     if (!this.reflowPending()) return;
-    if (this.turnPending || this.layoutPending || this.sectionsLoading) {
+    if (this.turnPending) {
       this.scheduleHostSize();
       return;
     }
@@ -3193,11 +2448,9 @@ class EpubRenderer implements ReaderRenderer {
     try {
       const anchor = this.reflowAnchor ?? this.settledAnchor;
       this.anchoredSize = hostSize(host);
-      this.resizeDisplaced = false;
-      // EPUB.js measures its container, which fills the host, and formats the views again.
       this.restyleSections(book, rendition);
       this.layOutAgain();
-      await this.matchImageSpread(rendition);
+      await this.matchImageSpread();
       if (this.disposed) return;
       if (anchor) await this.displayAnchor(rendition, book, anchor);
       if (this.disposed) return;
@@ -3218,7 +2471,7 @@ class EpubRenderer implements ReaderRenderer {
    * read adds none.
    */
   private async collectStyleRules(
-    book: Book,
+    book: EpubBook,
     document: Document,
     sectionUrl?: string,
   ): Promise<StyleRule[]> {
@@ -3296,7 +2549,7 @@ class EpubRenderer implements ReaderRenderer {
    * read or measured keeps its content where it is.
    */
   private async centerHeadingInk(
-    book: Book,
+    book: EpubBook,
     images: readonly Element[],
     sectionUrl: string | undefined,
   ): Promise<void> {
@@ -3307,9 +2560,9 @@ class EpubRenderer implements ReaderRenderer {
         if (!path) return;
         let shift = this.inkShifts.get(path);
         if (!shift) {
-          shift = Promise.resolve()
-            .then(() => book.archive?.request(path, "blob") as Promise<unknown> | undefined)
-            .then((blob) => (blob instanceof Blob ? imageInkShift(blob) : undefined))
+          shift = book
+            .blob(path)
+            .then(imageInkShift)
             .catch(() => undefined);
           this.inkShifts.set(path, shift);
         }
@@ -3320,86 +2573,23 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** One of the book's stylesheets, read and parsed once from the archive. */
-  private stylesheetAt(book: Book, path: string): Promise<Stylesheet | undefined> {
+  private stylesheetAt(book: EpubBook, path: string): Promise<Stylesheet | undefined> {
     let sheet = this.stylesheets.get(path);
     if (!sheet) {
-      sheet = Promise.resolve()
-        .then(() => book.archive?.request(path, "text") as Promise<unknown> | undefined)
-        .then((text) => (typeof text === "string" ? ownStylesheet(text, path) : undefined))
+      sheet = book
+        .text(path)
+        .then((text) => ownStylesheet(text, path))
         .catch(() => undefined);
       this.stylesheets.set(path, sheet);
     }
     return sheet;
   }
 
-  /**
-   * EPUB.js lays its pages out before a section reports its axis, then formats the
-   * section. When a chosen margin meets a section whose axis differs from the last one,
-   * such as a vertical chapter after a horizontal cover, lay the pages out again first,
-   * so the section is formatted with its own axis's gap.
-   */
-  private followAxis(): void {
-    this.restoreAxis?.();
-    const manager = this.manager();
-    const updateAxis = manager?.updateAxis?.bind(manager);
-    if (!manager || !updateAxis) return;
-    // The wrapper holds this renderer, so a manager EPUB.js leaves reachable must not keep it.
-    const own = Object.hasOwn(manager, "updateAxis");
-    const original = manager.updateAxis;
-    this.restoreAxis = () => {
-      if (own) manager.updateAxis = original;
-      else delete manager.updateAxis;
-      this.restoreAxis = undefined;
-    };
-    manager.updateAxis = (axis, forceUpdate) => {
-      // A continuous book keeps its own axis, whatever one section's text: vertical text
-      // scrolls horizontally.
-      if (
-        this.continuous &&
-        this.presentation.writingMode === undefined &&
-        axis !== (this.bookVertical ? "horizontal" : "vertical")
-      )
-        return;
-      const changed = axis !== manager.settings?.axis;
-      const spread = manager.layout?._spread;
-      updateAxis(axis, forceUpdate);
-      if (!this.continuous && this.presentation.pageLayout) this.applyPageLayout();
-      if (this.continuous) {
-        // EPUB.js sets the scroll direction only with the flow, before any axis is known.
-        if (changed) {
-          manager.stage?.overflow(manager.overflow ?? "scroll");
-          // The first vertical section changes the stage from a vertical scrollbar
-          // to a horizontal one. Its view was sized before that change; remeasure
-          // the scrollable height now, before EPUB.js formats its columns.
-          if (this.scrollsHorizontally()) this.layOutAgain();
-        }
-        if (changed && this.book && this.rendition) this.restyleSections(this.book, this.rendition);
-        // It drops its two-page spread on changing to the vertical axis, but not for the
-        // vertical axis a continuous book opens with. The spread sets how wide it lets
-        // images be, so keep it, and a book shows its images as when it opens.
-        if (manager.layout) manager.layout._spread = spread;
-        return;
-      }
-      // A chosen writing mode changes the axis of the section it shows again.
-      const { sideMargin, writingMode } = this.presentation;
-      if (!changed || (sideMargin === undefined && writingMode === undefined)) return;
-      manager.updateLayout?.();
-      // EPUB.js pages a vertical section by its height, as the section had just set.
-      if (axis === "vertical") manager.layout.delta = manager.layout.height;
-    };
-  }
-
-  /**
-   * A continuous book scrolls along the axis of its displayed mode, and the scrollbar
-   * EPUB.js shows along it narrows or shortens the reading area. Returns whether the axis
-   * changed.
-   */
+  /** A continuous book scrolls along the axis of its displayed mode. Whether it changed. */
   private followScrollAxis(): boolean {
-    const manager = this.manager();
-    if (!this.continuous || !manager?.updateAxis) return false;
     const axis = this.scrollsHorizontally() ? "horizontal" : "vertical";
-    if (manager.settings?.axis === axis) return false;
-    manager.updateAxis(axis);
+    if (!this.scroll || this.scroll.settings.axis === axis) return false;
+    this.scroll.updateAxis(axis);
     return true;
   }
 
@@ -3407,7 +2597,7 @@ class EpubRenderer implements ReaderRenderer {
    * Reads the book's axis from its first text section, once, unless it is already known.
    * Every caller meanwhile waits for the same read.
    */
-  private readBookAxis(book: Book, host: HTMLElement, signal?: AbortSignal): Promise<void> {
+  private readBookAxis(book: EpubBook, host: HTMLElement, signal?: AbortSignal): Promise<void> {
     if (this.bookAxisRead) return this.bookAxisReading ?? Promise.resolve();
     this.bookAxisRead = true;
     this.bookAxisReading = firstTextSectionVertical(
@@ -3428,7 +2618,7 @@ class EpubRenderer implements ReaderRenderer {
    * horizontal mode reads left to right, a chosen vertical one right to left, and
    * otherwise the book's own apply. A paginated section that sets itself right to left
    * is read right to left in either horizontal mode, as its columns run. Pages are laid
-   * out again, unless EPUB.js is about to format and position the section itself.
+   * out again, unless the view is about to lay the section out and place it itself.
    */
   private followWritingMode(relayout = true): void {
     const mode = this.displayedMode();
@@ -3447,358 +2637,29 @@ class EpubRenderer implements ReaderRenderer {
         : mode === "vertical"
           ? "rtl"
           : this.bookDirection;
-    const settings = (
-      this.rendition as unknown as { settings?: { direction?: string } } | undefined
-    )?.settings;
-    const manager = this.manager();
-    if (!settings || settings.direction === direction) return;
-    // EPUB.js's own rendition.direction() would also display its last location again.
-    // Its layout keeps a copy too, which each section's columns are formatted in.
-    settings.direction = direction;
-    if (manager?.layout.settings) manager.layout.settings.direction = direction;
-    if (relayout) manager?.direction?.(direction);
-    else if (manager) {
-      // Its view manager pages and maps the section in its own copy, and its stage
-      // scrolls from the progression's side.
-      if (manager.settings) manager.settings.direction = direction;
-      if (manager.mapping) manager.mapping.direction = direction;
-      manager.stage?.direction?.(direction);
-    }
-  }
-
-  /**
-   * EPUB.js lays a paginated section's columns out in the section's own direction when it
-   * is right to left, whatever the page progression, and would read such a section from
-   * its last page. Each horizontal section's own direction is followed as EPUB.js formats
-   * it, before it is positioned in its first or last page.
-   */
-  private followSectionDirection(): void {
-    this.sectionRtl = false;
-    const layout = this.manager()?.layout;
-    const format = layout?.format?.bind(layout);
-    if (!layout || !format) return;
-    layout.format = (contents, ...rest) => {
-      if (!this.continuous && !this.fixedLayout && !this.disposed && contents?.document) {
-        const rtl = followBodyDirection(contents.document);
-        if (rtl !== this.sectionRtl) {
-          this.sectionRtl = rtl;
-          this.followWritingMode(false);
-        }
-      }
-      return format(contents, ...rest);
-    };
-  }
-
-  /**
-   * EPUB.js removes the view of the section a paginated turn leaves before it loads the
-   * next section, which would leave the reading area empty until the new view paints.
-   * The page in sight stays where it is until EPUB.js shows the new view, and both
-   * change in the same frame.
-   */
-  private followTurnHandover(): void {
-    this.releaseHeldViews = undefined;
-    const manager = this.manager();
-    const views = manager?.views;
-    const container = manager?.container;
-    const clear = manager?.clear?.bind(manager);
-    const destroy = views?.destroy?.bind(views);
-    const show = views?.show?.bind(views);
-    if (!manager || !views || !container || !clear || !destroy || !show) return;
-    const held = new Set<EpubView>();
-    const remove = (view: EpubView) => {
-      try {
-        destroy(view);
-      } catch {
-        // The page around it is already gone.
-      } finally {
-        view.element.remove();
-      }
-    };
-    this.releaseHeldViews = () => {
-      held.forEach(remove);
-      held.clear();
-    };
-    manager.clear = () => {
-      if (this.turningPage && !this.disposed) {
-        // Each page is measured before any leaves the flow: the one after a held page
-        // would otherwise move into its place first, over it.
-        const shown = views
-          .all()
-          .filter((view) => view.displayed && view.element.style.visibility !== "hidden")
-          .map((view) => [view, view.element.getBoundingClientRect()] as const);
-        for (const [view, box] of shown)
-          if (holdInPlace(view.element, container, box)) held.add(view);
-      }
-      clear();
-      // EPUB.js hid them as it cleared the page.
-      for (const view of held) {
-        view.element.style.visibility = "visible";
-        if (view.iframe) view.iframe.style.visibility = "visible";
-      }
-    };
-    views.destroy = (view) => {
-      if (!held.has(view)) destroy(view);
-    };
-    views.show = () => {
-      show();
-      if (!held.size) return;
-      // Tearing down the old section's document would delay the new page's frame, so
-      // it waits until that frame is drawn.
-      const replaced = [...held];
-      held.clear();
-      for (const view of replaced) {
-        view.element.style.visibility = "hidden";
-        if (view.iframe) view.iframe.style.visibility = "hidden";
-      }
-      requestAnimationFrame(() => setTimeout(() => replaced.forEach(remove)));
-    };
-  }
-
-  /**
-   * EPUB.js shows one reflowable section at a time and rounds it up to whole spreads, so
-   * an image-only page would fill one side of a spread and leave the other blank. Image
-   * pages in a run share a spread instead, one image a page, as a fixed-layout spread
-   * shows its two pages: the first of a pair brings its partner after it, and
-   * the second (reached going back, or opened directly) brings it before. Each is one
-   * page wide. An image page left alone shares its spread with the first page of the
-   * text section after it, even one that begins a new chapter: the text then takes an odd
-   * number of pages, so the two sections end on a whole spread.
-   */
-  private followImageSpreads(): void {
-    const manager = this.manager();
-    const createView = manager?.createView?.bind(manager);
-    const handle = manager?.handleNextPrePaginated?.bind(manager);
-    const prepend = manager?.prepend?.bind(manager);
-    const display = manager?.display?.bind(manager);
-    if (!manager || !createView || !handle || !prepend) return;
-    const shown = (index: number) =>
-      manager.views?.all().some((view) => view.section.index === index) ?? false;
-    const section = (index: number) =>
-      this.book?.spine.get(index) as unknown as EpubSection | undefined;
-    manager.createView = (...args) => {
-      const view = createView(...args);
-      const index = (args[0] as EpubSection | undefined)?.index;
-      if (index === undefined) return view;
-      if (this.imagePartner(index) !== undefined && view.settings)
-        view.settings.forceEvenPages = false;
-      // EPUB.js rounds the measured text width, which can pass a fractional page width by
-      // a pixel and take another page. A fitted image page fills one spread, or one page
-      // beside its partner.
-      const reframe = view.reframe?.bind(view);
-      if (reframe)
-        view.reframe = (width, height) => {
-          const page = manager.layout?.pageWidth;
-          const paired = this.imagePartner(index) !== undefined;
-          if (paired && page && this.textPartners.has(index)) {
-            const pages = Math.max(1, Math.round(width / page));
-            reframe(pages % 2 ? width : width + page, height);
-            return;
-          }
-          const imagePage =
-            paired || !!view.contents?.document?.querySelector("[data-komori-page-image]");
-          const pages = paired ? 1 : (manager.layout?.divisor ?? 1);
-          const limited =
-            imagePage && page && !this.continuous && manager.settings?.axis !== "vertical";
-          reframe(limited ? Math.min(width, page * pages) : width, height);
-        };
-      return view;
-    };
-    // EPUB.js places a target by whole spreads of the section it lies in; beside an image
-    // page, the text's spreads start a page later. Show the spread holding the target.
-    if (display)
-      manager.display = async (shownSection, target) => {
-        await display(shownSection, target);
-        if (!this.showsImageSpread()) return;
-        const view = manager.views
-          ?.all()
-          .find((shown) => shown.section.index === shownSection.index);
-        const spread = manager.layout?.delta;
-        if (!view?.offset || !spread || !manager.scrollTo) return;
-        // A right-to-left section starts at its right edge, its pages run leftward, and the
-        // container scrolls to negative offsets; the spread holding a point is the same sum.
-        const rtl = manager.settings?.direction === "rtl";
-        let left = view.offset().left + (rtl ? (view.width?.() ?? spread) - 1 : 0);
-        // EPUB.js passes the section's own href as the target of a jump to its start.
-        const placed = typeof target === "string" && /^epubcfi\(|#/.test(target);
-        if (placed && view.locationOf) {
-          try {
-            left =
-              view.offset().left +
-              ((rtl ? rightToLeftPoint(view, target) : undefined) ?? view.locationOf(target).left);
-          } catch {
-            /* An unplaceable target shows the section's start. */
-          }
-        }
-        manager.scrollTo(Math.floor(left / spread) * spread, 0, true);
-      };
-    manager.handleNextPrePaginated = (forceRight, shownSection, action) => {
-      const partner = this.imagePartner(shownSection.index);
-      const other = partner === undefined || shown(partner) ? undefined : section(partner);
-      if (!other) return handle(forceRight, shownSection, action);
-      return partner! > shownSection.index ? action.call(manager, other) : prepend(other);
-    };
-    manager.prepend = async (added, forceRight) => {
-      await prepend(added, forceRight);
-      const partner = this.imagePartner(added.index);
-      const other =
-        partner === undefined || partner > added.index || shown(partner)
-          ? undefined
-          : section(partner);
-      if (other) await prepend(other);
-    };
-  }
-
-  /**
-   * EPUB.js pairs a fixed-layout book's pages from whichever page it shows, only as a
-   * left-to-right book sets them, and turns a right-to-left spread by scrolling, which
-   * never reaches the next page. The pages are grouped into spreads from the book's start
-   * instead, by the sides they declare in either progression, and showing a page or
-   * turning shows a whole spread. Each page of a spread lies against its spine, and a
-   * page alone on its spread on the side it belongs to; a single page is centered. Every
-   * page is centered vertically.
-   */
-  private followFixedSpreads(): void {
-    const manager = this.manager();
-    const layout = manager?.layout;
-    const book = this.book;
-    if (!manager || !layout || !book) return;
-    const display = manager.display?.bind(manager);
-    const next = manager.next?.bind(manager);
-    const prev = manager.prev?.bind(manager);
-    const add = manager.add?.bind(manager);
-    const format = layout.format?.bind(layout);
-    const pages: EpubSection[] = [];
-    book.spine.each((section: EpubSection) => {
-      if (section.linear) pages.push(section);
-    });
-    const rtl = () => manager.settings?.direction === "rtl";
-    // The spreads of each page progression, and the spread each section's page is in.
-    const arrangements = new Map<
-      boolean,
-      { spreads: FixedSpread<EpubSection>[]; at: Map<number, number> }
-    >();
-    const arrangement = () => {
-      const backward = rtl();
-      let found = arrangements.get(backward);
-      if (!found) {
-        const spreads = fixedSpreads(
-          pages,
-          pages.map((section) => declaredSide(section, backward)),
-        );
-        const at = new Map<number, number>();
-        spreads.forEach((spread, index) =>
-          spread.pages.forEach((page) => at.set(page.index, index)),
-        );
-        found = { spreads, at };
-        arrangements.set(backward, found);
-      }
-      return found;
-    };
-    // A page outside the reading order, reached through a link, is shown alone.
-    const spreadOf = (section: EpubSection): FixedSpread<EpubSection> => {
-      const { spreads, at } = arrangement();
-      return spreads[at.get(section.index) ?? -1] ?? { pages: [section], alone: "center" };
-    };
-    const neighbor = (section: EpubSection, step: number) => {
-      const { spreads, at } = arrangement();
-      const index = at.get(section.index);
-      if (index !== undefined) return spreads[index + step];
-      const adjacent = (step > 0 ? section.next() : section.prev()) as EpubSection | undefined;
-      return adjacent ? spreadOf(adjacent) : undefined;
-    };
-    const paired = () => this.fixedLayout && !this.disposed && (layout.divisor ?? 1) >= 2;
-    const show = async (spread: FixedSpread<EpubSection>, turn: boolean) => {
-      manager.clear?.();
-      // The new pages may be laid out differently, as EPUB.js's own turns allow for.
-      if (turn) manager.updateLayout?.();
-      try {
-        for (const page of spread.pages) await add?.(page);
-      } catch (error) {
-        // EPUB.js shows what it could of a turn's pages.
-        if (!turn) throw error;
-      }
-      // A spread's pages fill it from the side it is read from, so a page alone on its
-      // second side, or in its center, moves along by a page or half of one.
-      const view = manager.views?.all()[0];
-      const width = layout.columnWidth ?? view?.width?.() ?? 0;
-      const offset = spread.alone === "second" ? width : spread.alone === "center" ? width / 2 : 0;
-      if (view && offset) view.element.style[rtl() ? "marginRight" : "marginLeft"] = `${offset}px`;
-      manager.views?.show?.();
-    };
-    if (display && add)
-      manager.display = (section, target) =>
-        paired() ? show(spreadOf(section), false) : display(section, target);
-    if (next && add)
-      manager.next = () => {
-        if (!paired()) return next();
-        const last = manager.views?.all().at(-1)?.section;
-        const spread = last && neighbor(last, 1);
-        return spread ? show(spread, true) : undefined;
-      };
-    if (prev && add)
-      manager.prev = () => {
-        if (!paired()) return prev();
-        const first = manager.views?.all()[0]?.section;
-        const spread = first && neighbor(first, -1);
-        return spread ? show(spread, true) : undefined;
-      };
-    // EPUB.js scales a page to fit its share of the reading area and sets it against the
-    // area's left edge, or a declared left page against its right edge.
-    if (format)
-      layout.format = (contents, ...rest) => {
-        const formatted = format(contents, ...rest);
-        const column = layout.columnWidth;
-        if (!this.fixedLayout || this.disposed || !contents?.css || !column) return formatted;
-        // EPUB.js reads the page's size from its viewport the same way.
-        const viewport = contents.viewport?.();
-        const width = Number.parseInt(viewport?.width ?? "", 10);
-        const height = Number.parseInt(viewport?.height ?? "", 10);
-        if (!(width > 0) || !(height > 0) || !(layout.height > 0)) return formatted;
-        const section = rest[0] as EpubSection | undefined;
-        const scale = Math.min(column / width, layout.height / height);
-        const spare = column - width * scale;
-        let place: SpreadSide = "center";
-        if (paired() && section) {
-          const spread = spreadOf(section);
-          place = spread.alone ?? (spread.pages[0]?.index === section.index ? "first" : "second");
-        }
-        const left = place === "center" ? spare / 2 : (place === "first") !== rtl() ? spare : 0;
-        // A hundredth of a pixel is finer than any screen, and keeps the scale's rounding
-        // error out of the margins.
-        const pixels = (value: number) => `${Math.round(value * 100) / 100}px`;
-        contents.css("margin-left", pixels(left));
-        contents.css("margin-top", pixels((layout.height - height * scale) / 2));
-        return formatted;
-      };
+    if (this.rendition?.settings.direction === direction) return;
+    this.scroll?.direction(direction);
+    this.pages?.direction(direction, relayout);
   }
 
   /** The section that shares a spread with an image-only section, in the current layout. */
   private imagePartner(index: number): number | undefined {
-    const manager = this.manager();
-    if (this.continuous || this.fixedLayout || this.presentation.pageLayout !== "double")
-      return undefined;
-    if (manager?.settings?.axis === "vertical" || (manager?.layout?.divisor ?? 1) < 2)
-      return undefined;
+    const { pages } = this;
+    if (!pages || this.fixedLayout || this.presentation.pageLayout !== "double") return undefined;
+    if (pages.settings.axis === "vertical" || pages.layout.divisor < 2) return undefined;
     return this.imageSpreads.get(index);
-  }
-
-  /** Whether the displayed views are the two image pages of one spread. */
-  private showsImageSpread(): boolean {
-    const views = this.manager()?.views?.all() ?? [];
-    return (
-      views.length === 2 && this.imagePartner(views[0].section.index) === views[1].section.index
-    );
   }
 
   /**
    * Show image pages paired or alone as the layout now has them, after the spread
    * changes or the pairs are found. Only a page that has to change is shown again.
    */
-  private async matchImageSpread(rendition: Rendition): Promise<void> {
-    if (!this.imageSpreads.size) return;
-    const views = this.manager()?.views?.all() ?? [];
+  private async matchImageSpread(): Promise<void> {
+    const { pages } = this;
+    if (!pages || !this.imageSpreads.size || this.fixedLayout || this.disposed) return;
+    const views = pages.views.all();
     const first = views[0]?.section.index;
-    if (first === undefined || this.continuous || this.fixedLayout || this.disposed) return;
+    if (first === undefined) return;
     const partner = this.imagePartner(first);
     const expected = partner === undefined ? [first] : [first, partner].sort((a, b) => a - b);
     const shown = views.map((view) => view.section.index).sort((a, b) => a - b);
@@ -3806,731 +2667,13 @@ class EpubRenderer implements ReaderRenderer {
     if (partner === undefined && views.length === 1) return;
     if (expected.length === shown.length && expected.every((index, i) => index === shown[i]))
       return;
-    const href = (this.book?.spine.get(expected[0]) as { href?: string } | null)?.href;
+    const href = this.book?.section(expected[0])?.href;
     if (!href) return;
-    const relocation = this.waitForRelocation(rendition);
-    this.manager()?.clear?.();
-    await rendition.display(href);
-    await this.navigatedLocation(rendition, relocation);
-  }
-
-  /**
-   * EPUB.js finds a paginated page's location by measuring the section's text from its
-   * start, which takes long deep in a long section, and a turn asks for it several times
-   * as it settles. A location is reused until the current task ends, while the views and
-   * the reading area lie as they did when it was found.
-   */
-  private followLocationReuse(): void {
-    const manager = this.manager();
-    const locate = manager?.currentLocation?.bind(manager);
-    if (!manager || !locate) return;
-    let found: { layout: unknown[]; location: unknown } | undefined;
-    manager.currentLocation = () => {
-      if (found && sameValues(found.layout, locationLayout(manager))) return found.location;
-      halveTextRanges((manager as { mapping?: TextRangeMapping }).mapping);
-      const location = locate();
-      if (!location || typeof (location as PromiseLike<unknown>).then === "function")
-        return location;
-      if (!found) setTimeout(() => (found = undefined));
-      // Finding it lays the views out, so the layout it belongs to is the one after.
-      found = { layout: locationLayout(manager), location };
-      return location;
-    };
-  }
-
-  /**
-   * Follow a continuous rendition's scrolling. EPUB.js's continuous view manager lays
-   * out every linear section, given an unbounded offset, and keeps them; the reading
-   * point settles once scrolling stops.
-   */
-  private followScrolling(rendition: Rendition): void {
-    const manager = this.manager();
-    const container = manager?.container;
-    if (!manager || !container) return;
-    // The text in view stays in place when a section before it changes size, such as
-    // one EPUB.js adds before the view and renders later. EPUB.js compensates only for
-    // part of that, and the browser's own scroll anchoring would add to it.
-    container.style.overflowAnchor = "none";
-    const anchoring = this.followSectionSizes(manager, container);
-    if (typeof ResizeObserver !== "undefined") {
-      this.scrollExtent?.disconnect();
-      this.scrollExtent = new ResizeObserver(this.notifyScroll);
-      this.scrollExtent.observe(container);
-    }
-    // EPUB.js converts right-to-left scroll offsets only for horizontal writing, but a
-    // vertical book scrolls right to left as well.
-    manager.writingMode = "horizontal-tb";
-    manager.updateWritingMode = () => {
-      manager.writingMode = "horizontal-tb";
-    };
-    // EPUB.js never finishes rendering a section removed while it renders, such as one
-    // added after a scroll just before a jump clears the book, and its queue would wait
-    // for it for good. Such a section's display ends instead.
-    const cancels = new WeakMap<EpubView, () => void>();
-    const createView = manager.createView?.bind(manager);
-    if (createView) {
-      manager.createView = (...args) => {
-        const view = createView(...args);
-        // EPUB.js rounds every horizontal extent to whole pages, even in scrolled
-        // vertical text. Those unused pixels become gaps between spine sections.
-        const expand = view.expand?.bind(view);
-        let expanding = false;
-        if (expand)
-          view.expand = (force) => {
-            if (expanding) return;
-            // A view laid out again with the others fits its text once all are sized.
-            if (this.deferredExpansions) {
-              this.deferredExpansions.add(view);
-              return;
-            }
-            const size = view.settings?.axis === "horizontal" ? this.fittedSize(view) : undefined;
-            if (!size || !view.iframe || !view.reframe) {
-              expand(force);
-              return;
-            }
-            expanding = true;
-            try {
-              if (
-                parseFloat(view.iframe.style.width) !== size.width ||
-                parseFloat(view.iframe.style.height) !== size.height
-              )
-                view.reframe(size.width, size.height);
-            } finally {
-              expanding = false;
-            }
-          };
-        // A chapter view shows no section outside its chapter, even for a moment. Sections
-        // added all at once are clipped together once added.
-        if (this.chapterView && !this.addingSections) this.clipView(view);
-        anchoring?.observe(view.element);
-        this.scrollExtent?.observe(view.element);
-        // While the rest of the book loads, a section added before the text in view keeps
-        // that text in place as EPUB.js sizes it, not a frame later: until then, the reading
-        // point the Reader measures and publishes would lie in a section before it.
-        const reframe = view.reframe?.bind(view);
-        if (reframe && anchoring)
-          view.reframe = (width, height) => {
-            reframe(width, height);
-            if (this.sectionsLoading && !this.disposed)
-              this.followSectionSize(view.element, container);
-          };
-        // After every section it adds, EPUB.js shows each view again, forcing a layout
-        // of the whole book per view to redraw it for Safari: a long book took seconds to
-        // open. A view already shown is left as it is.
-        const show = view.show?.bind(view);
-        if (show)
-          view.show = () => {
-            if (
-              view.element.style.visibility !== "visible" ||
-              view.iframe?.style.visibility !== "visible"
-            )
-              show();
-          };
-        // EPUB.js loads a view's section again when asked to display it while it renders,
-        // as an update does for a section its own display is adding, and the first
-        // display then never ends. Such a request waits for the display under way.
-        const display = view.display.bind(view);
-        let displaying: Promise<unknown> | undefined;
-        view.display = (request) =>
-          (displaying ??= new Promise((resolve, reject) => {
-            cancels.set(view, () => reject(new Error("Section removed")));
-            display(request).then(resolve, reject);
-          }).finally(() => {
-            displaying = undefined;
-          }));
-        return view;
-      };
-    }
-    const views = manager.views;
-    const destroy = views?.destroy?.bind(views);
-    if (views && destroy) {
-      views.destroy = (view) => {
-        destroy(view);
-        anchoring?.unobserve(view.element);
-        this.scrollExtent?.unobserve(view.element);
-        cancels.get(view)?.();
-      };
-    }
-    // EPUB.js assumes trim always has a displayed view. At a short section near the
-    // book's end, its deferred cleanup can run while none is displayed and otherwise
-    // remove almost every view, leaving the rendition's navigation queue broken.
-    const trim = manager.trim?.bind(manager);
-    if (trim) {
-      manager.trim = () => (manager.views?.displayed().length ? trim() : Promise.resolve());
-    }
-    // Removing sections before those in view keeps the ones in view in place, whichever
-    // way the book scrolls.
-    const erase = manager.erase?.bind(manager);
-    manager.erase = (view, above) => {
-      const views = manager.views?.all() ?? [];
-      const index = views.indexOf(view);
-      // The same view can be queued for cleanup twice. EPUB.js's Views.remove calls
-      // removeChild even when that view has already left the container.
-      if (index < 0 || !view.element.parentNode) return;
-      const kept = views[index + 1];
-      if (!above || !kept || !manager.views) {
-        erase?.(view, above);
-        return;
-      }
-      const before = kept.element.getBoundingClientRect();
-      manager.views.remove(view);
-      const after = kept.element.getBoundingClientRect();
-      container.scrollLeft += after.left - before.left;
-      container.scrollTop += after.top - before.top;
-    };
-    // Each layout formats the displayed sections again without their axis, which
-    // would size vertical text like horizontal text.
-    const layout = (rendition as unknown as { _layout?: EpubLayout })._layout;
-    if (layout) {
-      const format = layout.format.bind(layout);
-      layout.format = (contents, section, axis) =>
-        format(
-          contents,
-          section,
-          axis ?? (contents.writingMode?.().startsWith("vertical") ? "horizontal" : "vertical"),
-        );
-    }
-    this.followOpeningSections(manager);
-    this.limitsLoadedSections = this.linearSections > LOADED_SECTIONS_LIMIT;
-    if (this.limitsLoadedSections) this.followLoadedSections(manager, container);
-    else this.followAllSections(manager);
-    this.scrollContainer = container;
-    container.addEventListener("scroll", this.onScroll, { passive: true });
-  }
-
-  /**
-   * Keep the text in view in place while a section entirely before it changes size, by
-   * scrolling as far as it grew or shrank. EPUB.js's own compensation, for sections it
-   * adds before the view, is replaced. In a chapter view, the chapter's clipped ends
-   * follow their contents destinations first, and only the part of a section shown in
-   * the chapter counts.
-   */
-  private followSectionSizes(
-    manager: EpubManager,
-    container: HTMLElement,
-  ): ResizeObserver | undefined {
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver((entries) => {
-      if (this.disposed) return;
-      if (this.chapterView) this.applyChapterBounds();
-      // Whether a section lies before the reading area is known only once those before it
-      // are followed, so sections resized together are followed in reading order.
-      const resized = new Set(entries.map((entry) => entry.target));
-      for (const view of manager.views?.all() ?? [])
-        if (resized.has(view.element)) this.followSectionSize(view.element, container);
-    });
-    manager.counter = () => undefined;
-    this.sectionSizes = observer;
-    return observer;
-  }
-
-  /** Scroll as far as a section entirely before the reading area grew or shrank. */
-  private followSectionSize(element: Element, container: HTMLElement): void {
-    const size = this.sectionExtent(element);
-    const previous = this.sectionExtents.get(element);
-    this.sectionExtents.set(element, size);
-    if (previous === undefined || previous === size) return;
-    const span = this.blockSpan();
-    // Before the change, the section ended at or before the reading area's start.
-    const end = span(element.getBoundingClientRect())[1];
-    if (end - (size - previous) <= span(container.getBoundingClientRect())[0] + 1)
-      this.scrollReading(size - previous);
-  }
-
-  /**
-   * Add sections, as EPUB.js checks for them, only within the opening range while the book
-   * opens. A section added before the others is measured from empty, so the text in view
-   * keeps its place as it renders, however late it is first measured.
-   */
-  private followOpeningSections(manager: EpubManager): void {
-    const check = manager.check?.bind(manager);
-    if (!check) return;
-    manager.check = (...args) => {
-      const first = manager.views?.first?.();
-      const last = manager.views?.last?.();
-      const range = this.openingSections;
-      // EPUB.js asks only the first view for the section before it and the last view for
-      // the one after it, as its check begins.
-      const prev = first?.section.prev;
-      const next = last?.section.next;
-      const within = (section: unknown) => {
-        const index = (section as EpubSection | undefined)?.index;
-        return range && index !== undefined && index >= range.from && index <= range.to
-          ? section
-          : undefined;
-      };
-      if (range && first && last && prev && next) {
-        first.section.prev = () => within(prev());
-        last.section.next = () => within(next());
-      }
-      try {
-        return check(...args);
-      } finally {
-        if (first && prev) first.section.prev = prev;
-        if (last && next) last.section.next = next;
-        const added = manager.views?.first?.();
-        if (added && added !== first) this.sectionExtents.set(added.element, 0);
-      }
-    };
-  }
-
-  /**
-   * Open a continuous book with only the sections near a section: those within a reading
-   * area's length after it, or, in a chapter view, those of the chapters it lies in. The
-   * others load once the book shows.
-   */
-  private async limitOpening(book: Book, spineIndex: number | undefined): Promise<void> {
-    const manager = this.manager();
-    if (!this.continuous || spineIndex === undefined || !manager?.settings) return;
-    // Its own view opens at any section, with only those in view laid out.
-    if (this.ownScroll()) return;
-    if (!this.chapterView) {
-      const container = manager.container;
-      manager.settings.offset = Math.max(container?.clientWidth ?? 0, container?.clientHeight ?? 0);
-      this.openingSections = { from: spineIndex, to: Number.POSITIVE_INFINITY };
-      return;
-    }
-    // A VN group never crosses a section.
-    if (this.vnView) {
-      this.openingSections = { from: spineIndex, to: spineIndex };
-      return;
-    }
-    // A book read quickly opens with all its chapters; a long one, with those around it.
-    if (this.measuresKnown())
-      await settledWithin(this.sectionChapterList(book), LOCAL_CHAPTERS_AFTER_MS);
-    if (this.disposed) return;
-    const chapters =
-      this.foundChapterStarts ??
-      (await this.localChapters(book, spineIndex))?.starts ??
-      (await this.sectionChapterList(book));
-    if (this.disposed) return;
-    // A point of the section lies in a chapter beginning at or after the last chapter start
-    // in an earlier section or at its own start, and ending at or before the next section a
-    // chapter starts in.
-    let from = spineIndex;
-    let to = this.lastSpineIndex;
-    for (const start of chapters) {
-      if (start.spineIndex > spineIndex) {
-        to = start.spineIndex;
-        break;
-      }
-      if (start.spineIndex < spineIndex || start.anchorId === undefined) from = start.spineIndex;
-    }
-    this.openingSections = { from, to };
-  }
-
-  /**
-   * Load the rest of a continuous book once it shows. Meanwhile its scrollbar, whose
-   * length grows with each section, is held back. A long book adds every section at once
-   * instead, each at an estimated size, and lays out only those near its reading area
-   * (followLoadedSections).
-   */
-  private loadRemainingSections(): void {
-    const manager = this.manager();
-    const limited = this.openingSections;
-    this.openingSections = undefined;
-    if (!limited || !manager || this.disposed) return;
-    if (manager.settings) manager.settings.offset = Number.POSITIVE_INFINITY;
-    if (!manager.fill) return;
-    const loading = this.loadSettled(manager, manager.fill()).then(() => {
-      if (this.sectionsLoading !== loading) return;
-      this.sectionsLoading = undefined;
-      if (this.disposed) return;
-      this.notifyScroll();
-      void this.refreshPageTurns();
-    });
-    this.sectionsLoading = loading;
-  }
-
-  /**
-   * Add a view for every linear section of a long continuous book that has none yet, each
-   * at an estimated size and not rendered, keeping the text in view in place. Each takes
-   * its real size as it is rendered, and one entirely before the reading area keeps the
-   * text in view in place as it does (followSectionSize).
-   */
-  private addEverySection(manager: EpubManager): boolean {
-    const views = manager.views?.all() ?? [];
-    const first = views[0];
-    const last = views.at(-1);
-    const prepend = manager.prepend as unknown as ((section: EpubSection) => EpubView) | undefined;
-    if (!first || !last || !manager.append || !prepend) return false;
-    const estimate = this.sectionEstimate();
-    const prepended: EpubView[] = [];
-    this.addingSections = true;
-    try {
-      for (let section = last.section.next(); section; section = (section as EpubSection).next())
-        this.estimateView(manager.append(section as EpubSection), estimate);
-      for (let section = first.section.prev(); section; section = (section as EpubSection).prev()) {
-        const view = prepend.call(manager, section as EpubSection);
-        this.estimateView(view, estimate);
-        prepended.push(view);
-      }
-    } finally {
-      this.addingSections = false;
-    }
-    if (this.chapterView) this.applyChapterBounds();
-    this.scrollReading(
-      prepended.filter((view) => !this.collapsedViews.has(view.element)).length * estimate,
-    );
-    this.resyncSectionExtents();
-    return true;
-  }
-
-  /**
-   * The size along the reading order a section not yet rendered is given: the average of
-   * the whole sections rendered, or a reading area's length.
-   */
-  private sectionEstimate(): number {
-    const manager = this.manager();
-    const horizontal = manager?.settings?.axis === "horizontal";
-    const sizes = (manager?.views?.all() ?? [])
-      .filter(
-        (view) =>
-          view.displayed &&
-          !this.estimatedViews.has(view.element) &&
-          !CHAPTER_CLIP_PROPERTIES.some((property) =>
-            view.element.style.getPropertyValue(property),
-          ),
-      )
-      .map((view) => {
-        const rect = view.element.getBoundingClientRect();
-        return horizontal ? rect.width : rect.height;
-      })
-      .filter((size) => size > 0);
-    if (sizes.length) return Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length);
-    const container = manager?.container;
-    return (horizontal ? container?.clientWidth : container?.clientHeight) || 1000;
-  }
-
-  /**
-   * Size a long continuous book's sections not yet rendered by their counted text, at the
-   * rendered sections' size per character, once the whole book is counted. A section
-   * showing one image, or no text, is given a reading area's length.
-   */
-  private reestimateSections(characters: number[], imagePages: Set<number>): void {
-    this.sectionText = { characters, imagePages };
-    const own = this.ownScroll();
-    if (own) {
-      own.estimate(characters, imagePages);
-      return;
-    }
-    const manager = this.manager();
-    if (!this.limitsLoadedSections || this.chapterView || this.disposed || !manager) return;
-    const views = manager.views?.all() ?? [];
-    const horizontal = manager.settings?.axis === "horizontal";
-    const extent = (view: EpubView) => {
-      const rect = view.element.getBoundingClientRect();
-      return horizontal ? rect.width : rect.height;
-    };
-    let size = 0;
-    let counted = 0;
-    let least = Infinity;
-    for (const view of views) {
-      const count = characters[view.section.index] ?? 0;
-      if (!view.displayed || this.estimatedViews.has(view.element)) continue;
-      if (imagePages.has(view.section.index) || !count || !extent(view)) continue;
-      size += extent(view);
-      counted += count;
-      least = Math.min(least, extent(view));
-    }
-    if (!counted) return;
-    const page =
-      (horizontal ? manager.container?.clientWidth : manager.container?.clientHeight) || least;
-    for (const view of views) {
-      if (!this.estimatedViews.has(view.element)) continue;
-      const count = characters[view.section.index] ?? 0;
-      this.estimateView(
-        view,
-        imagePages.has(view.section.index) || !count
-          ? page
-          : Math.max(least, Math.round((count * size) / counted)),
-      );
-    }
-    // The text in view keeps its place now, before another section takes its real size.
-    const container = manager.container;
-    if (container) for (const view of views) this.followSectionSize(view.element, container);
-  }
-
-  /** Give a view not yet rendered an estimated size along the reading order. */
-  private estimateView(view: EpubView, size: number): void {
-    const horizontal = this.manager()?.settings?.axis === "horizontal";
-    view.element.style.setProperty(horizontal ? "width" : "height", `${size}px`);
-    this.estimatedViews.add(view.element);
-  }
-
-  /** Wait for the rest of a continuous book to load, as a jump or a new layout needs it. */
-  private async sectionsLoaded(): Promise<void> {
-    await this.sectionsLoading;
-  }
-
-  /**
-   * Wait until a jump can reach a section: in a book that keeps only some sections loaded,
-   * until the section and the one after it are added, which a jump then loads with those
-   * near it; otherwise until the rest of the book has loaded.
-   */
-  private async sectionAdded(spineIndex: number | undefined): Promise<void> {
-    const loading = this.sectionsLoading;
-    if (!loading) return;
-    if (!this.limitsLoadedSections || spineIndex === undefined) return this.sectionsLoaded();
-    const last = Math.min(spineIndex + 1, this.lastSpineIndex);
-    const added = () => {
-      const views = this.manager()?.views?.all() ?? [];
-      return (
-        (views[0]?.section.index ?? Infinity) <= spineIndex &&
-        (views.at(-1)?.section.index ?? -1) >= last
-      );
-    };
-    while (this.sectionsLoading === loading && !this.disposed && !added())
-      await settledWithin(loading, 100);
-  }
-
-  /**
-   * The end of a continuous book's load, however long a long book takes; a load that adds
-   * no section for a while, or whose book no longer shows, is not waited for.
-   */
-  private async loadSettled(manager: EpubManager, load: Promise<unknown>): Promise<void> {
-    let ended = false;
-    void load.then(
-      () => (ended = true),
-      () => (ended = true),
-    );
-    let added = -1;
-    while (!ended && !this.disposed && this.manager() === manager) {
-      const views = manager.views?.all().length ?? 0;
-      if (views === added) return;
-      added = views;
-      await settledWithin(load, SECTIONS_LOAD_LIMIT_MS);
-    }
-  }
-
-  /** Whether every section a chapter view's chapter lies in is loaded. */
-  private chapterLoaded(chapter: number): boolean {
-    const start = this.chapters[chapter];
-    if (!start) return true;
-    const end = this.vnView
-      ? start.spineIndex
-      : (this.chapters[chapter + 1]?.spineIndex ?? this.lastSpineIndex);
-    const views = this.manager()?.views?.all() ?? [];
-    // The views lie in reading order, one for each linear section between the first and last.
-    const first = views[0]?.section.index;
-    const last = views.at(-1)?.section.index;
-    if (first === undefined || last === undefined || first > start.spineIndex || last < end)
-      return false;
-    return views.every(
-      (view) => view.section.index < start.spineIndex || view.section.index > end || view.displayed,
-    );
-  }
-
-  /**
-   * Load and show every section of a continuous book, as all lie within EPUB.js's unbounded
-   * offset. EPUB.js would confirm that by measuring each section at every step of the book's
-   * layout. A window resize lays the loaded sections out again where they are.
-   */
-  private followAllSections(manager: EpubManager): void {
-    this.resizeInPlace(manager);
-    if (!manager.update) return;
-    manager.update = () =>
-      Promise.all(
-        (manager.views?.all() ?? []).map((view) =>
-          view.displayed
-            ? view.show?.()
-            : view.display(manager.request).then(
-                () => view.show?.(),
-                () => view.hide?.(),
-              ),
-        ),
-      );
-  }
-
-  /**
-   * EPUB.js answers a window resize by clearing every section and laying the whole book
-   * out again from its location. Once the book shows, the views stay instead, and are laid
-   * out again in place as the host's size is followed, as when the Reader's own layout
-   * changes the host. A book still opening is laid out again by EPUB.js.
-   */
-  private resizeInPlace(manager: EpubManager): void {
-    const resize = manager.resize?.bind(manager);
-    if (resize)
-      manager.resize = (...args) => {
-        if (!this.ready) {
-          resize(...args);
-          return;
-        }
-        const { clear, updateLayout } = manager;
-        manager.clear = () => undefined;
-        manager.updateLayout = () => undefined;
-        try {
-          resize(...args);
-        } finally {
-          manager.clear = clear;
-          manager.updateLayout = updateLayout;
-        }
-      };
-  }
-
-  /**
-   * Keep a long continuous book's sections loaded only near its reading area, its shown
-   * chapter, and the section it was last asked to show, and load the others again as the
-   * reading area nears them. A released section keeps its place and size, so the book's
-   * scroll length stays the same.
-   */
-  private followLoadedSections(manager: EpubManager, container: HTMLElement): void {
-    this.resizeInPlace(manager);
-    // EPUB.js's update loads every section within its unbounded offset.
-    manager.update = () => this.loadNearbySections();
-    // EPUB.js fills the book by adding one section on each side at a time and rendering it,
-    // after the opening and after each display that cleared the book. Past the opening,
-    // every section is added at once at an estimated size instead, and those near the
-    // reading area are rendered.
-    const fill = manager.fill?.bind(manager);
-    if (fill)
-      manager.fill = () =>
-        this.openingSections || !this.addEverySection(manager) ? fill() : this.loadNearbySections();
-    // EPUB.js queues its update after a scroll behind anything else in its queue and runs
-    // it only once scrolling pauses, so a quick scroll would reach sections that are not
-    // loaded and show nothing. The sections near each scrolled frame load at once instead.
-    let frame: number | undefined;
-    container.addEventListener(
-      "scroll",
-      () => {
-        if (frame !== undefined || !this.ready) return;
-        frame = requestAnimationFrame(() => {
-          frame = undefined;
-          void this.loadNearbySections();
-        });
-      },
-      { passive: true },
-    );
-    // EPUB.js clears the book to show a section it has not loaded, and lays the whole book
-    // out again. A released section is scrolled to where it lies, as a loaded one is.
-    const display = manager.display?.bind(manager);
-    if (!display) return;
-    manager.display = (section, target) => {
-      this.keptSection = section.index;
-      const view = manager.views?.all().find((item) => item.section.index === section.index);
-      if (!view || view.displayed) return display(section, target);
-      const span = this.blockSpan();
-      this.scrollReading(
-        span(view.element.getBoundingClientRect())[0] - span(container.getBoundingClientRect())[0],
-      );
-      const loaded = this.loadNearbySections();
-      // A point within the section is found in its loaded document, which EPUB.js scrolls to.
-      const within = typeof target === "string" && /#|^epubcfi\(/.test(target);
-      return within ? loaded.then(() => display(section, target)) : loaded;
-    };
-  }
-
-  /**
-   * Load the sections a long continuous book keeps near its reading area, and release the
-   * others whose content hooks have run, unless only releasing.
-   */
-  private loadNearbySections(load = true): Promise<unknown> {
-    const manager = this.manager();
-    const views = manager?.views?.all() ?? [];
-    if (!this.limitsLoadedSections || this.disposed || !manager || !views.length)
-      return Promise.resolve();
-    const near = this.nearbySections(views);
-    const loading: Promise<unknown>[] = [];
-    let released = false;
-    views.forEach((view, index) => {
-      if (near(index)) {
-        if (!load) return;
-        if (view.displayed) view.show?.();
-        // A view with a frame but not displayed is being rendered already.
-        else if (!view.iframe)
-          loading.push(
-            view.display(manager.request).then(
-              () => view.show?.(),
-              () => view.hide?.(),
-            ),
-          );
-      } else if (view.displayed && this.renderedViews.has(view)) {
-        this.renderedViews.delete(view);
-        view.destroy?.();
-        released = true;
-      }
-    });
-    if (released) this.registerContentDocuments();
-    if (!loading.length) return Promise.resolve();
-    // The reading point waits for a section in view to load, then settles again.
-    return Promise.all(loading).then(() => {
-      if (this.ready && !this.disposed) this.onScroll();
-    });
-  }
-
-  /**
-   * Whether each of a long continuous book's views, by its place among them, is near the
-   * reading area, the shown chapter's first or last section, or the section last asked for.
-   */
-  private nearbySections(views: EpubView[]): (index: number) => boolean {
-    const ranges: Array<[number, number]> = [];
-    const container = this.manager()?.container;
-    if (container) {
-      const span = this.blockSpan();
-      const [start, end] = span(container.getBoundingClientRect());
-      // The views lie in reading order.
-      const first = firstIndex(
-        views,
-        (view) => span(view.element.getBoundingClientRect())[1] > start,
-      );
-      const after = firstIndex(
-        views,
-        (view) => span(view.element.getBoundingClientRect())[0] >= end,
-      );
-      // Sections collapsed outside a shown chapter take no room where they lie, so they are
-      // near only as the chapter's neighbours.
-      const shownViews = [...views.keys()]
-        .slice(first, after)
-        .filter((index) => !this.collapsedViews.has(views[index].element));
-      ranges.push(
-        shownViews.length
-          ? [shownViews[0], shownViews.at(-1)!]
-          : [first, Math.max(first, after - 1)],
-      );
-    }
-    const sectionRange = (from: number, to: number) => {
-      const first = firstIndex(views, (view) => view.section.index >= from);
-      const after = firstIndex(views, (view) => view.section.index > to);
-      if (first < after) ranges.push([first, after - 1]);
-    };
-    // The sections a shown chapter begins and ends in are measured to clip it, and a chapter
-    // may hold more sections than load.
-    const shown = this.chapterView ? this.shownChapter : undefined;
-    const chapter = shown === undefined ? undefined : this.chapters[shown];
-    if (chapter) {
-      sectionRange(chapter.spineIndex, chapter.spineIndex);
-      const end = this.chapters[(shown ?? 0) + 1]?.spineIndex ?? this.lastSpineIndex;
-      sectionRange(end, end);
-    }
-    if (this.keptSection !== undefined) sectionRange(this.keptSection, this.keptSection);
-    return (index) =>
-      ranges.some(
-        ([first, last]) =>
-          index >= first - LOADED_SECTIONS_REACH && index <= last + LOADED_SECTIONS_REACH,
-      );
-  }
-
-  /** A section's extent along the reading order, less any part clipped before its chapter. */
-  private sectionExtent(element: Element): number {
-    const rect = element.getBoundingClientRect();
-    const horizontal = this.manager()?.settings?.axis === "horizontal";
-    return (horizontal ? rect.width : rect.height) - (this.clippedStarts.get(element) ?? 0);
-  }
-
-  /** Measure every section again, after a change the Reader scrolls for itself. */
-  private resyncSectionExtents(): void {
-    if (!this.sectionSizes) return;
-    for (const view of this.manager()?.views?.all() ?? [])
-      this.sectionExtents.set(view.element, this.sectionExtent(view.element));
+    pages.clear();
+    await pages.display(href);
   }
 
   private releaseScrolling(): void {
-    this.limitsLoadedSections = false;
-    this.keptSection = undefined;
-    this.openingSections = undefined;
-    this.sectionsLoading = undefined;
-    this.sectionSizes?.disconnect();
-    this.sectionSizes = undefined;
     this.scrollContainer?.removeEventListener("scroll", this.onScroll);
     this.scrollContainer = undefined;
     this.scrollExtent?.disconnect();
@@ -4563,13 +2706,10 @@ class EpubRenderer implements ReaderRenderer {
 
   scrollMetrics(): ReaderScrollMetrics | null {
     if (!this.continuous || !this.ready || this.disposed) return null;
-    // The whole book's length is known once its sections have loaded. A chapter view's
-    // chapter is loaded as it shows.
-    if ((this.openingSections || this.sectionsLoading) && !this.chapterView) return null;
-    const manager = this.manager();
-    const container = manager?.container;
+    const { scroll } = this;
+    const container = scroll?.container;
     if (!container) return null;
-    if (manager.settings?.axis !== "horizontal")
+    if (scroll.settings.axis !== "horizontal")
       return {
         axis: "vertical",
         reversed: false,
@@ -4579,7 +2719,7 @@ class EpubRenderer implements ReaderRenderer {
       };
     return {
       axis: "horizontal",
-      reversed: !!this.rendition && readingDirection(this.rendition) === "rtl",
+      reversed: this.scroll?.settings.direction === "rtl",
       // A right-to-left book scrolls from 0 to negative offsets.
       position: Math.abs(container.scrollLeft),
       length: Math.max(0, container.scrollWidth - container.clientWidth),
@@ -4589,8 +2729,8 @@ class EpubRenderer implements ReaderRenderer {
 
   scrollToPosition(position: number): void {
     const metrics = this.scrollMetrics();
-    const container = this.manager()?.container;
-    if (!metrics || !container || this.turnPending || this.layoutPending) return;
+    const container = this.rendition?.container;
+    if (!metrics || !container || this.turnPending) return;
     if (!Number.isFinite(position)) return;
     const target = Math.min(metrics.length, Math.max(0, position));
     this.readerScrolled = true;
@@ -4621,13 +2761,11 @@ class EpubRenderer implements ReaderRenderer {
   /**
    * Publishes a scroll that has not settled yet where it is now, as when the host's size
    * starts to change while the reader is scrolling: the reflow keeps the settled reading
-   * point, which must not be the one from before that scroll. Only until EPUB.js shows its
-   * own location after a window resize; a scroll after that is EPUB.js's, not the reader's.
-   * The Reader's own scrolls, as while a book opens, keep the point they are placing.
+   * point, which must not be the one from before that scroll. The Reader's own scrolls, as while a book opens, keep the point they are placing.
    */
   private settleScrollNow(): void {
     if (this.scrollTimer === undefined || !this.continuous || !this.ready || this.disposed) return;
-    if (this.turnPending || this.layoutPending) return;
+    if (this.turnPending) return;
     const settled = this.continuousPosition();
     if (settled) this.publishScroll(settled);
   }
@@ -4652,15 +2790,15 @@ class EpubRenderer implements ReaderRenderer {
   /**
    * Once a continuous book stops scrolling, its first character in view is the reading
    * point: it is published like a turn's, unless it is the one already published, as
-   * when EPUB.js keeps it in view while adding a section. A navigation publishes its
+   * when it stays in view while a section around it takes its length. A navigation publishes its
    * own point.
    */
   private async settleScroll(): Promise<void> {
     const rendition = this.rendition;
     const book = this.book;
     if (!rendition || !book || !this.continuous || !this.ready || this.disposed) return;
-    if (this.turnPending || this.layoutPending) return;
-    // Until the host's size is followed, the view is where EPUB.js's own layout left it,
+    if (this.turnPending) return;
+    // Until the host's size is followed, the view is where the last layout left it,
     // and the reading point is the one kept from before, which that reflow publishes.
     if (this.reflowPending()) return;
     const settled = this.continuousPosition();
@@ -4678,7 +2816,7 @@ class EpubRenderer implements ReaderRenderer {
 
   scrollBy(distance: number): boolean {
     if (!this.continuous || !this.ready || this.disposed) return true;
-    if (this.turnPending || this.layoutPending || !Number.isFinite(distance)) return true;
+    if (this.turnPending || !Number.isFinite(distance)) return true;
     // Reading on at a chapter's end, or back at its start, turns to the next chapter.
     if (distance && this.atChapterEdge(distance > 0 ? "advance" : "retreat")) return false;
     this.readerScrolled = true;
@@ -4688,44 +2826,32 @@ class EpubRenderer implements ReaderRenderer {
 
   chapterEdge(direction: "advance" | "retreat"): boolean {
     if (!this.continuous || !this.ready || this.disposed) return false;
-    if (this.turnPending || this.layoutPending) return false;
+    if (this.turnPending) return false;
     return this.atChapterEdge(direction);
   }
 
   /** Scroll a continuous book by a distance along its reading order. */
   private scrollReading(distance: number): void {
-    const manager = this.manager();
-    const container = manager?.container;
+    const { scroll } = this;
+    const container = scroll?.container;
     if (!container || !distance) return;
-    if (manager.settings?.axis !== "horizontal") container.scrollTop += distance;
-    else if (this.rendition && readingDirection(this.rendition) === "rtl")
-      container.scrollLeft -= distance;
+    if (scroll.settings.axis !== "horizontal") container.scrollTop += distance;
+    else if (this.scroll?.settings.direction === "rtl") container.scrollLeft -= distance;
     else container.scrollLeft += distance;
   }
 
-  /** Wait for EPUB.js to add and remove sections after a scroll, in its queue. */
-  private async managerSettled(): Promise<void> {
-    const own = this.ownScroll();
-    if (own) return settledWithin(own.settle());
-    // EPUB.js checks for sections to add 30ms after the last scroll event.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    if (this.disposed) return;
-    const manager = this.manager();
-    // A section that never finishes rendering must not hold the Reader, so each wait
-    // is bounded like the wait for a relocation.
-    await settledWithin(manager?.q?.enqueue(() => undefined));
-    // Its earlier update may have queued an off-screen view's destroy just before a
-    // jump moved that view on screen. Refresh it after those queued destroys settle.
-    if (!this.disposed) await settledWithin(manager?.update?.());
-    await settledWithin(manager?.q?.enqueue(() => undefined));
+  /** Wait for the sections around the reading area to be laid out after a scroll. */
+  private async scrollSettled(): Promise<void> {
+    // A section that never finishes loading must not hold the Reader.
+    await settledWithin(this.scroll?.settle());
   }
 
   /**
    * Scroll a continuous book so a point of a displayed section begins the reading area,
-   * again once EPUB.js has added the sections around it, which can move it.
+   * again once the sections around it are laid out, which can move it.
    */
   private async scrollToPoint(
-    contents: EpubPageContents,
+    contents: SectionFrame,
     point: Range | Element,
     valid: () => boolean = () => !this.disposed,
   ): Promise<void> {
@@ -4737,7 +2863,7 @@ class EpubRenderer implements ReaderRenderer {
       // character is smaller than the rest shows whole.
       if (this.atChapterStart(contents, point)) {
         this.scrollToChapterEdge("start");
-        await this.managerSettled();
+        await this.scrollSettled();
         if (!valid()) return;
         this.applyChapterBounds();
         this.scrollToChapterEdge("start");
@@ -4746,7 +2872,7 @@ class EpubRenderer implements ReaderRenderer {
     }
     this.alignPoint(contents, point);
     for (let pass = 0; pass < 2; pass++) {
-      await this.managerSettled();
+      await this.scrollSettled();
       if (!valid()) return;
       if (this.chapterView) this.applyChapterBounds();
       if (this.alignPoint(contents, point) < 1) return;
@@ -4754,8 +2880,8 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** Scroll so the point's line begins the reading area; the distance scrolled. */
-  private alignPoint(contents: EpubPageContents, point: Range | Element): number {
-    const container = this.manager()?.container;
+  private alignPoint(contents: SectionFrame, point: Range | Element): number {
+    const container = this.rendition?.container;
     const frame = contents.document.defaultView?.frameElement;
     const box =
       frame &&
@@ -4771,21 +2897,19 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** Scroll a continuous book to the start of a displayed section. */
-  private async showSectionStart(rendition: Rendition, spineIndex: number): Promise<boolean> {
-    // EPUB.js can prepend several earlier sections during a distant jump, leaving the
-    // requested section outside the viewport and its iframe unloaded. Bring its view
-    // on screen before asking for its first content point.
+  private async showSectionStart(rendition: BookView, spineIndex: number): Promise<boolean> {
+    // The section loads once it is in view, and may move as those before it do.
     for (let pass = 0; pass < 3; pass++) {
-      const manager = this.manager();
-      const container = manager?.container;
-      const view = manager?.views?.all().find((item) => item.section.index === spineIndex);
+      const { scroll } = this;
+      const container = scroll?.container;
+      const view = scroll?.views.all().find((item) => item.section.index === spineIndex);
       if (container && view) {
         const span = this.blockSpan();
         this.scrollReading(
           span(view.element.getBoundingClientRect())[0] -
             span(container.getBoundingClientRect())[0],
         );
-        await this.managerSettled();
+        await this.scrollSettled();
       }
       const contents = sectionContents(rendition, spineIndex);
       const body = contents?.document.body;
@@ -4806,9 +2930,9 @@ class EpubRenderer implements ReaderRenderer {
    * down for horizontal text, and leftwards for vertical text read right to left.
    */
   private blockSpan(): BlockSpan {
-    const manager = this.manager();
-    const rtl = !!this.rendition && readingDirection(this.rendition) === "rtl";
-    if (manager?.settings?.axis !== "horizontal") return (rect) => [rect.top, rect.bottom];
+    const { axis, direction } = this.scroll?.settings ?? {};
+    const rtl = direction === "rtl";
+    if (axis !== "horizontal") return (rect) => [rect.top, rect.bottom];
     return rtl ? (rect) => [-rect.right, -rect.left] : (rect) => [rect.left, rect.right];
   }
 
@@ -4819,12 +2943,11 @@ class EpubRenderer implements ReaderRenderer {
    * view shows nothing outside its chapter, even where its reading area goes beyond it.
    */
   private continuousPosition(): DisplayedPosition | undefined {
-    const manager = this.manager();
-    const container = manager?.container;
-    // A long book's released sections hold their places among the loaded ones.
-    let views = (
-      (this.limitsLoadedSections ? manager?.views?.all() : manager?.views?.displayed()) ?? []
-    ).filter((view) => !this.collapsedViews.has(view.element));
+    const { scroll } = this;
+    const container = scroll?.container;
+    let views = (scroll?.views.all() ?? []).filter(
+      (view) => !this.collapsedViews.has(view.element),
+    );
     if (!container || !views.length) return undefined;
     const span = this.blockSpan();
     let area = span(container.getBoundingClientRect());
@@ -4836,24 +2959,20 @@ class EpubRenderer implements ReaderRenderer {
         Math.min(area[1], span(last.getBoundingClientRect())[1]),
       ];
     }
-    if (this.limitsLoadedSections) {
-      const start = area[0];
-      views = views.slice(
-        firstIndex(views, (view) => span(view.element.getBoundingClientRect())[1] > start),
-      );
-    }
+    const [from] = area;
+    views = views.slice(
+      firstIndex(views, (view) => span(view.element.getBoundingClientRect())[1] > from),
+    );
     let pageStart: PagePoint | undefined;
     let pageEnd: PagePoint | undefined;
     for (const view of views) {
       const document = view.contents?.document;
       const frame = document?.defaultView?.frameElement;
       if (!document?.body || !frame) {
-        if (this.limitsLoadedSections) {
-          // The text in view is unknown until the sections there load.
-          const [start, end] = span(view.element.getBoundingClientRect());
-          if (pageStart && start >= area[1]) break;
-          if (end > start) return undefined;
-        }
+        // The text in view is unknown until the sections there load.
+        const [start, end] = span(view.element.getBoundingClientRect());
+        if (pageStart && start >= area[1]) break;
+        if (end > start) return undefined;
         continue;
       }
       const [, end] = span(frame.getBoundingClientRect());
@@ -4865,7 +2984,7 @@ class EpubRenderer implements ReaderRenderer {
       if (found.beyond) break;
     }
     if (!pageStart) return undefined;
-    const section = this.book?.spine.get(pageStart.spineIndex) as { href?: string } | null;
+    const section = this.book?.section(pageStart.spineIndex);
     if (!section?.href) return undefined;
     const progress =
       continuousTextProgress(pageStart.document, pageStart.node, pageStart.offset) ?? 0;
@@ -4893,9 +3012,9 @@ class EpubRenderer implements ReaderRenderer {
         atEnd: atEnd && this.shownChapter === this.chapters.length - 1,
       };
     }
-    const manager = this.manager();
-    const container = manager?.container;
-    const views = manager?.views?.displayed() ?? [];
+    const { scroll } = this;
+    const container = scroll?.container;
+    const views = scroll?.views.displayed() ?? [];
     const first = views[0];
     const last = views.at(-1);
     if (!container || !first || !last) return { atStart: true, atEnd: true };
@@ -4910,10 +3029,10 @@ class EpubRenderer implements ReaderRenderer {
 
   /** Whether a continuous book is scrolled to its start or its end. */
   private scrollEdges(): { atStart: boolean; atEnd: boolean } {
-    const manager = this.manager();
-    const container = manager?.container;
+    const { scroll } = this;
+    const container = scroll?.container;
     if (!container) return { atStart: true, atEnd: true };
-    const horizontal = manager.settings?.axis === "horizontal";
+    const horizontal = scroll.settings.axis === "horizontal";
     // A right-to-left book scrolls from 0 to negative offsets.
     const position = horizontal ? Math.abs(container.scrollLeft) : container.scrollTop;
     const length = horizontal
@@ -4924,15 +3043,15 @@ class EpubRenderer implements ReaderRenderer {
 
   /** Scroll a continuous book to its start or its end. */
   private scrollToChapterEdge(edge: "start" | "end"): void {
-    const manager = this.manager();
-    const container = manager?.container;
+    const { scroll } = this;
+    const container = scroll?.container;
     if (!container) return;
-    if (manager.settings?.axis !== "horizontal") {
+    if (scroll.settings.axis !== "horizontal") {
       container.scrollTop = edge === "start" ? 0 : container.scrollHeight - container.clientHeight;
       return;
     }
     const length = container.scrollWidth - container.clientWidth;
-    const rtl = !!this.rendition && readingDirection(this.rendition) === "rtl";
+    const rtl = this.scroll?.settings.direction === "rtl";
     container.scrollLeft = edge === "start" ? 0 : rtl ? -length : length;
   }
 
@@ -4957,9 +3076,9 @@ class EpubRenderer implements ReaderRenderer {
    * no counted text after it begins none. Without destinations, each linear section with
    * counted text begins a chapter. The text is read from each section's document.
    */
-  private async findChapterStarts(book: Book): Promise<ChapterStart[]> {
-    const sections = spineSections(book);
-    const fragments = this.chapterFragments(book, sections);
+  private async findChapterStarts(book: EpubBook): Promise<ChapterStart[]> {
+    const sections = book.sections();
+    const fragments = this.chapterFragments(book);
     // The book-wide count reads every section once for both.
     const measures = await this.bookMeasures(book);
     if (this.disposed) return [];
@@ -4999,8 +3118,8 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** VN groups restart at section boundaries and authored chapter destinations. */
-  private async findVnStarts(book: Book): Promise<ChapterStart[]> {
-    const sections = spineSections(book);
+  private async findVnStarts(book: EpubBook): Promise<ChapterStart[]> {
+    const sections = book.sections();
     // The book-wide count reads every section once, and finds each one's groups as it does.
     await this.bookMeasures(book);
     const read = this.vnGroupsRead;
@@ -5029,15 +3148,15 @@ class EpubRenderer implements ReaderRenderer {
 
   /** A linear section's VN groups, or the section as one group when it has none to show. */
   private vnSectionStarts(
-    book: Book,
-    section: SpineEntry,
+    book: EpubBook,
+    section: EpubSection,
     spineIndex: number,
     document: Document | undefined,
   ): ChapterStart[] {
     const blocks = document ? this.blocks(document) : [];
     const anchors = document
       ? [...this.destinations.values()].flatMap((destination) => {
-          if (book.spine.get(destination) !== section) return [];
+          if (book.section(destination) !== section) return [];
           const fragment = destination.split("#")[1] ?? "";
           let id = fragment;
           try {
@@ -5056,18 +3175,21 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** A spine section's document: the one shown, or one read for it; none if unreadable. */
-  private async sectionDocument(book: Book, section: SpineEntry): Promise<Document | undefined> {
+  private async sectionDocument(
+    book: EpubBook,
+    section: EpubSection,
+  ): Promise<Document | undefined> {
     if (section.document?.body) return section.document;
-    if (!section.url) return undefined;
-    return (await book.load(section.url).catch(() => undefined)) as Document | undefined;
+    return book.document(section.url).catch(() => undefined);
   }
 
   /** The fragments of the contents destinations in each linear section, by spine index. */
-  private chapterFragments(book: Book, sections: SpineEntry[]): Map<number, Set<string>> {
+  private chapterFragments(book: EpubBook): Map<number, Set<string>> {
     const fragments = new Map<number, Set<string>>();
     for (const destination of this.destinations.values()) {
-      const index = sections.indexOf(book.spine.get(destination) as SpineEntry);
-      if (index < 0 || !sections[index].linear) continue;
+      const section = book.section(destination);
+      if (!section?.linear) continue;
+      const { index } = section;
       if (!fragments.has(index)) fragments.set(index, new Set());
       fragments.get(index)?.add(destination.split("#")[1] ?? "");
     }
@@ -5078,7 +3200,7 @@ class EpubRenderer implements ReaderRenderer {
    * Where the chapters of semi-continuous view begin, found once per book in the
    * background. A search that fails is made again when next asked for.
    */
-  private sectionChapterList(book: Book): Promise<ChapterStart[]> {
+  private sectionChapterList(book: EpubBook): Promise<ChapterStart[]> {
     if (!this.chapterStarts) {
       const found = this.findChapterStarts(book);
       this.chapterStarts = found;
@@ -5095,7 +3217,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** Where the chapters of the chapter view shown begin, found once per book. */
-  private chapterList(book: Book): Promise<ChapterStart[]> {
+  private chapterList(book: EpubBook): Promise<ChapterStart[]> {
     if (!this.vnView) return this.sectionChapterList(book);
     if (!this.vnStarts) {
       const found = this.findVnStarts(book);
@@ -5129,10 +3251,10 @@ class EpubRenderer implements ReaderRenderer {
    * for a section outside the linear reading order in VN view, or a book without one.
    */
   private async localChapters(
-    book: Book,
+    book: EpubBook,
     spineIndex: number,
   ): Promise<{ starts: ChapterStart[]; before: boolean } | undefined> {
-    const sections = spineSections(book);
+    const sections = book.sections();
     const linear = [...sections.keys()].filter((index) => sections[index].linear);
     const own = !!sections[spineIndex]?.linear;
     if (!sections[spineIndex] || !linear.length || (!own && this.vnView)) return undefined;
@@ -5161,7 +3283,7 @@ class EpubRenderer implements ReaderRenderer {
           : this.vnSectionStarts(book, sections[after], after, await read(after)).slice(0, 1);
       return this.disposed ? undefined : { starts: [...own, ...next], before: position > 0 };
     }
-    const fragments = this.chapterFragments(book, sections);
+    const fragments = this.chapterFragments(book);
     const length = async (index: number) => {
       const document = await read(index);
       return document?.body ? countUnits(readableText(document), "characters") : 0;
@@ -5237,9 +3359,7 @@ class EpubRenderer implements ReaderRenderer {
     const span = this.blockSpan();
     const element =
       reading &&
-      this.manager()
-        ?.views?.all()
-        .find((view) => view.section.index === reading.spineIndex)?.element;
+      this.scroll?.views.all().find((view) => view.section.index === reading.spineIndex)?.element;
     const before = element && span(element.getBoundingClientRect())[0];
     if (reading) {
       const point = reading.document.createRange();
@@ -5253,17 +3373,16 @@ class EpubRenderer implements ReaderRenderer {
     if (shown !== undefined) this.shownChapter = Math.max(0, index);
     if (!kept && shown !== undefined) {
       this.applyChapterBounds();
-      this.resyncSectionExtents();
       // The text in view keeps its place.
       if (element && before !== undefined)
         this.scrollReading(span(element.getBoundingClientRect())[0] - before);
-      this.ownScroll()?.rest();
+      this.scroll?.rest();
     }
     void this.refreshPageTurns();
   }
 
   /** Show the chapter holding a point of a displayed section, in a chapter view. */
-  private async showChapterOf(contents: EpubPageContents, point: Range | Element): Promise<void> {
+  private async showChapterOf(contents: SectionFrame, point: Range | Element): Promise<void> {
     const book = this.book;
     if (!book || contents.sectionIndex === undefined) return;
     // The chapters around the section show first; the whole book's follow once found.
@@ -5290,7 +3409,6 @@ class EpubRenderer implements ReaderRenderer {
     this.shownChapter = chapterAt(this.chapters, contents.sectionIndex, contents.document, point);
     this.applyChapterBounds();
     // The Reader scrolls to the point itself.
-    this.resyncSectionExtents();
   }
 
   /** Show the chapter of the first character in view and keep that character in view. */
@@ -5311,16 +3429,11 @@ class EpubRenderer implements ReaderRenderer {
    * shown chapter, every section shows whole.
    */
   private applyChapterBounds(): void {
-    const views = this.manager()?.views?.all() ?? [];
+    const views = this.scroll?.views.all() ?? [];
     // Measure every clip before changing any.
     const clips = views.map((view) => this.chapterClip(view));
     views.forEach((view, index) => this.setClip(view.element, clips[index]));
     // A VN group's text is masked before it first paints, never shown whole for a moment.
-    if (this.vnView && this.ready) this.updateVnReveal();
-  }
-
-  private clipView(view: EpubView): void {
-    this.setClip(view.element, this.chapterClip(view));
     if (this.vnView && this.ready) this.updateVnReveal();
   }
 
@@ -5329,7 +3442,7 @@ class EpubRenderer implements ReaderRenderer {
    * reading order to another. A section where the chapter begins or ends at an anchor
    * stays collapsed until it is rendered and the anchor can be measured.
    */
-  private chapterClip(view: EpubView): ChapterClip | undefined {
+  private chapterClip(view: ScrolledSection): ChapterClip | undefined {
     const shown = this.shownChapter;
     const start = shown === undefined ? undefined : this.chapters[shown];
     if (!this.chapterView || shown === undefined || !start) return undefined;
@@ -5370,10 +3483,14 @@ class EpubRenderer implements ReaderRenderer {
    * vertical text. Its lines keep their authored alignment to one another, and a group as
    * wide as the area barely moves. Zero outside VN or before the section is rendered.
    */
-  private vnAcross(view: EpubView, start: ChapterStart, end: ChapterStart | undefined): number {
+  private vnAcross(
+    view: ScrolledSection,
+    start: ChapterStart,
+    end: ChapterStart | undefined,
+  ): number {
     const document = view.contents?.document;
     const frame = document?.defaultView?.frameElement;
-    const container = this.manager()?.container;
+    const container = this.rendition?.container;
     if (
       !this.vnView ||
       start.blockIndex === undefined ||
@@ -5411,14 +3528,14 @@ class EpubRenderer implements ReaderRenderer {
 
   /** A box's extent across the reading order: horizontal for horizontal text. */
   private acrossSpan(): BlockSpan {
-    return this.manager()?.settings?.axis === "horizontal"
+    return this.rendition?.settings?.axis === "horizontal"
       ? (rect) => [rect.top, rect.bottom]
       : (rect) => [rect.left, rect.right];
   }
 
   /** The style property a VN group moves across the reading order with. */
   private acrossProperty(): "margin-top" | "margin-left" {
-    return this.manager()?.settings?.axis === "horizontal" ? "margin-top" : "margin-left";
+    return this.rendition?.settings?.axis === "horizontal" ? "margin-top" : "margin-left";
   }
 
   /** How far a section was moved across the reading order to center its VN group. */
@@ -5430,7 +3547,7 @@ class EpubRenderer implements ReaderRenderer {
    * Where a VN group's first block's text, ruby and images begin along the reading order,
    * never before the section's start. Undefined outside VN or before it is rendered.
    */
-  private vnInkStart(view: EpubView, start: ChapterStart): number | undefined {
+  private vnInkStart(view: ScrolledSection, start: ChapterStart): number | undefined {
     const document = view.contents?.document;
     const frame = document?.defaultView?.frameElement;
     if (!this.vnView || start.blockIndex === undefined || !document || !frame) return undefined;
@@ -5452,7 +3569,7 @@ class EpubRenderer implements ReaderRenderer {
    * VN or before the section is rendered.
    */
   private vnGroupEnd(
-    view: EpubView,
+    view: ScrolledSection,
     start: ChapterStart,
     end: ChapterStart | undefined,
   ): number | undefined {
@@ -5488,9 +3605,9 @@ class EpubRenderer implements ReaderRenderer {
    * How far a VN group shorter than the reading area begins along the reading order, so
    * that it shows centered: vertically in horizontal text, horizontally in vertical text.
    */
-  private vnLead(view: EpubView, from: number, to: number): number {
+  private vnLead(view: ScrolledSection, from: number, to: number): number {
     const frame = view.contents?.document?.defaultView?.frameElement;
-    const container = this.manager()?.container;
+    const container = this.rendition?.container;
     if (!this.vnView || !frame || !container) return 0;
     const span = this.blockSpan();
     const [start, end] = span(frame.getBoundingClientRect());
@@ -5506,8 +3623,8 @@ class EpubRenderer implements ReaderRenderer {
    * after is cut off by the section's own overflow.
    */
   private setClip(element: HTMLElement, clip: ChapterClip | undefined): void {
-    const horizontal = this.manager()?.settings?.axis === "horizontal";
-    const rtl = !!this.rendition && readingDirection(this.rendition) === "rtl";
+    const horizontal = this.rendition?.settings?.axis === "horizontal";
+    const rtl = this.scroll?.settings.direction === "rtl";
     const extent = horizontal ? "max-width" : "max-height";
     const margin = horizontal ? (rtl ? "margin-right" : "margin-left") : "margin-top";
     const values = new Map<string, string>();
@@ -5567,7 +3684,7 @@ class EpubRenderer implements ReaderRenderer {
    * character is smaller than the rest. Null when the section has no such element;
    * undefined until the section is rendered.
    */
-  private sliceOffset(view: EpubView, start: ChapterStart): number | null | undefined {
+  private sliceOffset(view: ScrolledSection, start: ChapterStart): number | null | undefined {
     const document = view.contents?.document;
     const frame = document?.defaultView?.frameElement;
     if (!document?.body || !frame) return undefined;
@@ -5589,7 +3706,7 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** Whether a point of a displayed section begins the shown chapter, with no text before it. */
-  private atChapterStart(contents: EpubPageContents, point: Range | Element): boolean {
+  private atChapterStart(contents: SectionFrame, point: Range | Element): boolean {
     const start = this.shownChapter === undefined ? undefined : this.chapters[this.shownChapter];
     const document = contents.document;
     if (!start || start.spineIndex !== contents.sectionIndex || !document.body) return false;
@@ -5646,44 +3763,24 @@ class EpubRenderer implements ReaderRenderer {
       : next;
   }
 
-  private manager(): EpubManager | undefined {
-    return (this.rendition as unknown as { manager?: EpubManager } | undefined)?.manager;
-  }
-
-  /** Komori's own pages, when they show the book rather than EPUB.js. */
-  private ownPages(): PagedView | undefined {
-    return (this.rendition as unknown) instanceof PagedView
-      ? (this.rendition as unknown as PagedView)
-      : undefined;
-  }
-
-  /** Komori's own scrolled sections, when they show the book rather than EPUB.js. */
-  private ownScroll(): ScrolledView | undefined {
-    return (this.rendition as unknown) instanceof ScrolledView
-      ? (this.rendition as unknown as ScrolledView)
-      : undefined;
-  }
-
   /**
-   * The gap EPUB.js leaves between horizontal columns, half of it on each outer side, so
-   * every page has the chosen margin on its left and right, including both pages of a
-   * spread. Without a chosen margin, a maximum text width keeps 20px on each side, and
-   * otherwise EPUB.js's automatic gap, a twelfth of the width, applies. Vertical
-   * sections keep it too, because their gap is the space above and below each page;
-   * their left and right margins are styled in each section instead. Many vertical
-   * books say so only in their CSS, so the axis is the one EPUB.js found for the
-   * displayed section. A margin never takes more than a quarter of a page, so at least
+   * The gap between horizontal columns, half of it on each outer side, so every page has the
+   * chosen margin on its left and right, including both pages of a spread. Without a chosen
+   * margin, a maximum text width keeps 20px on each side, and otherwise the automatic gap, a
+   * twelfth of the width, applies. Vertical sections keep it too, because their gap is the
+   * space above and below each page; their left and right margins are styled in each section
+   * instead. Many vertical books say so only in their CSS, so the axis is the one found for
+   * the displayed section. A margin never takes more than a quarter of a page, so at least
    * half of it keeps text.
    */
   private pageGap(): number | undefined {
     const margin = this.presentation.sideMargin;
-    const manager = this.manager();
-    if (manager?.settings?.axis === "vertical") return undefined;
+    const { pages } = this;
+    if (pages?.settings.axis === "vertical") return undefined;
     if (margin === undefined) return this.presentation.maxWidth === undefined ? undefined : 40;
-    const width = manager?._stageSize?.width ?? this.host?.clientWidth ?? 0;
-    const layout = manager?.layout;
-    const pages = layout?._spread && width >= (layout._minSpreadWidth ?? 800) ? 2 : 1;
-    return 2 * Math.min(margin, Math.floor(width / pages / 4));
+    const width = pages?.area.width ?? this.host?.clientWidth ?? 0;
+    const across = pages?.layout.spread && width >= MIN_SPREAD_WIDTH ? 2 : 1;
+    return 2 * Math.min(margin, Math.floor(width / across / 4));
   }
 
   /** The first displayed character, kept as a reading point across a reflow. */
@@ -5697,34 +3794,28 @@ class EpubRenderer implements ReaderRenderer {
    * destination recorded, and whether an entry names a document the book cannot open.
    */
   private async normalizeContents(
-    items: unknown,
-    book: Book,
-    navigation?: { landmark?(type: string): unknown },
+    items: NavigationEntry[],
+    book: EpubBook,
+    navigation: EpubNavigation,
     base = navigationBase(book),
   ): Promise<{ entries: ReaderContentsEntry[]; leadsNowhere: boolean }> {
-    if (!Array.isArray(items)) return { entries: [], leadsNowhere: false };
     // Entries whose document is not in the spine, resolved once the tree is built.
     const offSpine: Array<{ entry: ReaderContentsEntry; path: string }> = [];
-    const normalize = (nodes: unknown[], trail: string): ReaderContentsEntry[] =>
-      nodes.flatMap((raw, index) => {
-        if (!raw || typeof raw !== "object") return [];
-        const item = raw as { label?: unknown; href?: unknown; subitems?: unknown };
-        const label = typeof item.label === "string" ? item.label : "";
+    const normalize = (nodes: NavigationEntry[], trail: string): ReaderContentsEntry[] =>
+      nodes.flatMap(({ label, href, subitems }, index) => {
         const id = `${trail}${index}`;
         // An entry without a label, such as a part titled with an ideographic space, shows
         // its own entries in its place.
-        if (!label.trim())
-          return Array.isArray(item.subitems) ? normalize(item.subitems, `${id}.`) : [];
-        const href = typeof item.href === "string" ? item.href : "";
+        if (!label.trim()) return normalize(subitems, `${id}.`);
         const entry: ReaderContentsEntry = { id, label, navigable: false, children: [] };
         const target = resolveNavHref(href, base);
         if (target !== null) {
           entry.navigable = true;
-          if (book.spine.get(target)) this.destinations.set(id, target);
-          else if (book.spine.get(href)) this.destinations.set(id, href);
+          if (book.section(target)) this.destinations.set(id, target);
+          else if (book.section(href)) this.destinations.set(id, href);
           else offSpine.push({ entry, path: target.split("#")[0] });
         }
-        entry.children = Array.isArray(item.subitems) ? normalize(item.subitems, `${id}.`) : [];
+        entry.children = normalize(subitems, `${id}.`);
         return [entry];
       });
     const entries = normalize(items, "toc.");
@@ -5732,9 +3823,9 @@ class EpubRenderer implements ReaderRenderer {
     if (offSpine.length) {
       // A converter can drop a book's own cover page from the spine and add its own cover
       // page in its place, leaving the contents pointing at the dropped page. An image-only
-      // page outside the spine therefore opens the declared cover page. EPUB.js displays
-      // only spine documents, so any other entry outside the spine is not navigable.
-      const cover = await spineCoverPage(book, navigation, navigationBase(book));
+      // page outside the spine therefore opens the declared cover page. Only
+      // spine documents are shown, so any other entry outside the spine is not navigable.
+      const cover = spineCoverPage(book, navigation);
       for (const { entry, path } of offSpine) {
         if (cover && (await imageOnlyPage(book, path))) this.destinations.set(entry.id, cover);
         else {
@@ -5747,9 +3838,9 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   private async turnPage(direction: "advance" | "retreat"): Promise<void> {
-    if (this.layoutPending || this.ownWork) await this.layoutSettled();
+    if (this.ownWork) await this.layoutSettled();
     const rendition = this.rendition;
-    if (!rendition || this.disposed || this.turnPending || this.layoutPending) return;
+    if (!rendition || this.disposed || this.turnPending) return;
     this.turnPending = true;
     this.jumpedEntryId = undefined;
     this.reflowAnchor = undefined;
@@ -5767,28 +3858,20 @@ class EpubRenderer implements ReaderRenderer {
           // A chapter view shows the next chapter from its start, or the previous one
           // from its end, once its sections have loaded.
           const chapter = (this.shownChapter ?? 0) + (direction === "advance" ? 1 : -1);
-          if (this.sectionsLoading && !this.chapterLoaded(chapter)) {
-            await this.sectionsLoaded();
-            if (this.disposed) return;
-          }
-          const own = this.ownScroll();
-          if (own) {
-            await settledWithin(own.prepare(this.chapterSections(chapter)));
-            if (this.disposed) return;
-          }
+          await settledWithin(this.scroll?.prepare(this.chapterSections(chapter)));
+          if (this.disposed) return;
           this.shownChapter = chapter;
           this.applyChapterBounds();
-          this.resyncSectionExtents();
           this.scrollToChapterEdge(direction === "advance" ? "start" : "end");
-          if (own && direction === "retreat") {
+          if (direction === "retreat") {
             // A very long chapter's last sections take their real length only now.
-            await settledWithin(own.settle());
+            await this.scrollSettled();
             if (this.disposed) return;
             this.scrollToChapterEdge("end");
           }
         } else {
           // A continuous book moves by most of the reading area, keeping a little in view.
-          const container = this.manager()?.container;
+          const container = this.rendition?.container;
           const extent = this.scrollsHorizontally()
             ? (container?.clientWidth ?? 0)
             : (container?.clientHeight ?? 0);
@@ -5797,7 +3880,7 @@ class EpubRenderer implements ReaderRenderer {
         }
         this.scrolledTurn = true;
         try {
-          await this.managerSettled();
+          await this.scrollSettled();
         } finally {
           this.scrolledTurn = false;
         }
@@ -5806,46 +3889,8 @@ class EpubRenderer implements ReaderRenderer {
         await this.publishLocation();
         return;
       }
-      const before =
-        direction === "retreat" ? await this.currentBookLocation(rendition) : undefined;
-      if (this.disposed) return;
-      const moved = this.waitForRelocation(rendition);
-      this.turningPage = true;
-      try {
-        if (direction === "advance") await rendition.next();
-        else await rendition.prev();
-      } finally {
-        this.turningPage = false;
-        this.releaseHeldViews?.();
-      }
-      const relocated = await this.navigatedLocation(rendition, moved);
-      if (this.disposed) return;
-      const after = relocated ?? (await this.currentBookLocation(rendition));
-      // Both pages of an image spread are in view already, as is a fixed-layout page.
-      if (direction === "retreat" && !this.showsImageSpread() && !this.fixedLayout) {
-        if (
-          !this.disposed &&
-          before?.start?.index !== undefined &&
-          after?.start?.index !== undefined &&
-          after.start.index < before.start.index
-        ) {
-          // EPUB.js can land on page one when retreating across a spine edge.
-          // Target the previous section's final content in the current layout,
-          // paging vertical sections by height like any other point.
-          const contents =
-            sectionContents(rendition, after.start.index) ??
-            (rendition.getContents() as unknown as EpubPageContents[]).at(-1);
-          const point = contents && lastContentPoint(contents);
-          const href =
-            after.start.href ??
-            (this.book?.spine.get(after.start.index) as { href?: string } | null)?.href;
-          if (contents && point && href) {
-            const positioned = this.waitForRelocation(rendition);
-            await this.displayPoint(rendition, contents, point, href, positioned);
-            await this.navigatedLocation(rendition, positioned);
-          }
-        }
-      }
+      if (direction === "advance") await this.pages?.next();
+      else await this.pages?.prev();
       if (!this.disposed) await this.refreshPageTurns();
       await this.publishLocation();
     } finally {
@@ -5854,13 +3899,17 @@ class EpubRenderer implements ReaderRenderer {
     }
   }
 
-  private async restore(rendition: Rendition, book: Book, locator: ReaderLocator, strict = false) {
-    const section = book.spine.get(locator.spineIndex) as { href?: string } | null;
+  private async restore(
+    rendition: BookView,
+    book: EpubBook,
+    locator: ReaderLocator,
+    strict = false,
+  ) {
+    const section = book.section(locator.spineIndex);
     if (!section?.href) return false;
     // After a relink, the same spine position may hold a different section.
     if (locator.sectionKey && locator.sectionKey !== sectionKey(section.href)) return false;
     try {
-      const relocation = this.waitForRelocation(rendition);
       await rendition.display(section.href);
       if (this.disposed) return false;
       if (this.continuous && !(await this.showSectionStart(rendition, locator.spineIndex)))
@@ -5870,7 +3919,7 @@ class EpubRenderer implements ReaderRenderer {
         contents && locator.progress > 0 && pointAtProgress(contents.document, locator.progress);
       // Resume retains its authored-start fallback. A bookmark must resolve its point.
       if (strict && (!contents || (locator.progress > 0 && !point))) return false;
-      if (point) await this.displayPoint(rendition, contents, point, section.href, relocation);
+      if (point) await this.displayPoint(contents, point, section.href);
       this.restoredPlace = {
         anchor: { spineIndex: locator.spineIndex, progress: locator.progress },
       };
@@ -5882,66 +3931,30 @@ class EpubRenderer implements ReaderRenderer {
 
   /** Show the page of the displayed section that contains a text point. */
   private async displayPoint(
-    rendition: Rendition,
-    contents: EpubPageContents,
+    contents: SectionFrame,
     point: Range,
     sectionHref: string,
-    relocation?: Promise<DisplayedBookLocation | undefined>,
     valid: () => boolean = () => !this.disposed,
   ): Promise<void> {
     if (!valid()) return;
-    if (this.continuous) {
+    const { pages } = this;
+    if (!pages) {
       await this.scrollToPoint(contents, point, valid);
       return;
     }
-    const own = this.ownPages();
-    const frame = own?.getContents().find((shown) => shown.document === contents.document);
-    if (own && (this.fixedLayout || !frame)) {
-      await rendition.display(sectionHref);
+    const frame = pages.getContents().find((shown) => shown.document === contents.document);
+    if (this.fixedLayout || !frame) {
+      await pages.display(sectionHref);
       return;
     }
-    if (own && frame) {
-      const box = pointRect(point);
-      if (box) own.showBox(frame, new DOMRect(box.left, box.top, box.width, box.height));
-      return;
-    }
-    const root = contents.document.documentElement;
-    const vertical = contents.document.defaultView
-      ?.getComputedStyle(root)
-      .writingMode?.startsWith("vertical");
-    if (!vertical) {
-      const { target, release } = horizontalTarget(contents, point, sectionHref);
-      try {
-        await rendition.display(target);
-      } finally {
-        release?.();
-      }
-      return;
-    }
-    // EPUB.js's vertical moveTo rounds a target to the horizontal page width, so
-    // display(cfi) can miss the page. Its next() pages by height; scroll by the same
-    // page height once rather than once per page, which is slow in a long section.
-    const pageHeight = this.host?.clientHeight ?? 0;
-    const top = pointTop(point);
-    await rendition.display(sectionHref);
-    if (!valid() || !pageHeight || top === null) return;
-    const total = (await this.settledLocation(rendition, relocation))?.start?.displayed?.total ?? 1;
-    const pages = Math.min(total - 1, Math.floor(top / pageHeight));
-    const manager = (rendition as unknown as { manager?: EpubManager }).manager;
-    if (!valid() || pages <= 0 || !manager) return;
-    const moved = this.waitForRelocation(rendition);
-    manager.scrollBy(0, pages * manager.layout.height, true);
-    void rendition.reportLocation();
-    await this.navigatedLocation(rendition, moved);
+    const box = pointRect(point);
+    if (box) pages.showBox(frame, new DOMRect(box.left, box.top, box.width, box.height));
   }
 
   /** Report the first displayed text position as a locator and as book progress. */
-  private async publishLocation(
-    relocation?: Promise<DisplayedBookLocation | undefined>,
-    valid: () => boolean = () => !this.disposed,
-  ): Promise<void> {
+  private async publishLocation(valid: () => boolean = () => !this.disposed): Promise<void> {
     const revision = ++this.progressRevision;
-    const settled = await this.displayedLocator(relocation);
+    const settled = await this.displayedLocator();
     if (!settled || !valid()) return;
     this.updateVnReveal();
     await this.refreshPageTurns();
@@ -6099,8 +4112,7 @@ class EpubRenderer implements ReaderRenderer {
   /** Pair or separate the shown image pages once the pairs are known, between navigations. */
   private async matchShownImageSpread(): Promise<void> {
     const rendition = this.rendition;
-    if (!rendition || !this.ready || this.disposed || this.turnPending || this.layoutPending)
-      return;
+    if (!rendition || !this.pages || !this.ready || this.disposed || this.turnPending) return;
     this.turnPending = true;
     this.ownWork = true;
     try {
@@ -6110,14 +4122,10 @@ class EpubRenderer implements ReaderRenderer {
           ? restored.anchor
           : await this.displayedAnchor();
       if (this.disposed) return;
-      const before = this.manager()
-        ?.views?.all()
-        .map((view) => view.section.index);
-      await this.matchImageSpread(rendition);
+      const before = this.pages?.views.all().map((view) => view.section.index);
+      await this.matchImageSpread();
       if (this.disposed) return;
-      const after = this.manager()
-        ?.views?.all()
-        .map((view) => view.section.index);
+      const after = this.pages?.views.all().map((view) => view.section.index);
       if (before?.join() === after?.join()) return;
       // A text section shown again beside its image page keeps the page being read.
       if (anchor && this.book) await this.displayAnchor(rendition, this.book, anchor);
@@ -6135,13 +4143,12 @@ class EpubRenderer implements ReaderRenderer {
   private nativeMeasures: Array<{ ids: string[]; measure?: NativeSectionMeasure } | undefined> = [];
 
   /** Have native code measure the linear sections, all in one request, as the book opens. */
-  private async readNativeMeasures(book: Book, contentUrl: string): Promise<void> {
-    const zip = archiveZip(book);
+  private async readNativeMeasures(book: EpubBook, contentUrl: string): Promise<void> {
     const { sections, anchors } = this.measureTargets(book);
     const asked: Array<{ index: number; entry: number; ids: string[] }> = [];
     for (const [index, section] of sections.entries()) {
-      if (!section.linear || !section.url) continue;
-      const entry = zip?.file?.(sectionEntryName(section.url))?.number;
+      if (!section.linear) continue;
+      const entry = book.entry(section.url)?.number;
       if (entry === undefined) continue;
       const ids = new Set([...(anchors.get(index) ?? [])].map(anchorId).filter(Boolean));
       asked.push({ index, entry, ids: [...ids] });
@@ -6156,17 +4163,17 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** The URLs of the sections native code read. */
-  private nativelyRead(book: Book): Set<string> {
+  private nativelyRead(book: EpubBook): Set<string> {
     return new Set(
-      spineSections(book).flatMap(({ url }, index) =>
-        url && this.nativeMeasures[index]?.measure ? [url] : [],
-      ),
+      book
+        .sections()
+        .flatMap(({ url, index }) => (this.nativeMeasures[index]?.measure ? [url] : [])),
     );
   }
 
   /** Whether native code read every linear section, so the book is counted at once. */
-  private allNativelyRead(book: Book): boolean {
-    const linear = spineSections(book).flatMap(({ linear }, index) => (linear ? [index] : []));
+  private allNativelyRead(book: EpubBook): boolean {
+    const linear = book.sections().flatMap(({ linear }, index) => (linear ? [index] : []));
     return !!linear.length && linear.every((index) => !!this.nativeMeasures[index]?.measure);
   }
 
@@ -6174,24 +4181,23 @@ class EpubRenderer implements ReaderRenderer {
    * Fetch the sections native code read once the book shows, in the few requests the opening
    * check makes for those it reads itself, so a turn, a search or a scrolled view finds them.
    */
-  private keepSectionText(book: Book): void {
-    archiveZip(book)?.prefetch?.([...this.nativelyRead(book)].map(sectionEntryName));
+  private keepSectionText(book: EpubBook): void {
+    book.prefetch([...this.nativelyRead(book)]);
   }
 
   /** Pair a book's image pages once its sections are measured. */
-  private async pairMeasuredPages(book: Book, measures: SectionMeasures): Promise<void> {
-    const navigation = await book.loaded.navigation.catch(() => undefined);
-    const cover = await spineCoverPage(book, navigation, navigationBase(book)).catch(() => null);
+  private async pairMeasuredPages(book: EpubBook, measures: SectionMeasures): Promise<void> {
+    const cover = spineCoverPage(book, await book.navigation());
     if (this.disposed) return;
-    const sections = spineSections(book);
-    const coverIndex = cover ? sections.indexOf(book.spine.get(cover) as SpineEntry) : -1;
+    const sections = book.sections();
+    const coverIndex = cover ? (book.section(cover)?.index ?? -1) : -1;
     this.pairImagePages(sections, measures.imagePages, coverIndex, measures.textPages);
   }
 
   /** Read every linear section for its counted text, page kind and anchors, between turns. */
   private async measureSections(
-    book: Book,
-    sections: Array<{ linear?: boolean; url?: string }>,
+    book: EpubBook,
+    sections: EpubSection[],
     anchors: Map<number, Set<string>>,
     signal: AbortSignal,
     visit?: (index: number, document: Document) => void,
@@ -6233,9 +4239,9 @@ class EpubRenderer implements ReaderRenderer {
       await nextTask();
       if (signal.aborted || this.disposed) return undefined;
       const counts = { length: unitCounts(""), anchors: new Map<string, AnchorPosition>() };
-      if (section.linear && section.url) {
+      if (section.linear) {
         try {
-          const document = (await book.load(section.url)) as Document | undefined;
+          const document = await book.document(section.url);
           if (document?.body) {
             visit?.(index, document);
             const text = readableText(document);
@@ -6268,14 +4274,13 @@ class EpubRenderer implements ReaderRenderer {
    * The spine's sections, and the contents destinations in contents order with their
    * anchors grouped by spine index: "" for a section start, else a fragment ID.
    */
-  private measureTargets(book: Book) {
-    const sections: Array<{ linear?: boolean; url?: string }> = [];
-    book.spine.each((section: { linear?: boolean; url?: string }) => sections.push(section));
+  private measureTargets(book: EpubBook) {
+    const sections = book.sections();
     const targets: Array<{ id: string; index: number; fragment: string }> = [];
     const anchors = new Map<number, Set<string>>();
     for (const [id, destination] of this.destinations) {
-      const index = sections.indexOf(book.spine.get(destination) as (typeof sections)[number]);
-      if (index < 0) continue;
+      const index = book.section(destination)?.index;
+      if (index === undefined) continue;
       const fragment = destination.split("#")[1] ?? "";
       targets.push({ id, index, fragment });
       if (!anchors.has(index)) anchors.set(index, new Set());
@@ -6290,7 +4295,7 @@ class EpubRenderer implements ReaderRenderer {
    * reopened unchanged is not read again. In VN view the same pass finds each section's
    * groups. A pass that ends unfinished is made again when next asked for.
    */
-  private bookMeasures(book: Book): Promise<SectionMeasures | undefined> {
+  private bookMeasures(book: EpubBook): Promise<SectionMeasures | undefined> {
     if (this.measures) return this.measures;
     const signal = this.navigationAbort.signal;
     const { sections, anchors } = this.measureTargets(book);
@@ -6305,7 +4310,7 @@ class EpubRenderer implements ReaderRenderer {
         : undefined;
       this.vnGroupsRead = groups;
       // In a long book the pass starts once the book shows, so it never slows the first page.
-      const long = this.linearSections > LOADED_SECTIONS_LIMIT;
+      const long = this.linearSections > QUICKLY_READ_SECTIONS;
       const start =
         long && (groups || !this.allNativelyRead(book)) ? this.shown : Promise.resolve();
       found = start.then(() =>
@@ -6318,7 +4323,7 @@ class EpubRenderer implements ReaderRenderer {
             ((index, document) =>
               groups.starts.set(
                 index,
-                this.vnSectionStarts(book, sections[index] as SpineEntry, index, document),
+                this.vnSectionStarts(book, sections[index], index, document),
               )),
         ),
       );
@@ -6349,11 +4354,11 @@ class EpubRenderer implements ReaderRenderer {
   private measuresKnown(): boolean {
     const url = this.contentUrl;
     return (
-      this.linearSections <= LOADED_SECTIONS_LIMIT || (url !== undefined && measuredBooks.has(url))
+      this.linearSections <= QUICKLY_READ_SECTIONS || (url !== undefined && measuredBooks.has(url))
     );
   }
 
-  private async countProgress(book: Book): Promise<void> {
+  private async countProgress(book: EpubBook): Promise<void> {
     const signal = this.navigationAbort.signal;
     const { targets } = this.measureTargets(book);
     const measures = await this.bookMeasures(book);
@@ -6361,17 +4366,12 @@ class EpubRenderer implements ReaderRenderer {
     const { sections: measured, imagePages, resolved, script } = measures;
     await this.pairMeasuredPages(book, measures);
     if (signal.aborted || this.disposed) return;
-    // A native count can end before the sections near the reading point are rendered, whose
-    // sizes the others are estimated from.
-    void this.sectionsLoaded().then(() =>
-      this.reestimateSections(
-        measured.map((section) => section.length.characters),
-        imagePages,
-      ),
-    );
-    const declared = (book as unknown as { packaging?: { metadata?: { language?: unknown } } })
-      .packaging?.metadata?.language;
-    const unit = progressUnit(script, typeof declared === "string" ? declared : undefined);
+    this.sectionText = {
+      characters: measured.map((section) => section.length.characters),
+      imagePages,
+    };
+    this.scroll?.estimate(this.sectionText.characters, imagePages);
+    const unit = progressUnit(script, book.contents.language);
     const lengths = measured.map((section) => section.length[unit]);
     const before: number[] = [];
     let total = 0;
@@ -6435,22 +4435,19 @@ class EpubRenderer implements ReaderRenderer {
   }
 
   /** The first displayed text position as a renderer-neutral locator. */
-  private async displayedLocator(
-    relocation?: Promise<DisplayedBookLocation | undefined>,
-  ): Promise<DisplayedPosition | undefined> {
+  private async displayedLocator(): Promise<DisplayedPosition | undefined> {
     const rendition = this.rendition;
     const book = this.book;
     if (!rendition || !book || this.disposed) return undefined;
     if (this.continuous) return this.continuousPosition();
-    const location = await this.settledLocation(rendition, relocation);
-    const start = location?.start;
-    if (this.disposed || start?.index === undefined) return undefined;
-    const href = start.href ?? (book.spine.get(start.index) as { href?: string } | null)?.href;
+    const location = this.pages?.currentLocation();
+    if (!location) return undefined;
+    const { start, end } = location;
+    const href = start.href ?? book.section(start.index)?.href;
     if (!href) return undefined;
-    const page = start.displayed?.page ?? 1;
-    const total = start.displayed?.total ?? 1;
+    const { page, total } = start.displayed;
     let progress = total > 1 ? (page - 1) / total : 0;
-    const pageStart = pagePoint(rendition, this.host, start.index, start.cfi, "start");
+    const pageStart = pagePoint(rendition, this.host, start, "start");
     if (pageStart) {
       progress = textProgress(pageStart.document, pageStart.node, pageStart.offset) ?? progress;
     }
@@ -6462,82 +4459,13 @@ class EpubRenderer implements ReaderRenderer {
       },
       atEnd: atBookEnd(location, this.lastSpineIndex),
       pageStart,
-      pageEnd: pagePoint(rendition, this.host, location?.end?.index, location?.end?.cfi, "end"),
+      pageEnd: pagePoint(rendition, this.host, end, "end"),
     };
-  }
-
-  private waitForRelocation(rendition: Rendition): Promise<DisplayedBookLocation | undefined> {
-    return new Promise((resolve) => {
-      const signal = this.navigationAbort.signal;
-      let done = false;
-      let timeout: ReturnType<typeof setTimeout>;
-      const finish = (location?: DisplayedBookLocation) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timeout);
-        rendition.off("relocated", onLocation);
-        signal.removeEventListener("abort", onAbort);
-        resolve(location);
-      };
-      const onLocation = (location: DisplayedBookLocation) => finish(location);
-      const onAbort = () => finish();
-      rendition.on("relocated", onLocation);
-      signal.addEventListener("abort", onAbort, { once: true });
-      timeout = setTimeout(() => finish(), 1500);
-      if (signal.aborted) finish();
-    });
-  }
-
-  /** EPUB.js reports an empty location until a newly displayed section relocates. */
-  private async settledLocation(
-    rendition: Rendition,
-    relocation?: Promise<DisplayedBookLocation | undefined>,
-  ): Promise<DisplayedBookLocation | undefined> {
-    const current = await this.currentBookLocation(rendition);
-    if (current?.start?.index !== undefined || !relocation) return current;
-    const relocated = await this.navigatedLocation(rendition, relocation);
-    if (this.disposed) return undefined;
-    const latest = await this.currentBookLocation(rendition);
-    return latest?.start?.index !== undefined ? latest : relocated;
-  }
-
-  /**
-   * The location a resolved EPUB.js navigation displays. EPUB.js reports a relocation
-   * from one animation frame and stays silent when the new view is not sized by then,
-   * as it can be after leaving a text-less page. The rendition's own location is
-   * therefore also read on each later frame, and the first one found settles the turn.
-   */
-  private async navigatedLocation(
-    rendition: Rendition,
-    relocation: Promise<DisplayedBookLocation | undefined>,
-  ): Promise<DisplayedBookLocation | undefined> {
-    let settled = false;
-    const located = (async () => {
-      while (!settled && !this.disposed) {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        if (settled || this.disposed) break;
-        const location = await this.currentBookLocation(rendition).catch(() => undefined);
-        if (location?.start && location.end) return location;
-      }
-      return undefined;
-    })();
-    try {
-      return await Promise.race([relocation, located]);
-    } finally {
-      settled = true;
-    }
-  }
-
-  private async currentBookLocation(
-    rendition: Rendition,
-  ): Promise<DisplayedBookLocation | undefined> {
-    return (await Promise.resolve(rendition.currentLocation())) as
-      DisplayedBookLocation | undefined;
   }
 
   private async refreshPageTurns(): Promise<void> {
     const rendition = this.rendition;
-    if (!rendition || this.disposed || this.layoutPending) return;
+    if (!rendition || this.disposed) return;
     const revision = ++this.locationRevision;
     if (this.continuous) {
       const { atStart, atEnd } = this.continuousEdges();
@@ -6554,15 +4482,15 @@ class EpubRenderer implements ReaderRenderer {
               ? { vnNotice: "whole-section" as const }
               : {}),
         }),
-        scrollAxis: this.manager()?.settings?.axis === "horizontal" ? "horizontal" : "vertical",
+        scrollAxis: this.rendition?.settings?.axis === "horizontal" ? "horizontal" : "vertical",
       });
       return;
     }
-    const location = await this.currentBookLocation(rendition);
-    if (this.disposed || this.layoutPending || revision !== this.locationRevision) return;
+    const location = this.pages?.currentLocation();
+    if (revision !== this.locationRevision) return;
     this.onPageTurnsChanged?.({
-      canAdvance: !!location?.end && !atBookEnd(location, this.lastSpineIndex),
-      canRetreat: !!location?.start && !location.atStart,
+      canAdvance: !!location && !atBookEnd(location, this.lastSpineIndex),
+      canRetreat: !!location && !location.atStart,
       forwardArrow: this.forwardArrow,
       ...this.paginatedChapterEdges(location),
       ...(this.requestedVn && this.fixedLayout && { vnNotice: "fixed-layout" as const }),
@@ -6571,23 +4499,18 @@ class EpubRenderer implements ReaderRenderer {
 
   /** Use laid-out page edges, including text-less spine pages and in-section chapters. */
   private paginatedChapterEdges(
-    location?: DisplayedBookLocation,
+    location?: PageLocation,
   ): Pick<ReaderPageTurnAvailability, "advanceChapter" | "retreatChapter"> {
-    const start = location?.start;
-    const end = location?.end;
+    if (!location) return {};
+    const { start, end } = location;
     let advance =
-      !!end?.displayed?.total &&
-      (end.displayed.page ?? 0) >= end.displayed.total &&
-      !atBookEnd(location, this.lastSpineIndex);
-    let retreat =
-      start?.index !== undefined &&
-      start.index > this.firstSpineIndex &&
-      start.displayed?.page === 1;
+      end.displayed.page >= end.displayed.total && !atBookEnd(location, this.lastSpineIndex);
+    let retreat = start.index > this.firstSpineIndex && start.displayed.page === 1;
     const counts = this.progressCounts;
     const rendition = this.rendition;
     if (counts && rendition) {
-      const first = pagePoint(rendition, this.host, start?.index, start?.cfi, "start");
-      const last = pagePoint(rendition, this.host, end?.index, end?.cfi, "end");
+      const first = pagePoint(rendition, this.host, start, "start");
+      const last = pagePoint(rendition, this.host, end, "end");
       const from = first && this.bookOffset(counts, first);
       const to = last && this.bookOffset(counts, last);
       if (from !== undefined && to !== undefined) {
@@ -6605,31 +4528,19 @@ class EpubRenderer implements ReaderRenderer {
     return { ...(advance && { advanceChapter: true }), ...(retreat && { retreatChapter: true }) };
   }
 
-  private onRendered = (_section?: unknown, view?: EpubView) => {
-    this.restyleIfStale(view?.contents);
-    // Its own view measures the section next, and clips the chapter then.
-    if (this.ownScroll()) {
-      this.registerContentDocuments(view?.contents);
-      return;
-    }
-    // A long continuous book releases the sections it lays out far from its reading area.
-    if (view && this.limitsLoadedSections) {
-      this.renderedViews.add(view);
-      this.estimatedViews.delete(view.element);
-      void this.loadNearbySections(false);
-    }
-    // A section rendered only now can hold the shown chapter's start or end.
-    if (this.chapterView) this.applyChapterBounds();
-    this.registerContentDocuments(view?.contents);
+  private onRendered = (_section: unknown, view: SectionFrame | ScrolledSection) => {
+    // A scrolled section is measured next, and clips the chapter then.
+    this.restyleIfStale(view.contents, !!this.pages);
+    this.registerContentDocuments(view.contents);
   };
 
   /**
    * Follow the displayed section documents: styled, watched and painted as they arrive,
    * and released once discarded. When one section has just rendered, only it is new.
    */
-  private registerContentDocuments(rendered?: EpubPageContents) {
+  private registerContentDocuments(rendered?: SectionFrame) {
     if (this.disposed || !this.rendition) return;
-    const displayed = this.rendition.getContents() as unknown as EpubPageContents[];
+    const displayed = this.rendition.getContents();
     const documents = displayed.map((contents) => contents.document);
     const shown = new Set(documents);
     for (const [document, pending] of this.notePaint) {
@@ -6645,8 +4556,8 @@ class EpubRenderer implements ReaderRenderer {
     }
     const arrived = rendered ? displayed.filter((contents) => contents === rendered) : displayed;
     for (const contents of arrived) {
-      this.blurDocument(contents.document, contents.sectionIndex ?? -1);
-      this.furiganaDocument(contents.document, contents.sectionIndex ?? -1);
+      this.blurDocument(contents.document, contents.sectionIndex);
+      this.furiganaDocument(contents.document, contents.sectionIndex);
     }
     this.imageBlur.watchDocuments(documents);
     this.furigana.watchDocuments(documents);
@@ -6662,7 +4573,7 @@ class EpubRenderer implements ReaderRenderer {
 
   /**
    * Report the reader's selection in a displayed section: only its text and where it shows.
-   * Documents EPUB.js has discarded stop being watched as the next one arrives.
+   * Documents let go of stop being watched as the next one arrives.
    */
   private watchSelection(document: Document) {
     if (!this.onSelectionChanged || this.selectionWatches.has(document)) return;
@@ -6712,7 +4623,7 @@ class EpubRenderer implements ReaderRenderer {
 
   lookupAt(x: number, y: number): boolean {
     // The frames run on under the margins, holding text the page hides.
-    const page = (this.scrollContainer ?? this.manager()?.container)?.getBoundingClientRect();
+    const page = (this.scrollContainer ?? this.rendition?.container)?.getBoundingClientRect();
     if (page && (x < page.left || x >= page.right || y < page.top || y >= page.bottom))
       return false;
     for (const [document, watch] of this.selectionWatches) {
@@ -6807,13 +4718,9 @@ class EpubRenderer implements ReaderRenderer {
     this.reflowAnchor = undefined;
     this.settledAnchor = undefined;
     this.pointerScan = undefined;
-    this.sectionHooks = [];
-    this.restoreAxis?.();
     this.hostObserver?.disconnect();
     clearTimeout(this.hostSizeTimer);
     this.releaseScrolling();
-    this.releaseHeldViews?.();
-    this.releaseHeldViews = undefined;
     this.request?.abort();
     this.request = undefined;
     this.navigationAbort.abort();
@@ -6844,7 +4751,6 @@ class EpubRenderer implements ReaderRenderer {
     this.onProgressChanged = undefined;
     this.progressCounts = undefined;
     this.rendition?.off("relocated", this.onRelocated);
-    this.rendition?.off("resized", this.onResized);
     this.rendition?.off("rendered", this.onRendered);
     this.onContentDocument = undefined;
     this.onSelectionChanged = undefined;
@@ -6853,9 +4759,11 @@ class EpubRenderer implements ReaderRenderer {
     this.selectionWatches.clear();
 
     try {
-      if (this.book) releaseBook(this.book);
+      this.rendition?.destroy();
+      this.book?.dispose();
     } finally {
-      this.rendition = undefined;
+      this.pages = undefined;
+      this.scroll = undefined;
       this.book = undefined;
       this.host?.replaceChildren();
       this.host?.style?.removeProperty(SIDE_INSET);
@@ -6866,13 +4774,8 @@ class EpubRenderer implements ReaderRenderer {
   }
 }
 
-/** How long the Reader waits for EPUB.js to add or show continuous sections. */
+/** How long the Reader waits for continuous sections to be laid out. */
 const SECTIONS_SETTLE_LIMIT_MS = 1500;
-/**
- * How long the rest of a continuous book may go on loading, after it shows, without adding
- * a section before the Reader stops waiting for it.
- */
-const SECTIONS_LOAD_LIMIT_MS = 10_000;
 
 /** The first of the items a test holds for, given it holds for every item after one it holds for. */
 function firstIndex<T>(items: T[], test: (item: T) => boolean): number {
@@ -7023,27 +4926,6 @@ function pageBox(
 
 /** A rectangle's start and end along a continuous book's reading order. */
 type BlockSpan = (rect: Pick<DOMRect, "top" | "bottom" | "left" | "right">) => [number, number];
-
-/** A spine section as EPUB.js holds it: its place in the reading order and its document. */
-type SpineEntry = { linear?: boolean; url?: string; document?: Document };
-
-/** A book's spine sections, in reading order. */
-function spineSections(book: Book): SpineEntry[] {
-  const sections: SpineEntry[] = [];
-  book.spine.each((section: SpineEntry) => sections.push(section));
-  return sections;
-}
-
-/** The page progression EPUB.js lays out and scrolls sections in. */
-function readingDirection(rendition: Rendition): string | undefined {
-  return (rendition as unknown as { settings?: { direction?: string } }).settings?.direction;
-}
-
-/** EPUB.js's hooks for each section document it loads, which renditions add to. */
-function sectionHookList(book: Book): unknown[] {
-  const hooks = (book.spine.hooks.content as unknown as { hooks?: unknown[] }).hooks;
-  return Array.isArray(hooks) ? hooks : [];
-}
 
 /**
  * The first and last characters, or images, of a displayed section document whose
@@ -7341,133 +5223,6 @@ export function firstDisplayedAfter(
   return undefined;
 }
 
-/** EPUB.js's page mapping, as far as finding a page's edges in a text node goes. */
-interface TextRangeMapping {
-  horizontal?: boolean;
-  direction?: string;
-  findTextStartRange?: (node: Node, start: number, end: number) => Range;
-  findTextEndRange?: (node: Node, start: number, end: number) => Range;
-}
-
-/** Words of a text node from which EPUB.js's page mapping is left to measure them in turn. */
-const TEXT_RANGE_HALVING_WORDS = 1_000;
-const halvedMappings = new WeakSet<object>();
-
-/**
- * EPUB.js finds a paginated page's first and last words in the text node crossing its
- * edge by measuring the node's words in turn from its start, so a turn deep in a long
- * paragraph measured every word before it. The words lie on the page's earlier side, then
- * on it, then on its later side, so the first one past an edge is found by halving, with
- * the same words and the same tests. Mappings are made by one class, whose methods change
- * once; a node of fewer words keeps EPUB.js's own walk.
- */
-function halveTextRanges(mapping: TextRangeMapping | undefined): void {
-  const prototype = mapping && (Object.getPrototypeOf(mapping) as TextRangeMapping | null);
-  if (!prototype || halvedMappings.has(prototype)) return;
-  halvedMappings.add(prototype);
-  const findStart = prototype.findTextStartRange;
-  const findEnd = prototype.findTextEndRange;
-  if (typeof findStart !== "function" || typeof findEnd !== "function") return;
-  prototype.findTextStartRange = function (this: TextRangeMapping, node, start, end) {
-    return (
-      halvedTextRange(this, node, start, end, "start") ?? findStart.call(this, node, start, end)
-    );
-  };
-  prototype.findTextEndRange = function (this: TextRangeMapping, node, start, end) {
-    return halvedTextRange(this, node, start, end, "end") ?? findEnd.call(this, node, start, end);
-  };
-}
-
-/**
- * The word range EPUB.js's page mapping finds at a page's start or end in a text node
- * (`findTextStartRange` / `findTextEndRange`), found by halving; undefined for a node of
- * fewer words than `TEXT_RANGE_HALVING_WORDS`. The words are those EPUB.js splits the node
- * into, at each space of its trimmed text.
- */
-export function halvedTextRange(
-  mapping: Pick<TextRangeMapping, "horizontal" | "direction">,
-  node: Node,
-  start: number,
-  end: number,
-  edge: "start" | "end",
-): Range | undefined {
-  if (node.nodeType !== Node.TEXT_NODE) return undefined;
-  const text = (node.textContent ?? "").trim();
-  let at = text.indexOf(" ");
-  if (at === -1) return undefined;
-  const words: Array<[number, number]> = [[0, at]];
-  let from: number | undefined;
-  while (at !== -1) {
-    at = text.indexOf(" ", at + 1);
-    if (at > 0) {
-      if (from !== undefined) words.push([from, at]);
-      from = at + 1;
-    }
-  }
-  if (from !== undefined) words.push([from, text.length]);
-  if (words.length < TEXT_RANGE_HALVING_WORDS) return undefined;
-  const document = node.ownerDocument!;
-  const range = (index: number) => {
-    const word = document.createRange();
-    word.setStart(node, words[index][0]);
-    word.setEnd(node, words[index][1]);
-    return word;
-  };
-  const ltr = mapping.horizontal && mapping.direction === "ltr";
-  const rtl = mapping.horizontal && mapping.direction === "rtl";
-  // Words with no characters, between two spaces, are measured by the next one.
-  const measured = [...words.keys()].filter((index) => words[index][1] > words[index][0]);
-  const box = (index: number) => range(index).getBoundingClientRect();
-  if (edge === "start") {
-    const found = firstIndex(measured, (index) => {
-      const { left, right, top } = box(index);
-      return ltr ? left >= start : rtl ? right <= end : top >= start;
-    });
-    return range(found < measured.length ? measured[found] : 0);
-  }
-  const found = firstIndex(measured, (index) => {
-    const { left, right, bottom } = box(index);
-    return ltr ? right > end : rtl ? left < start : bottom > end;
-  });
-  if (found >= measured.length) return range(words.length - 1);
-  const index = measured[found];
-  const { left, right, top } = box(index);
-  const before = ltr ? left > end : rtl ? right < start : top > end;
-  return range(before && index > 0 ? index - 1 : index);
-}
-
-const pageMeasured = new WeakSet<EpubPageContents>();
-
-/**
- * EPUB.js sizes a paginated section to its text's width plus the body's side padding. Text
- * that begins at the body's very edge, before the padding, already spans the left padding,
- * which then counts twice: a section whose last page is full gained an empty page after it.
- * A glyph that overhangs the body's left edge widens the text by as much again, so the
- * width runs from the body's edge, whatever lies before it. Right-to-left columns run
- * from the body's right edge, and all but the first lie to the left of the body.
- */
-function pageTextWidth(contents: EpubPageContents): void {
-  const measure = contents.textWidth?.bind(contents);
-  if (!measure || pageMeasured.has(contents)) return;
-  pageMeasured.add(contents);
-  contents.textWidth = () => {
-    const width = measure();
-    const body = contents.document?.body;
-    const view = contents.document?.defaultView;
-    if (!body || !view) return width;
-    const range = contents.document.createRange();
-    if (typeof range.getBoundingClientRect !== "function") return width;
-    range.selectNodeContents(body);
-    const text = range.getBoundingClientRect();
-    const box = body.getBoundingClientRect();
-    const style = view.getComputedStyle(body);
-    const rtl = style.direction === "rtl" && !style.writingMode?.startsWith("vertical");
-    const start = rtl ? box.right - text.right : text.left - box.left;
-    const padding = parseFloat(rtl ? style.paddingRight : style.paddingLeft) || 0;
-    return start < padding ? width - Math.round(padding - start) : width;
-  };
-}
-
 function hostSize(host: HTMLElement): { width: number; height: number } {
   return { width: host.clientWidth, height: host.clientHeight };
 }
@@ -7481,11 +5236,10 @@ function anchorAt(settled: DisplayedPosition): ReflowAnchor {
   };
 }
 
-function sectionContents(rendition: Rendition, index: number): EpubPageContents | undefined {
-  // EPUB.js's bundled declaration says Contents, but runtime returns Contents[].
-  return (rendition.getContents() as unknown as EpubPageContents[]).find(
-    (contents) => contents.sectionIndex === index && contents.document?.body,
-  );
+function sectionContents(rendition: BookView, index: number): SectionFrame | undefined {
+  return rendition
+    .getContents()
+    .find((contents) => contents.sectionIndex === index && contents.document?.body);
 }
 
 interface BookProgressCounts {
@@ -7589,43 +5343,15 @@ function offsetLocator(counts: BookProgressCounts, offset: number): ReaderLocato
   return { spineIndex, progress: Math.min(1, Math.max(0, into / length)) };
 }
 
-/** Set to "own" on this device, Paginated shows Komori's own pages rather than EPUB.js's. */
-const PAGES_KEY = "komori.readerPages";
-
-function ownPagesChosen(): boolean {
-  try {
-    return localStorage.getItem(PAGES_KEY) === "own";
-  } catch {
-    return false;
-  }
-}
-
-/** An open book's sections, read and styled through EPUB.js's spine. */
-function bookSource(book: Book): BookSource {
-  const sections: BookSection[] = [];
-  book.spine.each((section: BookSection) => sections.push(section));
-  return {
-    section: (target) =>
-      (book.spine.get(target as string) as unknown as BookSection | null) ?? undefined,
-    sections: () => sections,
-    markup: (section) =>
-      (section as unknown as { render(request: unknown): Promise<string> }).render(
-        book.load.bind(book),
-      ),
-  };
-}
-
-/** A displayed section's point from an EPUB.js page CFI: its range start or end. */
+/** The point in a displayed section where the pages shown start or end. */
 function pagePoint(
-  rendition: Rendition,
+  rendition: BookView,
   host: HTMLElement | undefined,
-  spineIndex: number | undefined,
-  cfi: string | undefined,
+  { index: spineIndex, cfi }: PagePlace,
   edge: "start" | "end",
 ): PagePoint | undefined {
-  if (spineIndex === undefined || !cfi) return undefined;
   const contents = sectionContents(rendition, spineIndex);
-  if (!contents?.range) return undefined;
+  if (!contents) return undefined;
   try {
     const range = contents.range(cfi);
     const node = edge === "start" ? range.startContainer : range.endContainer;
@@ -7634,20 +5360,20 @@ function pagePoint(
     if (!host) return { spineIndex, document: contents.document, node, offset: reported };
     const offset = displayedTextOffset(host, contents.document, node, reported, edge);
     if (offset !== undefined) return { spineIndex, document: contents.document, node, offset };
-    // EPUB.js starts a page holding no text of its own, such as an illustration after a
-    // section's last paragraph, at text on an earlier page. Its first displayed content,
+    // A page holding no text of its own starts, such as an illustration after a
+    // section's last paragraph, at text on an earlier page: its first displayed content,
     // such as that image, follows.
     const shown = firstDisplayedAfter(host, contents.document, node);
     return { spineIndex, document: contents.document, ...(shown ?? { node, offset: reported }) };
   } catch {
-    // EPUB.js could not resolve its own CFI in this document.
+    // The section was let go or changed since the place was found.
     return undefined;
   }
 }
 
 /**
- * EPUB.js splits text into ranges only at spaces, so in text without spaces, such as
- * Japanese, it reports the start of a text node that begins on an earlier page and the
+ * Pages are looked for word by word, so in text without spaces, such as Japanese, a page
+ * reports the start of a text node that begins on an earlier page and the
  * end of one that continues on a later page. When the first rendered character from a
  * page-start offset (or the last before a page-end offset) lies outside the reading
  * area, the offset moves to the first displayed character (or just past the last). A
@@ -7755,16 +5481,6 @@ function anchorId(fragment: string): string {
   }
 }
 
-/** A native archive's entries, which a book opened another way lacks. */
-function archiveZip(book: Book): Partial<NativeZip> | undefined {
-  return (book as unknown as { archive?: { zip?: Partial<NativeZip> } }).archive?.zip;
-}
-
-/** The archive entry name of a section's URL, as EPUB.js reads it. */
-function sectionEntryName(url: string): string {
-  return decodeURIComponent(url.replace(/^\//, ""));
-}
-
 /**
  * Units and raw text of a parsed section before an authored anchor. A section start
  * or an absent anchor is the section's start.
@@ -7784,7 +5500,7 @@ function anchorPosition(document: Document, fragment: string): AnchorPosition {
 }
 
 /** Whether the displayed page is the final page of the book's linear reading order. */
-function atBookEnd(location: DisplayedBookLocation | undefined, lastSpineIndex: number): boolean {
+function atBookEnd(location: PageLocation | undefined, lastSpineIndex: number): boolean {
   if (!location?.end) return false;
   const endPage = location.end.displayed?.page ?? 1;
   const total = location.end.displayed?.total ?? 1;
@@ -7908,7 +5624,7 @@ function renderedPointFrom(body: Node, text: Text, offset: number): TextPoint | 
 }
 
 /** A reflow anchor's point, while its section document is still displayed. */
-function anchorPoint(contents: EpubPageContents, anchor: ReflowAnchor): Range | null {
+function anchorPoint(contents: SectionFrame, anchor: ReflowAnchor): Range | null {
   const point = anchor.point;
   if (!point || point.document !== contents.document) return null;
   if (!contents.document.body?.contains(point.node)) return null;
@@ -7962,7 +5678,7 @@ function chosen<Value>(value: unknown, normalize: (value: unknown) => Value): Va
 
 /**
  * The Reader always passes every choice. An absent one keeps the book's own, or
- * EPUB.js's automatic layout, as the contract allows.
+ * the automatic layout, as the contract allows.
  */
 function normalizePresentation(presentation?: ReaderPresentation): NormalizedPresentation {
   return {
@@ -8263,7 +5979,7 @@ const WRITING_MODE_STYLE = "data-komori-writing-mode";
 const OWN_WRITING_MODE = "data-komori-own-writing-mode";
 
 /**
- * A chosen writing mode on the root, which EPUB.js reads for the section's axis, and on
+ * A chosen writing mode on the root, which gives the section's axis, and on
  * every element of the body, replacing the modes the book sets in its CSS or declares.
  * A mode for the root only leaves the elements inside it to the book. None restores the
  * root's own inline mode and removes the rule.
@@ -8303,14 +6019,14 @@ function applyWritingMode(
   style.textContent =
     "@layer komori-writing-mode { :root body, :root body * { writing-mode: inherit !important; -webkit-writing-mode: inherit !important; }" +
     // A document set right to left would run its vertical lines and pages upwards, where
-    // EPUB.js cannot page them. Its text reads from the top; its own runs keep their direction.
+    // they cannot be paged. Its text reads from the top; its own runs keep their direction.
     (mode === "vertical" ? " :root, :root body { direction: ltr !important; }" : "") +
     " }";
 }
 
 /**
- * Whether a horizontal section's columns run right to left. EPUB.js lays them out on the
- * section's body, in the body's direction, and scrolls them in its root, which takes the
+ * Whether a horizontal section's columns run right to left. They are laid out on the
+ * section's body, in the body's direction, and scrolled in its root, which takes the
  * body's direction: a book that sets `dir="rtl"` on its body alone would otherwise run
  * every page after its first out of the root's reach.
  */
@@ -8324,71 +6040,6 @@ function followBodyDirection(document: Document): boolean {
   if (body !== root && view.getComputedStyle(root).direction !== style.direction)
     root.style.setProperty("direction", style.direction, "important");
   return style.direction === "rtl";
-}
-
-/** Marks a view a paginated turn keeps in sight until the next section's view shows. */
-const HELD_VIEW = "data-komori-held-view";
-
-/**
- * Keep a view where it was on screen, at `box`, out of its container's flow and clipped to
- * the reading area, while the container scrolls and lays out the next section's view.
- */
-function holdInPlace(element: HTMLElement, container: HTMLElement, box: DOMRect): boolean {
-  const area = container.getBoundingClientRect();
-  if (
-    box.right <= area.left ||
-    box.left >= area.right ||
-    box.bottom <= area.top ||
-    box.top >= area.bottom
-  )
-    return false;
-  const { style } = element;
-  style.position = "fixed";
-  style.margin = "0";
-  style.left = `${box.left}px`;
-  style.top = `${box.top}px`;
-  // An ancestor that contains fixed elements, such as a transformed one, offsets it.
-  const placed = element.getBoundingClientRect();
-  style.left = `${2 * box.left - placed.left}px`;
-  style.top = `${2 * box.top - placed.top}px`;
-  style.clipPath =
-    `inset(${Math.max(0, area.top - box.top)}px ${Math.max(0, box.right - area.right)}px ` +
-    `${Math.max(0, box.bottom - area.bottom)}px ${Math.max(0, area.left - box.left)}px)`;
-  style.pointerEvents = "none";
-  element.setAttribute(HELD_VIEW, "");
-  return true;
-}
-
-/** What EPUB.js measures a paginated location from: the reading area and each view in it. */
-function locationLayout(manager: EpubManager): unknown[] {
-  const { container, layout, settings } = manager;
-  const values: unknown[] = [
-    container?.scrollLeft,
-    container?.scrollTop,
-    container?.clientWidth,
-    container?.clientHeight,
-    layout.height,
-    layout.delta,
-    settings?.axis,
-    settings?.direction,
-  ];
-  for (const view of manager.views?.all() ?? []) {
-    const { element } = view;
-    values.push(
-      view,
-      view.contents?.document,
-      view.displayed,
-      element.offsetLeft,
-      element.offsetTop,
-      element.offsetWidth,
-      element.offsetHeight,
-    );
-  }
-  return values;
-}
-
-function sameValues(first: unknown[], second: unknown[]): boolean {
-  return first.length === second.length && first.every((value, at) => value === second[at]);
 }
 
 /** Marks the style element holding a chosen text orientation. */
@@ -8515,7 +6166,7 @@ function colorRules(
     );
   if (highlight !== undefined)
     rules.push(
-      // No child combinator: EPUB.js serializes the section as XHTML before showing it,
+      // No child combinator: the section is serialized as XHTML before it shows,
       // which would turn ">" into a literal "&gt;" that matches nothing.
       `:root [${NOTE_MARKS}] span { background-color: ${highlight} !important; }`,
     );
@@ -8975,9 +6626,9 @@ function betweenBlocks(element: Element): boolean {
 }
 
 /**
- * A chosen side margin on the body's left and right. EPUB.js pads a vertical page's
- * sides with a fixed 20px; this replaces it, up to a quarter of the page's width, the
- * iframe being as wide as the page. A horizontal page keeps EPUB.js's padding, set
+ * A chosen side margin on the body's left and right. A vertical page's sides are
+ * padded by a fixed 20px; this replaces it, up to a quarter of the page's width, the
+ * iframe being as wide as the page. A horizontal page keeps the padding set
  * inline as important from the column gap, which already holds the chosen margin.
  * None removes it.
  */
@@ -9388,56 +7039,6 @@ function applyParagraphIndent(
 }
 
 /**
- * A target EPUB.js pages a horizontal section to: the character at a text point, or the
- * element at an element point. EPUB.js cannot resolve its own CFI for the start of an
- * element without text, such as a heading holding only an image, and would show the
- * section's first page; it locates an element by its ID instead, here a temporary one
- * when the element has none, released once the target is displayed.
- */
-function horizontalTarget(
-  contents: EpubPageContents,
-  point: Range,
-  sectionHref: string,
-): { target: string; release?: () => void } {
-  const node = point.startContainer;
-  const child = node.nodeType === Node.TEXT_NODE ? null : node.childNodes[point.startOffset];
-  if (!child || child.nodeType !== Node.ELEMENT_NODE) {
-    return { target: contents.cfiFromRange(characterRange(point)) };
-  }
-  const element = child as Element;
-  // At an element's start, such as a contents anchor's, that element is at the point too.
-  const container = point.startOffset === 0 ? (node as Element) : undefined;
-  const known = element.id || container?.id;
-  if (known) return { target: `${sectionHref}#${known}` };
-  const id = `komori-point-${++temporaryIds}`;
-  element.id = id;
-  return { target: `${sectionHref}#${id}`, release: () => element.removeAttribute("id") };
-}
-
-let temporaryIds = 0;
-
-/**
- * The character at a collapsed text point. EPUB.js extends a collapsed target to the
- * next space or its text node's end and pages to that range's leftmost box, which in
- * text without spaces can lie on a later page.
- */
-function characterRange(point: Range): Range {
-  const node = point.startContainer;
-  if (!point.collapsed || node.nodeType !== Node.TEXT_NODE) return point;
-  const text = (node as Text).data;
-  if (point.startOffset >= text.length) return point;
-  const range = point.cloneRange();
-  const length = (text.codePointAt(point.startOffset) ?? 0) > 0xffff ? 2 : 1;
-  range.setEnd(node, point.startOffset + length);
-  return range;
-}
-
-/** The rendered top of the character or element at a point, in section-document coordinates. */
-function pointTop(point: Range): number | null {
-  return pointRect(point)?.top ?? null;
-}
-
-/**
  * Whether an element of a displayed section document is rendered within the reading
  * area, measured from its first character or, without text, from its element box.
  */
@@ -9510,42 +7111,6 @@ function sectionKey(href: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-/**
- * The point of a section's last content: its last character, or a rendered image after
- * it, such as an illustration closing a chapter on a page of its own.
- */
-function lastContentPoint(contents: EpubPageContents): Range | null {
-  const body = contents.document?.body;
-  if (!body) return null;
-  let last: Node | null = null;
-  for (let node = followingNode(body, body, true); node;) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      const element = node as Element;
-      const media = MEDIA_ELEMENTS.has(element.localName);
-      const box = media ? element.getBoundingClientRect() : undefined;
-      if (box && (box.width || box.height)) last = element;
-      node = followingNode(body, node, !media);
-      continue;
-    }
-    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) last = node;
-    node = followingNode(body, node, false);
-  }
-  const range = contents.document.createRange();
-  const image = last?.nodeType === Node.ELEMENT_NODE ? pointBefore(last) : undefined;
-  if (image) {
-    range.setStart(image.node, image.offset);
-    range.collapse(true);
-  } else if (last) {
-    const end = last.textContent?.length ?? 0;
-    range.setStart(last, Math.max(0, end - 1));
-    range.setEnd(last, end);
-  } else {
-    range.selectNodeContents(body);
-    range.collapse(false);
-  }
-  return range;
-}
-
 /** A contents href as a path relative to the package, or null for external links. */
 function resolveNavHref(href: string, base: string): string | null {
   if (!href || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)) return null;
@@ -9557,53 +7122,34 @@ function resolveNavHref(href: string, base: string): string | null {
   }
 }
 
-async function packageDocument(book: Book): Promise<Document | null> {
-  const packagePath = (book.container as { packagePath?: string } | undefined)?.packagePath;
-  if (!packagePath) return null;
-  try {
-    const document = await book.archive.request(`/${packagePath.replace(/^\/+/, "")}`, "xml");
-    return document instanceof Document ? document : null;
-  } catch {
-    // Optional package hints must not prevent an otherwise valid book.
-    return null;
-  }
-}
-
-/** The package's declared `primary-writing-mode`, when it is one EPUB.js and Komori know. */
-async function declaredWritingMode(
-  book: Book,
-): Promise<"vertical-rl" | "vertical-lr" | "horizontal-tb" | null> {
-  const mode = (await packageDocument(book))
-    ?.querySelector('meta[name="primary-writing-mode"]')
+/** The package's declared `primary-writing-mode`, when it is one Komori knows. */
+function declaredWritingMode(
+  book: EpubBook,
+): "vertical-rl" | "vertical-lr" | "horizontal-tb" | null {
+  const mode = book.contents.document
+    .querySelector('meta[name="primary-writing-mode"]')
     ?.getAttribute("content");
   return mode === "vertical-rl" || mode === "vertical-lr" || mode === "horizontal-tb" ? mode : null;
 }
 
 /** Only authored ToC declarations identify the page; labels and filenames are not guesses. */
-async function spineTocBoundary(
-  book: Book,
-  navigation: { landmark?(type: string): unknown } | undefined,
-): Promise<ImageBlurBoundary | undefined> {
-  const navPath = (book as unknown as { package?: { navPath?: string } }).package?.navPath ?? "";
-  const landmark = navigation?.landmark?.("toc") as { href?: unknown } | undefined;
-  const guide = (await packageDocument(book))
-    ?.querySelector('guide > reference[type="toc"]')
+function spineTocBoundary(
+  book: EpubBook,
+  navigation: EpubNavigation,
+): ImageBlurBoundary | undefined {
+  const { navPath } = book.contents;
+  const landmark = navigation.landmark("toc");
+  const guide = book.contents.document
+    .querySelector('guide > reference[type="toc"]')
     ?.getAttribute("href");
   for (const href of [
-    typeof landmark?.href === "string" ? resolveNavHref(landmark.href, navPath) : null,
+    landmark ? resolveNavHref(landmark.href, navPath) : null,
     guide ? resolveNavHref(guide, "") : null,
     navPath || null,
   ]) {
     if (!href) continue;
-    const section = book.spine.get(href.split("#")[0]);
-    if (!section) continue;
-    let ordinal = -1;
-    let index: number | undefined;
-    book.spine.each((candidate: { linear?: boolean }) => {
-      ordinal++;
-      if (candidate === section && candidate.linear) index = ordinal;
-    });
-    if (index === undefined) continue;
+    const section = book.section(href.split("#")[0]);
+    if (!section?.linear) continue;
     let fragment = href.split("#")[1];
     try {
       if (fragment) fragment = decodeURIComponent(fragment);
@@ -9611,42 +7157,36 @@ async function spineTocBoundary(
       // A malformed fragment falls back to the contents section's end.
       fragment = "";
     }
-    return { spineIndex: index, ...(fragment && { fragment }) };
+    return { spineIndex: section.index, ...(fragment && { fragment }) };
   }
   return undefined;
 }
 
-/** The spine href of the declared cover page: the EPUB 3 cover landmark or EPUB 2 guide cover. */
 /** The navigation document's path, which its links are relative to. */
-function navigationBase(book: Book): string {
-  const navPath = (book as unknown as { package?: { navPath?: string; ncxPath?: string } }).package;
-  return navPath?.navPath || navPath?.ncxPath || "";
+function navigationBase({ contents }: EpubBook): string {
+  return contents.navPath || contents.ncxPath;
 }
 
-async function spineCoverPage(
-  book: Book,
-  navigation: { landmark?(type: string): unknown } | undefined,
-  navBase: string,
-): Promise<string | null> {
-  const landmark = navigation?.landmark?.("cover") as { href?: unknown } | undefined;
-  const guide = (await packageDocument(book))
-    ?.querySelector('guide > reference[type="cover"]')
+/** The spine href of the declared cover page: the EPUB 3 cover landmark or EPUB 2 guide cover. */
+function spineCoverPage(book: EpubBook, navigation: EpubNavigation): string | null {
+  const landmark = navigation.landmark("cover");
+  const guide = book.contents.document
+    .querySelector('guide > reference[type="cover"]')
     ?.getAttribute("href");
   for (const href of [
-    typeof landmark?.href === "string" ? resolveNavHref(landmark.href, navBase) : null,
+    landmark ? resolveNavHref(landmark.href, navigationBase(book)) : null,
     guide ? resolveNavHref(guide, "") : null,
   ]) {
     const path = href?.split("#")[0];
-    if (path && book.spine.get(path)) return path;
+    if (path && book.section(path)) return path;
   }
   return null;
 }
 
 /** Whether a package document shows one image and no readable text, like a cover page. */
-async function imageOnlyPage(book: Book, path: string): Promise<boolean> {
+async function imageOnlyPage(book: EpubBook, path: string): Promise<boolean> {
   try {
-    const document = (await book.load(path)) as Document | undefined;
-    return !!document && showsOneImage(document);
+    return showsOneImage(await book.document(path));
   } catch {
     return false;
   }
@@ -9663,37 +7203,18 @@ function showsOneImage(document: Document): boolean {
   return document.body.querySelectorAll("img, image").length === 1;
 }
 
-function releaseBook(book: Book): void {
-  // EPUB.js revokes archive URLs, but its generated CSS blob URLs are separate.
-  const cssUrls =
-    (book.resources as { replacementUrls?: string[] } | undefined)?.replacementUrls?.filter((url) =>
-      url?.startsWith("blob:"),
-    ) ?? [];
-  try {
-    book.destroy(); // Also destroys the rendition, archive and iframe listeners.
-  } finally {
-    for (const url of cssUrls) URL.revokeObjectURL(url);
-  }
-}
-
-async function firstDisplayableSection(book: Book, signal: AbortSignal): Promise<string | null> {
-  const sections: Array<ReturnType<Book["spine"]["get"]>> = [];
-  book.spine.each((section: NonNullable<(typeof sections)[number]>) => {
-    if (section.linear) sections.push(section);
-  });
-  const candidates = sections.filter(
-    (section): section is NonNullable<typeof section> => !!section,
-  );
-  for (const section of candidates) {
+/** The first linear section that can be read: a broken one need not hide later content. */
+async function firstDisplayableSection(
+  book: EpubBook,
+  signal: AbortSignal,
+): Promise<string | null> {
+  for (const { linear, url, href } of book.sections()) {
+    if (!linear) continue;
     if (signal.aborted) return null;
     try {
-      await section.load(book.load.bind(book));
-      if (signal.aborted) return null;
-      if (section.document?.documentElement) return section.href;
+      if ((await book.document(url)).documentElement) return href;
     } catch {
-      // A broken early spine item need not hide later readable content.
-    } finally {
-      section.unload();
+      // The next one is tried.
     }
   }
   return null;
@@ -9703,32 +7224,24 @@ async function firstDisplayableSection(book: Book, signal: AbortSignal): Promise
 const WRITING_MODE_SECTIONS = 8;
 
 /**
- * Whether a book's first linear section with text is set vertical, read as EPUB.js reads a
- * section's axis: from its root's computed writing mode. The section is read from the archive,
- * with its resources' URLs as EPUB.js gives them, and written into a hidden sandboxed frame that
- * runs none of its scripts; the book's own section documents are left alone.
+ * Whether a book's first linear section with text is set vertical, read as a shown section's
+ * axis is: from its root's computed writing mode. The section is read from the archive, with
+ * its resources' URLs, and written into a hidden sandboxed frame that runs none of its scripts;
+ * the book's own section documents are left alone.
  */
 async function firstTextSectionVertical(
-  book: Book,
+  book: EpubBook,
   host: HTMLElement,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const urls: string[] = [];
-  book.spine.each((section: { linear?: boolean; url?: string }) => {
-    if (section.linear && section.url && urls.length < WRITING_MODE_SECTIONS)
-      urls.push(section.url);
-  });
-  const resources = (
-    book as unknown as { resources?: { substitute?(content: string, url?: string): string } }
-  ).resources;
-  for (const url of urls) {
+  const linear = book.sections().filter((section) => section.linear);
+  for (const { url } of linear.slice(0, WRITING_MODE_SECTIONS)) {
     if (signal.aborted) return false;
     let markup: string;
     try {
-      const document = (await book.load(url)) as Document | undefined;
-      if (!document?.body?.textContent?.trim()) continue;
-      markup = new XMLSerializer().serializeToString(document);
-      markup = resources?.substitute?.(markup, url) ?? markup;
+      const document = await book.document(url);
+      if (!document.body?.textContent?.trim()) continue;
+      markup = await book.shownMarkup(document, url);
     } catch {
       continue;
     }

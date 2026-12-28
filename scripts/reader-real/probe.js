@@ -38,7 +38,7 @@
   };
 
   const viewport = () => document.querySelector(".reader-viewport").getBoundingClientRect();
-  /** The displayed sections, whichever engine shows them: each one's index, frame and document. */
+  /** The displayed sections: each one's index, frame and document. */
   const sections = (a) => a?.inspect().sections ?? [];
   R.sections = () => sections(R.adapter());
   const overlaps = (r, vp) =>

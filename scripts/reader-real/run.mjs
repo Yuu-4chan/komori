@@ -61,10 +61,6 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
-// Which engine shows the books: Komori's own with KOMORI_READER_PAGES=own, else EPUB.js.
-const ownPages = process.env.KOMORI_READER_PAGES === "own";
-const engine = ownPages ? "own" : "epubjs";
-
 const stamp = (path) => (existsSync(path) ? statSync(path).mtimeMs : null);
 const liveBefore = [stamp(liveStore), stamp(`${liveStore}-wal`)];
 
@@ -2106,14 +2102,6 @@ scenario("close-deadline", async () => {
   await launch();
 });
 
-scenario("engine", async () => {
-  for (const readerViewMode of ["paginated", "continuous", "semi-continuous", "vn"]) {
-    await open("S05-flow-paginated", { readerViewMode });
-    const shown = await evaluate("__readerReal.adapter().inspect().engine");
-    check("engine", `${readerViewMode} is shown by the chosen engine`, shown === engine, shown);
-  }
-});
-
 // ---------- run ----------
 let failed = false;
 try {
@@ -2124,7 +2112,6 @@ try {
     await until(() => evaluate("location.pathname === '/setup'"), 10000),
   );
   await cdp.invoke("finish_setup");
-  if (ownPages) await evaluate(`localStorage.setItem("komori.readerPages", "own"); true`);
   const database = new DatabaseSync(join(dataDir, "library.sqlite3"), { timeout: 15000 });
   database.prepare("INSERT INTO library_folders (path) VALUES (?)").run(booksDir);
   database.close();

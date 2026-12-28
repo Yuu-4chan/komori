@@ -63,6 +63,13 @@ describe("fixed-layout spreads", () => {
     expect(plan.beside(pages[3], 1)).toBeUndefined();
   });
 
+  it("keeps a first page that declares the center between the two sides", () => {
+    const pages = [page(0, "rendition:page-spread-center"), page(1), page(2)];
+    const plan = new SpreadPlan(pages, false);
+    expect(plan.holding(pages[0])).toEqual({ pages: [pages[0]], alone: "center" });
+    expect(plan.beside(pages[0], 1)).toEqual({ pages: [pages[1], pages[2]] });
+  });
+
   it("shows a page outside the reading order alone", () => {
     const plan = new SpreadPlan([page(0), page(1)], false);
     const aside = page(7);

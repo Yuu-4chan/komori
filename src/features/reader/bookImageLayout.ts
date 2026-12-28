@@ -170,7 +170,7 @@ export function fitBookImagePage(
     (parseFloat(bodyStyle?.paddingRight ?? "") || 0);
   const pageWidth = width;
   width = Math.max(1, width - horizontalPadding);
-  // EPUB.js adds physical top/bottom padding inside the reading area. Leave room for
+  // A page has physical top/bottom padding inside the reading area. Leave room for
   // that and the common image gap (or a larger lead) so a fitted cover cannot spill onto a
   // second page.
   const fontSize = parseFloat(document.documentElement.style.fontSize) || 16;

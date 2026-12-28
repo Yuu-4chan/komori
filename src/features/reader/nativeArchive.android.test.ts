@@ -23,8 +23,8 @@ describe("native EPUB archive on Android", () => {
       ["b.xhtml", 1],
     ]);
     zip.prefetch(["b.xhtml", "a.xhtml"]);
-    expect(await zip.file("b.xhtml")!.async("string")).toBe("a");
-    expect(await zip.file("a.xhtml")!.async("string")).toBe("b");
+    expect(await zip.text(zip.entry("b.xhtml")!)).toBe("a");
+    expect(await zip.text(zip.entry("a.xhtml")!)).toBe("b");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]![0]).toBe(`${url}/bundle/1,0`);
     expect(fetch.mock.calls[0]![1]).not.toHaveProperty("method");
