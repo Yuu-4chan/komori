@@ -3,6 +3,9 @@ import type { PageLayout } from "./pageLayout";
 import { boxSpan, placeRange, placeToken, type PageFlow } from "./place";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
+/** The way a view scrolls: down, or sideways for vertical text. */
+export type ScrollAxis = "vertical" | "horizontal";
+
 /** An address with a host or a protocol of its own, which leads out of the book. */
 const OUTSIDE = /:\/\/|^\s*mailto:/i;
 /** A rounding error in a measured edge, which reaches no page of its own. */
@@ -210,6 +213,66 @@ export class SectionFrame {
     const vertical = this.flow.axis === "vertical";
     style.setProperty(vertical ? "height" : "width", `${extent}px`, "important");
     style.setProperty(vertical ? "max-height" : "max-width", "none", "important");
+  }
+
+  /**
+   * Lay a section out whole, for a view that scrolls through it: as wide as the reading area,
+   * or as high for vertical text, and as long as its text.
+   */
+  layOutScrolled(axis: ScrollAxis, across: number, rtl: boolean): void {
+    this.flow = { axis: "vertical", rtl: false, width: 0 };
+    this.placeFrom(rtl);
+    const frame = this.element.style;
+    const { style } = this.document.body;
+    const size = `${across}px`;
+    if (axis === "vertical") {
+      frame.width = size;
+      style.width = size;
+    } else {
+      frame.height = size;
+      style.height = size;
+    }
+    style.setProperty("padding", axis === "vertical" ? `0 ${across / 12}px` : "0");
+    style.setProperty("margin", "0");
+    style.setProperty("box-sizing", "border-box");
+  }
+
+  /** Text read right to left starts at the right, which is what shows when it is clipped. */
+  placeFrom(rtl: boolean): void {
+    const { style } = this.element;
+    style.left = rtl ? "auto" : "0";
+    style.right = rtl ? "0" : "auto";
+  }
+
+  /** The length of a section laid out whole, along the way it scrolls. */
+  scrolledLength(axis: ScrollAxis): number {
+    const { document } = this;
+    const range = document.createRange();
+    range.selectNodeContents(document.body);
+    const content = range.getBoundingClientRect();
+    if (axis === "vertical") return Math.max(0, Math.round(content.bottom));
+    const style = document.defaultView!.getComputedStyle(document.body);
+    const sides = [
+      style.paddingLeft,
+      style.paddingRight,
+      style.marginLeft,
+      style.marginRight,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    ].reduce((sum, side) => sum + (parseFloat(side) || 0), 0);
+    // The fraction rounded away would clip the last line at the frame's edge.
+    return Math.ceil(Math.round(content.width + sides) + 0.5);
+  }
+
+  /** Give the frame the length of its section, so that nothing in it scrolls. */
+  setLength(axis: ScrollAxis, length: number): void {
+    this.element.style[axis === "vertical" ? "height" : "width"] = `${length}px`;
+  }
+
+  show(): void {
+    const { style } = this.element;
+    style.visibility = "visible";
+    style.pointerEvents = "";
   }
 
   /** Scroll the section by a distance along its pages. */

@@ -29,6 +29,7 @@ import {
   type SpreadSide,
 } from "./engine/fixedSpreads";
 import { PagedView } from "./engine/pagedView";
+import { ScrolledView, type SectionRange } from "./engine/scrolledView";
 import type { BookSection, BookSource } from "./engine/bookSource";
 import { isAndroid } from "../../app/platform";
 import {
@@ -506,6 +507,8 @@ const SEARCH_MATCH_MS = 3500;
 const LOADED_SECTIONS_LIMIT = 400;
 /** How many sections on each side of those in view a long continuous book keeps loaded. */
 const LOADED_SECTIONS_REACH = 24;
+/** The most sections a chapter view lays out whole in its own view, for an exact length. */
+const WHOLE_CHAPTER_SECTIONS = 60;
 /**
  * How long a chapter view waits for the whole book's chapters before it shows those found
  * around its section instead, which can differ where sections between them hold no text.
@@ -700,6 +703,8 @@ class EpubRenderer implements ReaderRenderer {
   private requestedVn = false;
   private vnStarts?: Promise<ChapterStart[]>;
   private foundVnStarts?: ChapterStart[];
+  /** The text counted in each section, which its own scrolled view guesses lengths from. */
+  private sectionText?: { characters: number[]; imagePages: Set<number> };
   private vnBlockCache = new WeakMap<Document, VnBlock[]>();
   private vnReveal = new VnReveal(() => {
     void this.refreshPageTurns();
@@ -1217,6 +1222,7 @@ class EpubRenderer implements ReaderRenderer {
       if (signal.aborted || this.disposed) return "error";
       await this.refreshPageTurns();
       this.ready = true;
+      this.ownScroll()?.rest();
       this.showBook();
       this.updateVnReveal();
       await this.refreshPageTurns();
@@ -1253,7 +1259,8 @@ class EpubRenderer implements ReaderRenderer {
    * or of one chapter at a time.
    */
   private async render(book: Book, host: HTMLElement): Promise<Rendition> {
-    if (!this.continuous && ownPagesChosen()) return this.renderOwnPages(book, host);
+    if (ownPagesChosen())
+      return this.continuous ? this.renderOwnScroll(book, host) : this.renderOwnPages(book, host);
     const options = {
       width: "100%",
       height: "100%",
@@ -1390,6 +1397,87 @@ class EpubRenderer implements ReaderRenderer {
     return rendition;
   }
 
+  /** Show the book in Komori's own scrolled sections, which EPUB.js only reads. */
+  private async renderOwnScroll(book: Book, host: HTMLElement): Promise<Rendition> {
+    this.sectionRtl = false;
+    this.applyHostHeight();
+    this.applyHostInset();
+    const scroll = new ScrolledView(
+      host,
+      bookSource(book),
+      {
+        axis: this.scrollsHorizontally() ? "horizontal" : "vertical",
+        direction: this.bookDirection,
+        needed: () => this.chapterSections(this.shownChapter),
+        ahead: () =>
+          this.shownChapter === undefined
+            ? []
+            : [
+                ...this.chapterSections(this.shownChapter + 1),
+                ...this.chapterSections(this.shownChapter - 1),
+              ],
+        hidden: (element) => this.collapsedViews.has(element),
+        clipped: (element) => this.clippedStart(element),
+        sized: () => {
+          if (this.chapterView && !this.disposed) this.applyChapterBounds();
+        },
+        lengthChanged: () => this.notifyScroll(),
+        arrived: () => {
+          if (this.ready && !this.disposed) this.onScroll();
+        },
+        opened: () => this.ready,
+        released: () => this.registerContentDocuments(),
+      },
+      // A phone has less memory for sections out of sight.
+      !isAndroid,
+    );
+    const rendition = scroll as unknown as Rendition;
+    this.rendition = rendition;
+    // Destroying the book destroys the view with it, as it does EPUB.js's own.
+    (book as unknown as { rendition?: unknown }).rendition = rendition;
+    this.limitsLoadedSections = true;
+    // Counted already, when the view is rendered again.
+    const text = this.sectionText;
+    if (text) scroll.estimate(text.characters, text.imagePages);
+    this.followWritingMode();
+    scroll.hooks.content.register((contents) =>
+      this.disposed ? undefined : this.prepareSection(contents as unknown as EpubPageContents),
+    );
+    this.scrollContainer = scroll.container;
+    scroll.container.addEventListener("scroll", this.onScroll, { passive: true });
+    if (typeof ResizeObserver !== "undefined") {
+      this.scrollExtent = new ResizeObserver(this.notifyScroll);
+      this.scrollExtent.observe(scroll.container);
+    }
+    this.followRendition(rendition);
+    return rendition;
+  }
+
+  /**
+   * The sections laid out while a chapter view shows a chapter: all of them, so that its
+   * scroll length is exact, or where it begins and ends when it has very many.
+   */
+  private chapterSections(chapter: number | undefined): SectionRange[] {
+    const start = this.chapterView && chapter !== undefined ? this.chapters[chapter] : undefined;
+    if (!start) return [];
+    const from = start.spineIndex;
+    // A VN group never crosses a section.
+    if (this.vnView) return [[from, from]];
+    const next = this.chapters[chapter! + 1];
+    // One that ends where a section starts shows nothing of that section.
+    const to = !next
+      ? this.lastSpineIndex
+      : next.anchorId === undefined
+        ? Math.max(from, next.spineIndex - 1)
+        : next.spineIndex;
+    return to - from < WHOLE_CHAPTER_SECTIONS
+      ? [[from, to]]
+      : [
+          [from, from],
+          [to, to],
+        ];
+  }
+
   /**
    * Replace the rendition with one in the current view mode. Its sections render afresh
    * from the book's section documents, which keep their presentation.
@@ -1434,7 +1522,7 @@ class EpubRenderer implements ReaderRenderer {
     const { container, views } = this.manager() ?? {};
     const pages = this.ownPages();
     return {
-      engine: pages ? "own" : "epubjs",
+      engine: pages || this.ownScroll() ? "own" : "epubjs",
       sections: (views?.all() ?? []).flatMap(({ section, element, iframe, contents }) =>
         iframe && contents?.document && iframe.style.visibility !== "hidden"
           ? [{ index: section.index, view: element, frame: iframe, document: contents.document }]
@@ -2495,6 +2583,8 @@ class EpubRenderer implements ReaderRenderer {
         this.foundVnStarts = undefined;
       }
       this.vnReveal.clear();
+      // Only what is in view is laid out again at once.
+      if (!managerChanged && !modeChanged) this.ownScroll()?.discard();
       this.presentation = next;
       this.continuous = next.viewMode !== "paginated";
       this.chapterView = next.viewMode === "semi-continuous" || this.vnView;
@@ -2575,7 +2665,8 @@ class EpubRenderer implements ReaderRenderer {
         }
         // EPUB.js would otherwise expand the view to the reflowed text a frame later. A
         // continuous book's views are measured together.
-        if (this.continuous) {
+        if (this.ownScroll()) this.ownScroll()!.measureAgain();
+        else if (this.continuous) {
           const documents = new Set(displayed.map((contents) => contents.document));
           this.expandViews(
             this.manager()
@@ -2929,6 +3020,12 @@ class EpubRenderer implements ReaderRenderer {
    * continuous book's views fit their text once all are formatted and sized.
    */
   private layOutAgain(): void {
+    const own = this.ownScroll();
+    if (own) {
+      this.areaSize = undefined;
+      own.updateLayout();
+      return;
+    }
     const manager = this.manager();
     const deferred = new Set<EpubView>();
     this.deferredExpansions = deferred;
@@ -3985,6 +4082,8 @@ class EpubRenderer implements ReaderRenderer {
   private async limitOpening(book: Book, spineIndex: number | undefined): Promise<void> {
     const manager = this.manager();
     if (!this.continuous || spineIndex === undefined || !manager?.settings) return;
+    // Its own view opens at any section, with only those in view laid out.
+    if (this.ownScroll()) return;
     if (!this.chapterView) {
       const container = manager.container;
       manager.settings.offset = Math.max(container?.clientWidth ?? 0, container?.clientHeight ?? 0);
@@ -4109,6 +4208,12 @@ class EpubRenderer implements ReaderRenderer {
    * showing one image, or no text, is given a reading area's length.
    */
   private reestimateSections(characters: number[], imagePages: Set<number>): void {
+    this.sectionText = { characters, imagePages };
+    const own = this.ownScroll();
+    if (own) {
+      own.estimate(characters, imagePages);
+      return;
+    }
     const manager = this.manager();
     if (!this.limitsLoadedSections || this.chapterView || this.disposed || !manager) return;
     const views = manager.views?.all() ?? [];
@@ -4600,6 +4705,8 @@ class EpubRenderer implements ReaderRenderer {
 
   /** Wait for EPUB.js to add and remove sections after a scroll, in its queue. */
   private async managerSettled(): Promise<void> {
+    const own = this.ownScroll();
+    if (own) return settledWithin(own.settle());
     // EPUB.js checks for sections to add 30ms after the last scroll event.
     await new Promise((resolve) => setTimeout(resolve, 50));
     if (this.disposed) return;
@@ -5150,6 +5257,7 @@ class EpubRenderer implements ReaderRenderer {
       // The text in view keeps its place.
       if (element && before !== undefined)
         this.scrollReading(span(element.getBoundingClientRect())[0] - before);
+      this.ownScroll()?.rest();
     }
     void this.refreshPageTurns();
   }
@@ -5549,6 +5657,13 @@ class EpubRenderer implements ReaderRenderer {
       : undefined;
   }
 
+  /** Komori's own scrolled sections, when they show the book rather than EPUB.js. */
+  private ownScroll(): ScrolledView | undefined {
+    return (this.rendition as unknown) instanceof ScrolledView
+      ? (this.rendition as unknown as ScrolledView)
+      : undefined;
+  }
+
   /**
    * The gap EPUB.js leaves between horizontal columns, half of it on each outer side, so
    * every page has the chosen margin on its left and right, including both pages of a
@@ -5656,10 +5771,21 @@ class EpubRenderer implements ReaderRenderer {
             await this.sectionsLoaded();
             if (this.disposed) return;
           }
+          const own = this.ownScroll();
+          if (own) {
+            await settledWithin(own.prepare(this.chapterSections(chapter)));
+            if (this.disposed) return;
+          }
           this.shownChapter = chapter;
           this.applyChapterBounds();
           this.resyncSectionExtents();
           this.scrollToChapterEdge(direction === "advance" ? "start" : "end");
+          if (own && direction === "retreat") {
+            // A very long chapter's last sections take their real length only now.
+            await settledWithin(own.settle());
+            if (this.disposed) return;
+            this.scrollToChapterEdge("end");
+          }
         } else {
           // A continuous book moves by most of the reading area, keeping a little in view.
           const container = this.manager()?.container;
@@ -6481,6 +6607,11 @@ class EpubRenderer implements ReaderRenderer {
 
   private onRendered = (_section?: unknown, view?: EpubView) => {
     this.restyleIfStale(view?.contents);
+    // Its own view measures the section next, and clips the chapter then.
+    if (this.ownScroll()) {
+      this.registerContentDocuments(view?.contents);
+      return;
+    }
     // A long continuous book releases the sections it lays out far from its reading area.
     if (view && this.limitsLoadedSections) {
       this.renderedViews.add(view);

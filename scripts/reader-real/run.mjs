@@ -61,7 +61,7 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
-// Which engine shows Paginated: Komori's own with KOMORI_READER_PAGES=own, else EPUB.js.
+// Which engine shows the books: Komori's own with KOMORI_READER_PAGES=own, else EPUB.js.
 const ownPages = process.env.KOMORI_READER_PAGES === "own";
 const engine = ownPages ? "own" : "epubjs";
 
@@ -2057,12 +2057,11 @@ scenario("close-deadline", async () => {
 });
 
 scenario("engine", async () => {
-  await open("S05-flow-paginated", {});
-  const paginated = await evaluate("__readerReal.adapter().inspect().engine");
-  check("engine", "Paginated is shown by the chosen engine", paginated === engine, paginated);
-  await open("S05-flow-paginated", { readerViewMode: "continuous" });
-  const scrolled = await evaluate("__readerReal.adapter().inspect().engine");
-  check("engine", "Continuous stays with EPUB.js", scrolled === "epubjs", scrolled);
+  for (const readerViewMode of ["paginated", "continuous", "semi-continuous", "vn"]) {
+    await open("S05-flow-paginated", { readerViewMode });
+    const shown = await evaluate("__readerReal.adapter().inspect().engine");
+    check("engine", `${readerViewMode} is shown by the chosen engine`, shown === engine, shown);
+  }
 });
 
 // ---------- run ----------
