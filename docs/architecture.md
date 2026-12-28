@@ -1462,7 +1462,8 @@ image inside it too; its blocks stack along the block axis as in text, so blank
 paragraphs before or after the image (as light novels put around a spread) take no room
 beside it; its extra image gap is suppressed, and fitting leaves
 room for page padding. Text the section's markup hides (`hidden` or an inline
-`display: none`, such as a cover's hidden "Cover" label) does not count as text.
+`display: none`, such as a cover's hidden "Cover" label) does not count as text, nor does
+what a drawing holds but never draws, such as the book's `<title>` in Calibre's covers.
 In a horizontal double-page spread, consecutive image-only sections (one image, no
 readable text, or an SVG spine page) share spreads two by two in reading order, one
 image a page, rather than each filling one side beside a blank page. A cover stays
