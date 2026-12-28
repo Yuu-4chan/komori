@@ -37,7 +37,12 @@ import { applyParagraphLayout } from "./paragraphLayout";
 import { fitDropCaps } from "./dropCaps";
 import { applyHangingIndentLayout } from "./hangingIndentLayout";
 import { prepareReaderContent } from "./contentApi";
-import { installNativeArchive, openNativeArchive } from "./nativeArchive";
+import { installNativeArchive, openNativeArchive, type NativeZip } from "./nativeArchive";
+import {
+  findNativeSections,
+  measureNativeSections,
+  type NativeSectionMeasure,
+} from "./nativeMeasures";
 import {
   countUnits,
   progressUnit,
@@ -1024,9 +1029,6 @@ class EpubRenderer implements ReaderRenderer {
       await book.open(access.url, "epub");
       await book.opened;
       if (signal.aborted || this.disposed) return "error";
-      await validateEpubSpine(book as unknown as Parameters<typeof validateEpubSpine>[0], signal);
-      if (signal.aborted || this.disposed) return "error";
-
       // Navigation values stay in this adapter; React receives session-local IDs only.
       const navigation = await book.loaded.navigation.catch(() => undefined);
       if (signal.aborted || this.disposed) return "error";
@@ -1072,6 +1074,15 @@ class EpubRenderer implements ReaderRenderer {
         const label = this.searchLabels.get(entryId);
         anchors.set(fragment, [...(anchors.get(fragment) ?? []), ...(label ? [label] : [])]);
       }
+      // One native reading serves this check, the counts and the image pairs.
+      await this.readNativeMeasures(book, access.url);
+      if (signal.aborted || this.disposed) return "error";
+      await validateEpubSpine(
+        book as unknown as Parameters<typeof validateEpubSpine>[0],
+        signal,
+        this.nativelyRead(book),
+      );
+      if (signal.aborted || this.disposed) return "error";
       this.blurBoundary = this.destinations.size
         ? await spineTocBoundary(book, navigation)
         : undefined;
@@ -1172,6 +1183,12 @@ class EpubRenderer implements ReaderRenderer {
       );
       this.sectionHooks = [...sectionHookList(book)];
 
+      // Pairs known before the first page is drawn never draw it twice.
+      if (!this.continuous && !this.fixedLayout && this.allNativelyRead(book)) {
+        const measures = await this.bookMeasures(book);
+        if (measures) await this.pairMeasuredPages(book, measures);
+      }
+      if (signal.aborted || this.disposed) return "error";
       const rendition = await this.render(book, host);
       if (signal.aborted || this.disposed) return "error";
       const saved = normalizeReaderLocator(await position?.initial.catch(() => null));
@@ -1196,6 +1213,7 @@ class EpubRenderer implements ReaderRenderer {
       await this.refreshPageTurns();
       this.observeHost(host);
       this.loadRemainingSections();
+      this.keepSectionText(book);
       // The book-wide count runs after the first page is visible and never blocks a turn.
       if (onProgressChanged || onContentsChanged) void this.countProgress(book);
       return "ready";
@@ -1707,6 +1725,26 @@ class EpubRenderer implements ReaderRenderer {
       if (!this.disposed) await this.applySkippedPresentation();
     }
   }
+  /** The sections native code found a query nowhere in, which a search need not read. */
+  private async sectionsWithout(
+    book: Book,
+    query: string,
+    searched: Array<{ spineIndex: number; url: string }>,
+  ): Promise<Set<number>> {
+    if (!this.contentUrl) return new Set();
+    const zip = archiveZip(book);
+    const asked = searched.flatMap(({ spineIndex, url }) => {
+      const entry = zip?.file?.(sectionEntryName(url))?.number;
+      return entry === undefined ? [] : [{ spineIndex, entry }];
+    });
+    const found = await findNativeSections(
+      this.contentUrl,
+      query,
+      asked.map(({ entry }) => entry),
+    );
+    return new Set(asked.flatMap(({ spineIndex }, at) => (found[at] === false ? spineIndex : [])));
+  }
+
   private releaseSearch?: () => void;
   private searchDestinations = new Map<
     string,
@@ -1775,18 +1813,21 @@ class EpubRenderer implements ReaderRenderer {
       return index;
     };
     let totalText = 0;
+    const searched = sections.flatMap(({ linear, url }, spineIndex) =>
+      linear &&
+      url &&
+      (!start || spineIndex >= start.spineIndex) &&
+      (!end || spineIndex <= end.spineIndex)
+        ? [{ spineIndex, url }]
+        : [],
+    );
     try {
-      for (const [spineIndex, section] of sections.entries()) {
-        if (
-          !section.linear ||
-          !section.url ||
-          (start && spineIndex < start.spineIndex) ||
-          (end && spineIndex > end.spineIndex)
-        )
-          continue;
+      const empty = await this.sectionsWithout(book, query, searched);
+      for (const { spineIndex, url } of searched) {
+        if (empty.has(spineIndex)) continue;
         check();
         // Read original archive documents, with no appearance rules or resource rewrites.
-        const document = (await book.load(section.url)) as Document;
+        const document = (await book.load(url)) as Document;
         check();
         if (!document?.body) throw Error("Section unavailable");
         const mapped = searchText(document);
@@ -3780,7 +3821,11 @@ class EpubRenderer implements ReaderRenderer {
     const observer = new ResizeObserver((entries) => {
       if (this.disposed) return;
       if (this.chapterView) this.applyChapterBounds();
-      for (const entry of entries) this.followSectionSize(entry.target, container);
+      // Whether a section lies before the reading area is known only once those before it
+      // are followed, so sections resized together are followed in reading order.
+      const resized = new Set(entries.map((entry) => entry.target));
+      for (const view of manager.views?.all() ?? [])
+        if (resized.has(view.element)) this.followSectionSize(view.element, container);
     });
     manager.counter = () => undefined;
     this.sectionSizes = observer;
@@ -4001,6 +4046,9 @@ class EpubRenderer implements ReaderRenderer {
           : Math.max(least, Math.round((count * size) / counted)),
       );
     }
+    // The text in view keeps its place now, before another section takes its real size.
+    const container = manager.container;
+    if (container) for (const view of views) this.followSectionSize(view.element, container);
   }
 
   /** Give a view not yet rendered an estimated size along the reading order. */
@@ -5844,6 +5892,63 @@ class EpubRenderer implements ReaderRenderer {
     await this.applySkippedPresentation();
   }
 
+  /** Each linear section as native code read it, by spine index, with the IDs asked for in it. */
+  private nativeMeasures: Array<{ ids: string[]; measure?: NativeSectionMeasure } | undefined> = [];
+
+  /** Have native code measure the linear sections, all in one request, as the book opens. */
+  private async readNativeMeasures(book: Book, contentUrl: string): Promise<void> {
+    const zip = archiveZip(book);
+    const { sections, anchors } = this.measureTargets(book);
+    const asked: Array<{ index: number; entry: number; ids: string[] }> = [];
+    for (const [index, section] of sections.entries()) {
+      if (!section.linear || !section.url) continue;
+      const entry = zip?.file?.(sectionEntryName(section.url))?.number;
+      if (entry === undefined) continue;
+      const ids = new Set([...(anchors.get(index) ?? [])].map(anchorId).filter(Boolean));
+      asked.push({ index, entry, ids: [...ids] });
+    }
+    if (!asked.length) return;
+    const found = await measureNativeSections(
+      contentUrl,
+      asked.map(({ entry, ids }) => ({ entry, ids })),
+    );
+    for (const [at, { index, ids }] of asked.entries())
+      this.nativeMeasures[index] = { ids, measure: found[at] };
+  }
+
+  /** The URLs of the sections native code read. */
+  private nativelyRead(book: Book): Set<string> {
+    return new Set(
+      spineSections(book).flatMap(({ url }, index) =>
+        url && this.nativeMeasures[index]?.measure ? [url] : [],
+      ),
+    );
+  }
+
+  /** Whether native code read every linear section, so the book is counted at once. */
+  private allNativelyRead(book: Book): boolean {
+    const linear = spineSections(book).flatMap(({ linear }, index) => (linear ? [index] : []));
+    return !!linear.length && linear.every((index) => !!this.nativeMeasures[index]?.measure);
+  }
+
+  /**
+   * Fetch the sections native code read once the book shows, in the few requests the opening
+   * check makes for those it reads itself, so a turn, a search or a scrolled view finds them.
+   */
+  private keepSectionText(book: Book): void {
+    archiveZip(book)?.prefetch?.([...this.nativelyRead(book)].map(sectionEntryName));
+  }
+
+  /** Pair a book's image pages once its sections are measured. */
+  private async pairMeasuredPages(book: Book, measures: SectionMeasures): Promise<void> {
+    const navigation = await book.loaded.navigation.catch(() => undefined);
+    const cover = await spineCoverPage(book, navigation, navigationBase(book)).catch(() => null);
+    if (this.disposed) return;
+    const sections = spineSections(book);
+    const coverIndex = cover ? sections.indexOf(book.spine.get(cover) as SpineEntry) : -1;
+    this.pairImagePages(sections, measures.imagePages, coverIndex, measures.textPages);
+  }
+
   /** Read every linear section for its counted text, page kind and anchors, between turns. */
   private async measureSections(
     book: Book,
@@ -5862,6 +5967,30 @@ class EpubRenderer implements ReaderRenderer {
     };
     const { imagePages, textPages, resolved, script } = measures;
     for (const [index, section] of sections.entries()) {
+      // A visit needs the section's document, which only the Reader's own reading has.
+      const native = visit ? undefined : this.nativeMeasures[index];
+      if (section.linear && native?.measure) {
+        const { measure, ids } = native;
+        const places = new Map<string, AnchorPosition>();
+        for (const fragment of anchors.get(index) ?? []) {
+          const id = anchorId(fragment);
+          const place = id ? measure.anchors[ids.indexOf(id)] : undefined;
+          places.set(
+            fragment,
+            place?.inside
+              ? { units: { characters: place.characters, words: place.words }, raw: place.raw, id }
+              : { units: unitCounts(""), raw: 0 },
+          );
+          if (!fragment || place) resolved.add(`${index}#${fragment}`);
+        }
+        if (measure.image) imagePages.add(index);
+        else if (measure.text) textPages.add(index);
+        script.cjk += measure.cjk;
+        script.letters += measure.letters;
+        const length = { characters: measure.characters, words: measure.words };
+        measures.sections.push({ length, anchors: places });
+        continue;
+      }
       await nextTask();
       if (signal.aborted || this.disposed) return undefined;
       const counts = { length: unitCounts(""), anchors: new Map<string, AnchorPosition>() };
@@ -5937,7 +6066,9 @@ class EpubRenderer implements ReaderRenderer {
         : undefined;
       this.vnGroupsRead = groups;
       // In a long book the pass starts once the book shows, so it never slows the first page.
-      const start = this.linearSections > LOADED_SECTIONS_LIMIT ? this.shown : Promise.resolve();
+      const long = this.linearSections > LOADED_SECTIONS_LIMIT;
+      const start =
+        long && (groups || !this.allNativelyRead(book)) ? this.shown : Promise.resolve();
       found = start.then(() =>
         this.measureSections(
           book,
@@ -5985,18 +6116,19 @@ class EpubRenderer implements ReaderRenderer {
 
   private async countProgress(book: Book): Promise<void> {
     const signal = this.navigationAbort.signal;
-    const { sections, targets } = this.measureTargets(book);
+    const { targets } = this.measureTargets(book);
     const measures = await this.bookMeasures(book);
     if (!measures || signal.aborted || this.disposed) return;
-    const { sections: measured, imagePages, textPages, resolved, script } = measures;
-    const navigation = await book.loaded.navigation.catch(() => undefined);
-    const cover = await spineCoverPage(book, navigation, navigationBase(book)).catch(() => null);
+    const { sections: measured, imagePages, resolved, script } = measures;
+    await this.pairMeasuredPages(book, measures);
     if (signal.aborted || this.disposed) return;
-    const coverIndex = cover ? sections.indexOf(book.spine.get(cover) as never) : -1;
-    this.pairImagePages(sections, imagePages, coverIndex, textPages);
-    this.reestimateSections(
-      measured.map((section) => section.length.characters),
-      imagePages,
+    // A native count can end before the sections near the reading point are rendered, whose
+    // sizes the others are estimated from.
+    void this.sectionsLoaded().then(() =>
+      this.reestimateSections(
+        measured.map((section) => section.length.characters),
+        imagePages,
+      ),
     );
     const declared = (book as unknown as { packaging?: { metadata?: { language?: unknown } } })
       .packaging?.metadata?.language;
@@ -7401,17 +7533,31 @@ export function displayedTextOffset(
   return offset;
 }
 
+/** The element ID a fragment names; a malformed escape is kept as authored. */
+function anchorId(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
+}
+
+/** A native archive's entries, which a book opened another way lacks. */
+function archiveZip(book: Book): Partial<NativeZip> | undefined {
+  return (book as unknown as { archive?: { zip?: Partial<NativeZip> } }).archive?.zip;
+}
+
+/** The archive entry name of a section's URL, as EPUB.js reads it. */
+function sectionEntryName(url: string): string {
+  return decodeURIComponent(url.replace(/^\//, ""));
+}
+
 /**
  * Units and raw text of a parsed section before an authored anchor. A section start
  * or an absent anchor is the section's start.
  */
 function anchorPosition(document: Document, fragment: string): AnchorPosition {
-  let id = fragment;
-  try {
-    id = decodeURIComponent(fragment);
-  } catch {
-    // Keep a malformed escape as authored.
-  }
+  const id = anchorId(fragment);
   const anchor = fragment ? document.getElementById(id) : null;
   if (!anchor || !document.body?.contains(anchor)) return { units: unitCounts(""), raw: 0 };
   const before = document.createRange();

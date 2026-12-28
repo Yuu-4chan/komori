@@ -1,6 +1,8 @@
 pub(crate) mod cover;
 pub(crate) mod details;
 pub(crate) mod package;
+mod references;
+pub(crate) mod section_text;
 mod words;
 pub(crate) mod xml;
 

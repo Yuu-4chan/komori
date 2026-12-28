@@ -140,6 +140,8 @@ pub fn run() {
             book_details::edit_books,
             book_details::rename_book_group,
             reader_content::prepare_book_content,
+            reader_content::measure_book_sections,
+            reader_content::find_book_sections,
             reading_position::get_reading_position,
             reading_position::save_reading_position,
             reading_position::save_book_progress,

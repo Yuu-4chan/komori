@@ -22,6 +22,8 @@ const EMPTY_ZIP = new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Uint8Array(18)]
 export interface NativeEntry {
   readonly name: string;
   readonly dir: false;
+  /** Its place in the native entry list, which native requests name it by. */
+  readonly number: number;
   /** JSZip's declared size, which the adapter's archive budgets read. */
   readonly _data: { readonly uncompressedSize: number };
   async(type: string): Promise<unknown>;
@@ -70,6 +72,7 @@ export class NativeZip {
     return {
       name,
       dir: false,
+      number: entry.number,
       _data: { uncompressedSize: entry.size },
       async: async (type) => {
         const bytes = await (type === "string" ? this.readText(entry) : this.read(entry.number));

@@ -141,6 +141,12 @@ describe("diagnosed EPUB XML tolerance", () => {
     ]);
     book.archive.request.mockClear();
     book.archive.zip.prefetch.mockClear();
+    // A document native code read is neither fetched nor parsed, and counts as readable.
+    await validateEpubSpine(book, new AbortController().signal, new Set(["/cover.xhtml"]));
+    expect(book.archive.request.mock.calls.map((c) => c[0])).toEqual(["/text.xhtml"]);
+    expect(book.archive.zip.prefetch).toHaveBeenCalledExactlyOnceWith(["text.xhtml"]);
+    book.archive.request.mockClear();
+    book.archive.zip.prefetch.mockClear();
     const aborted = new AbortController();
     aborted.abort();
     await validateEpubSpine(book, aborted.signal);

@@ -15,6 +15,11 @@ import {
 } from "./epubRenderer";
 import { EpubResourceLimit, InvalidEpubDocument } from "./epubTolerance";
 import { NativeZip } from "./nativeArchive";
+import {
+  findNativeSections,
+  measureNativeSections,
+  type NativeSectionMeasure,
+} from "./nativeMeasures";
 import { svgPageDocument } from "./svgPage";
 import { SEARCH_MARKS } from "./noteHighlights";
 import { imageInkShift } from "./imageInk";
@@ -27,6 +32,15 @@ import { waitUntil } from "../../test/wait";
 
 vi.mock("epubjs", () => ({ default: vi.fn() }));
 vi.mock("./contentApi", () => ({ prepareReaderContent: vi.fn() }));
+// Native code answers for no chapter unless a test has it answer.
+vi.mock("./nativeMeasures", () => ({
+  measureNativeSections: vi.fn(async (_url: string, asked: unknown[]) =>
+    asked.map(() => undefined),
+  ),
+  findNativeSections: vi.fn(async (_url: string, _query: string, asked: unknown[]) =>
+    asked.map(() => undefined),
+  ),
+}));
 vi.mock("./imageInk", () => ({ imageInkShift: vi.fn(async () => undefined) }));
 vi.mock("../dictionary/dictionaryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../dictionary/dictionaryApi")>()),
@@ -64,6 +78,24 @@ function section(href: string, text: string, linear = true, html?: string) {
     load: vi.fn(async () => document.documentElement),
     unload: vi.fn(),
   };
+}
+
+/** Give a book's archive entries their native numbers, which are their sections' places. */
+function numberEntries(
+  book: ReturnType<typeof mockBook>["book"],
+  sections: Array<{ url: string }>,
+) {
+  const file = (name: string) => ({
+    number: sections.findIndex((item) => item.url === `/${name}`),
+    _data: { uncompressedSize: 1024 },
+  });
+  book.archive.zip = { file: vi.fn(file as never) };
+}
+
+/** A chapter as native code measures it. */
+function nativeMeasure(given: Partial<NativeSectionMeasure> = {}): NativeSectionMeasure {
+  const none = { characters: 0, words: 0, letters: 0, cjk: 0 };
+  return { ...none, image: false, text: !given.image, anchors: [], ...given };
 }
 
 /** An SVG spine document as the archive hands it over: an XHTML page holding the drawing. */
@@ -887,6 +919,77 @@ describe("EPUB.js renderer adapter", () => {
     }
   });
 
+  it("pairs image pages native code measured before the first page is drawn", async () => {
+    const image = (href: string) =>
+      section(href, "", true, '<p><img src="../Images/a.png" alt="Art"></p>');
+    const sections = [
+      image("Text/cover.xhtml"),
+      image("Text/one.xhtml"),
+      image("Text/two.xhtml"),
+      section("Text/story.xhtml", "Readable story text ".repeat(20)),
+    ];
+    const { book, rendition, display } = mockBook(sections, [
+      { label: "Story", href: "Text/story.xhtml" },
+    ]);
+    numberEntries(book, sections);
+    vi.mocked(measureNativeSections).mockResolvedValueOnce([
+      nativeMeasure({ image: true }),
+      nativeMeasure({ image: true }),
+      nativeMeasure({ image: true }),
+      nativeMeasure({ characters: 340, words: 60, letters: 340 }),
+    ]);
+    const { manager } = rendition;
+    const createView = vi.fn((shown: { index: number }) => ({
+      section: shown,
+      settings: { forceEvenPages: true },
+    }));
+    const views: Array<ReturnType<typeof createView>> = [];
+    Object.assign(manager.layout, { divisor: 2 });
+    Object.assign(manager, {
+      views: { all: () => views, displayed: () => views, remove: vi.fn() },
+      createView,
+      handleNextPrePaginated: vi.fn(),
+      prepend: vi.fn(),
+    });
+    const hooked = manager as unknown as {
+      createView(section: { index: number }): { settings: { forceEvenPages: boolean } };
+    };
+    const paired: boolean[] = [];
+    display.mockImplementation(async () => {
+      const [first, second] = [1, 2].map((index) => hooked.createView({ index }));
+      paired.push(!first!.settings.forceEvenPages && !second!.settings.forceEvenPages);
+      views.splice(0, views.length, ...([first, second] as typeof views));
+      return undefined;
+    });
+    mockSectionText(rendition, 1, "Art", 0);
+    rendition.currentLocation.mockReturnValue({
+      atStart: false,
+      atEnd: false,
+      start: { index: 1, cfi: "epubcfi(page-start)", displayed: { page: 1, total: 1 } },
+      end: { index: 2, displayed: { page: 1, total: 1 } },
+    } as never);
+    const renderer = epubRendererFactory(id)();
+    const onProgress = vi.fn();
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      vi.fn(),
+      positionBinding(),
+      onProgress,
+      { fontSize: 16, pageLayout: "double" },
+    );
+    try {
+      await waitUntil(() => expect(onProgress).toHaveBeenCalled());
+      // The first display already knows the pair, so nothing is shown again.
+      expect(paired).toEqual([true]);
+      expect(display).toHaveBeenCalledOnce();
+    } finally {
+      renderer.dispose();
+    }
+  });
+
   it("shows two SVG spine pages to a spread, the first drawing text", async () => {
     // A page drawing text is still an image page, so it opens the pair rather than
     // partnering the page after it as text would.
@@ -1702,6 +1805,34 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
+  it("reads only the sections native code did not rule out of a search", async () => {
+    const sections = [
+      section("Text/one.xhtml", "Nothing here"),
+      section("Text/two.xhtml", "The word is here"),
+      section("Text/notes.xhtml", "A word aside", false),
+      section("Text/three.xhtml", "Another word there"),
+    ];
+    const { book } = mockBook(sections, []);
+    numberEntries(book, sections);
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+    const search = () => renderer.searchBook!("word", "book", new AbortController().signal);
+    const own = await search();
+    expect(own.matches.map((match) => match.section)).toEqual([2, 4]);
+    book.load.mockClear();
+    vi.mocked(findNativeSections).mockClear();
+    // The last section is one native code could not read, so the Reader searches it.
+    vi.mocked(findNativeSections).mockResolvedValueOnce([false, true, undefined]);
+    const matches = (results: typeof own) => results.matches.map((match) => ({ ...match, id: "" }));
+    expect(matches(await search())).toEqual(matches(own));
+    expect(findNativeSections).toHaveBeenCalledExactlyOnceWith(url, "word", [0, 1, 3]);
+    expect(book.load.mock.calls.map(([href]) => href)).toEqual([
+      "/Text/two.xhtml",
+      "/Text/three.xhtml",
+    ]);
+    renderer.dispose();
+  });
+
   it("rejects cancelled, replaced and disposed searches and jumps before display", async () => {
     const first = section("one.xhtml", "before match after");
     const { book, display } = mockBook([first]);
@@ -2351,6 +2482,17 @@ describe("EPUB.js renderer adapter", () => {
       heights[1] = 500;
       heights[2] = 600;
       resized(1, 2);
+      expect(secondTop()).toBe(-50);
+
+      // Sections before the text in view that grow together, reported nearest first.
+      const thirdTop = () => views[2].element.getBoundingClientRect().top;
+      container.scrollTop = 770;
+      expect(thirdTop()).toBe(-20);
+      heights[0] = 290;
+      heights[1] = 523;
+      resized(1, 0);
+      expect(thirdTop()).toBe(-20);
+      container.scrollTop = 340;
       expect(secondTop()).toBe(-50);
 
       // Removing the first section keeps the second where it is.
@@ -8487,6 +8629,72 @@ describe("EPUB.js renderer adapter", () => {
         ),
       );
       renderer.dispose();
+    });
+
+    it("counts the chapters native code measured without reading them, and reads the rest", async () => {
+      const open = async (native: boolean) => {
+        const sections = [
+          section("Text/one.xhtml", "あ".repeat(100)),
+          section("Text/notes.xhtml", "ね".repeat(50), false),
+          section(
+            "Text/two.xhtml",
+            "",
+            true,
+            `${"い".repeat(80)}<p id="二">${"う".repeat(120)}</p>`,
+          ),
+          section(
+            "Text/three.xhtml",
+            "",
+            true,
+            `${"え".repeat(30)}<p id="x">${"お".repeat(70)}</p>`,
+          ),
+        ];
+        const { book, rendition } = mockBook(sections, [
+          { label: "One", href: "Text/one.xhtml" },
+          { label: "Two", href: `Text/two.xhtml#${encodeURIComponent("二")}` },
+          { label: "Gone", href: "Text/two.xhtml#gone" },
+          { label: "Three", href: "Text/three.xhtml#x" },
+        ]);
+        if (native) {
+          numberEntries(book, sections);
+          vi.mocked(measureNativeSections).mockResolvedValueOnce([
+            nativeMeasure({ characters: 100, words: 50, cjk: 100 }),
+            nativeMeasure({
+              characters: 200,
+              words: 100,
+              cjk: 200,
+              anchors: [{ characters: 80, words: 40, raw: 80, inside: true }, null],
+            }),
+            undefined,
+          ]);
+        }
+        showPage(rendition, 0, "あ".repeat(100), 0);
+        const renderer = epubRendererFactory(id)();
+        const { mounted, onProgress } = mountWithProgress(renderer);
+        expect(await mounted).toBe("ready");
+        await waitUntil(() => expect(onProgress).toHaveBeenCalled());
+        const read = new Set(
+          [...book.load.mock.calls, ...book.archive.request.mock.calls].map(([href]) => href),
+        );
+        renderer.dispose();
+        return { read, progress: onProgress.mock.lastCall?.[0] as unknown };
+      };
+      const own = await open(false);
+      expect(own.read).toContain("/Text/two.xhtml");
+      url = `${url.slice(0, -16)}${"e".repeat(16)}`;
+      prepare.mockResolvedValue({ status: "ready", url });
+      vi.mocked(measureNativeSections).mockClear();
+      const native = await open(true);
+      // Only linear chapters are asked for, with the IDs the contents name in each.
+      expect(measureNativeSections).toHaveBeenCalledExactlyOnceWith(url, [
+        { entry: 0, ids: [] },
+        { entry: 2, ids: ["二", "gone"] },
+        { entry: 3, ids: ["x"] },
+      ]);
+      expect(native.progress).toEqual(own.progress);
+      expect(native.progress).toEqual(expect.objectContaining({ total: 400 }));
+      expect(native.read).toContain("/Text/three.xhtml");
+      expect(native.read).not.toContain("/Text/two.xhtml");
     });
 
     it("counts a book reopened unchanged without reading its sections again", async () => {

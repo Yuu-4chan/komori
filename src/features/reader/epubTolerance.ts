@@ -435,7 +435,8 @@ export function installEpubTolerance(
 
 /** Check linear documents before rendering, so a parser error cannot become a page
  * or overwrite a saved position. Documents remain session-local, read-only reads. A book
- * whose every linear document is unreadable is refused.
+ * whose every linear document is unreadable is refused. Documents whose URLs are in `read`
+ * were already read whole by native code, so only the others are read here.
  */
 export async function validateEpubSpine(
   book: {
@@ -443,6 +444,7 @@ export async function validateEpubSpine(
     spine: { each(callback: (section: { linear?: boolean; url: string }) => void): void };
   },
   signal: AbortSignal,
+  read: ReadonlySet<string> = new Set(),
 ) {
   if (!book.archive?.zip) throw new InvalidEpubDocument();
   const sections: string[] = [];
@@ -455,13 +457,17 @@ export async function validateEpubSpine(
   const sizes = names.map((name) => zip.file(name)?._data?.uncompressedSize ?? 0);
   // A book within the budget has its documents read ahead, in a few requests.
   if (!signal.aborted && sizes.reduce((total, size) => total + size, 0) <= SPINE_BYTES)
-    zip.prefetch?.(names);
+    zip.prefetch?.(names.filter((_, index) => !read.has(sections[index]!)));
   let bytes = 0;
   let readable = 0;
   for (const [index, url] of sections.entries()) {
     if (signal.aborted) return;
     bytes += sizes[index]!;
     if (bytes > SPINE_BYTES) throw new EpubResourceLimit();
+    if (read.has(url)) {
+      readable += 1;
+      continue;
+    }
     const document = (await book.archive.request(url)) as Document;
     if (!document?.documentElement || !valid(document)) throw new InvalidEpubDocument();
     if (!document.documentElement.hasAttribute(UNREADABLE)) readable += 1;
