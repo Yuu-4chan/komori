@@ -256,21 +256,58 @@
   };
 
   /**
-   * Paints two characters of the first displayed paragraph as a pointer lookup's match, as the
+   * Paints two characters of the first paragraph in view as a pointer lookup's match, as the
    * Reader does once a lookup finds them, then selects the same characters, and returns each
-   * paint's marks (box and color) and whether clearing the match removed its own.
+   * paint's marks (box and color), whether every mark shows whole in the reading area, and
+   * whether clearing the match removed its own.
    */
   R.lookupPaint = async () => {
     const a = R.adapter();
-    const doc = sections(a)[0]?.document;
-    const text = [...(doc?.querySelectorAll("p") ?? [])]
-      .map((p) => p.firstChild)
-      .find((node) => node?.nodeType === Node.TEXT_NODE && node.data.includes("〉"));
-    if (!text) return null;
-    const range = doc.createRange();
-    const start = text.data.indexOf("〉") + 1;
-    range.setStart(text, start);
-    range.setEnd(text, start + 2);
+    const vp = viewport();
+    const within = (box, frame) =>
+      box.width > 0 &&
+      box.left + frame.left >= vp.left - 1 &&
+      box.right + frame.left <= vp.right + 1 &&
+      box.top + frame.top >= vp.top - 1 &&
+      box.bottom + frame.top <= vp.bottom + 1;
+    let doc, frame, range;
+    for (const section of sections(a)) {
+      doc = section.document;
+      frame = section.frame.getBoundingClientRect();
+      range = [...doc.querySelectorAll("p")]
+        .map((p) => p.firstChild)
+        .filter((node) => node?.nodeType === Node.TEXT_NODE && node.data.includes("〉"))
+        .map((text) => {
+          const start = text.data.indexOf("〉") + 1;
+          const two = doc.createRange();
+          two.setStart(text, start);
+          two.setEnd(text, start + 2);
+          return two;
+        })
+        .find((two) => within(two.getBoundingClientRect(), frame));
+      if (range) break;
+    }
+    if (!range) return null;
+    // A mark can have its box and still be cut off by its layer.
+    let shows = true;
+    const look = (attribute) => {
+      const layer = doc.documentElement.querySelector(`:scope > [${attribute}]`);
+      const cut = layer && doc.defaultView.getComputedStyle(layer).overflow !== "visible";
+      const edge = layer?.getBoundingClientRect();
+      for (const mark of layer?.children ?? []) {
+        const r = mark.getBoundingClientRect();
+        const middle = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        if (!within(new DOMRect(middle.x, middle.y, 0.1, 0.1), frame)) shows = false;
+        if (
+          cut &&
+          (middle.x < edge.left ||
+            middle.x > edge.right ||
+            middle.y < edge.top ||
+            middle.y > edge.bottom)
+        )
+          shows = false;
+      }
+    };
     const marks = (attribute) =>
       [...(doc.documentElement.querySelector(`:scope > [${attribute}]`)?.children ?? [])].map(
         (mark) => {
@@ -282,6 +319,7 @@
     a.pointerScan = { id: -1, ranges: [range] };
     a.highlightPointerMatch(-1, 2);
     const lookup = marks("data-komori-lookup-marks");
+    look("data-komori-lookup-marks");
     a.highlightPointerMatch(null);
     const cleared = !doc.documentElement.querySelector(":scope > [data-komori-lookup-marks]");
     const selection = doc.getSelection();
@@ -290,8 +328,10 @@
     await new Promise((resolve) => setTimeout(resolve, 50));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const selected = marks("data-komori-selection-marks");
+    look("data-komori-selection-marks");
+    const text = range.toString();
     selection.removeAllRanges();
-    return { text: range.toString(), lookup, selected, cleared };
+    return { text, lookup, selected, shows, cleared };
   };
 
   /** The markers of the paragraphs whose first character is in the reader viewport. */

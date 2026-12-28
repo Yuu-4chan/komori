@@ -883,10 +883,18 @@ scenario("wide-images", async () => {
 
 // A pointer lookup's match paints as selected text does: the same marks, in the same color.
 scenario("lookup-paint", async () => {
-  for (const viewMode of ["paginated", "semi-continuous"]) {
-    await open("S12-wide-spreads", { readerViewMode: viewMode });
+  // Turned pages lie further along their section, where the marks have to show as well.
+  for (const [book, viewMode, writing, turns] of [
+    ["S12-wide-spreads", "paginated", "horizontal", 0],
+    ["S13-forced-vertical", "paginated", "horizontal", 2],
+    ["S13-forced-vertical", "paginated", "vertical", 2],
+    ["S12-wide-spreads", "semi-continuous", "horizontal", 0],
+  ]) {
+    await open(book, { readerViewMode: viewMode, readerWritingMode: writing });
+    for (let turn = 0; turn < turns; turn++)
+      await press(writing === "vertical" ? "ArrowLeft" : "ArrowRight");
     const paint = await evaluate("__readerReal.lookupPaint()");
-    const name = `lookup paint ${viewMode}`;
+    const name = `lookup paint ${viewMode} ${writing}${turns ? " on a later page" : ""}`;
     check(
       name,
       "marks the match as the selection marks the same text",
@@ -895,6 +903,7 @@ scenario("lookup-paint", async () => {
         ? `${paint.text}: lookup ${paint.lookup.join("; ")}; selection ${paint.selected.join("; ")}`
         : "no text",
     );
+    check(name, "shows every mark", !!paint?.lookup.length && paint.shows);
     check(name, "clears its marks with the match", !!paint?.cleared);
   }
 });

@@ -8,6 +8,8 @@ export type ScrollAxis = "vertical" | "horizontal";
 
 /** An address with a host or a protocol of its own, which leads out of the book. */
 const OUTSIDE = /:\/\/|^\s*mailto:/i;
+/** Set on the root of a section in columns, which run past the frame's own edges. */
+export const PAGES = "data-komori-pages";
 /** A rounding error in a measured edge, which reaches no page of its own. */
 const EDGE = 1;
 
@@ -79,6 +81,9 @@ export class SectionFrame {
       container.append(this.element);
     });
     this.abandon = undefined;
+    // A section can load before the page around it is laid out, and its viewport is then still
+    // empty: a margin limited to a share of its width reads as none until its frame has one.
+    void this.element.offsetWidth;
     this.followLinks();
     const view = this.document.defaultView!;
     // Nothing the browser does to bring something into view, such as a selection dragged
@@ -110,6 +115,7 @@ export class SectionFrame {
     this.setSize(width, height);
     // The root scrolls, whatever the book asks, and the columns run out of the body.
     root.style.setProperty("overflow", "hidden", "important");
+    root.setAttribute(PAGES, "");
     const style = body.style;
     if (!vertical && direction === "rtl") root.style.setProperty("direction", "rtl");
     const outer = `${gap / 2}px`;

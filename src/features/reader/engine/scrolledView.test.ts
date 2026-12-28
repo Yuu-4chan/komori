@@ -161,6 +161,24 @@ describe("ScrolledView", () => {
     expect(startOf(2)).toBe(next);
   });
 
+  it("gives a section its width before the reader styles it", async () => {
+    // A frame has no width of its own until the page around it is laid out, as asking for it does.
+    const laidOut = new Set<unknown>();
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      laidOut.add(this);
+      return AREA;
+    });
+    const { view } = open({ count: 1 });
+    const styled: boolean[] = [];
+    view.hooks.content.register((contents) => {
+      styled.push(laidOut.has((contents as SectionFrame).element));
+    });
+    await view.display("0.xhtml");
+    expect(styled).toEqual([true]);
+  });
+
   it("keeps how far through a section the reader dragged when it loads", async () => {
     const { view, startOf, shown } = open({
       count: 30,
