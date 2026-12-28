@@ -913,6 +913,47 @@ scenario("resize-paginated", () =>
   }),
 );
 
+// A phone turned sideways changes the page's size in one step, unlike a window being resized,
+// and gives a section more pages: its last ones lie past its old end.
+scenario("turned-phone", async () => {
+  const size = async (width, height) => {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+    await delay(150);
+    return settle();
+  };
+  try {
+    for (const readerViewMode of ["paginated", "continuous", "semi-continuous"]) {
+      const label = `turned phone ${readerViewMode}`;
+      await size(412, 915);
+      await open("S05-flow-paginated", { readerViewMode }, 1);
+      // The first section's last page or screen.
+      if (readerViewMode === "paginated") await press("ArrowLeft");
+      else await evaluate("__readerReal.adapter().advancePage()");
+      await settle();
+      await evaluate("__readerReal.scrollSettled()");
+      const point = await publishedPoint();
+      const lost = [];
+      for (const [name, width, height] of [
+        ["sideways", 915, 412],
+        ["upright", 412, 915],
+      ]) {
+        await size(width, height);
+        if (!(await pointVisible(point)))
+          lost.push(`${name}: ${JSON.stringify((await state()).published)}`);
+      }
+      check(label, "keeps the text being read", !lost.length, `${at(point)} ${lost.join("; ")}`);
+    }
+  } finally {
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+    await settle();
+  }
+});
+
 scenario("rtl-documents", async () => {
   await turnsForward("rtl paginated horizontal", "S09-rtl-arabic-script", "ArrowLeft");
   // Each section spans several spreads, all to the left of its first.

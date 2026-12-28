@@ -159,7 +159,11 @@ export class PagedView {
     this.sizePages();
     this.discardKept();
     if (!this.frames.length) return;
-    for (const frame of this.frames) this.format(frame);
+    for (const frame of this.frames) {
+      this.format(frame);
+      // A place past the old last page can be shown at once, before the text reports its size.
+      this.count(frame);
+    }
     this.arrange();
     this.moveTo(spread * this.layout.delta);
   }

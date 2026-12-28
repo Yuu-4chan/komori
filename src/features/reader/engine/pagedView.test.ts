@@ -23,12 +23,13 @@ beforeEach(() => {
     container,
     markup,
   ) {
-    // jsdom loads no srcdoc and measures no ranges.
+    // jsdom loads no srcdoc, measures no ranges and scrolls no document.
     this.element.addEventListener(
       "load",
       () => {
-        const view = this.document.defaultView as unknown as { Range: typeof globalThis.Range };
+        const view = this.document.defaultView as unknown as typeof globalThis;
         view.Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+        view.Element.prototype.scrollTo ??= () => {};
         this.document.open();
         this.document.write(markup);
         this.document.close();
@@ -146,6 +147,17 @@ describe("Komori's own pages", () => {
     expect(waiting(view)).toBe(0);
     await view.next();
     expect(loaded).toEqual([0, 1, 1]);
+  });
+
+  it("counts the pages again when they are laid out for another size", async () => {
+    let pages = 2;
+    vi.spyOn(SectionFrame.prototype, "measure").mockImplementation(() => pages);
+    const { view } = open({ count: 1 });
+    await view.display("0.xhtml");
+    expect(view.currentLocation()?.end.displayed.total).toBe(2);
+    pages = 9;
+    view.updateLayout();
+    expect(view.currentLocation()?.end.displayed.total).toBe(9);
   });
 
   it("does not play the sound of a section out of sight", async () => {
