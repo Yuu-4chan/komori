@@ -23,6 +23,15 @@ import {
 import { applyBookImageLayout, fitBookImagePage, isTextImage, shownText } from "./bookImageLayout";
 import { fillFixedSvgPage, isSvgPage } from "./svgPage";
 import {
+  declaredSide,
+  fixedSpreads,
+  type FixedSpread,
+  type SpreadSide,
+} from "./engine/fixedSpreads";
+import { PagedView } from "./engine/pagedView";
+import type { BookSection, BookSource } from "./engine/bookSource";
+import { isAndroid } from "../../app/platform";
+import {
   isReaderSerifFont,
   isReaderSansFont,
   readerFontStack,
@@ -1244,6 +1253,7 @@ class EpubRenderer implements ReaderRenderer {
    * or of one chapter at a time.
    */
   private async render(book: Book, host: HTMLElement): Promise<Rendition> {
+    if (!this.continuous && ownPagesChosen()) return this.renderOwnPages(book, host);
     const options = {
       width: "100%",
       height: "100%",
@@ -1305,23 +1315,78 @@ class EpubRenderer implements ReaderRenderer {
     this.applyHostInset();
     rendition.hooks?.content?.register(async (contents: EpubPageContents) => {
       if (this.disposed) return;
-      followBookLinks(contents.document, (path) =>
-        (contents as unknown as { emit?: (type: string, href: string) => void }).emit?.(
-          "linkClicked",
-          path,
-        ),
-      );
-      this.followInternalLinks(contents);
       if (!this.continuous && !this.fixedLayout) pageTextWidth(contents);
-      this.restyleIfStale(contents, false);
-      await waitForReaderFonts(contents.document, this.sectionPresentation());
-      if (this.disposed) return;
-      this.fitDropCaps(contents);
-      contents.resizeCheck?.();
+      await this.prepareSection(contents);
+      if (!this.disposed) contents.resizeCheck?.();
     });
+    this.followRendition(rendition);
+    return rendition;
+  }
+
+  private followRendition(rendition: Rendition): void {
     rendition.on("relocated", this.onRelocated);
     rendition.on("resized", this.onResized);
     rendition.on("rendered", this.onRendered);
+  }
+
+  /** Make a section just loaded ready to be measured: its links, style, fonts and capitals. */
+  private async prepareSection(contents: EpubPageContents): Promise<void> {
+    followBookLinks(contents.document, (path) =>
+      (contents as unknown as { emit?: (type: string, href: string) => void }).emit?.(
+        "linkClicked",
+        path,
+      ),
+    );
+    this.followInternalLinks(contents);
+    this.restyleIfStale(contents, false);
+    await waitForReaderFonts(contents.document, this.sectionPresentation());
+    if (!this.disposed) this.fitDropCaps(contents);
+  }
+
+  /** Show the book in Komori's own pages, which EPUB.js only reads the sections for. */
+  private async renderOwnPages(book: Book, host: HTMLElement): Promise<Rendition> {
+    this.sectionRtl = false;
+    this.applyHostHeight();
+    this.applyHostInset();
+    const { metadata } =
+      (book as unknown as { package?: { metadata?: { spread?: string } } }).package ?? {};
+    const pages = new PagedView(
+      host,
+      bookSource(book),
+      {
+        fixed: this.fixedLayout,
+        spread: this.presentation.pageLayout
+          ? this.presentation.pageLayout === "double"
+          : metadata?.spread !== "none",
+        axis: this.displayedMode() === "vertical" ? "vertical" : "horizontal",
+        direction: this.bookDirection,
+        gap: () => this.pageGap(),
+        chosen: () => !!this.presentation.pageLayout,
+        partner: (index) => this.imagePartner(index),
+        textPartner: (index) => this.textPartners.has(index),
+        follow: (document) => {
+          const rtl = followBodyDirection(document);
+          if (rtl === this.sectionRtl) return;
+          this.sectionRtl = rtl;
+          this.followWritingMode(false);
+        },
+        follows: (document) => followBodyDirection(document) === this.sectionRtl,
+        axisChanged: () => this.applyPageLayout(),
+      },
+      // A phone has less memory for sections out of sight.
+      !isAndroid,
+    );
+    const rendition = pages as unknown as Rendition;
+    this.rendition = rendition;
+    // Destroying the book destroys the pages with it, as it does EPUB.js's own.
+    (book as unknown as { rendition?: unknown }).rendition = rendition;
+    this.applyPageLayout();
+    pages.sizePages();
+    this.followWritingMode();
+    pages.hooks.content.register((contents) =>
+      this.disposed ? undefined : this.prepareSection(contents as unknown as EpubPageContents),
+    );
+    this.followRendition(rendition);
     return rendition;
   }
 
@@ -1349,6 +1414,34 @@ class EpubRenderer implements ReaderRenderer {
     const rendition = await this.render(book, host);
     this.restyleSections(book, rendition);
     return rendition;
+  }
+
+  /**
+   * What the real-engine suite reads of the displayed book, whichever engine shows it: each
+   * displayed section, in reading order, and how far the pages are scrolled.
+   */
+  inspect(): {
+    engine: "own" | "epubjs";
+    sections: Array<{
+      index: number;
+      /** The section's box in the scrolling element, which its frame can be larger than. */
+      view: HTMLElement;
+      frame: HTMLIFrameElement;
+      document: Document;
+    }>;
+    scroll: [number, number];
+  } {
+    const { container, views } = this.manager() ?? {};
+    const pages = this.ownPages();
+    return {
+      engine: pages ? "own" : "epubjs",
+      sections: (views?.all() ?? []).flatMap(({ section, element, iframe, contents }) =>
+        iframe && contents?.document && iframe.style.visibility !== "hidden"
+          ? [{ index: section.index, view: element, frame: iframe, document: contents.document }]
+          : [],
+      ),
+      scroll: pages?.scroll ?? [container?.scrollLeft ?? 0, container?.scrollTop ?? 0],
+    };
   }
 
   async advancePage(): Promise<void> {
@@ -2531,6 +2624,8 @@ class EpubRenderer implements ReaderRenderer {
       this.styleSectionDocument(section.document, index);
       applyBookStyles(section.document, this.styleRules.get(section.document), shown);
     });
+    // Sections laid out ahead are laid out again, in the new style.
+    this.ownPages()?.discardKept();
     const displayed = rendition.getContents() as unknown as EpubPageContents[];
     for (const contents of displayed) this.restyleContents(book, contents, shown);
     return displayed;
@@ -5447,6 +5542,13 @@ class EpubRenderer implements ReaderRenderer {
     return (this.rendition as unknown as { manager?: EpubManager } | undefined)?.manager;
   }
 
+  /** Komori's own pages, when they show the book rather than EPUB.js. */
+  private ownPages(): PagedView | undefined {
+    return (this.rendition as unknown) instanceof PagedView
+      ? (this.rendition as unknown as PagedView)
+      : undefined;
+  }
+
   /**
    * The gap EPUB.js leaves between horizontal columns, half of it on each outer side, so
    * every page has the chosen margin on its left and right, including both pages of a
@@ -5664,6 +5766,17 @@ class EpubRenderer implements ReaderRenderer {
     if (!valid()) return;
     if (this.continuous) {
       await this.scrollToPoint(contents, point, valid);
+      return;
+    }
+    const own = this.ownPages();
+    const frame = own?.getContents().find((shown) => shown.document === contents.document);
+    if (own && (this.fixedLayout || !frame)) {
+      await rendition.display(sectionHref);
+      return;
+    }
+    if (own && frame) {
+      const box = pointRect(point);
+      if (box) own.showBox(frame, new DOMRect(box.left, box.top, box.width, box.height));
       return;
     }
     const root = contents.document.documentElement;
@@ -7224,63 +7337,6 @@ function pageTextWidth(contents: EpubPageContents): void {
   };
 }
 
-/** The side of a spread a fixed-layout page is set on, in the order the spread is read. */
-type SpreadSide = "first" | "second" | "center";
-
-/** Fixed-layout pages shown together, and the side a page alone on its spread is set on. */
-interface FixedSpread<Page> {
-  pages: Page[];
-  alone?: SpreadSide;
-}
-
-/**
- * The side of a spread a fixed-layout page declares. A spread read left to right starts
- * on its left side, and one read right to left on its right side.
- */
-function declaredSide(section: EpubSection, rtl: boolean): SpreadSide | undefined {
-  const properties = new Set(
-    (section.properties ?? []).map((property) => property.replace(/^rendition:/, "")),
-  );
-  if (properties.has("page-spread-center") || properties.has("spread-none")) return "center";
-  const left = properties.has("page-spread-left");
-  if (left === properties.has("page-spread-right")) return undefined;
-  return left !== rtl ? "first" : "second";
-}
-
-/**
- * Group a fixed-layout book's pages, in reading order, into spreads by the sides they
- * declare. A book opens on a recto, so its first page stands alone on a spread's second
- * side unless it declares the first. A page that declares the second side stands alone
- * there, and one that declares the center stands alone between the two. Any other page
- * shares its spread with the next, unless that one starts a spread of its own.
- */
-function fixedSpreads<Page>(
-  pages: Page[],
-  sides: Array<SpreadSide | undefined>,
-): FixedSpread<Page>[] {
-  const spreads: FixedSpread<Page>[] = [];
-  for (let page = 0; page < pages.length;) {
-    const side = sides[page];
-    const following = sides[page + 1];
-    // A first page that declares no side is a recto; one that declares the center stays there.
-    const recto = side === "second" || (page === 0 && side === undefined);
-    if (
-      !recto &&
-      side !== "center" &&
-      page + 1 < pages.length &&
-      following !== "first" &&
-      following !== "center"
-    ) {
-      spreads.push({ pages: [pages[page], pages[page + 1]] });
-      page += 2;
-    } else {
-      spreads.push({ pages: [pages[page]], alone: recto ? "second" : (side ?? "first") });
-      page += 1;
-    }
-  }
-  return spreads;
-}
-
 function hostSize(host: HTMLElement): { width: number; height: number } {
   return { width: host.clientWidth, height: host.clientHeight };
 }
@@ -7400,6 +7456,32 @@ function offsetLocator(counts: BookProgressCounts, offset: number): ReaderLocato
   const length = counts.lengths[spineIndex]!;
   const into = offset - counts.before[spineIndex]!;
   return { spineIndex, progress: Math.min(1, Math.max(0, into / length)) };
+}
+
+/** Set to "own" on this device, Paginated shows Komori's own pages rather than EPUB.js's. */
+const PAGES_KEY = "komori.readerPages";
+
+function ownPagesChosen(): boolean {
+  try {
+    return localStorage.getItem(PAGES_KEY) === "own";
+  } catch {
+    return false;
+  }
+}
+
+/** An open book's sections, read and styled through EPUB.js's spine. */
+function bookSource(book: Book): BookSource {
+  const sections: BookSection[] = [];
+  book.spine.each((section: BookSection) => sections.push(section));
+  return {
+    section: (target) =>
+      (book.spine.get(target as string) as unknown as BookSection | null) ?? undefined,
+    sections: () => sections,
+    markup: (section) =>
+      (section as unknown as { render(request: unknown): Promise<string> }).render(
+        book.load.bind(book),
+      ),
+  };
 }
 
 /** A displayed section's point from an EPUB.js page CFI: its range start or end. */

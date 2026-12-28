@@ -61,6 +61,10 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
+// Which engine shows Paginated: Komori's own with KOMORI_READER_PAGES=own, else EPUB.js.
+const ownPages = process.env.KOMORI_READER_PAGES === "own";
+const engine = ownPages ? "own" : "epubjs";
+
 const stamp = (path) => (existsSync(path) ? statSync(path).mtimeMs : null);
 const liveBefore = [stamp(liveStore), stamp(`${liveStore}-wal`)];
 
@@ -692,15 +696,15 @@ scenario("close-reopen", async () => {
 const shownElement = (selector) =>
   evaluate(`(() => {
     const vp = document.querySelector(".reader-viewport").getBoundingClientRect();
-    for (const v of __readerReal.adapter()?.rendition?.manager?.views?._views ?? []) {
-      const element = v.contents?.document?.querySelector(${JSON.stringify(selector)});
-      if (!element || v.iframe.style.visibility === "hidden") continue;
-      const frame = v.iframe.getBoundingClientRect();
+    for (const v of __readerReal.sections()) {
+      const element = v.document.querySelector(${JSON.stringify(selector)});
+      if (!element) continue;
+      const frame = v.frame.getBoundingClientRect();
       const r = element.getBoundingClientRect();
       const x = frame.x + r.x + r.width / 2;
       const y = frame.y + r.y + r.height / 2;
       return {
-        section: v.section.index,
+        section: v.index,
         x,
         y,
         shown: x > vp.left && x < vp.right && y > vp.top && y < vp.bottom,
@@ -999,7 +1003,7 @@ scenario("drop-capitals", async () => {
   // Where each dropped capital stands against its lines, in pixels, and how many lines it moves.
   const measured = () =>
     evaluate(`(() => {
-      const doc = __readerReal.adapter().rendition.getContents()[0].document, view = doc.defaultView;
+      const doc = __readerReal.sections()[0].document, view = doc.defaultView;
       const context = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas").getContext("2d");
       const glyph = (node, at, style) => {
         const range = doc.createRange(); range.setStart(node, at); range.setEnd(node, at + 1);
@@ -1067,7 +1071,7 @@ scenario("asset-spellings", async () => {
   const opened = await open("S14-asset-spellings");
   check(label, "opens settled", opened.settled.settled, at(opened.first));
   const assets = await evaluate(`(async () => {
-    const doc = __readerReal.adapter()?.rendition?.manager?.views?.all?.()[0]?.contents?.document;
+    const doc = __readerReal.sections()[0]?.document;
     if (!doc) return null;
     const images = [...doc.images];
     await Promise.all(images.map((image) => image.decode().catch(() => {})));
@@ -1133,14 +1137,14 @@ scenario("fixed-layout", async () => {
 const FIXED_PAGES = `(() => {
   const area = document.querySelector(".reader-viewport").getBoundingClientRect();
   const center = area.left + area.width / 2;
-  return (__readerReal.adapter()?.rendition?.manager?.views?.all?.() ?? []).map((view) => {
-    const frame = view.iframe.getBoundingClientRect();
-    const page = view.contents.document.querySelector(".page").getBoundingClientRect();
+  return __readerReal.sections().map((view) => {
+    const frame = view.frame.getBoundingClientRect();
+    const page = view.document.querySelector(".page").getBoundingClientRect();
     const left = frame.left + page.left - center;
     const right = frame.left + page.right - center;
     const side = Math.abs(right) <= 2 ? "L" : Math.abs(left) <= 2 ? "R" :
       Math.abs(left + right) <= 2 ? "C" : \`?\${Math.round(left)},\${Math.round(right)}\`;
-    return view.section.index + side;
+    return view.index + side;
   }).join(" ");
 })()`;
 
@@ -1380,17 +1384,17 @@ const svgPages = (label, index = null) =>
   evaluate(`(() => {
     const box = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
     const host = document.querySelector(".reader-viewport__host").getBoundingClientRect();
-    return (__readerReal.adapter()?.rendition?.manager?.views?.all?.() ?? [])
-      .filter((view) => ${index} === null || view.section.index === ${index})
+    return __readerReal.sections()
+      .filter((view) => ${index} === null || view.index === ${index})
       .flatMap((view) => {
-        const doc = view.contents.document;
-        const frame = view.iframe.getBoundingClientRect();
+        const doc = view.document;
+        const frame = view.frame.getBoundingClientRect();
         const shifted = (r) => box(new DOMRect(r.left + frame.left, r.top + frame.top, r.width, r.height));
         return [...doc.querySelectorAll('svg[aria-label^="${label}"]')].map((svg) => {
           const text = svg.querySelector("text.ink");
           const style = text ? doc.defaultView.getComputedStyle(text) : null;
           return {
-            section: view.section.index,
+            section: view.index,
             page: doc.documentElement.hasAttribute("data-komori-svg-page"),
             image: shifted(svg.getBoundingClientRect()),
             sheet: shifted(doc.body.getBoundingClientRect()),
@@ -2052,6 +2056,15 @@ scenario("close-deadline", async () => {
   await launch();
 });
 
+scenario("engine", async () => {
+  await open("S05-flow-paginated", {});
+  const paginated = await evaluate("__readerReal.adapter().inspect().engine");
+  check("engine", "Paginated is shown by the chosen engine", paginated === engine, paginated);
+  await open("S05-flow-paginated", { readerViewMode: "continuous" });
+  const scrolled = await evaluate("__readerReal.adapter().inspect().engine");
+  check("engine", "Continuous stays with EPUB.js", scrolled === "epubjs", scrolled);
+});
+
 // ---------- run ----------
 let failed = false;
 try {
@@ -2062,6 +2075,7 @@ try {
     await until(() => evaluate("location.pathname === '/setup'"), 10000),
   );
   await cdp.invoke("finish_setup");
+  if (ownPages) await evaluate(`localStorage.setItem("komori.readerPages", "own"); true`);
   const database = new DatabaseSync(join(dataDir, "library.sqlite3"), { timeout: 15000 });
   database.prepare("INSERT INTO library_folders (path) VALUES (?)").run(booksDir);
   database.close();
