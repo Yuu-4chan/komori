@@ -42,7 +42,7 @@ Remove, with Keep on this phone for the PC's books; Remove asks first, and takes
 the phone unless Also remove from the Library is on (with no copy here, it removes the book from the PC's Library).
 Double-tapping a series or author group page's title renames the group, the PC's books on the PC. The Reader is read by touch: in paginated and VN
 views tap the sides to turn a page (in the book's page progression; Tap to turn pages turns this off, not swipes), tap the paragraph in VN
-view to read on, swipe in paginated view,
+view to read on, swipe in paginated and VN views,
 scroll in continuous views, where a tap anywhere shows the controls, optionally turn pages with
 the volume keys, start or pause counting the reading session from the play button between the
 clock and the session time in the top pill, and tap the middle, the clock or the footer for the controls: two rows of a pill between round

@@ -2,6 +2,16 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.10.0
+
+- Komori now reads and draws books with its own engine, on the PC and on the phone, in place of EPUB.js. Your places, bookmarks and notes stay where they were.
+- Books open faster in every view, and Continuous uses less memory.
+- With two pages side by side, some books no longer skip the last page of a chapter.
+- Covers that some books stretched sideways keep their proportions.
+- The Reader's Images list draws a book's own drawings as the book does. Shapes without a fill are no longer black.
+- On the phone, a long press selects the word under your finger, also when you press the far half of its last character.
+- On the phone, swipes turn the page in VN view too.
+
 ## 2.9.2
 
 - The Discord status shows Komori's new logo.
