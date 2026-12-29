@@ -185,10 +185,10 @@ function main(root = process.cwd(), args = process.argv.slice(2)) {
     ? read("dist/THIRD-PARTY-NOTICES.txt")
     : "";
   check(
-    ["epubjs", "@phosphor-icons/react", "@fontsource-variable/inter", "tauri "].every((name) =>
+    ["@phosphor-icons/react", "@fontsource-variable/inter", "tauri "].every((name) =>
       thirdParty.includes(name),
     ),
-    "THIRD-PARTY-NOTICES.txt covers EPUB.js, Phosphor, Inter and the Rust crates",
+    "THIRD-PARTY-NOTICES.txt covers Phosphor, Inter and the Rust crates",
   );
 
   // ---------- installer hooks and the thumbnail handler ----------

@@ -14,7 +14,7 @@
 @media (prefers-reduced-motion: reduce) {
   /* Transitions are instant rather than 1ms: every element transitions all its
      properties by default, so any positive duration would apply every style change,
-     such as the size EPUB.js gives a view before scrolling it, a frame late. */
+     such as the size a page's frame is given before it is scrolled, a frame late. */
   *,
   *::before,
   *::after {

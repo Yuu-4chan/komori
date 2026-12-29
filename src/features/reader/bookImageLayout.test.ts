@@ -127,7 +127,7 @@ describe("publisher book images", () => {
       fitBookImagePage(doc, 1440, 788, true);
       const css = doc.querySelector("style[data-komori-page-image-fit]")!.textContent!;
       expect(css).toContain("align-items: center !important; justify-content: center !important");
-      // The page width is EPUB.js's whole page, padding included, in both modes, so an
+      // The page width is the whole page, padding included, in both modes, so an
       // image page never spills onto a second page.
       expect(css).toContain("width: 1440px !important; height: 788px !important");
       if (writingMode === "horizontal-tb") expect(css).toContain("max-width: 1360px !important");
@@ -187,6 +187,23 @@ describe("publisher book images", () => {
     const captioned = page('<div><span style="color: red">Cover</span><img src="cover.jpg"></div>');
     applyBookImageLayout(captioned);
     expect(captioned.querySelector("img")!.hasAttribute("data-komori-page-image")).toBe(false);
+  });
+
+  it("keeps the proportions of a cover whose drawing holds the book's title", () => {
+    // Calibre's cover page stretches its drawing, and some name the book inside it.
+    const doc = page(
+      '<div><svg width="100%" height="100%" viewBox="0 0 1353 1920" preserveAspectRatio="none">' +
+        '<title>Book</title><desc>Its cover</desc><image width="1353" height="1920"/></svg></div>',
+    );
+    applyBookImageLayout(doc);
+    fitBookImagePage(doc, 1200, 960, true);
+    const width = (960 * 1353) / 1920;
+    expect(doc.querySelector("style[data-komori-page-image-fit]")!.textContent).toContain(
+      `width: ${width}px !important; height: ${width / (1353 / 1920)}px !important`,
+    );
+    // Text the drawing shows is still text.
+    const drawn = page('<div><svg viewBox="0 0 600 900"><text>Shown</text></svg></div>');
+    expect(shownText(drawn.body).trim()).toBe("Shown");
   });
 
   it("fits an SVG spine page by its drawing's box even when the drawing holds text", () => {

@@ -7,13 +7,16 @@ use std::{
     fs::File,
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom},
     path::Path,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        atomic::{self, AtomicUsize},
+        Arc, Mutex, PoisonError,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use flate2::{Decompress, FlushDecompress, Status};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{
     http::{header, Method, Request, Response, StatusCode},
@@ -22,7 +25,13 @@ use tauri::{
 use uuid::Uuid;
 use zip::{CompressionMethod, ZipArchive};
 
-use crate::{epub, library::CatalogState};
+use crate::{
+    epub::{
+        self,
+        section_text::{self, Markup, SectionMeasure},
+    },
+    library::CatalogState,
+};
 
 const SCHEME: &str = "komori-book";
 /// The Reader's limit for one archive entry, which no response exceeds either.
@@ -32,6 +41,8 @@ const MAX_BUNDLE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_BUNDLE_ENTRIES: usize = 10_000;
 /// No book has this many entries; listing them would only spend memory.
 const MAX_ENTRIES: usize = 100_000;
+/// Threads one book's chapters are measured on.
+const MEASURE_THREADS: usize = 8;
 /// Archives kept open between requests, each with one read-only source handle.
 const OPEN_ARCHIVES: usize = 4;
 /// Bundle frames for an entry over the entry limit and for damaged entry data. Real lengths
@@ -133,6 +144,60 @@ pub async fn prepare_book_content(
             Ok(ContentAccess::failure(ContentStatus::Failed))
         }
     }
+}
+
+/// One chapter to measure: its entry number, and the IDs to find in it.
+#[derive(Deserialize)]
+pub struct SectionRequest {
+    entry: usize,
+    ids: Vec<String>,
+}
+
+/// The counts, page kind and anchors of a book's chapters, in the order asked, read from the
+/// source version `stamp` names. A chapter the web view might read differently, or that cannot
+/// be read, has none, and the Reader reads it itself; no answer at all leaves it every one.
+#[tauri::command]
+pub async fn measure_book_sections(
+    catalog: State<'_, CatalogState>,
+    archives: State<'_, ReaderArchives>,
+    id: String,
+    stamp: String,
+    sections: Vec<SectionRequest>,
+) -> Result<Option<Vec<Option<SectionMeasure>>>, String> {
+    let database = catalog.database.clone();
+    let archives = archives.inner().clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        let archive = archives.resolve(&database, &id).ok()?;
+        (archive.stamp == stamp)
+            .then(|| archive.measure(&sections))
+            .flatten()
+    })
+    .await
+    .unwrap_or_default())
+}
+
+/// Whether a search for `query` finds anything in each of a book's chapters, named by their
+/// entry numbers, in the order asked. As with `measure_book_sections`, one without an answer is
+/// the Reader's to search, and no answer at all leaves it every one.
+#[tauri::command]
+pub async fn find_book_sections(
+    catalog: State<'_, CatalogState>,
+    archives: State<'_, ReaderArchives>,
+    id: String,
+    stamp: String,
+    query: String,
+    entries: Vec<usize>,
+) -> Result<Option<Vec<Option<bool>>>, String> {
+    let database = catalog.database.clone();
+    let archives = archives.inner().clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        let archive = archives.resolve(&database, &id).ok()?;
+        (archive.stamp == stamp)
+            .then(|| archive.find(&query, &entries))
+            .flatten()
+    })
+    .await
+    .unwrap_or_default())
 }
 
 fn prepare(database: &Path, archives: &ReaderArchives, id: &str) -> ContentAccess {
@@ -308,9 +373,9 @@ fn source_failure(id: Uuid, error: &io::Error) -> ContentStatus {
     status
 }
 
-/// Lists the archive's files as EPUB.js's JSZip names them: raw names read as UTF-8 unless a
+/// Lists the archive's files by the names the Reader asks for: raw names read as UTF-8 unless a
 /// Unicode path field names them, folders left out, and a later duplicate replacing an earlier
-/// one. As in JSZip, one encrypted entry, or one compressed other than stored or deflate,
+/// one. One encrypted entry, or one compressed other than stored or deflate,
 /// refuses the whole archive.
 fn list_entries(archive: &mut ZipArchive<SharedFile>) -> Result<Vec<Entry>, ContentStatus> {
     if archive.len() > MAX_ENTRIES {
@@ -369,6 +434,80 @@ impl OpenArchive {
         })
     }
 
+    /// Measures chapters; none for more than a book may have.
+    fn measure(&self, sections: &[SectionRequest]) -> Option<Vec<Option<SectionMeasure>>> {
+        let ids: usize = sections.iter().map(|section| section.ids.len()).sum();
+        let entries: Vec<usize> = sections.iter().map(|section| section.entry).collect();
+        (ids <= MAX_ENTRIES).then_some(())?;
+        self.read_sections(&entries, |at, bytes, markup| {
+            section_text::measure(bytes, markup, &sections[at].ids)
+        })
+    }
+
+    /// Whether each chapter holds a query; none for a query the Reader has to search for itself.
+    fn find(&self, query: &str, entries: &[usize]) -> Option<Vec<Option<bool>>> {
+        let finder = section_text::finder(query)?;
+        self.read_sections(entries, |_, bytes, markup| {
+            section_text::holds(bytes, markup, &finder)
+        })
+    }
+
+    /// Reads chapters on several threads, each with its place in `entries`; none for more than
+    /// a book may have.
+    fn read_sections<T: Clone + Send>(
+        &self,
+        entries: &[usize],
+        read: impl Fn(usize, &[u8], Markup) -> Option<T> + Sync,
+    ) -> Option<Vec<Option<T>>> {
+        let bytes: u64 = entries
+            .iter()
+            .filter_map(|entry| self.entries.get(*entry))
+            .map(|entry| entry.size)
+            .sum();
+        if entries.len() > MAX_BUNDLE_ENTRIES || bytes > MAX_BUNDLE_BYTES {
+            return None;
+        }
+        let one = |archive: &mut ZipArchive<SharedFile>, at: usize, number: usize| {
+            let entry = self.entries.get(number)?;
+            let markup = Markup::of(&entry.name)?;
+            if entry.size > section_text::MAX_SECTION_BYTES as u64 {
+                return None;
+            }
+            let bytes = read_entry(archive, entry).ok()?;
+            read(at, &bytes, markup)
+        };
+        let threads = std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(MEASURE_THREADS)
+            .min(entries.len());
+        let next = AtomicUsize::new(0);
+        let mut answers: Vec<Option<T>> = vec![None; entries.len()];
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..threads)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let mut archive = self.archive.clone();
+                        let mut own = Vec::new();
+                        loop {
+                            let at = next.fetch_add(1, atomic::Ordering::Relaxed);
+                            let Some(number) = entries.get(at) else {
+                                return own;
+                            };
+                            own.push((at, one(&mut archive, at, *number)));
+                        }
+                    })
+                })
+                .collect();
+            for worker in workers {
+                // A thread that fails leaves its chapters to the Reader.
+                for (at, found) in worker.join().unwrap_or_default() {
+                    answers[at] = found;
+                }
+            }
+        });
+        Some(answers)
+    }
+
     /// The entries that little-endian u32 entry numbers name, each framed by its u32 length,
     /// or by a too-large or damaged frame in its place.
     fn bundle(&self, numbers: &[u8]) -> Result<Vec<u8>, StatusCode> {
@@ -415,8 +554,8 @@ impl OpenArchive {
     }
 }
 
-/// Reads one entry within the entry limit and never past its declared size. Like JSZip, it
-/// does not check CRCs.
+/// Reads one entry within the entry limit and never past its declared size. It does not check
+/// CRCs.
 fn read_entry(
     archive: &mut ZipArchive<SharedFile>,
     entry: &Entry,
@@ -437,7 +576,7 @@ fn read_entry(
     } else {
         inflate(file, &mut bytes, declared)?;
     }
-    // JSZip refuses data of any other length than declared, shorter data as damaged.
+    // Data of any other length than declared is refused, shorter data as damaged.
     match bytes.len().cmp(&declared) {
         Ordering::Greater => Err(EntryFailure::TooLarge),
         Ordering::Less => Err(EntryFailure::Damaged),
@@ -846,6 +985,59 @@ mod tests {
     }
 
     #[test]
+    fn measures_the_chapters_asked_for_and_leaves_the_rest_to_the_reader() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("book.epub");
+        let page = br#"<html xmlns="http://www.w3.org/1999/xhtml"><body><p>One <a id="x"/>two</p></body></html>"#;
+        let large = vec![b' '; section_text::MAX_SECTION_BYTES + 1];
+        fixture_with(
+            &source,
+            "Book",
+            &[
+                ("a.xhtml", page),
+                ("b.xhtml", b"<html><p>broken"),
+                ("c.svg", page),
+                ("d.xhtml", &large),
+            ],
+        );
+        let archives = ReaderArchives::default();
+        let archive = archives
+            .open(Uuid::new_v4(), source.to_string_lossy().into_owned())
+            .unwrap();
+        let entry = |name: &str| {
+            archive
+                .entries
+                .iter()
+                .position(|entry| entry.name == name)
+                .unwrap()
+        };
+        let section = |entry| SectionRequest {
+            entry,
+            ids: vec!["x".to_owned()],
+        };
+        let sections = [
+            section(entry("b.xhtml")),
+            section(entry("c.svg")),
+            section(entry("d.xhtml")),
+            section(archive.entries.len()),
+            section(entry("a.xhtml")),
+        ];
+        let measured = archive.measure(&sections).unwrap();
+        assert!(measured[..4].iter().all(Option::is_none));
+        let found = measured[4].as_ref().unwrap();
+        assert_eq!((found.characters, found.words), (6, 2));
+        assert_eq!(found.anchors[0].as_ref().unwrap().raw, 4);
+        let entries: Vec<_> = sections.iter().map(|section| section.entry).collect();
+        let found = [None, None, None, None, Some(true)];
+        assert_eq!(archive.find("ONE two", &entries), Some(found.to_vec()));
+        assert_eq!(archive.find("three", &entries).unwrap()[4], Some(false));
+        assert_eq!(archive.find(" one", &entries), None);
+        assert_eq!(archive.measure(&[]), Some(Vec::new()));
+        let many: Vec<_> = (0..=MAX_BUNDLE_ENTRIES).map(|_| section(0)).collect();
+        assert_eq!(archive.measure(&many), None);
+    }
+
+    #[test]
     fn catalog_id_lists_and_reads_entries_without_touching_source() {
         let directory = tempdir().unwrap();
         let source = directory.path().join("private.epub");
@@ -879,7 +1071,7 @@ mod tests {
             ORIGIN
         );
         let entries = index(&listed);
-        // The folder entry is not a file, as JSZip's `file()` does not return folders.
+        // The folder entry is not a file.
         let names: Vec<&str> = entries.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, [CONTAINER, PACKAGE, CHAPTER]);
         for (number, (name, size)) in entries.iter().enumerate() {
@@ -965,7 +1157,7 @@ mod tests {
     }
 
     #[test]
-    fn entry_names_and_duplicates_follow_jszip() {
+    fn entry_names_are_utf8_and_later_duplicates_win() {
         let directory = tempdir().unwrap();
         let source = directory.path().join("names.epub");
         let database = directory.path().join("library.sqlite3");
@@ -981,13 +1173,13 @@ mod tests {
             ],
         );
         let mut bytes = fs::read(&source).unwrap();
-        // Many Japanese tools write UTF-8 names without the UTF-8 flag. JSZip still reads them
+        // Many Japanese tools write UTF-8 names without the UTF-8 flag. They are still read
         // as UTF-8, where the zip crate reads code page 437.
         for central in [false, true] {
             let at = header_start(&bytes, central, "Nested/OPS/Text/章.xhtml");
             bytes[at + if central { 9 } else { 7 }] &= !0x08;
         }
-        // A later duplicate name replaces the earlier entry, in JSZip's order.
+        // A later duplicate name replaces the earlier entry, in its place in the list.
         for central in [false, true] {
             let at = header_start(&bytes, central, "Nested/OPS/Text/b.xhtml");
             let name = at + if central { 46 } else { 30 };
@@ -1233,7 +1425,7 @@ mod tests {
         let source = directory.path().join("refused.epub");
         catalog(&database, &id, &source);
         for (offset, value) in [(8, 0x01u16), (10, 14)] {
-            // The encryption flag, then LZMA, which JSZip cannot read either.
+            // The encryption flag, then LZMA, which the Reader does not read either.
             fixture_with(&source, "Refused", &[("extra.txt", b"extra")]);
             patch_central(&source, "extra.txt", offset, &value.to_le_bytes());
             assert_eq!(
@@ -1533,6 +1725,85 @@ mod tests {
         assert_eq!(
             archives.resolve(&database, &ids[0]).unwrap().stamp,
             first.stamp
+        );
+    }
+
+    /// Writes every chapter's text and measures from the EPUBs a JSON list names, one file for
+    /// each, for a comparison with the Reader's own reading. The EPUBs are only read.
+    #[test]
+    #[ignore = "reads only explicitly selected external EPUB samples"]
+    fn real_corpus_section_measures() {
+        let list = std::env::var("KOMORI_COMPARE_BOOKS").expect("set a JSON list of EPUB paths");
+        let out = std::env::var("KOMORI_COMPARE_OUT").expect("set an output folder");
+        let books: Vec<String> = serde_json::from_slice(&fs::read(list).unwrap()).unwrap();
+        let ids = regex::Regex::new(r#"\sid="([^"]+)""#).unwrap();
+        let mut spent = std::time::Duration::ZERO;
+        let (mut searching, mut searches) = (std::time::Duration::ZERO, 0);
+        for (number, path) in books.iter().enumerate() {
+            let Ok(archive) = ReaderArchives::default().open(Uuid::new_v4(), path.clone()) else {
+                eprintln!("book {number} was not opened");
+                continue;
+            };
+            let chapters: Vec<_> = (0..archive.entries.len())
+                .filter(|entry| Markup::of(&archive.entries[*entry].name).is_some())
+                .filter_map(|entry| Some((entry, archive.entry(entry).ok()?)))
+                .map(|(entry, bytes)| (entry, String::from_utf8_lossy(&bytes).into_owned()))
+                .collect();
+            let sections: Vec<SectionRequest> = chapters
+                .iter()
+                .map(|(entry, text)| {
+                    let found: Vec<_> =
+                        ids.captures_iter(text).map(|id| id[1].to_owned()).collect();
+                    let mut ids: Vec<_> = found
+                        .iter()
+                        .step_by(found.len().div_ceil(6).max(1))
+                        .cloned()
+                        .collect();
+                    ids.push("komori-none".to_owned());
+                    SectionRequest { entry: *entry, ids }
+                })
+                .collect();
+            let started = std::time::Instant::now();
+            let measures = archive.measure(&sections);
+            spent += started.elapsed();
+            // Searches: common words, and pieces of the book's own source, also in capitals.
+            let entries: Vec<_> = chapters.iter().map(|(entry, _)| *entry).collect();
+            let mut queries: Vec<String> = ["the", "\u{3068}", "\u{5148}\u{751f}", "zzqxj"]
+                .map(str::to_owned)
+                .to_vec();
+            for (at, (_, text)) in chapters.iter().enumerate().step_by(chapters.len() / 8 + 1) {
+                let skip = text.chars().count() * (at % 7 + 2) / 10;
+                let piece: String = text.chars().skip(skip).take(2 + at % 4).collect();
+                queries.push(piece.trim().to_uppercase());
+                queries.push(piece.trim().to_owned());
+            }
+            queries.retain(|query| !query.is_empty() && !query.contains(char::is_control));
+            let started = std::time::Instant::now();
+            let found: Vec<_> = queries
+                .iter()
+                .map(|query| archive.find(query, &entries).unwrap_or_default())
+                .collect();
+            searching += started.elapsed();
+            searches += queries.len();
+            let rows: Vec<_> = chapters
+                .iter()
+                .zip(&sections)
+                .enumerate()
+                .map(|(at, ((entry, text), section))| {
+                    let measure = measures.as_ref().and_then(|all| all[at].as_ref());
+                    let found: Vec<_> = found.iter().map(|chapters| chapters.get(at)).collect();
+                    serde_json::json!({
+                        "queries": queries, "found": found, "name": archive.entries[*entry].name, "text": text,
+                        "ids": section.ids, "measure": measure,
+                    })
+                })
+                .collect();
+            let file = Path::new(&out).join(format!("{number}.json"));
+            fs::write(file, serde_json::to_vec(&rows).unwrap()).unwrap();
+        }
+        eprintln!(
+            "measured {} books in {spent:?}; {searches} searches in {searching:?}",
+            books.len()
         );
     }
 

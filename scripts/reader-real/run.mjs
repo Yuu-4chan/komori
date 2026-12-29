@@ -692,15 +692,15 @@ scenario("close-reopen", async () => {
 const shownElement = (selector) =>
   evaluate(`(() => {
     const vp = document.querySelector(".reader-viewport").getBoundingClientRect();
-    for (const v of __readerReal.adapter()?.rendition?.manager?.views?._views ?? []) {
-      const element = v.contents?.document?.querySelector(${JSON.stringify(selector)});
-      if (!element || v.iframe.style.visibility === "hidden") continue;
-      const frame = v.iframe.getBoundingClientRect();
+    for (const v of __readerReal.sections()) {
+      const element = v.document.querySelector(${JSON.stringify(selector)});
+      if (!element) continue;
+      const frame = v.frame.getBoundingClientRect();
       const r = element.getBoundingClientRect();
       const x = frame.x + r.x + r.width / 2;
       const y = frame.y + r.y + r.height / 2;
       return {
-        section: v.section.index,
+        section: v.index,
         x,
         y,
         shown: x > vp.left && x < vp.right && y > vp.top && y < vp.bottom,
@@ -879,10 +879,18 @@ scenario("wide-images", async () => {
 
 // A pointer lookup's match paints as selected text does: the same marks, in the same color.
 scenario("lookup-paint", async () => {
-  for (const viewMode of ["paginated", "semi-continuous"]) {
-    await open("S12-wide-spreads", { readerViewMode: viewMode });
+  // Turned pages lie further along their section, where the marks have to show as well.
+  for (const [book, viewMode, writing, turns] of [
+    ["S12-wide-spreads", "paginated", "horizontal", 0],
+    ["S13-forced-vertical", "paginated", "horizontal", 2],
+    ["S13-forced-vertical", "paginated", "vertical", 2],
+    ["S12-wide-spreads", "semi-continuous", "horizontal", 0],
+  ]) {
+    await open(book, { readerViewMode: viewMode, readerWritingMode: writing });
+    for (let turn = 0; turn < turns; turn++)
+      await press(writing === "vertical" ? "ArrowLeft" : "ArrowRight");
     const paint = await evaluate("__readerReal.lookupPaint()");
-    const name = `lookup paint ${viewMode}`;
+    const name = `lookup paint ${viewMode} ${writing}${turns ? " on a later page" : ""}`;
     check(
       name,
       "marks the match as the selection marks the same text",
@@ -891,6 +899,7 @@ scenario("lookup-paint", async () => {
         ? `${paint.text}: lookup ${paint.lookup.join("; ")}; selection ${paint.selected.join("; ")}`
         : "no text",
     );
+    check(name, "shows every mark", !!paint?.lookup.length && paint.shows);
     check(name, "clears its marks with the match", !!paint?.cleared);
   }
 });
@@ -908,6 +917,47 @@ scenario("resize-paginated", () =>
     for (let i = 0; i < 4; i++) await press("ArrowRight");
   }),
 );
+
+// A phone turned sideways changes the page's size in one step, unlike a window being resized,
+// and gives a section more pages: its last ones lie past its old end.
+scenario("turned-phone", async () => {
+  const size = async (width, height) => {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+    await delay(150);
+    return settle();
+  };
+  try {
+    for (const readerViewMode of ["paginated", "continuous", "semi-continuous"]) {
+      const label = `turned phone ${readerViewMode}`;
+      await size(412, 915);
+      await open("S05-flow-paginated", { readerViewMode }, 1);
+      // The first section's last page or screen.
+      if (readerViewMode === "paginated") await press("ArrowLeft");
+      else await evaluate("__readerReal.adapter().advancePage()");
+      await settle();
+      await evaluate("__readerReal.scrollSettled()");
+      const point = await publishedPoint();
+      const lost = [];
+      for (const [name, width, height] of [
+        ["sideways", 915, 412],
+        ["upright", 412, 915],
+      ]) {
+        await size(width, height);
+        if (!(await pointVisible(point)))
+          lost.push(`${name}: ${JSON.stringify((await state()).published)}`);
+      }
+      check(label, "keeps the text being read", !lost.length, `${at(point)} ${lost.join("; ")}`);
+    }
+  } finally {
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+    await settle();
+  }
+});
 
 scenario("rtl-documents", async () => {
   await turnsForward("rtl paginated horizontal", "S09-rtl-arabic-script", "ArrowLeft");
@@ -999,7 +1049,7 @@ scenario("drop-capitals", async () => {
   // Where each dropped capital stands against its lines, in pixels, and how many lines it moves.
   const measured = () =>
     evaluate(`(() => {
-      const doc = __readerReal.adapter().rendition.getContents()[0].document, view = doc.defaultView;
+      const doc = __readerReal.sections()[0].document, view = doc.defaultView;
       const context = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas").getContext("2d");
       const glyph = (node, at, style) => {
         const range = doc.createRange(); range.setStart(node, at); range.setEnd(node, at + 1);
@@ -1067,7 +1117,7 @@ scenario("asset-spellings", async () => {
   const opened = await open("S14-asset-spellings");
   check(label, "opens settled", opened.settled.settled, at(opened.first));
   const assets = await evaluate(`(async () => {
-    const doc = __readerReal.adapter()?.rendition?.manager?.views?.all?.()[0]?.contents?.document;
+    const doc = __readerReal.sections()[0]?.document;
     if (!doc) return null;
     const images = [...doc.images];
     await Promise.all(images.map((image) => image.decode().catch(() => {})));
@@ -1133,14 +1183,14 @@ scenario("fixed-layout", async () => {
 const FIXED_PAGES = `(() => {
   const area = document.querySelector(".reader-viewport").getBoundingClientRect();
   const center = area.left + area.width / 2;
-  return (__readerReal.adapter()?.rendition?.manager?.views?.all?.() ?? []).map((view) => {
-    const frame = view.iframe.getBoundingClientRect();
-    const page = view.contents.document.querySelector(".page").getBoundingClientRect();
+  return __readerReal.sections().map((view) => {
+    const frame = view.frame.getBoundingClientRect();
+    const page = view.document.querySelector(".page").getBoundingClientRect();
     const left = frame.left + page.left - center;
     const right = frame.left + page.right - center;
     const side = Math.abs(right) <= 2 ? "L" : Math.abs(left) <= 2 ? "R" :
       Math.abs(left + right) <= 2 ? "C" : \`?\${Math.round(left)},\${Math.round(right)}\`;
-    return view.section.index + side;
+    return view.index + side;
   }).join(" ");
 })()`;
 
@@ -1380,17 +1430,17 @@ const svgPages = (label, index = null) =>
   evaluate(`(() => {
     const box = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
     const host = document.querySelector(".reader-viewport__host").getBoundingClientRect();
-    return (__readerReal.adapter()?.rendition?.manager?.views?.all?.() ?? [])
-      .filter((view) => ${index} === null || view.section.index === ${index})
+    return __readerReal.sections()
+      .filter((view) => ${index} === null || view.index === ${index})
       .flatMap((view) => {
-        const doc = view.contents.document;
-        const frame = view.iframe.getBoundingClientRect();
+        const doc = view.document;
+        const frame = view.frame.getBoundingClientRect();
         const shifted = (r) => box(new DOMRect(r.left + frame.left, r.top + frame.top, r.width, r.height));
         return [...doc.querySelectorAll('svg[aria-label^="${label}"]')].map((svg) => {
           const text = svg.querySelector("text.ink");
           const style = text ? doc.defaultView.getComputedStyle(text) : null;
           return {
-            section: view.section.index,
+            section: view.index,
             page: doc.documentElement.hasAttribute("data-komori-svg-page"),
             image: shifted(svg.getBoundingClientRect()),
             sheet: shifted(doc.body.getBoundingClientRect()),

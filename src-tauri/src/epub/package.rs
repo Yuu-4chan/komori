@@ -11,9 +11,9 @@ use zip::ZipArchive;
 
 pub(crate) const MAX_XML_BYTES: usize = 2 * 1024 * 1024;
 
-/// The archive's entries by name, as EPUB.js's JSZip names them as well as the zip crate does:
-/// many tools write UTF-8 names without the UTF-8 flag, which the zip crate reads as code page
-/// 437 and JSZip as UTF-8. A later duplicate name replaces an earlier one, as in JSZip.
+/// The archive's entries by name, as UTF-8 as well as the way the zip crate reads them: many
+/// tools write UTF-8 names without the UTF-8 flag, which the zip crate reads as code page 437.
+/// A later duplicate name replaces an earlier one.
 pub(crate) struct Entries {
     exact: HashMap<String, usize>,
     folded: HashMap<String, usize>,

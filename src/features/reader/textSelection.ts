@@ -466,11 +466,12 @@ function watchPointerScan(
   );
 }
 
-/**
- * A caret is the nearest insertion point; either adjacent character may contain the point.
- * Whitespace and punctuation start no lookup, so a scan over 、 or 。 finds nothing.
- */
-export function characterAtPoint(document: Document, x: number, y: number): Range | null {
+/** The insertion point nearest a point in the document's window. */
+export function caretAtPoint(
+  document: Document,
+  x: number,
+  y: number,
+): { node: Node; offset: number } | null {
   const pointDocument = document as Document & {
     caretRangeFromPoint?: (x: number, y: number) => Range | null;
     caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
@@ -478,7 +479,15 @@ export function characterAtPoint(document: Document, x: number, y: number): Rang
   const caret = pointDocument.caretPositionFromPoint?.(x, y);
   const fallback = caret ? null : pointDocument.caretRangeFromPoint?.(x, y);
   const node = caret?.offsetNode ?? fallback?.startContainer;
-  const offset = caret?.offset ?? fallback?.startOffset ?? 0;
+  return node ? { node, offset: caret?.offset ?? fallback?.startOffset ?? 0 } : null;
+}
+
+/**
+ * A caret is the nearest insertion point; either adjacent character may contain the point.
+ * Whitespace and punctuation start no lookup, so a scan over 、 or 。 finds nothing.
+ */
+export function characterAtPoint(document: Document, x: number, y: number): Range | null {
+  const { node, offset } = caretAtPoint(document, x, y) ?? { node: null, offset: 0 };
   if (!node || node.nodeType !== TEXT_NODE || inRubyAnnotation(node)) return null;
   const data = (node as Text).data;
   // Normalize an insertion point inside a surrogate pair to the code point's start.

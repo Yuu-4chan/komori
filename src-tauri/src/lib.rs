@@ -140,6 +140,8 @@ pub fn run() {
             book_details::edit_books,
             book_details::rename_book_group,
             reader_content::prepare_book_content,
+            reader_content::measure_book_sections,
+            reader_content::find_book_sections,
             reading_position::get_reading_position,
             reading_position::save_reading_position,
             reading_position::save_book_progress,
@@ -252,6 +254,8 @@ pub fn run() {
             android::system_bar_icons,
             #[cfg(mobile)]
             android::book_selection,
+            #[cfg(mobile)]
+            android::move_press,
             #[cfg(mobile)]
             android::copy_text,
             #[cfg(mobile)]

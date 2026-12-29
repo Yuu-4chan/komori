@@ -19,6 +19,9 @@ function hiddenByMarkup(element: Element): boolean {
   );
 }
 
+/** What a drawing holds but never draws, such as the book's title in a cover's `<title>`. */
+const undrawn = "svg :is(title, desc, metadata, style, script)";
+
 /**
  * The text a reader sees under `root`, leaving out what its markup hides, such as a
  * cover page's hidden "Cover" label.
@@ -30,7 +33,8 @@ export function shownText(root: Element): string {
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     {
       acceptNode: (node) =>
-        node.nodeType === Node.ELEMENT_NODE && hiddenByMarkup(node as Element)
+        node.nodeType === Node.ELEMENT_NODE &&
+        (hiddenByMarkup(node as Element) || (node as Element).matches(undrawn))
           ? NodeFilter.FILTER_REJECT
           : NodeFilter.FILTER_ACCEPT,
     },
@@ -166,7 +170,7 @@ export function fitBookImagePage(
     (parseFloat(bodyStyle?.paddingRight ?? "") || 0);
   const pageWidth = width;
   width = Math.max(1, width - horizontalPadding);
-  // EPUB.js adds physical top/bottom padding inside the reading area. Leave room for
+  // A page has physical top/bottom padding inside the reading area. Leave room for
   // that and the common image gap (or a larger lead) so a fitted cover cannot spill onto a
   // second page.
   const fontSize = parseFloat(document.documentElement.style.fontSize) || 16;

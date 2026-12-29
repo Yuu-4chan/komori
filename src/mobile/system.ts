@@ -93,6 +93,15 @@ export function ownBookSelection(own: boolean) {
   void invoke("book_selection", { own }).catch(() => {});
 }
 
+/**
+ * Moves the finger held on the page, for Android alone, by this many CSS pixels: its long press
+ * then selects from there. Android ends the touch where it is and starts it again beside it.
+ */
+export function movePress({ x, y }: { x: number; y: number }) {
+  const scale = window.devicePixelRatio;
+  void invoke("move_press", { x: x * scale, y: y * scale }).catch(() => {});
+}
+
 /** A volume key: Android asks the page about each press before it changes the volume. */
 export type VolumeKey = "up" | "down";
 

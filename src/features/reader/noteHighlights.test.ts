@@ -13,6 +13,7 @@ import {
   textRanges,
 } from "./noteHighlights";
 import { notePassage } from "./noteCapture";
+import { PAGES } from "./engine/sectionFrame";
 
 const locator = { spineIndex: 0, sectionKey: "abcd1234", contentKey: "a".repeat(64), progress: 0 };
 describe("saved passage paint resolution", () => {
@@ -223,6 +224,19 @@ describe("saved passage clicks and the painted selection", () => {
     clear();
     expect(marks()).toBeNull();
     expect(doc.querySelector(`[${LOOKUP_MARKS}-style]`)).toBeNull();
+  });
+  it("cuts no mark on the pages that run past Komori's own frames", () => {
+    const doc = document;
+    doc.body.innerHTML = "<p>読む本</p>";
+    const match = doc.createRange();
+    match.selectNodeContents(doc.querySelector("p")!);
+    const clear = paintLookupMatch(doc, [match]);
+    const layer = doc.documentElement.querySelector(`:scope > [${LOOKUP_MARKS}]`)!;
+    expect(getComputedStyle(layer).overflow).toBe("hidden");
+    doc.documentElement.setAttribute(PAGES, "");
+    expect(getComputedStyle(layer).overflow).toBe("visible");
+    doc.documentElement.removeAttribute(PAGES);
+    clear();
     doc.body.replaceChildren();
   });
 });

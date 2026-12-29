@@ -45,8 +45,6 @@ describe("third-party notices", () => {
         new RegExp(`^${name.replace(/[/.]/gu, "\\$&")} \\S+ \\(npm\\)`, "mu"),
       );
     }
-    expect(notices).toMatch(/^epubjs 0\.3\.93 \(npm\) — BSD-2-Clause\n {2}modified by Komori/mu);
-    expect(notices).toContain("Copyright (c) 2013, FuturePress");
     expect(notices).toContain("SIL OPEN FONT LICENSE Version 1.1");
     expect(notices).toMatch(/^tauri \S+ \(crate\)/mu);
     expect(notices).toMatch(/^Lapis f4eb29b \(vendored\) — GPL-3\.0$/mu);

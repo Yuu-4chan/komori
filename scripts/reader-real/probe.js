@@ -19,7 +19,7 @@
     const check = (v) => {
       if (!v || typeof v !== "object" || seen.has(v)) return null;
       seen.add(v);
-      return v.rendition?.manager && "turnPending" in v && !v.disposed ? v : null;
+      return v.rendition && typeof v.inspect === "function" && !v.disposed ? v : null;
     };
     let found = null;
     for (let f = host[key]; f && !found; f = f.return) {
@@ -38,10 +38,9 @@
   };
 
   const viewport = () => document.querySelector(".reader-viewport").getBoundingClientRect();
-  const views = (a) =>
-    (a?.rendition?.manager?.views?._views ?? []).filter(
-      (v) => v.iframe && v.contents?.document && v.iframe.style.visibility !== "hidden",
-    );
+  /** The displayed sections: each one's index, frame and document. */
+  const sections = (a) => a?.inspect().sections ?? [];
+  R.sections = () => sections(R.adapter());
   const overlaps = (r, vp) =>
     r.width > 1 &&
     r.height > 1 &&
@@ -75,7 +74,7 @@
 
   /** How the first shown document is laid out. */
   R.layout = () => {
-    const doc = views(R.adapter())[0]?.contents?.document;
+    const doc = R.sections()[0]?.document;
     if (!doc) return null;
     const body = getComputedStyle(doc.body ?? doc.documentElement);
     return {
@@ -135,9 +134,9 @@
           points.push([x, vp.top + inset + (height * major) / (rows - 1)]);
         }
       }
-    const frames = views(a).map((v) => {
-      const r = v.iframe.getBoundingClientRect();
-      return { v, r, shown: clipped ? clip(r, v.element.getBoundingClientRect()) : r };
+    const frames = sections(a).map((v) => {
+      const r = v.frame.getBoundingClientRect();
+      return { v, r, shown: clipped ? clip(r, v.view.getBoundingClientRect()) : r };
     });
     let media = null;
     let best = null;
@@ -147,14 +146,14 @@
         ({ shown }) => x >= shown.left && x < shown.right && y >= shown.top && y < shown.bottom,
       );
       if (!hit) continue;
-      const doc = hit.v.contents.document;
+      const doc = hit.v.document;
       const lx = x - hit.r.left;
       const ly = y - hit.r.top;
       const inner = doc.elementFromPoint(lx, ly);
       if (inner && /^(img|svg|image)$/i.test(inner.tagName)) {
-        mediaSections.add(hit.v.section?.index);
-        if (!media || hit.v.section?.index < media.section)
-          media = { section: hit.v.section?.index, tag: inner.tagName.toLowerCase() };
+        mediaSections.add(hit.v.index);
+        if (!media || hit.v.index < media.section)
+          media = { section: hit.v.index, tag: inner.tagName.toLowerCase() };
       }
       const caret = doc.caretRangeFromPoint?.(lx, ly);
       if (!caret || caret.startContainer.nodeType !== 3) continue;
@@ -174,7 +173,7 @@
       const index = indexOf(doc);
       const i = index.position.get(node);
       const hitAt = {
-        section: hit.v.section?.index,
+        section: hit.v.index,
         offset: i === undefined ? -1 : index.starts[i] + at,
         total: index.total,
         marker: markerOf(node),
@@ -200,9 +199,9 @@
 
   /** Whether the character at `offset` of section `section` is inside the reader viewport. */
   R.pointVisible = (section, offset) => {
-    const view = views(R.adapter()).find((v) => v.section?.index === section);
+    const view = R.sections().find((v) => v.index === section);
     if (!view) return false;
-    const doc = view.contents.document;
+    const doc = view.document;
     const index = indexOf(doc);
     let lo = 0;
     let hi = index.starts.length - 1;
@@ -218,7 +217,7 @@
     range.setStart(node, at);
     range.setEnd(node, Math.min(node.data.length, at + 1));
     const box = range.getBoundingClientRect();
-    const frame = view.iframe.getBoundingClientRect();
+    const frame = view.frame.getBoundingClientRect();
     return overlaps(
       new DOMRect(
         box.left + frame.left,
@@ -239,10 +238,10 @@
     const box = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
     const host = document.querySelector(".reader-viewport__host")?.getBoundingClientRect();
     const found = [];
-    for (const view of views(R.adapter())) {
-      if (view.section?.index !== index) continue;
-      const frame = view.iframe.getBoundingClientRect();
-      const doc = view.contents.document;
+    for (const view of R.sections()) {
+      if (view.index !== index) continue;
+      const frame = view.frame.getBoundingClientRect();
+      const doc = view.document;
       for (const image of doc.querySelectorAll(`img[alt="${label}"], svg[aria-label="${label}"]`)) {
         const r = image.getBoundingClientRect();
         found.push({
@@ -257,21 +256,58 @@
   };
 
   /**
-   * Paints two characters of the first displayed paragraph as a pointer lookup's match, as the
+   * Paints two characters of the first paragraph in view as a pointer lookup's match, as the
    * Reader does once a lookup finds them, then selects the same characters, and returns each
-   * paint's marks (box and color) and whether clearing the match removed its own.
+   * paint's marks (box and color), whether every mark shows whole in the reading area, and
+   * whether clearing the match removed its own.
    */
   R.lookupPaint = async () => {
     const a = R.adapter();
-    const doc = views(a)[0]?.contents.document;
-    const text = [...(doc?.querySelectorAll("p") ?? [])]
-      .map((p) => p.firstChild)
-      .find((node) => node?.nodeType === Node.TEXT_NODE && node.data.includes("〉"));
-    if (!text) return null;
-    const range = doc.createRange();
-    const start = text.data.indexOf("〉") + 1;
-    range.setStart(text, start);
-    range.setEnd(text, start + 2);
+    const vp = viewport();
+    const within = (box, frame) =>
+      box.width > 0 &&
+      box.left + frame.left >= vp.left - 1 &&
+      box.right + frame.left <= vp.right + 1 &&
+      box.top + frame.top >= vp.top - 1 &&
+      box.bottom + frame.top <= vp.bottom + 1;
+    let doc, frame, range;
+    for (const section of sections(a)) {
+      doc = section.document;
+      frame = section.frame.getBoundingClientRect();
+      range = [...doc.querySelectorAll("p")]
+        .map((p) => p.firstChild)
+        .filter((node) => node?.nodeType === Node.TEXT_NODE && node.data.includes("〉"))
+        .map((text) => {
+          const start = text.data.indexOf("〉") + 1;
+          const two = doc.createRange();
+          two.setStart(text, start);
+          two.setEnd(text, start + 2);
+          return two;
+        })
+        .find((two) => within(two.getBoundingClientRect(), frame));
+      if (range) break;
+    }
+    if (!range) return null;
+    // A mark can have its box and still be cut off by its layer.
+    let shows = true;
+    const look = (attribute) => {
+      const layer = doc.documentElement.querySelector(`:scope > [${attribute}]`);
+      const cut = layer && doc.defaultView.getComputedStyle(layer).overflow !== "visible";
+      const edge = layer?.getBoundingClientRect();
+      for (const mark of layer?.children ?? []) {
+        const r = mark.getBoundingClientRect();
+        const middle = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        if (!within(new DOMRect(middle.x, middle.y, 0.1, 0.1), frame)) shows = false;
+        if (
+          cut &&
+          (middle.x < edge.left ||
+            middle.x > edge.right ||
+            middle.y < edge.top ||
+            middle.y > edge.bottom)
+        )
+          shows = false;
+      }
+    };
     const marks = (attribute) =>
       [...(doc.documentElement.querySelector(`:scope > [${attribute}]`)?.children ?? [])].map(
         (mark) => {
@@ -283,6 +319,7 @@
     a.pointerScan = { id: -1, ranges: [range] };
     a.highlightPointerMatch(-1, 2);
     const lookup = marks("data-komori-lookup-marks");
+    look("data-komori-lookup-marks");
     a.highlightPointerMatch(null);
     const cleared = !doc.documentElement.querySelector(":scope > [data-komori-lookup-marks]");
     const selection = doc.getSelection();
@@ -291,21 +328,23 @@
     await new Promise((resolve) => setTimeout(resolve, 50));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const selected = marks("data-komori-selection-marks");
+    look("data-komori-selection-marks");
+    const text = range.toString();
     selection.removeAllRanges();
-    return { text: range.toString(), lookup, selected, cleared };
+    return { text, lookup, selected, shows, cleared };
   };
 
   /** The markers of the paragraphs whose first character is in the reader viewport. */
   R.visibleMarkers = () => {
     const vp = viewport();
     const markers = [];
-    for (const view of views(R.adapter())) {
-      const frame = view.iframe.getBoundingClientRect();
-      for (const block of view.contents.document.querySelectorAll("p")) {
+    for (const view of R.sections()) {
+      const frame = view.frame.getBoundingClientRect();
+      for (const block of view.document.querySelectorAll("p")) {
         const marker = block.textContent.match(MARKER)?.[1];
         const text = block.firstChild;
         if (!marker || text?.nodeType !== 3) continue;
-        const range = view.contents.document.createRange();
+        const range = view.document.createRange();
         range.setStart(text, 0);
         range.setEnd(text, 1);
         const box = range.getBoundingClientRect();
@@ -323,9 +362,9 @@
 
   /** The character a locator names, while its section is displayed: section and text offset. */
   R.locatorPoint = (locator) => {
-    const view = views(R.adapter()).find((v) => v.section?.index === locator?.spineIndex);
+    const view = R.sections().find((v) => v.index === locator?.spineIndex);
     if (!view) return null;
-    const total = indexOf(view.contents.document).total;
+    const total = indexOf(view.document).total;
     return {
       section: locator.spineIndex,
       offset: Math.min(total - 1, Math.round(locator.progress * total)),
@@ -349,7 +388,9 @@
       fixedLayout: a?.fixedLayout ?? null,
       continuous: a?.continuous ?? null,
       shown:
-        a && vp ? views(a).filter((v) => overlaps(v.iframe.getBoundingClientRect(), vp)).length : 0,
+        a && vp
+          ? sections(a).filter((v) => overlaps(v.frame.getBoundingClientRect(), vp)).length
+          : 0,
       error:
         document.querySelector(".reader-status, [role=alert]")?.textContent?.slice(0, 120) ?? null,
     };
@@ -357,16 +398,15 @@
 
   const signature = () => {
     const a = R.adapter();
-    const c = a?.rendition?.manager?.container;
     const s = a?.scrollContainer;
     return JSON.stringify([
       a?.published,
-      c && [Math.round(c.scrollLeft), Math.round(c.scrollTop)],
+      a?.inspect().scroll.map(Math.round),
       s && [Math.round(s.scrollLeft), Math.round(s.scrollTop)],
-      views(a).map((v) => {
-        const r = v.iframe.getBoundingClientRect();
+      sections(a).map((v) => {
+        const r = v.frame.getBoundingClientRect();
         return [
-          v.section?.index,
+          v.index,
           Math.round(r.x),
           Math.round(r.y),
           Math.round(r.width),

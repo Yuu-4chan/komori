@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 // Locked packages must stay at or above the first release that fixes every known advisory.
 const patched = {
-  "@xmldom/xmldom": [0, 8, 15],
   "source-map-js": [1, 2, 2],
 };
 

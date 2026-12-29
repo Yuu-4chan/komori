@@ -1,4 +1,5 @@
 import { searchText } from "./bookSearch";
+import { PAGES } from "./engine/sectionFrame";
 import { isUnreadElement } from "./hiddenText";
 import type { NotePassage } from "./notes";
 
@@ -204,6 +205,8 @@ function paintMarks(
   style.textContent =
     `:root [${attribute}] { position: absolute; inset: 0; overflow: hidden; ` +
     `pointer-events: none; z-index: ${depth}; margin: 0; padding: 0; border: 0; }\n` +
+    // Komori's own pages lie past the frame's edges, where the layer would cut their marks.
+    `:root[${PAGES}] [${attribute}] { overflow: visible; }\n` +
     `:root [${attribute}] span { position: absolute; border-radius: 0.2em; ` +
     `background-color: ${fallback}; }`;
   const layer = document.createElementNS(XHTML, "div");

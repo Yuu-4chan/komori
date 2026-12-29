@@ -1,11 +1,11 @@
-import ePub from "epubjs";
-// @ts-expect-error EPUB.js declares no modules for its utility sources.
-import Queue from "epubjs/src/utils/queue";
 import { Blob as NativeBlob } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { prepareReaderContent } from "./contentApi";
+import { EpubBook } from "./engine/epubBook";
+import { PagedView } from "./engine/pagedView";
+import { ScrolledView } from "./engine/scrolledView";
 import {
   cssImports,
   displayedTextOffset,
@@ -15,6 +15,11 @@ import {
 } from "./epubRenderer";
 import { EpubResourceLimit, InvalidEpubDocument } from "./epubTolerance";
 import { NativeZip } from "./nativeArchive";
+import {
+  findNativeSections,
+  measureNativeSections,
+  type NativeSectionMeasure,
+} from "./nativeMeasures";
 import { svgPageDocument } from "./svgPage";
 import { SEARCH_MARKS } from "./noteHighlights";
 import { imageInkShift } from "./imageInk";
@@ -25,8 +30,19 @@ import { openExternalLink } from "../dictionary/dictionaryApi";
 import { vnGroupStarts } from "./vnGroups";
 import { waitUntil } from "../../test/wait";
 
-vi.mock("epubjs", () => ({ default: vi.fn() }));
+vi.mock("./engine/epubBook", () => ({ EpubBook: { open: vi.fn() } }));
+vi.mock("./engine/pagedView", () => ({ PagedView: vi.fn() }));
+vi.mock("./engine/scrolledView", () => ({ ScrolledView: vi.fn() }));
 vi.mock("./contentApi", () => ({ prepareReaderContent: vi.fn() }));
+// Native code answers for no chapter unless a test has it answer.
+vi.mock("./nativeMeasures", () => ({
+  measureNativeSections: vi.fn(async (_url: string, asked: unknown[]) =>
+    asked.map(() => undefined),
+  ),
+  findNativeSections: vi.fn(async (_url: string, _query: string, asked: unknown[]) =>
+    asked.map(() => undefined),
+  ),
+}));
 vi.mock("./imageInk", () => ({ imageInkShift: vi.fn(async () => undefined) }));
 vi.mock("../dictionary/dictionaryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../dictionary/dictionaryApi")>()),
@@ -50,13 +66,16 @@ const id = "11111111-1111-4111-8111-111111111111";
 let version = 0;
 let url = "";
 const prepare = vi.mocked(prepareReaderContent);
-const epub = vi.mocked(ePub);
+const open = vi.mocked(EpubBook.open);
+const paged = vi.mocked(PagedView);
+const scrolled = vi.mocked(ScrolledView);
 
 function section(href: string, text: string, linear = true, html?: string) {
   const document = window.document.implementation.createHTMLDocument();
   if (html === undefined) document.body.textContent = text;
   else document.body.innerHTML = html;
   return {
+    index: -1,
     href,
     url: `/${href}`,
     linear,
@@ -65,6 +84,27 @@ function section(href: string, text: string, linear = true, html?: string) {
     unload: vi.fn(),
   };
 }
+
+/** Give a book's sections the numbers of their files in the archive. */
+function numberEntries(
+  book: ReturnType<typeof mockBook>["book"],
+  sections: Array<{ url: string }>,
+) {
+  book.entry.mockImplementation((path) => {
+    const number = sections.findIndex((item) => item.url === path);
+    return { name: path.slice(1), size: 1024, ...(number >= 0 && { number }) };
+  });
+}
+
+/** A chapter as native code measures it. */
+function nativeMeasure(given: Partial<NativeSectionMeasure> = {}): NativeSectionMeasure {
+  const none = { characters: 0, words: 0, letters: 0, cjk: 0 };
+  return { ...none, image: false, text: !given.image, anchors: [], ...given };
+}
+
+/** A page showing one image and no text. */
+const imageSection = (href: string) =>
+  section(href, "", true, '<p><img src="../Images/a.png" alt="Art"></p>');
 
 /** An SVG spine document as the archive hands it over: an XHTML page holding the drawing. */
 function svgSection(href: string, drawing: string) {
@@ -78,110 +118,186 @@ function svgSection(href: string, drawing: string) {
   return Object.assign(shown, { document, load: vi.fn(async () => document.documentElement) });
 }
 
+/** A package document, as the book is read from. */
+function packageOf(content = ""): Document {
+  return new DOMParser().parseFromString(`<package>${content}</package>`, "application/xml");
+}
+
+/** Contents entries as the book reads them: each has its own, if only none. */
+const entriesOf = (items: unknown[]): unknown[] =>
+  (items as { subitems?: unknown[] }[]).map((item) => ({
+    ...item,
+    subitems: entriesOf(item.subitems ?? []),
+  }));
+
+/** A book, and the view the renderer shows it in: jsdom lays nothing out. */
 function mockBook(
   sections = [section("Text/one.xhtml", "First readable paragraph ".repeat(8))],
   toc: unknown[] = [],
 ) {
-  const display = vi.fn(async () => undefined);
-  const listeners = new Map<string, Set<(location: unknown) => void>>();
-  // EPUB.js's view manager pages a vertical section by its layout height, lays out
-  // two-page spreads from 800px wide, and keeps the axis the last section reported.
-  const manager = {
-    layout: {
-      height: 780,
-      delta: 1066,
-      _spread: true,
-      _minSpreadWidth: 800,
-      settings: { direction: "ltr" },
-    },
-    _stageSize: { width: 1066, height: 780 },
-    viewSettings: { width: 1066, height: 780 },
-    settings: { axis: "horizontal", direction: "ltr" },
-    scrollBy: vi.fn((_x: number, _y: number, _silent?: boolean) => undefined),
-    direction: vi.fn((direction: string) => {
-      manager.settings.direction = direction;
-    }),
-    clear: vi.fn(),
-    updateLayout: vi.fn(() => {
-      manager.layout.delta = manager._stageSize.width;
-    }),
-    updateAxis: vi.fn((axis: string, _forceUpdate?: boolean) => {
-      manager.settings.axis = axis;
-    }),
-  };
+  sections.forEach((item, index) => (item.index = index));
+  const display = vi.fn(async (_target?: string): Promise<void> => undefined);
+  const listeners = new Map<string, Set<(...given: unknown[]) => void>>();
+  const container = document.createElement("div");
   const rendition = {
     display,
-    // EPUB.js starts with the package's page progression.
-    settings: { direction: "ltr" },
+    container,
+    settings: { axis: "horizontal", direction: "ltr" },
+    area: { width: 1066, height: 780 },
+    layout: {
+      width: 1066,
+      height: 780,
+      delta: 1066,
+      pageWidth: 1066,
+      columnWidth: 1066,
+      gap: 40,
+      divisor: 1,
+      spread: true,
+    },
+    scroll: [0, 0],
+    views: { all: (): unknown[] => [], displayed: (): unknown[] => [] },
+    hooks: { content: { register: vi.fn() } },
+    direction: vi.fn((direction: string, _relayout?: boolean) => {
+      rendition.settings.direction = direction;
+    }),
+    updateAxis: vi.fn((axis: string) => {
+      rendition.settings.axis = axis;
+    }),
+    updateLayout: vi.fn(() => {
+      rendition.layout.delta = rendition.area.width;
+    }),
+    clear: vi.fn(),
+    sizePages: vi.fn(),
+    discardKept: vi.fn(),
+    showBox: vi.fn((_frame: unknown, _box: DOMRect) => undefined),
     next: vi.fn(async () => undefined),
     prev: vi.fn(async () => undefined),
-    manager,
-    reportLocation: vi.fn(async () => undefined),
+    rest: vi.fn(),
+    estimate: vi.fn(),
+    measureAgain: vi.fn(),
+    discard: vi.fn(),
+    settle: vi.fn(async () => undefined),
+    prepare: vi.fn(async () => undefined),
     currentLocation: vi.fn(() => ({
       atStart: true,
       atEnd: false,
-      start: { displayed: { page: 1 } },
-      end: { displayed: { page: 1, total: 2 } },
+      start: { index: 0, displayed: { page: 1, total: 2 } },
+      end: { index: 0, displayed: { page: 1, total: 2 } },
     })),
     getContents: vi.fn(() => []),
-    on: vi.fn((name: string, listener: (location: unknown) => void) => {
+    on: vi.fn((name: string, listener: (...given: unknown[]) => void) => {
       if (!listeners.has(name)) listeners.set(name, new Set());
-      listeners.get(name)?.add(listener);
+      listeners.get(name)!.add(listener);
     }),
-    off: vi.fn((name: string, listener: (location: unknown) => void) => {
+    off: vi.fn((name: string, listener: (...given: unknown[]) => void) => {
       listeners.get(name)?.delete(listener);
     }),
-    emit: (name: string) => {
-      for (const listener of listeners.get(name) ?? []) listener(rendition.currentLocation());
+    emit: (name: string, ...given: unknown[]) => {
+      for (const listener of listeners.get(name) ?? []) listener(...given);
     },
+    destroy: vi.fn(),
   };
+  // The view starts along the axis and in the direction it is asked for.
+  paged.mockImplementation(function (_host, _book, rules) {
+    Object.assign(rendition.settings, { axis: rules.axis, direction: rules.direction });
+    rendition.layout.spread = rules.spread;
+    return rendition as never;
+  });
+  scrolled.mockImplementation(function (_host, _book, rules) {
+    Object.assign(rendition.settings, { axis: rules.axis, direction: rules.direction });
+    return rendition as never;
+  });
   const destroy = vi.fn();
   const book = {
-    unarchive: vi.fn(async () => undefined),
-    loadNavigation: vi.fn(async () => ({ toc })),
-    open: vi.fn(async () => undefined),
-    opened: Promise.resolve(),
-    loaded: { navigation: Promise.resolve({ toc }) },
-    // The book-wide character count parses each section from the archive by URL.
-    load: vi.fn(async (target: string) => sections.find((item) => item.url === target)?.document),
-    archive: {
-      request: vi.fn(
-        async (url?: string): Promise<Document | null> =>
-          sections.find((item) => item.url === url)?.document ?? null,
-      ),
-      zip: { file: vi.fn(() => ({ _data: { uncompressedSize: 1024 } })) },
+    contents: {
+      document: packageOf(),
+      navPath: "toc.xhtml",
+      ncxPath: "",
+      direction: "",
+      language: "",
+      layout: "",
+      spread: "",
     },
-    container: { packagePath: "Nested/book.opf" },
-    package: { navPath: "toc.xhtml" },
-    spine: {
-      get: vi.fn((target: string | number) =>
-        typeof target === "number"
-          ? (sections[target] ?? null)
-          : (sections.find((item) => item.href === target.split("#")[0]) ?? null),
-      ),
-      each: (callback: (item: (typeof sections)[number]) => void) => sections.forEach(callback),
-      hooks: { content: { register: vi.fn() } },
-    },
-    renderTo: vi.fn(() => rendition),
-    resources: { replacementUrls: [] },
-    destroy,
+    fixedLayout: false,
+    sections: () => sections,
+    section: vi.fn((target?: string | number) =>
+      typeof target === "number"
+        ? sections[target]
+        : sections.find((item) => item.href === target?.split("#")[0]),
+    ),
+    relative: (path: string) => path.replace(/^\//, ""),
+    entry: vi.fn((path: string): { name: string; number?: number; size: number } | undefined => ({
+      name: path.slice(1),
+      size: 1024,
+    })),
+    /** A file of the book parsed afresh, which a shown section's own document is not. */
+    document: vi.fn(async (path: string): Promise<Document> => {
+      const found = sections.find((item) => item.url === path || item.href === path);
+      if (!found) throw new Error("Missing file");
+      return found.document;
+    }),
+    text: vi.fn(async (_path: string): Promise<string> => {
+      throw new Error("Missing file");
+    }),
+    blob: vi.fn(async (_path: string): Promise<Blob> => {
+      throw new Error("Missing file");
+    }),
+    prefetch: vi.fn(),
+    navigation: vi.fn(async (_path?: string) => ({
+      toc: entriesOf(toc),
+      landmark: (_type: string): unknown => undefined,
+    })),
+    onSection: vi.fn((_hook: (document: Document, section: never) => unknown) => undefined),
+    shownMarkup: vi.fn(async (document: Document, _url: string) =>
+      new XMLSerializer().serializeToString(document),
+    ),
+    check: vi.fn(async (_signal: AbortSignal, _read?: ReadonlySet<string>) => undefined),
+    dispose: destroy,
   };
-  epub.mockReturnValue(book as never);
+  open.mockResolvedValue(book as never);
   return { book, rendition, display, destroy };
 }
 
-function mockAnchor(rendition: ReturnType<typeof mockBook>["rendition"], id: string, cfi: string) {
+/** Ready a section's document as the book does when it loads. */
+async function runHooks(
+  book: ReturnType<typeof mockBook>["book"],
+  target: Document,
+  item: object = book.sections()[0],
+) {
+  for (const [hook] of book.onSection.mock.calls) await hook(target, item as never);
+}
+
+/** What the renderer last asked of its pages. */
+const pageRules = () => paged.mock.lastCall![2];
+
+function mockAnchor(rendition: ReturnType<typeof mockBook>["rendition"], id: string) {
   const contentDocument = document.implementation.createHTMLDocument();
   const heading = contentDocument.createElement("h3");
   heading.id = id;
   heading.textContent = "Authored heading";
   contentDocument.body.append(heading);
-  rendition.getContents.mockReturnValue([
-    { document: contentDocument, cfiFromRange: vi.fn(() => cfi) },
-  ] as never);
+  rendition.getContents.mockReturnValue([{ document: contentDocument, sectionIndex: 0 }] as never);
+  heading.getBoundingClientRect = () => new DOMRect(1066, 0, 200, 40);
+  placeCharacters();
 }
 
-/** A displayed section whose EPUB.js page-start CFI resolves to a text offset. */
+/** Lay each character out by itself, as far from the left as its place in the text. */
+function placeCharacters() {
+  const range = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
+  range.getBoundingClientRect ??= function (this: Range) {
+    return new DOMRect(this.startOffset, 0, 1, 1);
+  };
+}
+
+/** The text offsets the renderer asked its pages to show, in order. */
+const shownOffsets = (rendition: ReturnType<typeof mockBook>["rendition"]) =>
+  rendition.showBox.mock.calls.map(([, box]) => box.left);
+
+/** The packaged document of a book declaring its writing mode. */
+const declaring = (mode: string) =>
+  packageOf(`<metadata><meta name="primary-writing-mode" content="${mode}"/></metadata>`);
+
+/** A displayed section whose page starts at a text offset. */
 function mockSectionText(
   rendition: ReturnType<typeof mockBook>["rendition"],
   sectionIndex: number,
@@ -196,7 +312,6 @@ function mockSectionText(
   const contents = {
     document: contentDocument,
     sectionIndex,
-    cfiFromRange: vi.fn((range: Range) => `epubcfi(offset-${range.startOffset})`),
     range: vi.fn((cfi: string) => {
       const range = contentDocument.createRange();
       // The page-end CFI is the range of the last displayed character.
@@ -208,6 +323,7 @@ function mockSectionText(
     }),
   };
   rendition.getContents.mockReturnValue([contents] as never);
+  placeCharacters();
   return contents;
 }
 
@@ -215,8 +331,11 @@ function positionBinding(initial: Promise<unknown> = Promise.resolve(null)) {
   return { initial: initial as Promise<null>, onLocationChanged: vi.fn() };
 }
 
-describe("EPUB.js renderer adapter", () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe("reader renderer", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>).getBoundingClientRect;
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal("Blob", NativeBlob);
@@ -230,7 +349,7 @@ describe("EPUB.js renderer adapter", () => {
 
   it("retains fixed-layout pages with honest VN feedback and never reveals their text", async () => {
     const { book, rendition } = mockBook();
-    Object.assign(book.package, { metadata: { layout: "pre-paginated" } });
+    book.fixedLayout = true;
     const turns = vi.fn();
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -243,266 +362,14 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       { fontSize: 16, viewMode: "vn", vnParagraphs: 3, vnTextSpeed: 20 },
     );
-    expect(book.renderTo).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
-      expect.not.objectContaining({ manager: "continuous" }),
-    );
+    expect(paged).toHaveBeenCalledOnce();
+    expect(scrolled).not.toHaveBeenCalled();
     expect(turns).toHaveBeenLastCalledWith(expect.objectContaining({ vnNotice: "fixed-layout" }));
     await renderer.advancePage();
     expect(rendition.next).toHaveBeenCalledOnce();
     renderer.dispose();
   });
 
-  /** A fixed-layout book whose pages declare these spread sides, and its view manager. */
-  async function mountFixedSpreads(
-    direction: "ltr" | "rtl",
-    sides: Array<string | undefined>,
-    outsideOrder: number[] = [],
-  ) {
-    const pages = sides.map((side, index) =>
-      Object.assign(section(`Text/p${index}.xhtml`, "", !outsideOrder.includes(index)), {
-        index,
-        properties: side ? [`page-spread-${side}`] : [],
-        next: () => pages[index + 1],
-        prev: () => pages[index - 1],
-      }),
-    );
-    const { book, rendition } = mockBook(pages);
-    Object.assign(book.package, { metadata: { layout: "pre-paginated", direction } });
-    const { manager } = rendition;
-    // EPUB.js's view manager: a double layout gives each page half the reading area, and
-    // adding a section appends its view in the stage's progression.
-    type View = { section: (typeof pages)[number]; element: HTMLElement };
-    const views: View[] = [];
-    const format = vi.fn();
-    Object.assign(manager.layout, { divisor: 2, columnWidth: 533, format });
-    const original = {
-      display: vi.fn(async () => undefined),
-      next: vi.fn(async () => undefined),
-      prev: vi.fn(async () => undefined),
-    };
-    Object.assign(manager, {
-      ...original,
-      views: { all: () => views, displayed: () => views, remove: vi.fn(), show: vi.fn() },
-      add: vi.fn(async (shown: (typeof pages)[number]) => {
-        views.push({ section: shown, element: document.createElement("div") });
-      }),
-      clear: vi.fn(() => views.splice(0)),
-    });
-    const hooked = manager as unknown as {
-      display(section: unknown): Promise<unknown>;
-      next(): Promise<unknown> | undefined;
-      prev(): Promise<unknown> | undefined;
-      layout: { format(contents: unknown, section: unknown): unknown };
-    };
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 16, pageLayout: "double" },
-    );
-    const shown = () => views.map((view) => view.section.index);
-    return { pages, manager, hooked, original, views, shown, format, renderer };
-  }
-
-  it("pairs a right-to-left fixed-layout book's pages by their sides and turns through its spreads", async () => {
-    const { pages, manager, hooked, original, views, shown, renderer } = await mountFixedSpreads(
-      "rtl",
-      ["left", "right", "left", "right", "left", undefined],
-    );
-    try {
-      // Read right to left, a spread starts on its right page and the cover, declared on
-      // the left, stands alone there.
-      await hooked.display(pages[2]);
-      expect(shown()).toEqual([1, 2]);
-      await hooked.next();
-      expect(shown()).toEqual([3, 4]);
-      await hooked.next();
-      expect(shown()).toEqual([5]);
-      expect(views[0].element.style.marginRight).toBe("");
-      expect(hooked.next()).toBeUndefined();
-      await hooked.prev();
-      expect(shown()).toEqual([3, 4]);
-      await hooked.prev();
-      await hooked.prev();
-      expect(shown()).toEqual([0]);
-      expect(views[0].element.style.marginRight).toBe("533px");
-      expect(hooked.prev()).toBeUndefined();
-      expect(manager.updateLayout).toHaveBeenCalled();
-      expect(original.display).not.toHaveBeenCalled();
-      expect(original.next).not.toHaveBeenCalled();
-      expect(original.prev).not.toHaveBeenCalled();
-      // Each page lies against the spine: the first, right page's spare width after it,
-      // the left page's before it, as for the cover alone on the left.
-      const css = vi.fn();
-      const portrait = { document, viewport: () => ({ width: "500", height: "1000" }), css };
-      hooked.layout.format(portrait, pages[1]);
-      expect(css).toHaveBeenCalledWith("margin-left", "0px");
-      css.mockClear();
-      hooked.layout.format(portrait, pages[2]);
-      expect(css).toHaveBeenCalledWith("margin-left", "143px");
-      css.mockClear();
-      hooked.layout.format(portrait, pages[0]);
-      expect(css).toHaveBeenCalledWith("margin-left", "143px");
-      // One page at a time, EPUB.js turns the pages itself.
-      Object.assign(manager.layout, { divisor: 1 });
-      await hooked.next();
-      await hooked.display(pages[2]);
-      expect(original.next).toHaveBeenCalledOnce();
-      expect(original.display).toHaveBeenCalledOnce();
-    } finally {
-      renderer.dispose();
-    }
-  });
-
-  it("shows a fixed-layout right page beside its declared left page and sets pages against the spine", async () => {
-    const { pages, manager, hooked, views, shown, format, renderer } = await mountFixedSpreads(
-      "ltr",
-      ["right", "left", "right", undefined, undefined, "left", "center", "right"],
-    );
-    try {
-      // The cover starts the book on the right; a right page opened directly brings
-      // the left one before it.
-      await hooked.display(pages[0]);
-      expect(shown()).toEqual([0]);
-      expect(views[0].element.style.marginLeft).toBe("533px");
-      await hooked.display(pages[2]);
-      expect(shown()).toEqual([1, 2]);
-      // Undeclared pages pair as they follow. A left page stands alone before a centered
-      // page, which is alone too, as is the right page after it.
-      await hooked.next();
-      expect(shown()).toEqual([3, 4]);
-      await hooked.next();
-      expect(shown()).toEqual([5]);
-      expect(views[0].element.style.marginLeft).toBe("");
-      await hooked.next();
-      expect(shown()).toEqual([6]);
-      expect(views[0].element.style.marginLeft).toBe("266.5px");
-      await hooked.next();
-      expect(shown()).toEqual([7]);
-      expect(views[0].element.style.marginLeft).toBe("533px");
-
-      // A page half as wide as tall fits the reading area's height, beside the spine:
-      // the left page's spare width lies before it and the right page's after it.
-      const css = vi.fn();
-      const contents = (viewport: { width: string; height: string }) => ({
-        document,
-        viewport: () => viewport,
-        css,
-      });
-      const portrait = contents({ width: "500", height: "1000" });
-      hooked.layout.format(portrait, pages[1]);
-      expect(format).toHaveBeenLastCalledWith(portrait, pages[1]);
-      expect(css.mock.calls).toEqual([
-        ["margin-left", "143px"],
-        ["margin-top", "0px"],
-      ]);
-      css.mockClear();
-      hooked.layout.format(portrait, pages[2]);
-      expect(css).toHaveBeenCalledWith("margin-left", "0px");
-      // A page alone in the center of its spread, or a single page, is centered, a wide
-      // one in the area's height too.
-      css.mockClear();
-      hooked.layout.format(portrait, pages[6]);
-      expect(css).toHaveBeenCalledWith("margin-left", "71.5px");
-      Object.assign(manager.layout, { divisor: 1, columnWidth: 1066 });
-      css.mockClear();
-      hooked.layout.format(contents({ width: "1000", height: "500" }), pages[1]);
-      expect(css.mock.calls).toEqual([
-        ["margin-left", "0px"],
-        ["margin-top", "123.5px"],
-      ]);
-      css.mockClear();
-      hooked.layout.format(portrait, pages[1]);
-      expect(css).toHaveBeenCalledWith("margin-left", "338px");
-      // A page without a declared size keeps EPUB.js's placement.
-      css.mockClear();
-      hooked.layout.format(contents({ width: "", height: "" }), pages[1]);
-      expect(css).not.toHaveBeenCalled();
-    } finally {
-      renderer.dispose();
-    }
-  });
-
-  it("shows a fixed-layout spread's pages after each display and turn, and what it could of a turn", async () => {
-    const { pages, manager, hooked, shown, renderer } = await mountFixedSpreads("ltr", [
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-    const viewsShown = (manager as unknown as { views: { show: Mock } }).views.show;
-    const add = (manager as unknown as { add: Mock }).add;
-    const unreadable = add.getMockImplementation()!;
-    add.mockImplementation(async (page: (typeof pages)[number]) => {
-      if (page === pages[4]) throw Error("Unreadable page");
-      return unreadable(page);
-    });
-    try {
-      await hooked.display(pages[1]);
-      expect(shown()).toEqual([1, 2]);
-      expect(viewsShown).toHaveBeenCalledOnce();
-      // The turn reaches the spread with the unreadable page and shows the page it could.
-      await hooked.next();
-      expect(shown()).toEqual([3]);
-      expect(viewsShown).toHaveBeenCalledTimes(2);
-      await hooked.prev();
-      expect(shown()).toEqual([1, 2]);
-      expect(viewsShown).toHaveBeenCalledTimes(3);
-      await hooked.prev();
-      expect(shown()).toEqual([0]);
-      expect(viewsShown).toHaveBeenCalledTimes(4);
-      // Opening that spread directly reports the failure.
-      await expect(hooked.display(pages[4])).rejects.toThrow("Unreadable page");
-    } finally {
-      renderer.dispose();
-    }
-  });
-
-  it("shows a fixed-layout page outside the reading order alone and turns on from it", async () => {
-    const { pages, hooked, views, shown, renderer } = await mountFixedSpreads(
-      "ltr",
-      ["right", "left", "right", undefined, "left", "right"],
-      [3],
-    );
-    try {
-      // A colour insert reached through a link stands alone in the center.
-      await hooked.display(pages[3]);
-      expect(shown()).toEqual([3]);
-      expect(views[0].element.style.marginLeft).toBe("266.5px");
-      // Its neighbours in the spine lead back into the reading order's spreads.
-      await hooked.next();
-      expect(shown()).toEqual([4, 5]);
-      await hooked.display(pages[3]);
-      await hooked.prev();
-      expect(shown()).toEqual([1, 2]);
-    } finally {
-      renderer.dispose();
-    }
-  });
-
-  it("centers a fixed-layout book's first page that declares the center", async () => {
-    const { pages, hooked, views, shown, renderer } = await mountFixedSpreads("rtl", [
-      "center",
-      "right",
-      "left",
-    ]);
-    try {
-      await hooked.display(pages[0]);
-      expect(shown()).toEqual([0]);
-      expect(views[0].element.style.marginRight).toBe("266.5px");
-      await hooked.next();
-      expect(shown()).toEqual([1, 2]);
-    } finally {
-      renderer.dispose();
-    }
-  });
   it("publishes measured contents starts, aliases and honest unresolved fragments without navigating", async () => {
     const sections = [
       section(
@@ -561,7 +428,6 @@ describe("EPUB.js renderer adapter", () => {
       {
         document: doc,
         sectionIndex: 0,
-        cfiFromRange: () => "epubcfi(place)",
         range: (cfi: string) => {
           const range = doc.createRange();
           const node = doc.querySelector(second ? "h2" : "p")!.firstChild!;
@@ -650,36 +516,14 @@ describe("EPUB.js renderer adapter", () => {
     empty.dispose();
   });
 
-  it.each([undefined, "auto", "paginated", "scrolled-doc", "scrolled-continuous"])(
-    "pages a reflowable book with %s authored flow under Paginated and scrolls it under Continuous",
-    async (authored) => {
-      // EPUB.js takes the rendition's flow before the book's own (rendition.js
-      // determineLayoutProperties).
-      const selected = (options: { flow?: string }) => options.flow ?? authored ?? "auto";
-      for (const viewMode of ["paginated", "continuous"] as const) {
-        const { book } = mockBook();
-        Object.assign(book.package, { metadata: authored ? { flow: authored } : {} });
-        const renderer = epubRendererFactory(id)();
-        await renderer.mount(
-          document.createElement("div"),
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          { fontSize: 16, viewMode },
-        );
-        const options = (book.renderTo.mock.calls as unknown[][])[0][1] as { flow?: string };
-        expect(selected(options)).toBe(viewMode === "paginated" ? "paginated" : "scrolled");
-        renderer.dispose();
-      }
-    },
-  );
-
-  it("leaves a fixed-layout book's authored flow and spreads to EPUB.js", async () => {
+  it.each([
+    ["", true],
+    ["both", true],
+    ["none", false],
+  ])("keeps a fixed-layout book's own pages and its %j spread", async (authored, spread) => {
     const { book } = mockBook();
-    Object.assign(book.package, { metadata: { layout: "pre-paginated", flow: "scrolled-doc" } });
+    book.fixedLayout = true;
+    book.contents.spread = authored;
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
       document.createElement("div"),
@@ -689,18 +533,15 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       undefined,
       undefined,
-      { fontSize: 16, pageLayout: "single" },
+      { fontSize: 16, viewMode: "continuous" },
     );
-    const options = (book.renderTo.mock.calls as unknown[][])[0][1] as object;
-    expect(options).not.toHaveProperty("flow");
-    expect(options).not.toHaveProperty("spread");
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(pageRules()).toMatchObject({ fixed: true, spread });
     renderer.dispose();
   });
 
   it("switches spread choice and width without replacing the book, with one vertical column a turn", async () => {
-    const { book, rendition } = mockBook();
-    const layout = { format: vi.fn() };
-    Object.assign(rendition, { _layout: layout });
+    const { rendition } = mockBook();
     const host = document.createElement("div");
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -713,10 +554,10 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       { fontSize: 16, maxWidth: 500, pageLayout: "single" },
     );
-    expect((book.renderTo.mock.calls as unknown[][])[0][1]).toMatchObject({ spread: "none" });
+    expect(rendition.layout.spread).toBe(false);
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("540px");
     await renderer.setPresentation!({ fontSize: 16, maxWidth: 600, pageLayout: "double" });
-    expect(rendition.manager.layout._spread).toBe(true);
+    expect(rendition.layout.spread).toBe(true);
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("1280px");
     await renderer.setPresentation!({ fontSize: 16, maxWidth: 300, pageLayout: "double" });
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("340px");
@@ -729,18 +570,17 @@ describe("EPUB.js renderer adapter", () => {
     availableWidth = 1066;
     await renderer.setPresentation!({ fontSize: 17, maxWidth: 600, pageLayout: "double" });
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("1280px");
-    const columns = vi.fn();
-    layout.format(
-      { document, writingMode: () => "vertical-rl", columns } as never,
-      undefined,
-      "vertical",
-    );
     // Vertical text has no double pages.
-    expect(columns).toHaveBeenCalledWith(1066, 780, 740, 40, "ltr");
-    expect(book.renderTo).toHaveBeenCalledOnce();
+    rendition.settings.axis = "vertical";
+    pageRules().axisChanged(rendition as never);
+    expect(rendition.layout.spread).toBe(false);
+    rendition.settings.axis = "horizontal";
+    pageRules().axisChanged(rendition as never);
+    expect(rendition.layout.spread).toBe(true);
+    expect(paged).toHaveBeenCalledOnce();
     // A chosen page margin is each page's side space, the column gap holding two of them,
-    // and widens the pages' cap by it; EPUB.js lays its columns out again with the new gap.
-    rendition.manager.updateLayout.mockClear();
+    // and widens the pages' cap by it. The pages are laid out again with the new gap.
+    rendition.updateLayout.mockClear();
     await renderer.setPresentation!({
       fontSize: 17,
       maxWidth: 600,
@@ -748,8 +588,8 @@ describe("EPUB.js renderer adapter", () => {
       sideMargin: 60,
     });
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("1440px");
-    expect((book.renderTo.mock.calls as unknown[][])[0][1]).toMatchObject({ gap: 120 });
-    expect(rendition.manager.updateLayout).toHaveBeenCalled();
+    expect(pageRules().gap()).toBe(120);
+    expect(rendition.updateLayout).toHaveBeenCalled();
     // Single pages again: no spread.
     await renderer.setPresentation!({
       fontSize: 17,
@@ -757,64 +597,40 @@ describe("EPUB.js renderer adapter", () => {
       pageLayout: "single",
       sideMargin: 60,
     });
-    expect(rendition.manager.layout._spread).toBe(false);
+    expect(rendition.layout.spread).toBe(false);
     renderer.dispose();
     expect(host.style.getPropertyValue("--reader-max-width")).toBe("");
   });
 
+  /** Which section each shares a spread with, by index. */
+  const partners = (count: number) =>
+    Array.from({ length: count }, (_, index) => pageRules().partner(index));
+
   it("shows a run of image pages two to a spread, one image a page, leaving the cover alone", async () => {
-    const image = (href: string) =>
-      section(href, "", true, '<p><img src="../Images/a.png" alt="Art"></p>');
-    const { rendition, display } = mockBook(
-      [
-        image("Text/cover.xhtml"),
-        image("Text/one.xhtml"),
-        image("Text/two.xhtml"),
-        image("Text/three.xhtml"),
-        section("Text/story.xhtml", "Readable story text ".repeat(20)),
-        image("Text/four.xhtml"),
-        image("Text/five.xhtml"),
-        // A new chapter starts with the story; the odd image page before it still shares
-        // its spread with the story's first page rather than a blank one.
-      ],
-      [{ label: "Story", href: "Text/story.xhtml" }],
-    );
-    const { manager } = rendition;
-    // EPUB.js's view manager: each view rounds its section up to whole spreads, and a
-    // fixed-layout spread shows its second page through handleNextPrePaginated.
-    type View = { section: { index: number }; settings: { forceEvenPages: boolean } };
-    const views: View[] = [];
-    const createView = vi.fn((shown: { index: number }) => ({
-      section: shown,
-      settings: { forceEvenPages: true },
-    }));
-    const handleNextPrePaginated = vi.fn();
-    const prepend = vi.fn(async (shown: { index: number }) => {
-      views.unshift(createView(shown));
+    const { rendition, display } = mockBook([
+      imageSection("Text/cover.xhtml"),
+      imageSection("Text/one.xhtml"),
+      imageSection("Text/two.xhtml"),
+      imageSection("Text/three.xhtml"),
+      section("Text/story.xhtml", "Readable story text ".repeat(20)),
+      imageSection("Text/four.xhtml"),
+      imageSection("Text/five.xhtml"),
+    ]);
+    rendition.layout.divisor = 2;
+    // The book opens at its first picture page.
+    let shown = [1];
+    rendition.views.all = () => shown.map((index) => ({ section: { index } }));
+    display.mockImplementation(async () => {
+      const partner = pageRules().partner(1);
+      shown = partner === undefined ? [1] : [1, partner];
     });
-    const spine = (index: number) => ({ index });
-    Object.assign(manager.layout, { divisor: 2 });
-    Object.assign(manager, {
-      views: { all: () => views, displayed: () => views, remove: vi.fn() },
-      createView,
-      handleNextPrePaginated,
-      prepend,
-    });
-    const hooked = manager as unknown as {
-      createView(section: { index: number }): View;
-      handleNextPrePaginated(forceRight: boolean, section: unknown, action: unknown): unknown;
-      prepend(section: { index: number }): Promise<unknown>;
-    };
     const renderer = epubRendererFactory(id)();
-    const contents = vi.fn();
-    // The book opens on its first image page, before the pages are counted.
-    views.push(createView(spine(1)));
     await renderer.mount(
       document.createElement("div"),
       new AbortController().signal,
       vi.fn(),
       undefined,
-      contents,
+      vi.fn(),
       undefined,
       undefined,
       { fontSize: 16, pageLayout: "double" },
@@ -823,65 +639,73 @@ describe("EPUB.js renderer adapter", () => {
       // Once counted, the page shown alone is shown again beside its partner.
       await waitUntil(() => expect(display).toHaveBeenLastCalledWith("Text/one.xhtml"));
       expect(display).toHaveBeenCalledTimes(2);
-      expect(
-        [0, 1, 2, 3, 4, 5, 6].map((index) => hooked.createView(spine(index)).settings),
-      ).toEqual(
-        [true, false, false, false, false, false, false].map((forceEvenPages) => ({
-          forceEvenPages,
-        })),
-      );
-      const action = vi.fn(async () => undefined);
-      views.splice(0, views.length, createView(spine(1)));
-      await hooked.handleNextPrePaginated(false, spine(1), action);
-      expect(action).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ href: "Text/two.xhtml" }),
-      );
-      expect(handleNextPrePaginated).not.toHaveBeenCalled();
-      // Opening the second page brings the first before it.
-      views.splice(0, views.length, createView(spine(2)));
-      await hooked.handleNextPrePaginated(false, spine(2), action);
-      expect(prepend).toHaveBeenLastCalledWith(expect.objectContaining({ href: "Text/one.xhtml" }));
-      // The cover keeps EPUB.js's own page handling; the odd page of a run brings the
-      // chapter after it.
-      await hooked.handleNextPrePaginated(false, spine(0), action);
-      expect(handleNextPrePaginated).toHaveBeenCalledOnce();
-      await hooked.handleNextPrePaginated(false, spine(3), action);
-      expect(action).toHaveBeenLastCalledWith(
-        expect.objectContaining({ href: "Text/story.xhtml" }),
-      );
-      action.mockClear();
-      // Going back to a spread's second page shows its first one before it.
-      views.splice(0, views.length);
-      prepend.mockClear();
-      await hooked.prepend(spine(6));
-      expect(prepend.mock.calls.map(([shown]) => shown)).toEqual([
-        spine(6),
-        expect.objectContaining({ href: "Text/four.xhtml" }),
-      ]);
-      // The text after an odd image page brings that page before it as well.
-      prepend.mockClear();
-      await hooked.prepend(spine(4));
-      expect(prepend.mock.calls.map(([shown]) => shown)).toEqual([
-        spine(4),
-        expect.objectContaining({ href: "Text/three.xhtml" }),
-      ]);
-      // A pair's first page has nothing before it.
-      prepend.mockClear();
-      await hooked.prepend(spine(5));
-      expect(prepend).toHaveBeenCalledOnce();
-      // In single pages, or in a window too narrow for a spread, every image page is alone.
-      Object.assign(manager.layout, { divisor: 1 });
-      expect(hooked.createView(spine(1)).settings.forceEvenPages).toBe(true);
-      Object.assign(manager.layout, { divisor: 2 });
-      views.splice(0, views.length, createView(spine(1)), createView(spine(2)));
-      const shownBefore = display.mock.calls.length;
-      // A change made while the paired page is still being shown applies when it ends.
+      expect(shown).toEqual([1, 2]);
+      // The cover is alone, and the odd page of a run stands beside the chapter after it.
+      expect(partners(7)).toEqual([undefined, 2, 1, 4, 3, 6, 5]);
+      expect([3, 4].map((index) => pageRules().textPartner(index))).toEqual([false, true]);
+      // In a window too narrow for a spread, every image page is alone.
+      rendition.layout.divisor = 1;
+      expect(partners(7)).toEqual(Array(7).fill(undefined));
+      rendition.layout.divisor = 2;
+      // So it is in single pages. A change made while the paired page is still being shown
+      // applies when it ends.
       await renderer.setPresentation!({ fontSize: 16, pageLayout: "single" });
-      await waitUntil(() => expect(hooked.createView(spine(1)).settings.forceEvenPages).toBe(true));
-      await waitUntil(() => expect(display.mock.calls.length).toBeGreaterThan(shownBefore));
+      await waitUntil(() => expect(shown).toEqual([1]));
       expect(display).toHaveBeenLastCalledWith("Text/one.xhtml");
-      await hooked.handleNextPrePaginated(false, spine(1), action);
-      expect(action).not.toHaveBeenCalled();
+      expect(partners(7)).toEqual(Array(7).fill(undefined));
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("pairs image pages native code measured before the first page is drawn", async () => {
+    const sections = [
+      imageSection("Text/cover.xhtml"),
+      imageSection("Text/one.xhtml"),
+      imageSection("Text/two.xhtml"),
+      section("Text/story.xhtml", "Readable story text ".repeat(20)),
+    ];
+    const { book, rendition, display } = mockBook(sections, [
+      { label: "Story", href: "Text/story.xhtml" },
+    ]);
+    numberEntries(book, sections);
+    vi.mocked(measureNativeSections).mockResolvedValueOnce([
+      nativeMeasure({ image: true }),
+      nativeMeasure({ image: true }),
+      nativeMeasure({ image: true }),
+      nativeMeasure({ characters: 340, words: 60, letters: 340 }),
+    ]);
+    rendition.layout.divisor = 2;
+    let shown: number[] = [];
+    rendition.views.all = () => shown.map((index) => ({ section: { index } }));
+    display.mockImplementation(async () => {
+      const partner = pageRules().partner(1);
+      shown = partner === undefined ? [1] : [1, partner];
+    });
+    mockSectionText(rendition, 1, "Art", 0);
+    rendition.currentLocation.mockReturnValue({
+      atStart: false,
+      atEnd: false,
+      start: { index: 1, cfi: "epubcfi(page-start)", displayed: { page: 1, total: 1 } },
+      end: { index: 2, displayed: { page: 1, total: 1 } },
+    } as never);
+    const renderer = epubRendererFactory(id)();
+    const onProgress = vi.fn();
+    await renderer.mount(
+      document.createElement("div"),
+      new AbortController().signal,
+      vi.fn(),
+      undefined,
+      vi.fn(),
+      positionBinding(),
+      onProgress,
+      { fontSize: 16, pageLayout: "double" },
+    );
+    try {
+      await waitUntil(() => expect(onProgress).toHaveBeenCalled());
+      // The first display already knows the pair, so nothing is shown again.
+      expect(shown).toEqual([1, 2]);
+      expect(display).toHaveBeenCalledOnce();
     } finally {
       renderer.dispose();
     }
@@ -896,27 +720,7 @@ describe("EPUB.js renderer adapter", () => {
       svgSection("Images/two.svg", '<image href="../Images/a.png" width="600" height="900"/>'),
       section("Text/after.xhtml", "Readable story text ".repeat(20)),
     ]);
-    const { manager } = rendition;
-    type View = { section: { index: number }; settings: { forceEvenPages: boolean } };
-    const views: View[] = [];
-    const createView = vi.fn((shown: { index: number }) => ({
-      section: shown,
-      settings: { forceEvenPages: true },
-    }));
-    const handleNextPrePaginated = vi.fn();
-    Object.assign(manager.layout, { divisor: 2 });
-    Object.assign(manager, {
-      views: { all: () => views, displayed: () => views, remove: vi.fn() },
-      createView,
-      handleNextPrePaginated,
-      prepend: vi.fn(async () => undefined),
-    });
-    const hooked = manager as unknown as {
-      createView(section: { index: number }): View;
-      handleNextPrePaginated(forceRight: boolean, section: unknown, action: unknown): unknown;
-    };
-    const spine = (index: number) => ({ index });
-    views.push(createView(spine(0)));
+    rendition.layout.divisor = 2;
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
       document.createElement("div"),
@@ -929,277 +733,76 @@ describe("EPUB.js renderer adapter", () => {
       { fontSize: 16, pageLayout: "double" },
     );
     try {
-      await waitUntil(() =>
-        expect(hooked.createView(spine(1)).settings.forceEvenPages).toBe(false),
-      );
-      expect([2, 3].map((index) => hooked.createView(spine(index)).settings)).toEqual([
-        { forceEvenPages: false },
-        { forceEvenPages: true },
-      ]);
-      const action = vi.fn(async () => undefined);
-      views.splice(0, views.length, createView(spine(1)));
-      await hooked.handleNextPrePaginated(false, spine(1), action);
-      expect(action).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ href: "Images/two.svg" }),
-      );
-      expect(handleNextPrePaginated).not.toHaveBeenCalled();
-    } finally {
-      renderer.dispose();
-    }
-  });
-
-  it("shows an image page left alone beside the first page of the text that follows it", async () => {
-    const image = (href: string) =>
-      section(href, "", true, '<p><img src="../Images/a.png" alt="Art"></p>');
-    const { rendition } = mockBook([
-      image("Text/cover.xhtml"),
-      image("Text/art.xhtml"),
-      section("Text/story.xhtml", "Readable story text ".repeat(20)),
-    ]);
-    const { manager } = rendition;
-    const reframe = vi.fn();
-    const createView = vi.fn((shown: { index: number }) => ({
-      reframe,
-      section: shown,
-      settings: { forceEvenPages: true },
-    }));
-    // The image page fills the spread's first page and the text starts on its second.
-    const views: {
-      section: { index: number };
-      offset: () => { left: number; top: number };
-      width?: () => number;
-      locationOf?: (target: string) => { left: number; top: number };
-    }[] = [
-      { section: { index: 1 }, offset: () => ({ left: 0, top: 0 }) },
-      {
-        section: { index: 2 },
-        offset: () => ({ left: 720, top: 0 }),
-        locationOf: () => ({ left: 1500, top: 0 }),
-      },
-    ];
-    const scrollTo = vi.fn();
-    const display = vi.fn(async () => undefined);
-    const handleNextPrePaginated = vi.fn();
-    Object.assign(manager.layout, { divisor: 2, pageWidth: 720, delta: 1440 });
-    Object.assign(manager, {
-      views: { all: () => views, displayed: () => views, remove: vi.fn() },
-      createView,
-      handleNextPrePaginated,
-      prepend: vi.fn(async () => undefined),
-      display,
-      scrollTo,
-    });
-    const hooked = manager as unknown as {
-      createView(section: { index: number }): {
-        settings: { forceEvenPages: boolean };
-        reframe(width: number, height: number): void;
-      };
-      handleNextPrePaginated(forceRight: boolean, section: unknown, action: unknown): unknown;
-      display(section: { index: number }, target?: string): Promise<unknown>;
-    };
-    const contents = vi.fn();
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      contents,
-      undefined,
-      undefined,
-      { fontSize: 16, pageLayout: "double" },
-    );
-    try {
-      await waitUntil(() =>
-        expect(hooked.createView({ index: 2 }).settings.forceEvenPages).toBe(false),
-      );
-      expect(hooked.createView({ index: 1 }).settings.forceEvenPages).toBe(false);
-      // The text takes an odd number of pages, so the two sections end on a whole spread.
-      hooked.createView({ index: 2 }).reframe(1440, 780);
-      expect(reframe).toHaveBeenLastCalledWith(2160, 780);
-      hooked.createView({ index: 2 }).reframe(2160, 780);
-      expect(reframe).toHaveBeenLastCalledWith(2160, 780);
-      hooked.createView({ index: 1 }).reframe(1441, 780);
-      expect(reframe).toHaveBeenLastCalledWith(720, 780);
-      const action = vi.fn(async () => undefined);
-      const [imageView, textView] = views;
-      views.splice(0, views.length, imageView);
-      await hooked.handleNextPrePaginated(false, { index: 1 }, action);
-      expect(action).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ href: "Text/story.xhtml" }),
-      );
-      expect(handleNextPrePaginated).not.toHaveBeenCalled();
-      views.push(textView);
-      // A point in the text shows the spread holding it, a page after the text's own.
-      await hooked.display({ index: 2 }, "epubcfi(/6/6!/4/2/1:0)");
-      expect(display).toHaveBeenCalledWith({ index: 2 }, "epubcfi(/6/6!/4/2/1:0)");
-      expect(scrollTo).toHaveBeenLastCalledWith(1440, 0, true);
-      await hooked.display({ index: 2 });
-      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
-      // EPUB.js names the section's own href as the target of a jump to its start.
-      await hooked.display({ index: 2 }, "Text/story.xhtml");
-      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
-      // Right to left, the image page lies right of the text, which runs leftward from it,
-      // and the container scrolls to negative offsets: the chapter starts in the first spread.
-      Object.assign(manager, { settings: { ...manager.settings, direction: "rtl" } });
-      views.splice(
-        0,
-        views.length,
-        { section: { index: 1 }, offset: () => ({ left: 720, top: 0 }) },
-        {
-          section: { index: 2 },
-          offset: () => ({ left: -2880, top: 0 }),
-          width: () => 3600,
-          locationOf: (target) => ({ left: target.endsWith(":0)") ? 3400 : 1500, top: 0 }),
-        },
-      );
-      await hooked.display({ index: 2 });
-      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
-      await hooked.display({ index: 2 }, "Text/story.xhtml");
-      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
-      await hooked.display({ index: 2 }, "epubcfi(/6/6!/4/2/1:0)");
-      expect(scrollTo).toHaveBeenLastCalledWith(0, 0, true);
-      await hooked.display({ index: 2 }, "epubcfi(/6/6!/4/40/1:5)");
-      expect(scrollTo).toHaveBeenLastCalledWith(-1440, 0, true);
+      await waitUntil(() => expect(partners(4)).toEqual([undefined, 2, 1, undefined]));
     } finally {
       renderer.dispose();
     }
   });
 
   it("keeps a declared cover image page alone after a text title page", async () => {
-    const image = (href: string) =>
-      section(href, "", true, '<p><img src="../Images/a.png" alt=""></p>');
     const { book, rendition } = mockBook([
       section("Text/title.xhtml", "Readable title page text ".repeat(20)),
-      image("Text/cover.xhtml"),
-      image("Text/one.xhtml"),
-      image("Text/two.xhtml"),
+      imageSection("Text/cover.xhtml"),
+      imageSection("Text/one.xhtml"),
+      imageSection("Text/two.xhtml"),
       section("Text/story.xhtml", "Readable story text ".repeat(20)),
     ]);
-    book.loaded.navigation = Promise.resolve({
+    book.navigation.mockResolvedValue({
       toc: [],
       landmark: (type: string) =>
         type === "cover" ? { href: "Text/cover.xhtml", type } : undefined,
-    } as never);
-    const { manager } = rendition;
-    const createView = vi.fn((shown: { index: number }) => ({
-      reframe: vi.fn(),
-      section: shown,
-      settings: { forceEvenPages: true },
-    }));
-    Object.assign(manager.layout, { divisor: 2 });
-    Object.assign(manager, {
-      views: { all: () => [], displayed: () => [], remove: vi.fn() },
-      createView,
-      handleNextPrePaginated: vi.fn(),
-      prepend: vi.fn(async () => undefined),
     });
-    const contents = vi.fn();
+    rendition.layout.divisor = 2;
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
       document.createElement("div"),
       new AbortController().signal,
       vi.fn(),
       undefined,
-      contents,
+      vi.fn(),
       undefined,
       undefined,
       { fontSize: 16, pageLayout: "double" },
     );
-    const hooked = manager as unknown as {
-      createView(section: { index: number }): { settings: { forceEvenPages: boolean } };
-    };
     try {
-      await waitUntil(() => expect(contents).toHaveBeenCalled());
-      await waitUntil(() =>
-        expect(hooked.createView({ index: 2 }).settings.forceEvenPages).toBe(false),
-      );
       // The cover stands alone; the plates after it share a spread.
-      expect(
-        [1, 2, 3].map((index) => hooked.createView({ index }).settings.forceEvenPages),
-      ).toEqual([true, false, false]);
+      await waitUntil(() => expect(partners(4)).toEqual([undefined, undefined, 3, 2]));
     } finally {
       renderer.dispose();
     }
   });
 
   it("keeps the first linear page alone when the first section is not in the reading order", async () => {
-    const image = (href: string, linear = true) =>
-      section(href, "", linear, '<p><img src="../Images/a.png" alt=""></p>');
     const { book, rendition } = mockBook([
-      image("Text/cover.xhtml", false),
-      image("Text/one.xhtml"),
-      image("Text/two.xhtml"),
-      image("Text/three.xhtml"),
+      Object.assign(imageSection("Text/cover.xhtml"), { linear: false }),
+      imageSection("Text/one.xhtml"),
+      imageSection("Text/two.xhtml"),
+      imageSection("Text/three.xhtml"),
       section("Text/story.xhtml", "Readable story text ".repeat(20)),
     ]);
-    const { manager } = rendition;
-    const styleSection = vi.mocked(book.spine.hooks.content.register);
-    // EPUB.js measures a fitted page a rounded pixel wider than a fractional page width.
-    const reframe = vi.fn();
-    const createView = vi.fn((shown: { index: number }) => ({
-      reframe,
-      section: shown,
-      settings: { forceEvenPages: true },
-    }));
-    Object.assign(manager.layout, { divisor: 2 });
-    Object.assign(manager, {
-      views: { all: () => [], displayed: () => [], remove: vi.fn() },
-      createView,
-      handleNextPrePaginated: vi.fn(),
-      prepend: vi.fn(async () => undefined),
-    });
-    const contents = vi.fn();
+    Object.assign(rendition.layout, { divisor: 2, pageWidth: 720.5 });
+    rendition.area.width = 1441;
+    rendition.layout.delta = 1441;
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
       document.createElement("div"),
       new AbortController().signal,
       vi.fn(),
       undefined,
-      contents,
+      vi.fn(),
       undefined,
       undefined,
       { fontSize: 16, pageLayout: "double" },
     );
-    const hooked = manager as unknown as {
-      createView(section: { index: number }): { settings: { forceEvenPages: boolean } };
-    };
     try {
-      await waitUntil(() => expect(contents).toHaveBeenCalled());
-      await waitUntil(() =>
-        expect(hooked.createView({ index: 2 }).settings.forceEvenPages).toBe(false),
-      );
-      expect(
-        [1, 2, 3].map((index) => hooked.createView({ index }).settings.forceEvenPages),
-      ).toEqual([true, false, false]);
-      Object.assign(manager.layout, { pageWidth: 720.5 });
-      (
-        hooked.createView({ index: 3 }) as unknown as { reframe(w: number, h: number): void }
-      ).reframe(721, 780);
-      (
-        hooked.createView({ index: 1 }) as unknown as { reframe(w: number, h: number): void }
-      ).reframe(1441, 780);
-      expect(reframe.mock.calls).toEqual([
-        [720.5, 780],
-        [1441, 780],
-      ]);
-      // An image page alone fills one spread, never a rounded pixel more.
-      const cover = hooked.createView({ index: 1 }) as unknown as {
-        contents: { document: Document };
-        reframe(w: number, h: number): void;
-      };
-      cover.contents = { document: document.implementation.createHTMLDocument() };
-      cover.contents.document.body.innerHTML = '<img data-komori-page-image="">';
-      cover.reframe(2162, 780);
-      expect(reframe).toHaveBeenLastCalledWith(1441, 780);
+      await waitUntil(() => expect(partners(5)).toEqual([undefined, undefined, 3, 2, undefined]));
       // The page alone centers its image on the whole spread; a paired one on its page.
       const fitted = (index: number) => {
         const page = document.implementation.createHTMLDocument();
         page.body.innerHTML = '<div><img src="a.png"></div>';
-        styleSection.mock.calls[0][0](page, { index });
+        void book.onSection.mock.calls[0][0](page, { index } as never);
         return page.querySelector("style[data-komori-page-image-fit]")?.textContent;
       };
-      Object.assign(manager.layout, { delta: 1441 });
       expect(fitted(1)).toContain("width: 1441px !important; height: 780px !important");
       expect(fitted(2)).toContain("width: 720.5px !important; height: 780px !important");
     } finally {
@@ -1249,10 +852,10 @@ describe("EPUB.js renderer adapter", () => {
       );
       expect(host.style.getPropertyValue("--reader-max-width")).toBe("640px");
       expect(observe).toHaveBeenCalledWith(container);
-      rendition.manager.updateLayout.mockClear();
+      rendition.updateLayout.mockClear();
       availableWidth = 1066;
       resize();
-      await waitUntil(() => expect(rendition.manager.updateLayout).toHaveBeenCalled());
+      await waitUntil(() => expect(rendition.updateLayout).toHaveBeenCalled());
       expect(host.style.getPropertyValue("--reader-max-width")).toBe("1280px");
     } finally {
       renderer.dispose();
@@ -1273,7 +876,7 @@ describe("EPUB.js renderer adapter", () => {
     ];
     const { book, display } = mockBook(sections, [{ label: "Opening", href: "Text/one.xhtml" }]);
     // Pictures too large to be spacers are never read while listing.
-    book.archive.zip.file.mockReturnValue({ _data: { uncompressedSize: 64 * 1024 } });
+    book.entry.mockReturnValue({ name: "picture", size: 64 * 1024 });
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
     const calls = display.mock.calls.length;
@@ -1291,10 +894,7 @@ describe("EPUB.js renderer adapter", () => {
     expect(images.items[2]).toMatchObject({ label: "Opening", section: 3 });
     expect(JSON.stringify(images)).not.toMatch(/private|xhtml|\.png|epubcfi/);
     expect(display).toHaveBeenCalledTimes(calls);
-    expect(book.archive.request).not.toHaveBeenCalledWith(
-      expect.stringContaining("Images"),
-      "blob",
-    );
+    expect(book.blob).not.toHaveBeenCalled();
     renderer.dispose();
   });
 
@@ -1311,26 +911,20 @@ describe("EPUB.js renderer adapter", () => {
       // A 16 × 16 GIF, small but a picture.
       "mark.gif": [71, 73, 70, 56, 57, 97, 16, 0, 16, 0],
     };
-    book.archive.zip.file.mockImplementation(((path: string) => ({
-      _data: { uncompressedSize: files[path]?.length ?? 100_000 },
-    })) as never);
-    book.archive.request.mockImplementation(async (url?: string) => {
-      const file = files[(url ?? "").replace(/^\//, "")];
-      if (file) return new NativeBlob([new Uint8Array(file)]) as never;
-      return sections.find((item) => item.url === url)?.document ?? null;
-    });
+    book.entry.mockImplementation((path) => ({
+      name: path,
+      size: files[path.slice(1)]?.length ?? 100_000,
+    }));
+    book.blob.mockImplementation(
+      async (path) => new NativeBlob([new Uint8Array(files[path.slice(1)])]) as never,
+    );
     const renderer = epubRendererFactory(id)();
     try {
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
       vi.stubGlobal("Blob", NativeBlob);
       const images = await renderer.listImages!(new AbortController().signal);
       expect(images.items.map((item) => item.section)).toEqual([1, 1, 2, 2]);
-      const reads = book.archive.request.mock.calls.map(([url]) => url);
-      expect(reads.filter((url) => /\.(jpeg|gif)$/.test(url ?? ""))).toEqual([
-        "/spacer.jpeg",
-        "/mark.gif",
-      ]);
-      expect(book.archive.request).not.toHaveBeenCalledWith(expect.stringContaining("art"), "blob");
+      expect(book.blob.mock.calls).toEqual([["/spacer.jpeg"], ["/mark.gif"]]);
     } finally {
       renderer.dispose();
       vi.unstubAllGlobals();
@@ -1363,7 +957,7 @@ describe("EPUB.js renderer adapter", () => {
       "One",
       "Two",
     ]);
-    expect(book.load).toHaveBeenCalled();
+    expect(book.document).toHaveBeenCalled();
     renderer.dispose();
   });
 
@@ -1378,12 +972,12 @@ describe("EPUB.js renderer adapter", () => {
     rendition.getContents.mockReturnValue([{ document: shown, sectionIndex: 0 }] as never);
     const controller = new AbortController();
     const gallery = await renderer.listImages!(controller.signal);
-    const reads = book.load.mock.calls.length;
+    const reads = book.document.mock.calls.length;
     const selection = await renderer.imageAt!(shown.querySelectorAll("img")[1], controller.signal);
     expect(selection?.index).toBe(1);
     expect(selection?.items).toHaveLength(3);
     expect(selection?.items).toBe(gallery.items);
-    expect(book.load).toHaveBeenCalledTimes(reads);
+    expect(book.document).toHaveBeenCalledTimes(reads);
     expect(JSON.stringify(selection)).not.toMatch(/blob|xhtml|png/);
     expect(display).toHaveBeenCalledOnce();
     expect(await renderer.imageAt!(document.createElement("img"), controller.signal)).toBeNull();
@@ -1403,11 +997,11 @@ describe("EPUB.js renderer adapter", () => {
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
     const closed = new AbortController();
     const first = await renderer.listImages!(closed.signal);
-    const reads = book.load.mock.calls.length;
+    const reads = book.document.mock.calls.length;
     closed.abort();
     const open = new AbortController();
     const again = await renderer.listImages!(open.signal);
-    expect(book.load).toHaveBeenCalledTimes(reads);
+    expect(book.document).toHaveBeenCalledTimes(reads);
     expect(again).toBe(first);
     // Its images belong to the panel opened now, and stop with it.
     open.abort();
@@ -1430,22 +1024,20 @@ describe("EPUB.js renderer adapter", () => {
     );
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    book.archive.request.mockResolvedValue(
-      new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never,
-    );
+    book.blob.mockResolvedValue(new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never);
     const signal = new AbortController().signal;
     const first = await renderer.listImages!(signal);
     await renderer.loadImage!(first.items[0].id, "thumbnail", signal);
     const renders = vi.mocked(renderBookImage).mock.calls.length;
     renderer.releaseImage!("blob:generated");
     const again = await renderer.listImages!(signal);
-    const reads = book.archive.request.mock.calls.length;
+    const reads = book.blob.mock.calls.length;
     expect(await renderer.loadImage!(again.items[0].id, "thumbnail", signal)).toMatchObject({
       url: "blob:generated",
       width: 320,
       height: 240,
     });
-    expect(book.archive.request).toHaveBeenCalledTimes(reads);
+    expect(book.blob).toHaveBeenCalledTimes(reads);
     expect(renderBookImage).toHaveBeenCalledTimes(renders);
     // Another image, and the full-size viewer, are still read.
     await renderer.loadImage!(again.items[1].id, "thumbnail", signal);
@@ -1472,9 +1064,7 @@ describe("EPUB.js renderer adapter", () => {
     const renderer = epubRendererFactory(id)();
     try {
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-      book.archive.request.mockResolvedValue(
-        new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never,
-      );
+      book.blob.mockResolvedValue(new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never);
       const signal = new AbortController().signal;
       const { items } = await renderer.listImages!(signal);
       const renders = () => vi.mocked(renderBookImage).mock.calls.length;
@@ -1537,9 +1127,7 @@ describe("EPUB.js renderer adapter", () => {
     );
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    book.archive.request.mockResolvedValue(
-      new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never,
-    );
+    book.blob.mockResolvedValue(new Blob([new Uint8Array([137, 80, 78, 71, 0])]) as never);
     const controller = new AbortController();
     const images = await renderer.listImages!(controller.signal);
     const resource = await renderer.loadImage!(images.items[0].id, "thumbnail", controller.signal);
@@ -1549,7 +1137,7 @@ describe("EPUB.js renderer adapter", () => {
       height: 240,
       blob: expect.any(Blob),
     });
-    expect(book.archive.request).toHaveBeenCalledWith("/Images/private.png", "blob");
+    expect(book.blob).toHaveBeenCalledWith("/Images/private.png");
     expect(renderBookImage).toHaveBeenCalledWith(
       expect.any(Blob),
       "thumbnail",
@@ -1568,18 +1156,16 @@ describe("EPUB.js renderer adapter", () => {
     await expect(
       renderer.loadImage!(images.items[1].id, "viewer", controller.signal),
     ).rejects.toThrow();
-    const calls = book.archive.request.mock.calls.length;
+    const calls = book.blob.mock.calls.length;
     await expect(
       renderer.loadImage!(images.items[2].id, "viewer", controller.signal),
     ).rejects.toThrow();
-    expect(book.archive.request).toHaveBeenCalledTimes(calls);
-    Object.assign(book.archive, {
-      zip: { file: vi.fn(() => ({ _data: { uncompressedSize: 17 * 1024 * 1024 } })) },
-    });
+    expect(book.blob).toHaveBeenCalledTimes(calls);
+    book.entry.mockReturnValue({ name: "picture", size: 17 * 1024 * 1024 });
     await expect(
       renderer.loadImage!(images.items[0].id, "viewer", controller.signal),
     ).rejects.toThrow();
-    expect(book.archive.request).toHaveBeenCalledTimes(calls);
+    expect(book.blob).toHaveBeenCalledTimes(calls);
     renderer.releaseImage!("blob:foreign");
     expect(URL.revokeObjectURL).not.toHaveBeenCalledWith("blob:foreign");
     renderer.dispose();
@@ -1593,7 +1179,7 @@ describe("EPUB.js renderer adapter", () => {
     const { book, display } = mockBook([first, second]);
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    book.load.mockImplementation(async (url) => {
+    book.document.mockImplementation(async (url) => {
       if (url === "/two.xhtml") throw Error("private");
       return first.document;
     });
@@ -1602,7 +1188,7 @@ describe("EPUB.js renderer adapter", () => {
     expect(images.failedSections).toBe(1);
     expect(images.items).toHaveLength(1);
     let finish!: (blob: Blob) => void;
-    book.archive.request.mockImplementation(
+    book.blob.mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = resolve as never;
@@ -1616,7 +1202,7 @@ describe("EPUB.js renderer adapter", () => {
     expect(await renderer.goToImage!(images.items[0].id, new AbortController().signal)).toBe(false);
     expect(display).toHaveBeenCalledTimes(calls);
     let resolve!: (document: Document) => void;
-    book.load.mockImplementationOnce(
+    book.document.mockImplementationOnce(
       () =>
         new Promise((done) => {
           resolve = done;
@@ -1631,10 +1217,11 @@ describe("EPUB.js renderer adapter", () => {
   it("jumps to an actual image element and publishes its location only on explicit navigation", async () => {
     const first = section("one.xhtml", "", true, '<p>before</p><img src="one.png"><p>after</p>');
     const { rendition, display } = mockBook([first]);
+    first.document.querySelector("img")!.getBoundingClientRect = () =>
+      new DOMRect(1200, 40, 300, 200);
     const contents = {
       document: first.document,
       sectionIndex: 0,
-      cfiFromRange: vi.fn(() => "epubcfi(image)"),
       // The page shown starts at the paragraph after the image.
       range: vi.fn(() => {
         const range = first.document.createRange();
@@ -1662,13 +1249,17 @@ describe("EPUB.js renderer adapter", () => {
     expect(binding.onLocationChanged).not.toHaveBeenCalled();
     expect(await renderer.goToImage!(images.items[0].id, new AbortController().signal)).toBe(true);
     expect(display.mock.calls.length).toBeGreaterThan(calls);
-    expect(display).toHaveBeenLastCalledWith(expect.stringMatching(/^one\.xhtml#komori/));
-    // The jump's place is saved, and the temporary id the jump gave the image is gone.
+    // The page holding the image's own box is shown.
+    expect(display).toHaveBeenLastCalledWith("one.xhtml");
+    expect(rendition.showBox).toHaveBeenCalledExactlyOnceWith(
+      contents,
+      expect.objectContaining({ left: 1200, top: 40 }),
+    );
+    // The jump's place is saved.
     expect(binding.onLocationChanged).toHaveBeenCalledOnce();
     expect(binding.onLocationChanged).toHaveBeenCalledWith(
       expect.objectContaining({ spineIndex: 0, progress: "before".length / "beforeafter".length }),
     );
-    expect(first.document.querySelector('[id^="komori-point"]')).toBeNull();
     renderer.dispose();
   });
 
@@ -1697,8 +1288,36 @@ describe("EPUB.js renderer adapter", () => {
     for (const query of ["よ", "styling", "excluded", "no matches"])
       expect((await renderer.searchBook!(query, "book", search.signal)).matches).toHaveLength(0);
     expect((await renderer.searchBook!("LATIN", "book", search.signal)).matches).toHaveLength(1);
-    expect(book.load).toHaveBeenCalledWith("/private/one.xhtml");
+    expect(book.document).toHaveBeenCalledWith("/private/one.xhtml");
     await expect(renderer.searchBook!("a".repeat(257), "book", search.signal)).rejects.toThrow();
+    renderer.dispose();
+  });
+
+  it("reads only the sections native code did not rule out of a search", async () => {
+    const sections = [
+      section("Text/one.xhtml", "Nothing here"),
+      section("Text/two.xhtml", "The word is here"),
+      section("Text/notes.xhtml", "A word aside", false),
+      section("Text/three.xhtml", "Another word there"),
+    ];
+    const { book } = mockBook(sections, []);
+    numberEntries(book, sections);
+    const renderer = epubRendererFactory(id)();
+    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+    const search = () => renderer.searchBook!("word", "book", new AbortController().signal);
+    const own = await search();
+    expect(own.matches.map((match) => match.section)).toEqual([2, 4]);
+    book.document.mockClear();
+    vi.mocked(findNativeSections).mockClear();
+    // The last section is one native code could not read, so the Reader searches it.
+    vi.mocked(findNativeSections).mockResolvedValueOnce([false, true, undefined]);
+    const matches = (results: typeof own) => results.matches.map((match) => ({ ...match, id: "" }));
+    expect(matches(await search())).toEqual(matches(own));
+    expect(findNativeSections).toHaveBeenCalledExactlyOnceWith(url, "word", [0, 1, 3]);
+    expect(book.document.mock.calls.map(([href]) => href)).toEqual([
+      "/Text/two.xhtml",
+      "/Text/three.xhtml",
+    ]);
     renderer.dispose();
   });
 
@@ -1710,7 +1329,7 @@ describe("EPUB.js renderer adapter", () => {
     const controller = new AbortController();
     const result = await renderer.searchBook!("match", "book", controller.signal);
     let resolve!: (value: Document) => void;
-    book.load.mockImplementationOnce(
+    book.document.mockImplementationOnce(
       () =>
         new Promise((done) => {
           resolve = done;
@@ -1726,7 +1345,7 @@ describe("EPUB.js renderer adapter", () => {
     const fresh = await renderer.searchBook!("match", "book", next.signal);
     await renderer.searchBook!("after", "book", next.signal);
     expect(await renderer.goToSearchResult!(fresh.matches[0].id, next.signal)).toBe(false);
-    book.load.mockImplementationOnce(
+    book.document.mockImplementationOnce(
       () =>
         new Promise((done) => {
           resolve = done;
@@ -1748,21 +1367,20 @@ describe("EPUB.js renderer adapter", () => {
     const { rendition, display } = mockBook([original]);
     const binding = positionBinding();
     // The page shown starts at the book's start, or at the match once displayed there.
-    let target = "";
-    display.mockImplementation(async (displayed?: string) => {
-      target = displayed ?? "";
-    });
+    let shown = "";
+    (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>).getBoundingClientRect =
+      function (this: Range) {
+        shown = this.toString();
+        return new DOMRect(0, 0, 1, 1);
+      };
     const contents = {
       document: original.document,
       sectionIndex: 0,
-      cfiFromRange: vi.fn(
-        (range: Range) => `epubcfi(${range.startContainer.textContent}:${range.startOffset})`,
-      ),
       range: vi.fn(() => {
         const range = original.document.createRange();
         const paragraph = original.document.querySelector("p")!;
         const ruby = original.document.querySelector("ruby")!;
-        range.setStart(target === "epubcfi(読:0)" ? ruby.firstChild! : paragraph.firstChild!, 0);
+        range.setStart(shown === "読" ? ruby.firstChild! : paragraph.firstChild!, 0);
         return range;
       }),
     };
@@ -1791,7 +1409,9 @@ describe("EPUB.js renderer adapter", () => {
       const jumped = renderer.goToSearchResult!(result.matches[0].id, controller.signal);
       await vi.advanceTimersByTimeAsync(0);
       expect(await jumped).toBe(true);
-      expect(display).toHaveBeenCalledWith("epubcfi(読:0)");
+      expect(display.mock.calls).toEqual([["one.xhtml"]]);
+      expect(rendition.showBox).toHaveBeenCalledOnce();
+      expect(shown).toBe("読");
       // The page the match shows on, which starts at it: "before " of the section's text,
       // ruby included, leads it.
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
@@ -1827,7 +1447,6 @@ describe("EPUB.js renderer adapter", () => {
         document: sections[1].document,
         sectionIndex: 1,
         range: () => range,
-        cfiFromRange: vi.fn(),
       },
     ] as never);
     rendition.currentLocation.mockReturnValue({
@@ -1860,7 +1479,7 @@ describe("EPUB.js renderer adapter", () => {
     const range = original.document.createRange();
     range.setStart(original.document.querySelector("p")!.firstChild!, 0);
     rendition.getContents.mockReturnValue([
-      { document: original.document, sectionIndex: 0, range: () => range, cfiFromRange: vi.fn() },
+      { document: original.document, sectionIndex: 0, range: () => range },
     ] as never);
     rendition.currentLocation.mockReturnValue({
       start: { index: 0, href: "one.xhtml", cfi: "epubcfi(current)", displayed: { page: 1 } },
@@ -1949,7 +1568,7 @@ describe("EPUB.js renderer adapter", () => {
     const { book } = mockBook([original]);
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    book.load.mockRejectedValueOnce(Error("private/archive-entry"));
+    book.document.mockRejectedValueOnce(Error("private/archive-entry"));
     await expect(
       renderer.searchBook!("match", "book", new AbortController().signal),
     ).rejects.toThrow();
@@ -1960,220 +1579,31 @@ describe("EPUB.js renderer adapter", () => {
     renderer.dispose();
   });
 
-  it("uses continuous scrolling and keeps EPUB.js cleanup from removing absent views", async () => {
-    const { book, rendition } = mockBook();
-    const container = document.createElement("div");
-    const trim = vi.fn(async () => undefined);
-    const erase = vi.fn();
-    const shown: Array<{
-      element: HTMLElement;
-      section: { index: number; prev(): null; next(): null };
-    }> = [];
-    Object.assign(rendition.manager, {
-      container,
-      views: { all: () => shown, displayed: () => shown, remove: vi.fn() },
-      trim,
-      erase,
-    });
-    const renderer = epubRendererFactory(id)();
-    expect(
-      await renderer.mount(
-        document.createElement("div"),
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { fontSize: 16, viewMode: "continuous" },
-      ),
-    ).toBe("ready");
-    expect(book.renderTo).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
-      // An unbounded offset has EPUB.js lay out and keep every linear section. Images take
-      // the reading area's size limits, which need no section measured, and the views are
-      // grouped, so a section's layout does not lay out every view.
-      expect.objectContaining({
-        manager: "continuous",
-        flow: "scrolled",
-        offset: Number.POSITIVE_INFINITY,
-        limitImages: false,
-        groupViews: 32,
-      }),
-    );
-    const guarded = rendition.manager as typeof rendition.manager & {
-      trim(): Promise<unknown>;
-      erase(view: (typeof shown)[number]): void;
-    };
-    await guarded.trim();
-    expect(trim).not.toHaveBeenCalled();
-    const view = {
-      element: document.createElement("div"),
-      section: { index: 0, prev: () => null, next: () => null },
-    };
-    container.append(view.element);
-    shown.push(view);
-    await guarded.trim();
-    expect(trim).toHaveBeenCalledOnce();
-    shown.pop();
-    guarded.erase(view);
-    expect(erase).not.toHaveBeenCalled();
-    shown.push(view);
-    guarded.erase(view);
-    expect(erase).toHaveBeenCalledOnce();
-    renderer.dispose();
-  });
-
-  it("shows a continuous section only when it is not already shown", async () => {
-    const { rendition } = mockBook();
-    const element = document.createElement("div");
-    const iframe = document.createElement("iframe");
-    element.append(iframe);
-    const show = vi.fn(() => {
-      element.style.visibility = "visible";
-      iframe.style.visibility = "visible";
-    });
-    const view = {
-      element,
-      iframe,
-      section: { index: 0, prev: () => null, next: () => null },
-      display: vi.fn(async () => undefined),
-      show,
-    };
-    Object.assign(rendition.manager, {
-      container: document.createElement("div"),
-      views: { all: () => [], displayed: () => [], remove: vi.fn() },
-      createView: () => view,
-    });
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 16, viewMode: "continuous" },
-    );
-    const created = (rendition.manager as unknown as { createView(): typeof view }).createView();
-    // EPUB.js shows every view again after each section it adds, forcing a layout each time.
-    created.show();
-    created.show();
-    created.show();
-    expect(show).toHaveBeenCalledOnce();
-    element.style.visibility = "hidden";
-    created.show();
-    expect(show).toHaveBeenCalledTimes(2);
-    renderer.dispose();
-  });
-
-  it("waits for a continuous section's display under way instead of rendering it again", async () => {
-    const { rendition } = mockBook();
-    // EPUB.js loads the section again on each request, and its frame's load event ends
-    // only the latest one.
-    let load = () => {};
-    const display = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          load = () => resolve(view);
-        }),
-    );
-    const view = {
-      element: document.createElement("div"),
-      section: { index: 0, prev: () => null, next: () => null },
-      display,
-    };
-    const destroy = vi.fn();
-    Object.assign(rendition.manager, {
-      container: document.createElement("div"),
-      views: { all: () => [], displayed: () => [], remove: vi.fn(), destroy },
-      createView: () => view,
-    });
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 16, viewMode: "continuous" },
-    );
-    const manager = rendition.manager as unknown as {
-      createView(): typeof view;
-      views: { destroy(view: unknown): void };
-    };
-    const created = manager.createView();
-    const settled = (promise: Promise<unknown>) => {
-      const outcome = { value: undefined as unknown, error: undefined as unknown };
-      promise.then(
-        (value) => (outcome.value = value),
-        (error: unknown) => (outcome.error = error),
-      );
-      return outcome;
-    };
-    // EPUB.js's display adds the section, and an update asks for it while it renders.
-    const added = settled(created.display());
-    const updated = settled(created.display());
-    load();
-    await waitUntil(() => expect(added.value).toBe(view));
-    expect(updated.value).toBe(view);
-    expect(display).toHaveBeenCalledOnce();
-    // Removing the view ends every display waiting for it.
-    const scrolled = settled(created.display());
-    const again = settled(created.display());
-    manager.views.destroy(created);
-    await waitUntil(() => expect(scrolled.error).toEqual(new Error("Section removed")));
-    expect(again.error).toEqual(new Error("Section removed"));
-    expect(destroy).toHaveBeenCalledOnce();
-    renderer.dispose();
-  });
-
-  it("lets EPUB.js's queue go on after a section removed while it renders", async () => {
-    const { rendition } = mockBook();
-    // The section's frame never loads: it was removed before EPUB.js finished rendering it.
-    const view = {
-      element: document.createElement("div"),
-      section: { index: 0, prev: () => null, next: () => null },
-      display: vi.fn(() => new Promise(() => {})),
-    };
-    const queue = new Queue(rendition.manager);
-    Object.assign(rendition.manager, {
-      container: document.createElement("div"),
-      views: { all: () => [], displayed: () => [], remove: vi.fn(), destroy: vi.fn() },
-      createView: () => view,
-      q: queue,
-    });
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 16, viewMode: "continuous" },
-    );
-    const manager = rendition.manager as unknown as {
-      createView(): typeof view;
-      views: { destroy(view: unknown): void };
-    };
-    const created = manager.createView();
-    // EPUB.js renders a section it adds as a task of its queue, and a jump waits behind it.
-    const rendering = queue.enqueue(() => created.display()) as Promise<unknown>;
-    rendering.catch(() => undefined);
-    const navigation = vi.fn();
-    void queue.enqueue(navigation);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(navigation).not.toHaveBeenCalled();
-    manager.views.destroy(created);
-    await waitUntil(() => expect(navigation).toHaveBeenCalledOnce());
-    await expect(rendering).rejects.toThrow("Section removed");
-    renderer.dispose();
-  });
+  it.each(["paginated", "continuous", "semi-continuous", "vn"] as const)(
+    "shows a book in the view its %s mode asks for",
+    async (viewMode) => {
+      mockBook();
+      const host = document.createElement("div");
+      const renderer = epubRendererFactory(id)();
+      expect(
+        await renderer.mount(
+          host,
+          new AbortController().signal,
+          vi.fn(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          { fontSize: 16, viewMode },
+        ),
+      ).toBe("ready");
+      const [shown, other] = viewMode === "paginated" ? [paged, scrolled] : [scrolled, paged];
+      expect(shown).toHaveBeenCalledOnce();
+      expect(shown.mock.lastCall![0]).toBe(host);
+      expect(other).not.toHaveBeenCalled();
+      renderer.dispose();
+    },
+  );
 
   it("releases a continuous book's scroll listener, observers and settle timer at dispose", async () => {
     const observers: Array<Set<unknown>> = [];
@@ -2198,7 +1628,7 @@ describe("EPUB.js renderer adapter", () => {
     const { rendition } = mockBook([section("Text/one.xhtml", "一")]);
     const container = document.createElement("div");
     document.body.append(container);
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
@@ -2233,534 +1663,11 @@ describe("EPUB.js renderer adapter", () => {
     }
   });
 
-  it("keeps the text in view in place when a continuous section before it changes size or is removed", async () => {
-    const observers: Array<{
-      callback: (entries: Array<{ target: Element }>) => void;
-      targets: Set<unknown>;
-    }> = [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        private readonly entry: (typeof observers)[number];
-        constructor(callback: (entries: Array<{ target: Element }>) => void) {
-          this.entry = { callback, targets: new Set() };
-          observers.push(this.entry);
-        }
-        observe(target: unknown) {
-          this.entry.targets.add(target);
-        }
-        unobserve(target: unknown) {
-          this.entry.targets.delete(target);
-        }
-        disconnect() {
-          this.entry.targets.clear();
-        }
-      },
-    );
-    const { rendition } = mockBook([
-      section("Text/one.xhtml", "一"),
-      section("Text/two.xhtml", "二"),
-      section("Text/three.xhtml", "三"),
-    ]);
-    const container = document.createElement("div");
-    document.body.append(container);
-    vi.spyOn(container, "getBoundingClientRect").mockImplementation(
-      () => ({ top: 0, bottom: 500, left: 0, right: 100, width: 100, height: 500 }) as DOMRect,
-    );
-    // jsdom has no layout: the sections stack from the top of the scrolled container.
-    const heights = [300, 400, 300];
-    const shown: Array<{
-      element: HTMLElement;
-      section: { index: number; prev(): null; next(): null };
-      display: () => Promise<undefined>;
-    }> = [];
-    const views = heights.map((_, index) => {
-      const element = document.createElement("div");
-      const view = {
-        element,
-        section: { index, prev: () => null, next: () => null },
-        display: async () => undefined,
-      };
-      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() => {
-        const before = shown.slice(0, shown.indexOf(view));
-        const top =
-          before.reduce((sum, other) => sum + heights[other.section.index], 0) -
-          container.scrollTop;
-        const height = heights[index];
-        return { top, bottom: top + height, left: 0, right: 100, width: 100, height } as DOMRect;
-      });
-      return view;
-    });
-    let created = 0;
-    Object.assign(rendition.manager, {
-      container,
-      settings: { axis: "vertical", direction: "ltr" },
-      views: {
-        all: () => shown,
-        displayed: () => shown,
-        remove: (view: (typeof shown)[number]) => {
-          shown.splice(shown.indexOf(view), 1);
-          view.element.remove();
-        },
-      },
-      createView: () => views[created++],
-      erase: vi.fn(),
-    });
-    const renderer = epubRendererFactory(id)();
-    try {
-      await renderer.mount(
-        document.createElement("div"),
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { fontSize: 16, viewMode: "continuous" },
-      );
-      // The browser's own scroll anchoring would add to the Reader's compensation.
-      expect(container.style.overflowAnchor).toBe("none");
-      const manager = rendition.manager as unknown as {
-        createView(): (typeof shown)[number];
-        erase(view: (typeof shown)[number], above: boolean): void;
-      };
-      for (let i = 0; i < 3; i++) {
-        const view = manager.createView();
-        shown.push(view);
-        container.append(view.element);
-      }
-      const resized = (...changed: number[]) => {
-        const entries = changed.map((index) => ({ target: views[index].element }));
-        for (const { callback, targets } of observers)
-          if (entries.some(({ target }) => targets.has(target))) callback(entries);
-      };
-      // The reading point is 50px into the second section.
-      container.scrollTop = 350;
-      resized(0, 1, 2);
-      expect(container.scrollTop).toBe(350);
-      const secondTop = () => views[1].element.getBoundingClientRect().top;
-
-      // The first section grows once it is laid out, and shrinks again.
-      heights[0] = 450;
-      resized(0);
-      expect(secondTop()).toBe(-50);
-      heights[0] = 250;
-      resized(0);
-      expect(secondTop()).toBe(-50);
-      // The section holding the reading point, and those after it, change nothing.
-      heights[1] = 500;
-      heights[2] = 600;
-      resized(1, 2);
-      expect(secondTop()).toBe(-50);
-
-      // Removing the first section keeps the second where it is.
-      manager.erase(views[0], true);
-      expect(shown).toEqual([views[1], views[2]]);
-      expect(secondTop()).toBe(-50);
-      expect(container.scrollTop).toBe(50);
-    } finally {
-      renderer.dispose();
-      container.remove();
-    }
-  });
-
-  it("keeps the text in view in place as soon as a section loaded before it is sized", async () => {
-    // The observer is never called back: what is measured before the next frame counts.
-    const observed: Array<(entries: Array<{ target: Element }>) => void> = [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(callback: (entries: Array<{ target: Element }>) => void) {
-          observed.push(callback);
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    const { rendition } = mockBook(
-      ["一", "二", "三"].map((text, index) =>
-        Object.assign(section(`Text/${index}.xhtml`, text), { index }),
-      ),
-    );
-    const container = document.createElement("div");
-    document.body.append(container);
-    vi.spyOn(container, "getBoundingClientRect").mockImplementation(
-      () => ({ top: 0, bottom: 500, left: 0, right: 100, width: 100, height: 500 }) as DOMRect,
-    );
-    // jsdom has no layout: the sections stack from the top of the scrolled container, each
-    // as tall as EPUB.js last sized it.
-    const heights = [0, 400, 300];
-    const shown: Array<{
-      element: HTMLElement;
-      section: { index: number; prev(): null; next(): null };
-      display: () => Promise<undefined>;
-      reframe(width: number, height: number): void;
-    }> = [];
-    const views = heights.map((_, index) => {
-      const element = document.createElement("div");
-      const view = {
-        element,
-        section: { index, prev: () => null, next: () => null },
-        display: async () => undefined,
-        reframe: (_width: number, height: number) => {
-          heights[index] = height;
-        },
-      };
-      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() => {
-        const before = shown.slice(0, shown.indexOf(view));
-        const top =
-          before.reduce((sum, other) => sum + heights[other.section.index], 0) -
-          container.scrollTop;
-        const height = heights[index];
-        return { top, bottom: top + height, left: 0, right: 100, width: 100, height } as DOMRect;
-      });
-      return view;
-    });
-    let release = () => {};
-    const loading = new Promise<void>((resolve) => (release = resolve));
-    const manager = Object.assign(rendition.manager, {
-      container,
-      settings: { axis: "vertical", direction: "ltr" },
-      views: {
-        all: () => shown,
-        displayed: () => shown,
-        first: () => shown[0],
-        last: () => shown.at(-1),
-        remove: vi.fn(),
-      },
-      createView: (added: { index: number }) => views[added.index],
-      // EPUB.js adds the section before the first one shown, still unsized.
-      check: vi.fn(async () => {
-        const view = manager.createView({ index: 0 });
-        shown.unshift(view);
-        return true;
-      }),
-      fill: vi.fn(() => loading),
-    });
-    const renderer = epubRendererFactory(id)();
-    try {
-      expect(
-        await renderer.mount(
-          document.createElement("div"),
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          { fontSize: 16, viewMode: "continuous" },
-        ),
-      ).toBe("ready");
-      expect(manager.fill).toHaveBeenCalledOnce();
-      shown.push(manager.createView({ index: 1 }), manager.createView({ index: 2 }));
-      // The reading point is 50px into the second section.
-      container.scrollTop = 50;
-      for (const callback of observed) callback(shown.map(({ element }) => ({ target: element })));
-      const secondTop = () => views[1].element.getBoundingClientRect().top;
-      expect(secondTop()).toBe(-50);
-
-      // As the rest of the book loads, the first section is added and sized.
-      await manager.check();
-      views[0].reframe(100, 300);
-      expect(secondTop()).toBe(-50);
-      // The next frame's measurement finds nothing more to follow.
-      for (const callback of observed) callback([{ target: views[0].element }]);
-      expect(secondTop()).toBe(-50);
-      expect(container.scrollTop).toBe(350);
-    } finally {
-      release();
-      renderer.dispose();
-      container.remove();
-    }
-  });
-
-  /** With `opening`, the book's first display waits for it, and `mounted` for the mount. */
-  async function mountLongContinuous(count: number, opening?: Promise<void>) {
-    const { rendition, display: shown } = mockBook(
-      Array.from({ length: count }, (_, index) => section(`Text/${index}.xhtml`, `${index}`)),
-    );
-    const container = document.createElement("div");
-    document.body.append(container);
-    vi.spyOn(container, "getBoundingClientRect").mockImplementation(
-      () => ({ top: 0, bottom: 500, left: 0, right: 100, width: 100, height: 500 }) as DOMRect,
-    );
-    // jsdom has no layout: every section is 100px tall, loaded or not.
-    const views = Array.from({ length: count }, (_, index) => {
-      const element = document.createElement("div");
-      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() => {
-        const top = index * 100 - container.scrollTop;
-        return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100 } as DOMRect;
-      });
-      const view = {
-        element,
-        section: { index, href: `Text/${index}.xhtml`, prev: () => null, next: () => null },
-        displayed: true,
-        display: vi.fn(async () => {
-          view.displayed = true;
-          return view;
-        }),
-        destroy: vi.fn(() => {
-          view.displayed = false;
-        }),
-        show: vi.fn(),
-        hide: vi.fn(),
-      };
-      return view;
-    });
-    const update = vi.fn(async () => undefined);
-    const display = vi.fn(async () => undefined);
-    const manager = rendition.manager as typeof rendition.manager & {
-      resize(): void;
-      clear(): void;
-      updateLayout(): void;
-    };
-    Object.assign(manager, {
-      container,
-      settings: { axis: "vertical", direction: "ltr" },
-      views: {
-        all: () => views,
-        displayed: () => views.filter((view) => view.displayed),
-        remove: vi.fn(),
-      },
-      update,
-      display,
-      // EPUB.js follows a window resize by clearing every view and laying the pages out again.
-      resize: vi.fn(() => {
-        manager.clear();
-        manager.updateLayout();
-      }),
-    });
-    if (opening) shown.mockImplementationOnce(() => opening.then(() => undefined));
-    const renderer = epubRendererFactory(id)();
-    const mounted = renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 16, viewMode: "continuous" },
-    );
-    if (opening) await waitUntil(() => expect(shown).toHaveBeenCalled());
-    else await mounted;
-    const rendered = rendition.on.mock.calls.find(([name]) => name === "rendered")?.[1] as (
-      section: unknown,
-      view: unknown,
-    ) => void;
-    return {
-      manager: rendition.manager as unknown as {
-        update(): Promise<unknown>;
-        display(section: unknown, target?: string): Promise<unknown>;
-        resize(): void;
-        clear: ReturnType<typeof vi.fn<() => void>>;
-        updateLayout: ReturnType<typeof vi.fn<() => void>>;
-      },
-      update,
-      display,
-      views,
-      container,
-      // EPUB.js reports each section once it has rendered and run its content hooks.
-      rendered: (first: number, last: number) => {
-        for (const view of views.slice(first, last + 1)) rendered(view.section, view);
-      },
-      loaded: () => views.flatMap((view) => (view.displayed ? [view.section.index] : [])),
-      mounted,
-      dispose: () => {
-        renderer.dispose();
-        container.remove();
-      },
-    };
-  }
-
-  const sectionRange = (first: number, last: number) =>
-    Array.from({ length: last - first + 1 }, (_, index) => first + index);
-
-  it("keeps only the sections near the reading area loaded in a continuous book too long for its frames", async () => {
-    const book = await mountLongContinuous(450);
-    try {
-      // A section is released only once it has rendered and run its content hooks.
-      book.container.scrollTop = 20_000;
-      await book.manager.update();
-      expect(book.views[0].destroy).not.toHaveBeenCalled();
-      // 200 sections in, each section rendered far from the reading area is released.
-      book.rendered(0, 449);
-      expect(book.loaded()).toEqual(sectionRange(176, 228));
-      expect(book.views[0].destroy).toHaveBeenCalled();
-      expect(book.views[200].destroy).not.toHaveBeenCalled();
-
-      // After a scroll, EPUB.js's update loads the sections near the new reading area.
-      book.container.scrollTop = 30_000;
-      await book.manager.update();
-      expect(book.update).not.toHaveBeenCalled();
-      expect(book.loaded()).toEqual(sectionRange(276, 328));
-      expect(book.views[300].display).toHaveBeenCalled();
-      expect(book.views[300].show).toHaveBeenCalled();
-      book.rendered(276, 328);
-
-      // Showing a released section scrolls to where it lies instead of laying the book out again.
-      await book.manager.display(book.views[100].section, "Text/100.xhtml");
-      expect(book.display).not.toHaveBeenCalled();
-      expect(book.container.scrollTop).toBe(10_000);
-      expect(book.loaded()).toEqual(sectionRange(76, 128));
-      book.rendered(76, 128);
-
-      // A point within a released section is found once it loads.
-      await book.manager.display(book.views[300].section, "Text/300.xhtml#note");
-      expect(book.container.scrollTop).toBe(30_000);
-      expect(book.display).toHaveBeenCalledWith(book.views[300].section, "Text/300.xhtml#note");
-      expect(book.views[300].displayed).toBe(true);
-      // The section last shown stays loaded wherever the reading area goes.
-      book.rendered(276, 328);
-      book.container.scrollTop = 40_000;
-      await book.manager.update();
-      expect(book.loaded()).toEqual([...sectionRange(276, 324), ...sectionRange(376, 428)]);
-
-      // A window resize keeps every view, laid out again in place as the host's size is
-      // followed: the released sections keep their places.
-      book.manager.resize();
-      expect(book.manager.clear).not.toHaveBeenCalled();
-      expect(book.manager.updateLayout).not.toHaveBeenCalled();
-    } finally {
-      book.dispose();
-    }
-  });
-
-  it.each([400, 450])(
-    "leaves a resize to EPUB.js while a continuous book of %i sections opens, then keeps its views",
-    async (count) => {
-      let open!: () => void;
-      const book = await mountLongContinuous(
-        count,
-        new Promise<void>((resolve) => {
-          open = resolve;
-        }),
-      );
-      try {
-        // Before the book shows, EPUB.js clears and lays the book out again as it would.
-        book.manager.resize();
-        expect(book.manager.clear).toHaveBeenCalledOnce();
-        expect(book.manager.updateLayout).toHaveBeenCalledOnce();
-        open();
-        expect(await book.mounted).toBe("ready");
-        // Once it shows, a resize keeps every view, laid out again in place.
-        book.manager.clear.mockClear();
-        book.manager.updateLayout.mockClear();
-        book.manager.resize();
-        expect(book.manager.clear).not.toHaveBeenCalled();
-        expect(book.manager.updateLayout).not.toHaveBeenCalled();
-      } finally {
-        book.dispose();
-      }
-    },
-  );
-
-  it("keeps every section loaded in a continuous book its frames allow", async () => {
-    const book = await mountLongContinuous(400);
-    try {
-      book.container.scrollTop = 20_000;
-      book.rendered(0, 399);
-      expect(book.loaded()).toEqual(sectionRange(0, 399));
-      // Every section lies within EPUB.js's unbounded offset: an update loads and shows each
-      // without measuring them.
-      book.views[5].displayed = false;
-      vi.mocked(book.views[200].element.getBoundingClientRect).mockClear();
-      await book.manager.update();
-      expect(book.update).not.toHaveBeenCalled();
-      expect(book.views[5].display).toHaveBeenCalled();
-      expect(book.views[5].show).toHaveBeenCalled();
-      expect(book.views[200].show).toHaveBeenCalled();
-      expect(book.views[200].element.getBoundingClientRect).not.toHaveBeenCalled();
-      expect(book.loaded()).toEqual(sectionRange(0, 399));
-
-      // A window resize keeps every view, laid out again as the host's size is followed.
-      book.manager.clear.mockClear();
-      book.manager.updateLayout.mockClear();
-      book.manager.resize();
-      expect(book.manager.clear).not.toHaveBeenCalled();
-      expect(book.manager.updateLayout).not.toHaveBeenCalled();
-      book.manager.clear();
-      expect(book.manager.clear).toHaveBeenCalledOnce();
-    } finally {
-      book.dispose();
-    }
-  });
-
-  it("fits a continuous book's views to their text only once every view is laid out again", async () => {
-    const { rendition } = mockBook();
-    const steps: string[] = [];
-    // Each measurement after another view was resized would lay the whole book out again.
-    const fresh = [100, 300].map((height, index) => {
-      const view = {
-        element: document.createElement("div"),
-        iframe: document.createElement("iframe"),
-        section: { index, prev: () => null, next: () => null },
-        settings: { axis: "vertical" },
-        lockedWidth: 600,
-        _width: 600,
-        _height: 100,
-        contents: {
-          document: document.implementation.createHTMLDocument(),
-          sectionIndex: index,
-          textHeight: () => {
-            steps.push(`measure ${index}`);
-            return height;
-          },
-        },
-        display: vi.fn(async () => undefined),
-        ownExpand: vi.fn(),
-        expand: (): void => view.ownExpand(),
-        // EPUB.js expands a view to its text as it locks the view's size.
-        size: vi.fn(() => {
-          steps.push(`size ${index}`);
-          view.expand();
-        }),
-        reframe: vi.fn((_width: number, frameHeight: number) => {
-          steps.push(`frame ${index}`);
-          view._height = frameHeight;
-        }),
-      };
-      return view;
-    });
-    const created: typeof fresh = [];
-    Object.assign(rendition.manager, {
-      container: document.createElement("div"),
-      settings: { axis: "vertical", direction: "ltr" },
-      views: { all: () => created, displayed: () => created, remove: vi.fn() },
-      viewSettings: { width: 600, height: 500 },
-      createView: () => fresh[created.length],
-    });
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 16, viewMode: "continuous" },
-    );
-    const manager = rendition.manager as unknown as { createView(): (typeof fresh)[number] };
-    created.push(manager.createView());
-    created.push(manager.createView());
-    rendition.getContents.mockReturnValue(created.map((view) => view.contents) as never);
-
-    await renderer.setPresentation?.({ fontSize: 16, viewMode: "continuous", sideMargin: 40 });
-    // Every view is sized, then every one measured, then the changed one framed again.
-    expect(steps.slice(0, 5)).toEqual(["size 0", "size 1", "measure 0", "measure 1", "frame 1"]);
-    expect(fresh[1].reframe).toHaveBeenCalledWith(600, 300);
-    expect(fresh[0].reframe).not.toHaveBeenCalled();
-    expect(fresh[0].ownExpand).not.toHaveBeenCalled();
-    renderer.dispose();
-  });
-
   it("registers only the section a continuous book has just rendered", async () => {
     const { rendition } = mockBook(
       ["one", "two", "three"].map((name) => section(`Text/${name}.xhtml`, name)),
     );
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container: document.createElement("div"),
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
@@ -2784,7 +1691,6 @@ describe("EPUB.js renderer adapter", () => {
     const contents = [0, 1, 2].map((index) => ({
       document: document.implementation.createHTMLDocument(),
       sectionIndex: index,
-      cfiFromRange: vi.fn(),
     }));
     for (const [index, item] of contents.entries()) {
       rendition.getContents.mockReturnValue(contents.slice(0, index + 1) as never);
@@ -2794,70 +1700,6 @@ describe("EPUB.js renderer adapter", () => {
     expect(onContentDocument.mock.calls).toEqual(contents.map((item) => [item.document]));
     renderer.dispose();
   });
-
-  it.each(["continuous", "semi-continuous"] as const)(
-    "sizes vertical %s sections to their content instead of rounding to page widths",
-    async (viewMode) => {
-      const { rendition } = mockBook();
-      const iframe = document.createElement("iframe");
-      const textWidth = vi.fn(() => 580);
-      const reframe = vi.fn((width: number, height: number) => {
-        iframe.style.width = `${width}px`;
-        iframe.style.height = `${height}px`;
-      });
-      const expand = vi.fn(() => reframe(Math.ceil(textWidth() / 680) * 680, 773));
-      const view = {
-        element: document.createElement("div"),
-        iframe,
-        lockedHeight: 773,
-        contents: { document, textWidth },
-        settings: { axis: "horizontal" },
-        section: { index: 0, prev: () => null, next: () => null },
-        display: vi.fn(async () => undefined),
-        expand,
-        reframe,
-      };
-      Object.assign(rendition.manager, {
-        container: document.createElement("div"),
-        views: { all: () => [], displayed: () => [], remove: vi.fn() },
-        createView: () => view,
-      });
-      const renderer = epubRendererFactory(id)();
-      await renderer.mount(
-        document.createElement("div"),
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { fontSize: 26, viewMode, writingMode: "vertical" },
-      );
-      const created = (rendition.manager as unknown as { createView(): typeof view }).createView();
-      created.expand();
-      expect(reframe).toHaveBeenLastCalledWith(581, 773);
-      expect(expand).not.toHaveBeenCalled();
-      created.expand();
-      expect(reframe).toHaveBeenCalledOnce();
-      // A long text section followed by an illustration formerly left 464px blank.
-      textWidth.mockReturnValue(6335);
-      created.expand();
-      expect(reframe).toHaveBeenLastCalledWith(6336, 773);
-      view.lockedHeight = 600;
-      created.expand();
-      expect(reframe).toHaveBeenLastCalledWith(6336, 600);
-      textWidth.mockReturnValue(Number.NaN);
-      created.expand();
-      expect(expand).toHaveBeenCalledOnce();
-      // Horizontal scrolling documents and their existing height sizing stay owned
-      // by EPUB.js.
-      view.settings.axis = "vertical";
-      textWidth.mockReturnValue(580);
-      created.expand();
-      expect(expand).toHaveBeenCalledTimes(2);
-      renderer.dispose();
-    },
-  );
 
   it("hands the book's own links to the Reader and applies a presentation chosen during the jump after it", async () => {
     const { rendition, display } = mockBook([
@@ -2879,26 +1721,21 @@ describe("EPUB.js renderer adapter", () => {
     );
     try {
       const shown = document.implementation.createHTMLDocument("");
-      const emit = vi.fn();
-      const contents = { document: shown, sectionIndex: 0, emit, textWidth: () => 600 };
+      const contents = { document: shown, sectionIndex: 0, followLink: undefined as unknown };
       for (const [hook] of register.mock.calls) await hook(contents);
-      const emitted = contents.emit as (type: string, ...rest: unknown[]) => void;
-      // Other events reach EPUB.js as before.
-      emitted("selected", "epubcfi(/6/2!/4/2)");
-      expect(emit).toHaveBeenCalledExactlyOnceWith("selected", "epubcfi(/6/2!/4/2)");
+      const follow = contents.followLink as (path: string) => void;
       // Without the Reader, the adapter follows a link itself.
       display.mockClear();
-      emitted("linkClicked", "Text/notes.xhtml");
+      follow("/Text/notes.xhtml");
       await waitUntil(() => expect(display).toHaveBeenCalledWith("Text/notes.xhtml"));
       await waitUntil(async () => expect(await renderer.goToLink!("Text/one.xhtml")).toBe(true));
       // The Reader takes the link and runs it as its own jump.
       const handler = vi.fn();
       renderer.setLinkHandler!(handler);
       display.mockClear();
-      emitted("linkClicked", "Text/notes.xhtml");
+      follow("/Text/notes.xhtml");
       expect(handler).toHaveBeenCalledExactlyOnceWith("Text/notes.xhtml");
       expect(display).not.toHaveBeenCalled();
-      expect(emit).toHaveBeenCalledOnce();
       // A presentation that reaches the adapter while the jump shows its place applies after it.
       let shownPlace!: () => void;
       display.mockImplementationOnce(
@@ -2943,9 +1780,9 @@ describe("EPUB.js renderer adapter", () => {
     ]) {
       const section = document.implementation.createHTMLDocument("");
       Object.defineProperty(section, "fonts", { value: { load } });
-      const contents = { document: section, textWidth: () => 600, resizeCheck: vi.fn() };
-      for (const [hook] of register.mock.calls) await hook(contents);
-      expect(contents.resizeCheck).toHaveBeenCalled();
+      const contents = { document: section, sectionIndex: 0 };
+      for (const [hook] of register.mock.calls)
+        await expect(hook(contents)).resolves.toBeUndefined();
     }
     renderer.dispose();
   });
@@ -2975,7 +1812,7 @@ describe("EPUB.js renderer adapter", () => {
       '<a id="app" href="ms-settings:display">app</a>' +
       '<a id="script" href="javascript:void 0">script</a>' +
       '<a id="chapter" href="chapter2.xhtml#n1">chapter</a>';
-    // EPUB.js looks for every link without "://" in the book, and leaves "mailto:" alone.
+    // The frame looks for every link without "://" in the book, and leaves "mailto:" alone.
     const findInBook = vi.fn(() => false);
     for (const id of ["app", "script", "chapter"]) section.getElementById(id)!.onclick = findInBook;
     const contents = { document: section, textWidth: () => 600, resizeCheck: vi.fn() };
@@ -3032,7 +1869,6 @@ describe("EPUB.js renderer adapter", () => {
       document: section,
       textWidth: () => 600,
       resizeCheck: vi.fn(),
-      emit: vi.fn(),
     };
     for (const [hook] of register.mock.calls) await hook(contents);
     const click = (target: Element) => {
@@ -3042,9 +1878,9 @@ describe("EPUB.js renderer adapter", () => {
     };
 
     expect(click(section.querySelector("#svg text")!).defaultPrevented).toBe(true);
-    expect(followed).toHaveBeenLastCalledWith("/OPS/text/ch2.xhtml#n%C3%A9");
+    expect(followed).toHaveBeenLastCalledWith("OPS/text/ch2.xhtml#n%C3%A9");
     expect(click(section.getElementById("area")!).defaultPrevented).toBe(true);
-    expect(followed).toHaveBeenLastCalledWith("/OPS/notes.xhtml");
+    expect(followed).toHaveBeenLastCalledWith("OPS/notes.xhtml");
     expect(click(section.querySelector("#svgweb text")!).defaultPrevented).toBe(true);
     expect(click(section.getElementById("areaweb")!).defaultPrevented).toBe(true);
     expect(open.mock.calls).toEqual([["https://example.com/svg"], ["https://example.com/area"]]);
@@ -3053,418 +1889,6 @@ describe("EPUB.js renderer adapter", () => {
     expect(followed).toHaveBeenCalledTimes(2);
     expect(open).toHaveBeenCalledTimes(2);
     renderer.dispose();
-  });
-
-  it("counts a page's side padding once when a paginated section's text starts at its edge", async () => {
-    const { rendition } = mockBook();
-    const register = vi.fn();
-    Object.assign(rendition, { hooks: { content: { register } } });
-    // EPUB.js: the text's width plus the body's side padding, then whole pages.
-    const range = { left: 0, right: 57580 };
-    const contents = {
-      document,
-      textWidth: () => Math.round(range.right - range.left) + 40,
-      resizeCheck: vi.fn(),
-    };
-    document.body.style.paddingLeft = "20px";
-    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
-      configurable: true,
-      writable: true,
-      value: () => ({ left: range.left, right: range.right }) as DOMRect,
-    });
-    const renderer = epubRendererFactory(id)();
-    try {
-      await renderer.mount(
-        document.createElement("div"),
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { fontSize: 20, viewMode: "paginated" },
-      );
-      for (const [hook] of register.mock.calls) await hook(contents);
-      // Forty full columns end at the fortieth page, not before an empty one.
-      expect(contents.textWidth()).toBe(57600);
-      expect(contents.resizeCheck).toHaveBeenCalled();
-      // Text that starts after the padding keeps EPUB.js's measure.
-      range.left = 20;
-      expect(contents.textWidth()).toBe(57600);
-      range.right = 57700;
-      expect(contents.textWidth()).toBe(57720);
-      // A glyph overhanging the body's left edge adds nothing to the pages after the text.
-      range.left = -2;
-      range.right = 57580;
-      expect(contents.textWidth()).toBe(57600);
-      // Right-to-left columns run from the body's right edge: every page after the first
-      // lies to the left of the body, and the padding is measured on the right.
-      document.body.style.direction = "rtl";
-      document.body.style.paddingRight = "20px";
-      vi.spyOn(document.body, "getBoundingClientRect").mockReturnValue({
-        left: 0,
-        right: 1440,
-      } as DOMRect);
-      range.left = 1440 - 57580;
-      range.right = 1440;
-      expect(contents.textWidth()).toBe(57600);
-      range.right = 1420;
-      expect(contents.textWidth()).toBe(57600);
-      range.right = 1442;
-      expect(contents.textWidth()).toBe(57600);
-    } finally {
-      // The page itself is restored whatever failed, so later tests see it unchanged.
-      vi.restoreAllMocks();
-      document.body.style.direction = "";
-      document.body.style.paddingRight = "";
-      Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
-      document.body.style.paddingLeft = "";
-      renderer.dispose();
-    }
-  });
-
-  it.each([
-    { fixed: false, writingMode: "horizontal" as const },
-    { fixed: true, writingMode: "vertical" as const },
-  ])("retains EPUB.js section sizing for $writingMode text (fixed: $fixed)", async (options) => {
-    const { book, rendition } = mockBook();
-    if (options.fixed)
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
-    const expand = vi.fn();
-    const view = {
-      element: document.createElement("div"),
-      iframe: document.createElement("iframe"),
-      lockedHeight: 773,
-      contents: { document, textWidth: () => 580 },
-      settings: { axis: "horizontal" },
-      section: { index: 0, prev: () => null, next: () => null },
-      display: vi.fn(async () => undefined),
-      expand,
-      reframe: vi.fn(),
-    };
-    Object.assign(rendition.manager, {
-      container: document.createElement("div"),
-      views: { all: () => [], displayed: () => [], remove: vi.fn() },
-      createView: () => view,
-    });
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(
-      document.createElement("div"),
-      new AbortController().signal,
-      vi.fn(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { fontSize: 26, viewMode: "continuous", writingMode: options.writingMode },
-    );
-    const created = (rendition.manager as unknown as { createView(): typeof view }).createView();
-    created.expand();
-    expect(expand).toHaveBeenCalledOnce();
-    expect(view.reframe).not.toHaveBeenCalled();
-    renderer.dispose();
-  });
-
-  it("jumps within a continuous book laid out whole without clearing its sections", async () => {
-    const old = Object.assign(section("Text/old.xhtml", "Old text"), { index: 0 });
-    const target = Object.assign(section("Text/new.xhtml", "Target text"), { index: 1 });
-    const { rendition } = mockBook([old, target], [{ label: "Target", href: "Text/new.xhtml" }]);
-    const container = document.createElement("div");
-    const targetElement = document.createElement("div");
-    vi.spyOn(container, "getBoundingClientRect").mockImplementation(
-      () => ({ top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 }) as DOMRect,
-    );
-    vi.spyOn(targetElement, "getBoundingClientRect").mockImplementation(
-      () =>
-        ({
-          top: 200 - container.scrollTop,
-          bottom: 300 - container.scrollTop,
-          left: 0,
-          right: 100,
-          width: 100,
-          height: 100,
-        }) as DOMRect,
-    );
-    const shown = { document: target.document, sectionIndex: 1, cfiFromRange: vi.fn() };
-    const view = {
-      element: targetElement,
-      section: { index: 1, prev: () => null, next: () => null },
-      displayed: false,
-      display: vi.fn(async () => {
-        view.displayed = true;
-        rendition.getContents.mockReturnValue([shown] as never);
-      }),
-      show: vi.fn(),
-    };
-    Object.assign(rendition.manager, {
-      container,
-      settings: { axis: "vertical", direction: "ltr" },
-      views: {
-        all: () => [view],
-        displayed: () => (view.displayed ? [view] : []),
-        remove: vi.fn(),
-      },
-      update: vi.fn(),
-    });
-    const renderer = epubRendererFactory(id)();
-    const saved = positionBinding(Promise.resolve({ spineIndex: 1, progress: 0.3 }));
-    expect(
-      await renderer.mount(
-        document.createElement("div"),
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        saved,
-        undefined,
-        { fontSize: 16, viewMode: "continuous" },
-      ),
-    ).toBe("ready");
-    expect(container.scrollTop).toBe(200);
-    container.scrollTop = 500;
-    view.display.mockClear();
-    view.show.mockClear();
-    expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
-    // Every section stays laid out, so the jump only scrolls to its target.
-    expect(rendition.manager.clear).not.toHaveBeenCalled();
-    expect(container.scrollTop).toBe(200);
-    // Every section lies within EPUB.js's unbounded offset, so the jump's own update shows
-    // each again (the opening already loaded it).
-    expect(view.show).toHaveBeenCalled();
-    renderer.dispose();
-  });
-
-  describe("continuous opening", () => {
-    /**
-     * A continuous book of six linear sections whose view manager checks for sections as
-     * EPUB.js does: it asks its first view for the section before it and its last view for
-     * the one after, adds them, and checks again until neither has one. A display shows its
-     * section alone and checks; the fill the Reader asks for once the book shows waits to
-     * be let through.
-     */
-    function openingBook(toc: unknown[] = [], count = 6, linear = (_index: number) => true) {
-      const sections = Array.from({ length: count }, (_, index) =>
-        Object.assign(
-          section(
-            `Text/s${index}.xhtml`,
-            "",
-            linear(index),
-            `<p>Section ${index} opens.</p><p id="mid">Section ${index} goes on.</p>`,
-          ),
-          { index },
-        ),
-      );
-      const mocked = mockBook(sections, toc);
-      const { rendition, display } = mocked;
-      const spine: Array<{ index: number; prev(): unknown; next(): unknown }> = sections.map(
-        (_, index) => ({ index, prev: () => spine[index - 1], next: () => spine[index + 1] }),
-      );
-      const shown: Array<{
-        element: HTMLElement;
-        section: (typeof spine)[number];
-        displayed: boolean;
-        display(): Promise<unknown>;
-        show(): void;
-      }> = [];
-      const view = (index: number) => ({
-        element: document.createElement("div"),
-        section: spine[index],
-        displayed: true,
-        display: vi.fn(async () => undefined),
-        show: vi.fn(),
-      });
-      const container = document.createElement("div");
-      Object.defineProperties(container, {
-        clientHeight: { value: 600 },
-        clientWidth: { value: 800 },
-      });
-      const checks: Array<{ before?: number; after?: number; offset?: number }> = [];
-      const events: string[] = [];
-      let release = () => {};
-      const released = new Promise<void>((resolve) => (release = resolve));
-      const manager = Object.assign(rendition.manager, {
-        container,
-        settings: { axis: "vertical", direction: "ltr", offset: Number.POSITIVE_INFINITY },
-        views: {
-          all: () => shown,
-          displayed: () => shown,
-          first: () => shown[0],
-          last: () => shown.at(-1),
-          remove: vi.fn(),
-        },
-        check: vi.fn(async () => {
-          const before = shown[0]?.section.prev() as (typeof spine)[number] | undefined;
-          const after = shown.at(-1)?.section.next() as (typeof spine)[number] | undefined;
-          checks.push({
-            before: before?.index,
-            after: after?.index,
-            offset: manager.settings.offset,
-          });
-          if (before) shown.unshift(view(before.index));
-          if (after) shown.push(view(after.index));
-          return !!(before || after);
-        }),
-        fill: vi.fn(async () => {
-          await released;
-          while (await manager.check()) {}
-          events.push("loaded");
-        }),
-        // EPUB.js adds a view for a section before or after the others, not yet rendered.
-        append: (added: (typeof spine)[number]) => {
-          const item = { ...view(added.index), displayed: false };
-          shown.push(item);
-          return item;
-        },
-        prepend: (added: (typeof spine)[number]) => {
-          const item = { ...view(added.index), displayed: false };
-          shown.unshift(item);
-          return item;
-        },
-      });
-      rendition.getContents.mockImplementation(
-        () =>
-          shown.map((item) => ({
-            document: sections[item.section.index].document,
-            sectionIndex: item.section.index,
-            cfiFromRange: vi.fn(),
-          })) as never,
-      );
-      display.mockImplementation((async (target: string) => {
-        events.push(`display ${target}`);
-        const index = sections.findIndex((item) => item.href === target);
-        shown.splice(0, shown.length, view(index));
-        while (await manager.check()) {}
-      }) as never);
-      const indexes = () => shown.map((item) => item.section.index);
-      return { ...mocked, manager, checks, events, release, indexes };
-    }
-
-    async function open(
-      book: ReturnType<typeof openingBook>,
-      viewMode: ReaderPresentation["viewMode"],
-      spineIndex = 2,
-    ) {
-      const renderer = epubRendererFactory(id)();
-      expect(
-        await renderer.mount(
-          document.createElement("div"),
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          positionBinding(Promise.resolve({ spineIndex, progress: 0 })),
-          undefined,
-          { fontSize: 16, viewMode },
-        ),
-      ).toBe("ready");
-      return renderer;
-    }
-
-    it("shows the reading point first, then loads the rest before a jump", async () => {
-      const book = openingBook([{ label: "Start", href: "Text/s0.xhtml" }]);
-      const renderer = await open(book, "continuous");
-      // Only the sections from the reading point on load, within a reading area's length
-      // of it, as EPUB.js's offset bounds.
-      expect(book.indexes()).toEqual([2, 3, 4, 5]);
-      expect(
-        book.checks.every(({ before, offset }) => before === undefined && offset === 800),
-      ).toBe(true);
-      // The rest loads once the book shows, through an unbounded offset again.
-      expect(book.manager.settings.offset).toBe(Number.POSITIVE_INFINITY);
-      expect(book.manager.fill).toHaveBeenCalledOnce();
-      // The whole book's scroll length is not known yet.
-      expect(renderer.scrollMetrics?.()).toBeNull();
-      const jumping = renderer.goToContentsEntry?.("toc.0");
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(book.events).toEqual(["display Text/s2.xhtml"]);
-      book.release();
-      expect(await jumping).toBe(true);
-      expect(book.indexes()).toEqual([0, 1, 2, 3, 4, 5]);
-      // The jump waited for the rest of the book, which was then laid out whole.
-      expect(book.events).toEqual(["display Text/s2.xhtml", "loaded", "display Text/s0.xhtml"]);
-      expect(renderer.scrollMetrics?.()).not.toBeNull();
-      renderer.dispose();
-    });
-
-    it("adds every section of a long book at once at an estimated size, so a jump goes at once", async () => {
-      const book = openingBook([{ label: "Start", href: "Text/s10.xhtml" }], 450);
-      const renderer = await open(book, "continuous", 300);
-      // Every section has a view, in reading order, without EPUB.js's one-by-one load.
-      expect(book.indexes()).toEqual(Array.from({ length: 450 }, (_, index) => index));
-      expect(book.events).toEqual(["display Text/s300.xhtml"]);
-      // Each section not yet rendered takes a reading area's length here, where jsdom
-      // measures none rendered, and the text in view keeps its place below the ones added.
-      const added = book.manager.views.all()[0];
-      expect(added.displayed).toBe(false);
-      expect(added.element.style.height).toBe("600px");
-      expect(book.manager.container.scrollTop).toBe(300 * 600);
-      await waitUntil(() => expect(renderer.scrollMetrics?.()).not.toBeNull());
-      // A jump right after opening waits for no load.
-      expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
-      expect(book.events).toEqual(["display Text/s300.xhtml", "display Text/s10.xhtml"]);
-      renderer.dispose();
-    });
-
-    it("opens a long book in a chapter view at a place outside the linear reading order", async () => {
-      // 450 linear chapters and notes after them that a link leads to, not in the reading order.
-      const toc = [
-        { label: "Start", href: "Text/s0.xhtml" },
-        { label: "Last", href: "Text/s449.xhtml" },
-      ];
-      const book = openingBook(toc, 451, (index) => index !== 450);
-      // The notes lie in the chapter of the linear section before them, found from that section
-      // alone: the whole book's chapters are read only once the book shows, so the opening
-      // never waits for them.
-      const renderer = await open(book, "semi-continuous", 450);
-      expect(book.events[0]).toBe("display Text/s450.xhtml");
-      expect(book.indexes()).toContain(450);
-      renderer.dispose();
-    });
-
-    it("stops waiting for the rest of a book once its load adds no section", async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
-        const book = openingBook([{ label: "Start", href: "Text/s0.xhtml" }]);
-        const renderer = await open(book, "continuous");
-        await vi.advanceTimersByTimeAsync(9_000);
-        expect(renderer.scrollMetrics?.()).toBeNull();
-        await vi.advanceTimersByTimeAsync(1_000);
-        expect(renderer.scrollMetrics?.()).not.toBeNull();
-        expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
-        expect(book.events).toEqual(["display Text/s2.xhtml", "display Text/s0.xhtml"]);
-        renderer.dispose();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("opens a chapter view with the sections of the chapters its reading point may lie in", async () => {
-      const toc = [
-        { label: "Prologue", href: "Text/s0.xhtml" },
-        { label: "One", href: "Text/s2.xhtml" },
-        { label: "One, later", href: "Text/s2.xhtml#mid" },
-        { label: "Two", href: "Text/s4.xhtml" },
-      ];
-      const semi = openingBook(toc);
-      const renderer = await open(semi, "semi-continuous", 3);
-      // Section 3 lies in the chapter beginning at section 2's anchor, which ends at section 4.
-      expect(semi.indexes()).toEqual([2, 3, 4]);
-      // The chapter loaded whole, so its scrollbar shows at once.
-      expect(renderer.scrollMetrics?.()).not.toBeNull();
-      semi.release();
-      await waitUntil(() => expect(semi.events).toContain("loaded"));
-      expect(semi.indexes()).toEqual([0, 1, 2, 3, 4, 5]);
-      renderer.dispose();
-
-      // A VN group never crosses a section.
-      const vn = openingBook(toc);
-      const reader = await open(vn, "vn", 3);
-      expect(vn.indexes()).toEqual([3]);
-      vn.release();
-      await waitUntil(() => expect(vn.events).toContain("loaded"));
-      expect(vn.indexes()).toEqual([0, 1, 2, 3, 4, 5]);
-      reader.dispose();
-    });
   });
 
   it("aligns an image-only continuous contents target by its box", async () => {
@@ -3494,13 +1918,13 @@ describe("EPUB.js renderer adapter", () => {
     vi.spyOn(iframe, "getBoundingClientRect").mockImplementation(
       () => ({ top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 }) as DOMRect,
     );
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     rendition.getContents.mockReturnValue([
-      { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+      { document: contentDocument, sectionIndex: 0 },
     ] as never);
     const renderer = epubRendererFactory(id)();
     expect(
@@ -3547,13 +1971,13 @@ describe("EPUB.js renderer adapter", () => {
     vi.spyOn(iframe, "getBoundingClientRect").mockImplementation(
       () => ({ top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 }) as DOMRect,
     );
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     rendition.getContents.mockReturnValue([
-      { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+      { document: contentDocument, sectionIndex: 0 },
     ] as never);
     const renderer = epubRendererFactory(id)();
     expect(
@@ -3610,13 +2034,13 @@ describe("EPUB.js renderer adapter", () => {
       return range;
     };
     vi.spyOn(contentDocument, "createRange").mockImplementation(() => decorate(createRange()));
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     rendition.getContents.mockReturnValue([
-      { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+      { document: contentDocument, sectionIndex: 0 },
     ] as never);
     const renderer = epubRendererFactory(id)();
     expect(
@@ -3704,9 +2128,9 @@ describe("EPUB.js renderer adapter", () => {
       const view = {
         element: viewElement,
         section: { index: 0, prev: () => null, next: () => null },
-        contents: { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+        contents: { document: contentDocument, sectionIndex: 0 },
       };
-      Object.assign(rendition.manager, {
+      Object.assign(rendition, {
         container,
         settings: { axis: "vertical", direction: "ltr" },
         views: { all: () => [view], displayed: () => [view], remove: vi.fn() },
@@ -3820,9 +2244,9 @@ describe("EPUB.js renderer adapter", () => {
     const view = {
       element: viewElement,
       section: { index: 0, prev: () => null, next: () => null },
-      contents: { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+      contents: { document: contentDocument, sectionIndex: 0 },
     };
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [view], displayed: () => [view], remove: vi.fn() },
@@ -3904,9 +2328,9 @@ describe("EPUB.js renderer adapter", () => {
     const view = {
       element: viewElement,
       section: { index: 0, prev: () => null, next: () => null },
-      contents: { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+      contents: { document: contentDocument, sectionIndex: 0 },
     };
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [view], displayed: () => [view], remove: vi.fn() },
@@ -3997,186 +2421,18 @@ describe("EPUB.js renderer adapter", () => {
       const before = host.clientWidth;
       await renderer.setPresentation?.({ fontSize: 16, maxWidth: 600, sideMargin: 30 });
       expect(host.clientWidth).toBeGreaterThan(before);
-      const laidOut = rendition.manager.updateLayout.mock.calls.length;
+      const laidOut = rendition.updateLayout.mock.calls.length;
       // The host reports its new width after the change has already laid the book out.
       observers.find(({ targets }) => targets.includes(host))!.callback();
       await new Promise((resolve) => setTimeout(resolve, 400));
-      expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(laidOut);
+      expect(rendition.updateLayout).toHaveBeenCalledTimes(laidOut);
     } finally {
       renderer.dispose();
-    }
-  });
-
-  it("keeps a continuous reading point that EPUB.js's own resize display scrolls away from", async () => {
-    const observers: Array<{ callback: () => void; targets: unknown[] }> = [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        private readonly entry: { callback: () => void; targets: unknown[] };
-        constructor(callback: () => void) {
-          this.entry = { callback, targets: [] };
-          observers.push(this.entry);
-        }
-        observe(target: unknown) {
-          this.entry.targets.push(target);
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    const { rendition } = mockBook([
-      Object.assign(section("Text/one.xhtml", "abcdefghij"), { index: 0 }),
-    ]);
-    const container = document.createElement("div");
-    const viewElement = document.createElement("div");
-    const iframe = document.createElement("iframe");
-    viewElement.append(iframe);
-    container.append(viewElement);
-    document.body.append(container);
-    const contentDocument = iframe.contentDocument!;
-    contentDocument.body.textContent = "abcdefghij";
-    vi.spyOn(container, "getBoundingClientRect").mockImplementation(
-      () => ({ top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 }) as DOMRect,
-    );
-    // Lines are taller in a narrower window: 20 px at 1066 px wide.
-    let followsWidth = true;
-    const line = () => (followsWidth ? (20 * 1066) / size.width : 20);
-    const sectionRect = () =>
-      ({
-        top: -container.scrollTop,
-        bottom: 10 * line() - container.scrollTop,
-        left: 0,
-        right: 100,
-        width: 100,
-        height: 10 * line(),
-      }) as DOMRect;
-    vi.spyOn(viewElement, "getBoundingClientRect").mockImplementation(sectionRect);
-    vi.spyOn(iframe, "getBoundingClientRect").mockImplementation(sectionRect);
-    const createRange = contentDocument.createRange.bind(contentDocument);
-    const decorate = (range: Range): Range => {
-      const clone = range.cloneRange.bind(range);
-      range.cloneRange = () => decorate(clone());
-      range.getClientRects = () =>
-        [
-          {
-            top: range.startOffset * line(),
-            bottom: range.endOffset * line(),
-            left: 0,
-            right: 10,
-            width: 10,
-            height: (range.endOffset - range.startOffset) * line(),
-          },
-        ] as unknown as DOMRectList;
-      return range;
-    };
-    vi.spyOn(contentDocument, "createRange").mockImplementation(() => decorate(createRange()));
-    const view = {
-      element: viewElement,
-      section: { index: 0, prev: () => null, next: () => null },
-      contents: { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
-    };
-    Object.assign(rendition.manager, {
-      container,
-      settings: { axis: "vertical", direction: "ltr" },
-      views: { all: () => [view], displayed: () => [view], remove: vi.fn() },
-    });
-    rendition.getContents.mockReturnValue([view.contents] as never);
-    const host = document.createElement("div");
-    const size = { width: 1066, height: 780 };
-    Object.defineProperty(host, "clientWidth", { get: () => size.width });
-    Object.defineProperty(host, "clientHeight", { get: () => size.height });
-    const followHost = () => observers.find(({ targets }) => targets.includes(host))!.callback();
-    // EPUB.js answers a window resize with its own display, which scrolls to the start of
-    // the paragraph it last reported (here a later one), then relocates.
-    const resize = (width: number, scrollTop: number) => {
-      size.width = width;
-      rendition.emit("resized");
-      container.scrollTop = scrollTop;
-      container.dispatchEvent(new Event("scroll"));
-    };
-    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const position = positionBinding();
-    const renderer = epubRendererFactory(id)();
-    try {
-      expect(
-        await renderer.mount(
-          host,
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          position,
-          undefined,
-          { fontSize: 16, viewMode: "continuous" },
-        ),
-      ).toBe("ready");
-      renderer.scrollBy?.(60);
-      container.dispatchEvent(new Event("scroll"));
-      await waitUntil(() =>
-        expect(position.onLocationChanged).toHaveBeenLastCalledWith(
-          expect.objectContaining({ spineIndex: 0, progress: 0.3 }),
-        ),
-      );
-
-      // The scroll settles after EPUB.js relocates but before the host's size is followed.
-      resize(900, 160);
-      await wait(150);
-      rendition.emit("relocated");
-      followHost();
-      await wait(400);
-      // The reading point's character, not the old scroll offset: 3 lines of the new height.
-      expect(container.scrollTop).toBeCloseTo(3 * line());
-      expect(position.onLocationChanged).toHaveBeenLastCalledWith(
-        expect.objectContaining({ spineIndex: 0, progress: 0.3 }),
-      );
-
-      // Resizing there and back leaves the host at its size, but not the reading point.
-      resize(1066, 120);
-      resize(900, 180);
-      await wait(150);
-      rendition.emit("relocated");
-      followHost();
-      await wait(400);
-      // The reading point's character, not the old scroll offset: 3 lines of the new height.
-      expect(container.scrollTop).toBeCloseTo(3 * line());
-      expect(position.onLocationChanged).toHaveBeenLastCalledWith(
-        expect.objectContaining({ spineIndex: 0, progress: 0.3 }),
-      );
-      for (const progress of [0.6, 0.8, 0.9])
-        expect(position.onLocationChanged).not.toHaveBeenCalledWith(
-          expect.objectContaining({ progress }),
-        );
-
-      // A resize that starts before a scroll settles keeps that scroll's point, not the
-      // one settled before it. The lines keep their height here, so that only the timing
-      // decides (the point is read in the layout the resize has already given).
-      renderer.scrollBy?.(-container.scrollTop + 60);
-      container.dispatchEvent(new Event("scroll"));
-      await wait(400);
-      followsWidth = false;
-      renderer.scrollBy?.(40);
-      container.dispatchEvent(new Event("scroll"));
-      resize(1066, 20);
-      await wait(150);
-      rendition.emit("relocated");
-      followHost();
-      await wait(400);
-      expect(container.scrollTop).toBe(100);
-      expect(position.onLocationChanged).toHaveBeenLastCalledWith(
-        expect.objectContaining({ spineIndex: 0, progress: 0.5 }),
-      );
-      expect(position.onLocationChanged).not.toHaveBeenCalledWith(
-        expect.objectContaining({ progress: 0.1 }),
-      );
-    } finally {
-      renderer.dispose();
-      container.remove();
-      vi.unstubAllGlobals();
     }
   });
 
   it("keeps the reading point when switching between continuous and paginated view", async () => {
-    const { book, rendition, display } = mockBook([
+    const { rendition, display } = mockBook([
       Object.assign(section("Text/one.xhtml", "abcdefghij"), { index: 0 }),
     ]);
     const destroyRendition = vi.fn();
@@ -4225,14 +2481,13 @@ describe("EPUB.js renderer adapter", () => {
     const contents = {
       document: contentDocument,
       sectionIndex: 0,
-      cfiFromRange: vi.fn((range: Range) => `epubcfi(offset-${range.startOffset})`),
     };
     const view = {
       element: viewElement,
       section: { index: 0, prev: () => null, next: () => null },
       contents,
     };
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       settings: { axis: "vertical", direction: "ltr" },
       views: { all: () => [view], displayed: () => [view], remove: vi.fn() },
@@ -4260,37 +2515,26 @@ describe("EPUB.js renderer adapter", () => {
     display.mockClear();
     await renderer.setPresentation?.({ fontSize: 16 });
     expect(destroyRendition).toHaveBeenCalledOnce();
-    expect(book.renderTo).toHaveBeenCalledTimes(2);
-    expect(book.renderTo).toHaveBeenLastCalledWith(
-      expect.any(HTMLElement),
-      expect.not.objectContaining({ manager: "continuous" }),
-    );
+    expect(paged).toHaveBeenCalledOnce();
     expect(display).toHaveBeenCalledWith("Text/one.xhtml");
-    expect(display).toHaveBeenLastCalledWith("epubcfi(offset-3)");
+    expect(rendition.showBox).toHaveBeenCalledOnce();
+    expect(rendition.showBox.mock.lastCall![1].top).toBe(60);
 
     // Continuous view again scrolls that character to the top of the reading area.
     container.scrollTop = 0;
     await renderer.setPresentation?.({ fontSize: 16, viewMode: "continuous" });
-    expect(book.renderTo).toHaveBeenLastCalledWith(
-      expect.any(HTMLElement),
-      // An unbounded offset has EPUB.js lay out and keep every linear section.
-      expect.objectContaining({
-        manager: "continuous",
-        flow: "scrolled",
-        offset: Number.POSITIVE_INFINITY,
-      }),
-    );
+    expect(scrolled).toHaveBeenCalledTimes(2);
     expect(container.scrollTop).toBe(60);
     renderer.dispose();
     container.remove();
   });
 
   it("scrolls continuous vertical text right to left with its margin at the reading area's sides", async () => {
-    const { book, rendition } = mockBook([
+    const { rendition } = mockBook([
       Object.assign(section("Text/one.xhtml", "本文です。"), { index: 0 }),
     ]);
     const container = document.createElement("div");
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
@@ -4347,69 +2591,22 @@ describe("EPUB.js renderer adapter", () => {
     expect(turns).toHaveBeenLastCalledWith(
       expect.objectContaining({ forwardArrow: "ArrowLeft", scrollAxis: "horizontal" }),
     );
-    // Paginated vertical pages take the margin inside each page instead. EPUB.js sizes
-    // its pages to the host as it attaches, so the inset is gone by then; otherwise the
-    // pages' last lines would lie outside views as narrow as the inset host.
-    Object.assign(rendition, { destroy: vi.fn() });
+    // Paginated vertical pages take the margin inside each page instead. The pages are
+    // sized to the host as they start, so the inset is gone by then; otherwise the pages'
+    // last lines would lie outside views as narrow as the inset host.
     const insets: string[] = [];
-    book.renderTo.mockImplementation(((target: HTMLElement) => {
+    paged.mockImplementation(function (target) {
       insets.push(target.style.getPropertyValue("--reader-side-inset"));
-      return rendition;
-    }) as never);
+      return rendition as never;
+    });
     await renderer.setPresentation?.({ fontSize: 16, writingMode: "vertical", sideMargin: 48 });
     expect(insets).toEqual([""]);
     expect(host.style.getPropertyValue("--reader-side-inset")).toBe("");
     renderer.dispose();
   });
 
-  it("sizes a fresh vertical continuous section to the scrollable height before formatting", async () => {
-    const { rendition, display } = mockBook([
-      Object.assign(section("Text/one.xhtml", "本文です。"), { index: 0 }),
-    ]);
-    const container = document.createElement("div");
-    const manager = rendition.manager;
-    manager.settings.axis = "vertical";
-    Object.defineProperty(container, "clientHeight", {
-      get: () => (manager.settings.axis === "horizontal" ? 1174 : 1186),
-    });
-    const size = vi.fn();
-    const element = document.createElement("div");
-    container.append(element);
-    const view = { element, size, section: { index: 0, prev: () => null, next: () => null } };
-    Object.assign(manager, {
-      container,
-      viewSettings: { width: 1538, height: 1186 },
-      stage: { overflow: vi.fn() },
-      views: { all: () => [view], displayed: () => [], remove: vi.fn() },
-    });
-    manager.updateLayout.mockImplementation(() => {
-      manager.viewSettings.height = container.clientHeight;
-    });
-    const displayedHeights: number[] = [];
-    display.mockImplementation(async () => {
-      manager.updateAxis("horizontal");
-      displayedHeights.push(manager.viewSettings.height);
-    });
-    const renderer = epubRendererFactory(id)();
-    expect(
-      await renderer.mount(
-        document.createElement("div"),
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { fontSize: 16, writingMode: "vertical", viewMode: "continuous" },
-      ),
-    ).toBe("ready");
-    expect(displayedHeights).toEqual([1174]);
-    expect(size).toHaveBeenCalledWith(1538, 1174);
-    renderer.dispose();
-  });
-
   describe("a continuous book's one axis", () => {
-    /** A spine section, as the archive hands it over, with its own CSS. */
+    /** A section, as the book hands it over, with its own CSS. */
     const styled = (href: string, text: string, css = "", rootClass = "") => {
       const shown = section(href, text);
       const document = new DOMParser().parseFromString(
@@ -4420,27 +2617,16 @@ describe("EPUB.js renderer adapter", () => {
       return Object.assign(shown, { document, load: vi.fn(async () => document.documentElement) });
     };
     const vertical = "html.vrtl { -webkit-writing-mode: vertical-rl; writing-mode: vertical-rl; }";
-    const sectionHook = (book: ReturnType<typeof mockBook>["book"]) =>
-      book.spine.hooks.content.register.mock.calls.at(-1)![0] as (
-        document: Document,
-      ) => Promise<void> | void;
+    const sectionHook = (book: ReturnType<typeof mockBook>["book"]) => (target: Document) =>
+      runHooks(book, target);
     const mountContinuous = async (
       sections: ReturnType<typeof section>[],
       writingMode?: "horizontal" | "vertical",
       declared?: string,
     ) => {
       const mocked = mockBook(sections);
-      if (declared) {
-        const opf = new DOMParser().parseFromString(
-          `<package><metadata><meta name="primary-writing-mode" content="${declared}"/></metadata></package>`,
-          "application/xml",
-        );
-        const request = mocked.book.archive.request.getMockImplementation()!;
-        mocked.book.archive.request.mockImplementation(async (url?: string) =>
-          url === "/Nested/book.opf" ? opf : request(url),
-        );
-      }
-      Object.assign(mocked.rendition.manager, {
+      if (declared) mocked.book.contents.document = declaring(declared);
+      Object.assign(mocked.rendition, {
         container: document.createElement("div"),
         views: { all: () => [], displayed: () => [], remove: vi.fn() },
       });
@@ -4466,11 +2652,8 @@ describe("EPUB.js renderer adapter", () => {
         styled("Text/one.xhtml", "First readable paragraph"),
         styled("Text/poem.xhtml", "縦書きの詩です。", vertical, "vrtl"),
       ]);
-      const { manager } = rendition;
-      manager.updateAxis("vertical");
-      // EPUB.js reports the vertical section's axis as it renders it: the book keeps its own.
-      manager.updateAxis("horizontal");
-      expect(manager.settings.axis).toBe("vertical");
+      // It scrolls down, as horizontal text reads.
+      expect(rendition.settings.axis).toBe("vertical");
       // Every section's root takes the book's horizontal mode, the vertical one's included.
       const poem = document.implementation.createHTMLDocument();
       poem.documentElement.className = "vrtl";
@@ -4495,10 +2678,7 @@ describe("EPUB.js renderer adapter", () => {
       // With the book's own mode again, its axis is read before it is laid out.
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "continuous" });
       expect(read()).toBe(1);
-      const { manager } = rendition;
-      manager.updateAxis("horizontal");
-      manager.updateAxis("vertical");
-      expect(manager.settings.axis).toBe("horizontal");
+      expect(rendition.settings.axis).toBe("horizontal");
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "continuous", sideMargin: 20 });
       expect(read()).toBe(1);
       serialize.mockRestore();
@@ -4515,10 +2695,7 @@ describe("EPUB.js renderer adapter", () => {
       expect(
         serialize.mock.calls.filter(([node]) => (node as Node).nodeType === Node.DOCUMENT_NODE),
       ).toHaveLength(0);
-      const { manager } = rendition;
-      manager.updateAxis("vertical");
-      manager.updateAxis("horizontal");
-      expect(manager.settings.axis).toBe("vertical");
+      expect(rendition.settings.axis).toBe("vertical");
       const title = document.implementation.createHTMLDocument();
       title.documentElement.className = "vrtl";
       await sectionHook(book)(title);
@@ -4538,8 +2715,8 @@ describe("EPUB.js renderer adapter", () => {
       // The section read waits until both changes are made.
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
-      const load = book.load.getMockImplementation()!;
-      book.load.mockImplementation(async (target: string) => {
+      const load = book.document.getMockImplementation()!;
+      book.document.mockImplementation(async (target: string) => {
         await held;
         return load(target);
       });
@@ -4560,11 +2737,8 @@ describe("EPUB.js renderer adapter", () => {
       const first = styled("Text/one.xhtml", "本文です。", vertical, "vrtl");
       const after = styled("Text/after.xhtml", "Afterword");
       const { book, rendition, renderer, turns } = await mountContinuous([cover, first, after]);
-      const { manager } = rendition;
-      manager.updateAxis("horizontal");
       // A horizontal section later in the book keeps the vertical axis.
-      manager.updateAxis("vertical");
-      expect(manager.settings.axis).toBe("horizontal");
+      expect(rendition.settings.axis).toBe("horizontal");
       const afterword = document.implementation.createHTMLDocument();
       await sectionHook(book)(afterword);
       expect(afterword.documentElement.style.getPropertyValue("writing-mode")).toBe("vertical-rl");
@@ -4582,29 +2756,21 @@ describe("EPUB.js renderer adapter", () => {
       Object.assign(section("Text/one.xhtml", "本文です。"), { index: 0 }),
     ]);
     const container = document.createElement("div");
-    Object.assign(rendition.manager, {
+    Object.assign(rendition, {
       container,
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     const host = document.createElement("div");
     const inset = () => host.style.getPropertyValue("--reader-side-inset");
-    // EPUB.js measures the host as it lays out, less the scrollbar along its axis, and
-    // sizes each new view, and the images in it, to that layout. It drops its two-page
-    // spread on changing to the vertical axis.
-    const { layout, settings } = rendition.manager;
+    // The view measures the host as it lays out, and sizes the images in it to that layout.
+    const { settings } = rendition;
     let measured: string | undefined;
-    rendition.manager.updateLayout.mockImplementation(() => {
-      const height = settings.axis === "horizontal" ? 1174 : 1186;
-      Object.assign(rendition.manager, { viewSettings: { width: 1538, height } });
-      measured = `${inset() || "no inset"}, ${settings.axis} scroll, spread ${layout._spread}, height ${height}`;
+    rendition.updateLayout.mockImplementation(() => {
+      measured = `${inset() || "no inset"}, ${settings.axis} scroll`;
     });
-    rendition.manager.updateAxis.mockImplementation((axis: string) => {
-      settings.axis = axis;
-      layout._spread = axis === "horizontal";
-    });
-    rendition.manager.direction.mockImplementation((direction: string) => {
-      rendition.manager.settings.direction = direction;
-      rendition.manager.updateLayout();
+    rendition.direction.mockImplementation((direction: string) => {
+      rendition.settings.direction = direction;
+      rendition.updateLayout();
     });
     rendition.currentLocation.mockReturnValue({
       atStart: true,
@@ -4639,12 +2805,12 @@ describe("EPUB.js renderer adapter", () => {
     shown.length = 0;
     await renderer.setPresentation?.({ ...presentation, writingMode: "horizontal" });
     expect(inset()).toBe("");
-    expect(shown).toEqual(["no inset, vertical scroll, spread true, height 1186"]);
+    expect(shown).toEqual(["no inset, vertical scroll"]);
 
     shown.length = 0;
     await renderer.setPresentation?.({ ...presentation, writingMode: "vertical" });
     expect(inset()).toBe("400px");
-    expect(shown).toEqual(["400px, horizontal scroll, spread true, height 1174"]);
+    expect(shown).toEqual(["400px, horizontal scroll"]);
     renderer.dispose();
   });
 
@@ -4664,19 +2830,18 @@ describe("EPUB.js renderer adapter", () => {
     );
     const { book, rendition } = mockBook(items);
     const container = document.createElement("div");
-    const manager = rendition.manager;
-    manager.settings.axis = "vertical";
+    rendition.settings.axis = "vertical";
     Object.defineProperties(container, {
       clientWidth: { get: () => 840 },
       clientHeight: { get: () => 788 },
     });
-    Object.assign(manager, {
+    Object.assign(rendition, {
       container,
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     Object.assign(rendition, { destroy: vi.fn() });
     rendition.display.mockImplementation(async () => {
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
+      for (const [hook] of book.onSection.mock.calls)
         for (const item of items)
           await (hook as (document: Document, section: unknown) => unknown)(item.document, item);
     });
@@ -4740,19 +2905,18 @@ describe("EPUB.js renderer adapter", () => {
     const item = Object.assign(section("Text/0.xhtml", ""), { index: 0, document: page });
     const { book, rendition } = mockBook([item]);
     const container = document.createElement("div");
-    const manager = rendition.manager;
-    manager.settings.axis = "vertical";
+    rendition.settings.axis = "vertical";
     Object.defineProperties(container, {
       clientWidth: { get: () => 840 },
       clientHeight: { get: () => 788 },
     });
-    Object.assign(manager, {
+    Object.assign(rendition, {
       container,
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
     Object.assign(rendition, { destroy: vi.fn() });
     rendition.display.mockImplementation(async () => {
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
+      for (const [hook] of book.onSection.mock.calls)
         await (hook as (document: Document, section: unknown) => unknown)(page, item);
     });
     try {
@@ -4797,17 +2961,16 @@ describe("EPUB.js renderer adapter", () => {
     const { book, rendition } = mockBook([item]);
     const container = document.createElement("div");
     const host = document.createElement("div");
-    const manager = rendition.manager;
-    manager.settings.axis = "vertical";
+    rendition.settings.axis = "vertical";
     // The Reader's stylesheet caps the host, which the container fills, at a chosen height.
     const cap = () => parseFloat(host.style.getPropertyValue("--reader-max-height")) || Infinity;
     Object.defineProperties(container, {
-      clientWidth: { get: () => (manager.settings.axis === "horizontal" ? 1538 : 1526) },
+      clientWidth: { get: () => (rendition.settings.axis === "horizontal" ? 1538 : 1526) },
       clientHeight: {
-        get: () => Math.min(manager.settings.axis === "horizontal" ? 1174 : 1186, cap() - 14),
+        get: () => Math.min(rendition.settings.axis === "horizontal" ? 1174 : 1186, cap() - 14),
       },
     });
-    Object.assign(manager, {
+    Object.assign(rendition, {
       container,
       views: { all: () => [], displayed: () => [], remove: vi.fn() },
     });
@@ -4816,8 +2979,7 @@ describe("EPUB.js renderer adapter", () => {
       { document: item.document, sectionIndex: 0, resizeCheck: vi.fn() },
     ] as never);
     rendition.display.mockImplementation(async () => {
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(item.document);
+      await runHooks(book, item.document);
     });
     const renderer = epubRendererFactory(id)();
     const imageStyle = () =>
@@ -4875,10 +3037,9 @@ describe("EPUB.js renderer adapter", () => {
   it("uses the actual horizontal column width for images without subtracting the margin twice", async () => {
     const item = section("one.xhtml", "", true, '<svg><image href="plate.png"/></svg>');
     const { book, rendition } = mockBook([item]);
-    Object.assign(rendition.manager.layout, { columnWidth: 584 });
+    Object.assign(rendition.layout, { pageWidth: 1384, gap: 800, columnWidth: 584 });
     rendition.display.mockImplementation(async () => {
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(item.document);
+      await runHooks(book, item.document);
     });
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -4894,7 +3055,7 @@ describe("EPUB.js renderer adapter", () => {
     expect(
       item.document.querySelector("style[data-komori-page-image-width]")?.textContent,
     ).toContain("max-width: 584px !important");
-    rendition.manager.settings.axis = "vertical";
+    rendition.settings.axis = "vertical";
     await renderer.setPresentation!({ fontSize: 16, writingMode: "vertical", sideMargin: 400 });
     expect(item.document.querySelector("style[data-komori-page-image-width]")).toBeNull();
     renderer.dispose();
@@ -4906,10 +3067,9 @@ describe("EPUB.js renderer adapter", () => {
   ])("fits images inside the margins %s", async (_case, divisor, columnWidth, pageWidth, inner) => {
     const item = section("one.xhtml", "", true, '<p>Text</p><img src="wide.png"/>');
     const { book, rendition } = mockBook([item]);
-    Object.assign(rendition.manager.layout, { columnWidth, pageWidth, gap: 80, divisor });
+    Object.assign(rendition.layout, { columnWidth, pageWidth, gap: 80, divisor });
     rendition.display.mockImplementation(async () => {
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(item.document);
+      await runHooks(book, item.document);
     });
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -5020,7 +3180,7 @@ describe("EPUB.js renderer adapter", () => {
             prev: () => (index > 0 ? sections[index - 1] : null),
             next: () => (index < bodies.length - 1 ? sections[index + 1] : null),
           },
-          contents: { document: contentDocument, sectionIndex: index, cfiFromRange: vi.fn() },
+          contents: { document: contentDocument, sectionIndex: index },
         };
         return { view, iframe };
       });
@@ -5088,7 +3248,7 @@ describe("EPUB.js renderer adapter", () => {
         );
       });
       const shown = views.map(({ view }) => view);
-      Object.assign(mocked.rendition.manager, {
+      Object.assign(mocked.rendition, {
         container,
         settings: { axis, direction: horizontal ? "rtl" : "ltr" },
         views: { all: () => shown, displayed: () => shown, remove: vi.fn() },
@@ -5159,7 +3319,7 @@ describe("EPUB.js renderer adapter", () => {
       const controller = new AbortController();
       const result = await renderer.searchBook!("uvw", "book", controller.signal);
       let resolve!: (value: Document) => void;
-      book.book.load.mockImplementationOnce(
+      book.book.document.mockImplementationOnce(
         () =>
           new Promise((done) => {
             resolve = done;
@@ -5375,7 +3535,7 @@ describe("EPUB.js renderer adapter", () => {
       view.dispatchEvent(new Event("scroll"));
       expect(view.scrollTo).toHaveBeenCalledWith(0, 0);
       expect(view.scrollTop).toBe(0);
-      expect(book.book.renderTo).toHaveBeenCalledTimes(1);
+      expect(scrolled).toHaveBeenCalledOnce();
       renderer.dispose();
     });
 
@@ -5385,19 +3545,13 @@ describe("EPUB.js renderer adapter", () => {
         const bodies = Array.from({ length: 50 }, (_, index) => `<p>a${index}</p><p>b${index}</p>`);
         const book = chapterBook([], "vertical", bodies);
         const entries: Array<{ url: string; document?: Document }> = [];
-        book.book.spine.each((entry: (typeof entries)[number]) => entries.push(entry));
-        // A section's document is read from the archive until it shows; most reads wait.
+        entries.push(...(book.book.sections() as typeof entries));
+        // A section's document is read from the book until it shows; most reads wait.
         const documents = entries.map((entry) => entry.document);
         for (const entry of entries.slice(2)) entry.document = undefined;
-        const archive = book.book.archive.request as unknown as Mock<
-          (url?: string) => Promise<Document | null>
-        >;
-        archive.mockImplementation(
-          async (url) => documents[entries.findIndex((entry) => entry.url === url)] ?? null,
-        );
         let release!: () => void;
         const released = new Promise<void>((resolve) => (release = resolve));
-        const load = book.book.load as unknown as Mock<(url: string) => Promise<unknown>>;
+        const load = book.book.document as unknown as Mock<(url: string) => Promise<unknown>>;
         load.mockImplementation(async (url: string) => {
           const index = entries.findIndex((entry) => entry.url === url);
           if (index > 1) await released;
@@ -5434,26 +3588,20 @@ describe("EPUB.js renderer adapter", () => {
         ["<p>abcdefgh</p>", '<p><img src="p.png"/></p>', "<p>ijklmnopqrst</p>", "<p>uvwxyz</p>"],
       );
       const entries: Array<{ url: string; document?: Document }> = [];
-      book.book.spine.each((entry: (typeof entries)[number]) => entries.push(entry));
+      entries.push(...(book.book.sections() as typeof entries));
       // The whole book's chapters wait for its first section's read; the sections around
       // the opening one are read at once.
       const documents = entries.map((entry) => entry.document);
       entries[0].document = undefined;
-      const archive = book.book.archive.request as unknown as Mock<
-        (url?: string) => Promise<Document | null>
-      >;
-      archive.mockImplementation(
-        async (url) => documents[entries.findIndex((entry) => entry.url === url)] ?? null,
-      );
       let release!: () => void;
       const released = new Promise<void>((resolve) => (release = resolve));
-      const load = book.book.load as unknown as Mock<(url: string) => Promise<unknown>>;
-      // The book's axis is read from its first section as it opens; the chapters' read of
-      // that section is the one held.
+      const load = book.book.document as unknown as Mock<(url: string) => Promise<unknown>>;
+      // The first section is read as the book opens, to know it can be, and again for the
+      // book's axis; the chapters' read of it is the one held.
       let firstReads = 0;
       load.mockImplementation(async (url: string) => {
         const index = entries.findIndex((entry) => entry.url === url);
-        if (index === 0 && ++firstReads > 1) await released;
+        if (index === 0 && ++firstReads > 2) await released;
         return documents[index];
       });
       const { renderer } = await mountChapters(
@@ -5540,10 +3688,7 @@ describe("EPUB.js renderer adapter", () => {
       const book = chapterBook();
       const { renderer, position, turns } = await mountChapters(book);
       // The prologue alone is laid out for scrolling: 8 lines of 20px.
-      expect(book.book.renderTo).toHaveBeenCalledWith(
-        expect.any(HTMLElement),
-        expect.objectContaining({ manager: "continuous", offset: Number.POSITIVE_INFINITY }),
-      );
+      expect(scrolled).toHaveBeenCalledOnce();
       expect(extents(book)).toEqual([160, 0, 0]);
       expect(book.container.scrollHeight).toBe(192);
       expect(turns).toHaveBeenLastCalledWith(
@@ -5645,8 +3790,8 @@ describe("EPUB.js renderer adapter", () => {
       expect(position.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 1, progress: 10 / 16 }),
       );
-      // Both share EPUB.js's continuous view manager, so the book is not rendered again.
-      expect(book.book.renderTo).toHaveBeenCalledOnce();
+      // Both are the same scrolled view, so the book is not drawn again.
+      expect(scrolled).toHaveBeenCalledOnce();
       renderer.dispose();
       book.container.remove();
     });
@@ -5677,7 +3822,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("switches an open book between pages and a chapter view at its reading point", async () => {
       const book = chapterBook();
-      // Rendering again returns the same rendition, so its manager stays laid out as above.
+      // Rendering again returns the same rendition, so its rendition stays laid out as above.
       Object.assign(book.rendition, { destroy: vi.fn() });
       const { renderer, position } = await mountChapters(book, undefined, {
         spineIndex: 1,
@@ -5694,19 +3839,15 @@ describe("EPUB.js renderer adapter", () => {
       };
       clippedToPoint();
 
-      // Pages render the book again in EPUB.js's paged manager, at the point's section.
+      // Pages draw the book again, at the point's section.
       book.rendition.display.mockClear();
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "paginated" });
-      expect(book.book.renderTo).toHaveBeenCalledTimes(2);
-      expect(book.book.renderTo).toHaveBeenLastCalledWith(
-        expect.any(HTMLElement),
-        expect.not.objectContaining({ manager: "continuous" }),
-      );
+      expect(paged).toHaveBeenCalledOnce();
       expect(book.rendition.display).toHaveBeenCalledWith("Text/s1.xhtml");
 
       // Back from pages, the book is rendered scrolled again and clipped to the point's chapter.
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "semi-continuous" });
-      expect(book.book.renderTo).toHaveBeenCalledTimes(3);
+      expect(scrolled).toHaveBeenCalledTimes(2);
       clippedToPoint();
       atPoint();
 
@@ -5719,7 +3860,7 @@ describe("EPUB.js renderer adapter", () => {
         vnTextSpeed: 0,
       });
       // The second paragraph's group: the 160px before it are led out of the area.
-      expect(book.book.renderTo).toHaveBeenCalledTimes(5);
+      expect(scrolled).toHaveBeenCalledTimes(3);
       expect(extents(book)).toEqual([0, 320, 0]);
       expect(book.views[1].element.style.getPropertyValue("margin-top")).toBe("-160px");
       expect(book.views[0].element.style.getPropertyValue("max-height")).toBe("0px");
@@ -5897,20 +4038,12 @@ describe("EPUB.js renderer adapter", () => {
 
     expect(await renderer.mount(host, new AbortController().signal, vi.fn())).toBe("ready");
     expect(prepare).toHaveBeenCalledWith(id);
-    expect(book.open).toHaveBeenCalledWith(url, "epub");
-    expect(book.renderTo).toHaveBeenCalledWith(
-      host,
-      expect.objectContaining({ width: "100%", height: "100%" }),
-    );
+    expect(paged).toHaveBeenCalledWith(host, book, expect.any(Object), true);
     expect(display).toHaveBeenCalledWith("Images/cover.xhtml");
-    const request = epub.mock.calls[0]?.[0] as {
-      requestMethod: (input: string) => Promise<NativeZip>;
-    };
     // The catalog URL lists the archive's entries; the native archive reads them under it.
-    const archive = await request.requestMethod(url);
+    const archive = open.mock.lastCall![0];
     expect(archive).toBeInstanceOf(NativeZip);
-    expect(archive.file("mimetype")?._data.uncompressedSize).toBe(20);
-    await expect(request.requestMethod("file:///private/book.epub")).rejects.toThrow();
+    expect(archive.entry("mimetype")).toMatchObject({ size: 20 });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ cache: "no-store" }));
     renderer.dispose();
@@ -5974,20 +4107,17 @@ describe("EPUB.js renderer adapter", () => {
   ] as const)(
     "promotes a declared %s mode for initial and TOC destination sections",
     async (declared, forwardArrow) => {
-      const packageDocument = new DOMParser().parseFromString(
-        `<package><metadata><meta name="primary-writing-mode" content="${declared}"/></metadata></package>`,
-        "application/xml",
-      );
       const { book } = mockBook();
-      book.archive.request.mockResolvedValue(packageDocument);
+      book.contents.document = packageOf(
+        `<metadata><meta name="primary-writing-mode" content="${declared}"/></metadata>`,
+      );
       const renderer = epubRendererFactory(id)();
       const changed = vi.fn();
       expect(
         await renderer.mount(document.createElement("div"), new AbortController().signal, changed),
       ).toBe("ready");
-      expect(book.archive.request).toHaveBeenCalledWith("/Nested/book.opf", "xml");
 
-      const hook = book.spine.hooks.content.register.mock.calls[0]?.[0] as (
+      const hook = book.onSection.mock.calls[0]?.[0] as (
         content: Document,
         section: { href: string },
       ) => void;
@@ -5998,8 +4128,8 @@ describe("EPUB.js renderer adapter", () => {
       hook(other, { href: "Text/other.xhtml" });
       expect(other.documentElement.style.writingMode).toBe(declared);
       // Without a chosen mode, the Reader's own styling keeps the declared one.
-      for (const [later] of book.spine.hooks.content.register.mock.calls.slice(1))
-        await (later as (document: Document) => unknown)(chapter);
+      for (const [later] of book.onSection.mock.calls.slice(1))
+        await later(chapter, book.sections()[0] as never);
       expect(chapter.documentElement.style.writingMode).toBe(declared);
       expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ forwardArrow }));
       renderer.dispose();
@@ -6019,7 +4149,7 @@ describe("EPUB.js renderer adapter", () => {
     expect(
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn()),
     ).toBe(expected);
-    expect(epub).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
     renderer.dispose();
   });
 
@@ -6040,7 +4170,7 @@ describe("EPUB.js renderer adapter", () => {
     "refuses a bad spine before rendering or publishing saved state",
     async (error, status) => {
       const { book, destroy } = mockBook();
-      book.archive.request.mockRejectedValueOnce(error);
+      book.check.mockRejectedValueOnce(error);
       const onLocationChanged = vi.fn();
       const onProgress = vi.fn();
       const host = document.createElement("div");
@@ -6059,7 +4189,7 @@ describe("EPUB.js renderer adapter", () => {
           onProgress,
         ),
       ).toBe(status);
-      expect(book.renderTo).not.toHaveBeenCalled();
+      expect(paged).not.toHaveBeenCalled();
       expect(onLocationChanged).not.toHaveBeenCalled();
       expect(onProgress).not.toHaveBeenCalled();
       expect(destroy).toHaveBeenCalledOnce();
@@ -6069,8 +4199,8 @@ describe("EPUB.js renderer adapter", () => {
 
   it("ignores spine validation completing after a book switch", async () => {
     const { book, destroy } = mockBook();
-    let finish!: (document: Document) => void;
-    book.archive.request.mockImplementationOnce(
+    let finish!: (value: undefined) => void;
+    book.check.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -6087,9 +4217,9 @@ describe("EPUB.js renderer adapter", () => {
     await waitUntil(() => expect(finish).toBeTypeOf("function"));
     controller.abort();
     renderer.dispose();
-    finish(document.implementation.createHTMLDocument());
+    finish(undefined);
     expect(await pending).toBe("error");
-    expect(book.renderTo).not.toHaveBeenCalled();
+    expect(paged).not.toHaveBeenCalled();
     expect(onLocationChanged).not.toHaveBeenCalled();
     expect(destroy).toHaveBeenCalledTimes(2); // Immediate disposal and late-completion cleanup.
   });
@@ -6110,10 +4240,9 @@ describe("EPUB.js renderer adapter", () => {
     old.dispose();
     finish({ status: "ready", url });
     expect(await pending).toBe("error");
-    expect(epub).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
 
-    // No window listener outlives the book (the adapter adds none of its own), and the view
-    // manager EPUB.js destroys no longer refers to the renderer.
+    // No window listener outlives the book: the adapter adds none of its own.
     const listening = new Map<string, Set<unknown>>();
     const add = window.addEventListener.bind(window);
     const remove = window.removeEventListener.bind(window);
@@ -6129,20 +4258,17 @@ describe("EPUB.js renderer adapter", () => {
         listening.get(type)?.delete(listener);
         remove(type, listener, options);
       });
-    const open = () => [...listening.values()].reduce((count, set) => count + set.size, 0);
+    const listeners = () => [...listening.values()].reduce((count, set) => count + set.size, 0);
     const { rendition, destroy } = mockBook();
-    const manager = (rendition as unknown as { manager: { updateAxis: unknown } }).manager;
-    const updateAxis = manager.updateAxis;
     const next = epubRendererFactory(id)();
     expect(
       await next.mount(document.createElement("div"), new AbortController().signal, vi.fn()),
     ).toBe("ready");
-    expect(manager.updateAxis).not.toBe(updateAxis);
     next.dispose();
     next.dispose();
     expect(destroy).toHaveBeenCalledOnce();
-    expect(manager.updateAxis).toBe(updateAxis);
-    expect(open()).toBe(0);
+    expect(rendition.destroy).toHaveBeenCalledOnce();
+    expect(listeners()).toBe(0);
 
     const switched = mockBook();
     const third = epubRendererFactory(id)();
@@ -6151,7 +4277,7 @@ describe("EPUB.js renderer adapter", () => {
     ).toBe("ready");
     third.dispose();
     expect(switched.destroy).toHaveBeenCalledOnce();
-    expect(open()).toBe(0);
+    expect(listeners()).toBe(0);
     adding.mockRestore();
     removing.mockRestore();
   });
@@ -6190,24 +4316,24 @@ describe("EPUB.js renderer adapter", () => {
         section("Text/one.xhtml", "First chapter ".repeat(70)),
         section("Text/two.xhtml", "Second chapter ".repeat(70)),
       ]);
-      Object.assign(book, { package: { metadata: { direction } } });
+      book.contents.direction = direction ?? "";
       const positions = [
         {
           atStart: true,
           atEnd: false,
-          start: { index: 0, displayed: { page: 1 } },
+          start: { index: 0, displayed: { page: 1, total: 2 } },
           end: { index: 0, displayed: { page: 1, total: 2 } },
         },
         {
           atStart: false,
           atEnd: false,
-          start: { index: 0, displayed: { page: 2 } },
+          start: { index: 0, displayed: { page: 2, total: 2 } },
           end: { index: 0, displayed: { page: 2, total: 2 } },
         },
         {
           atStart: false,
           atEnd: true,
-          start: { index: 1, displayed: { page: 1 } },
+          start: { index: 1, displayed: { page: 1, total: 1 } },
           end: { index: 1, displayed: { page: 1, total: 1 } },
         },
       ];
@@ -6239,7 +4365,7 @@ describe("EPUB.js renderer adapter", () => {
         forwardArrow: direction === "rtl" ? "ArrowLeft" : "ArrowRight",
         advanceChapter: true,
       });
-      await renderer.advancePage(); // EPUB.js crosses to the next readable spine section.
+      await renderer.advancePage();
       expect(position).toBe(2);
       expect(changed).toHaveBeenLastCalledWith({
         canAdvance: false,
@@ -6255,130 +4381,8 @@ describe("EPUB.js renderer adapter", () => {
     },
   );
 
-  it.each([
-    ["a chosen horizontal", "horizontal"],
-    ["the book's own", undefined],
-  ] as const)(
-    "pages a section set right to left by its own direction in its page order, in %s mode",
-    async (_mode, writingMode) => {
-      const { rendition, display } = mockBook([
-        section("Text/one.xhtml", "First chapter ".repeat(70)),
-        section("Text/two.xhtml", "Second chapter ".repeat(70)),
-      ]);
-      const { manager } = rendition;
-      // EPUB.js formats each section's columns in its layout's progression as the section
-      // renders, then pages, maps and scrolls it in its view manager's.
-      const formatted: string[] = [];
-      const stage = { direction: vi.fn() };
-      const mapping = { direction: "ltr" };
-      const layout = Object.assign(manager.layout, {
-        format: vi.fn((_contents: unknown, _section?: unknown, _axis?: string): unknown => {
-          formatted.push(manager.layout.settings.direction);
-          return undefined;
-        }),
-      });
-      Object.assign(manager, { stage, mapping });
-      // A section document whose root sets its direction (jsdom has no layout).
-      const sectionContents = (direction: "ltr" | "rtl") => {
-        const contentDocument = document.implementation.createHTMLDocument();
-        contentDocument.documentElement.dir = direction;
-        contentDocument.body.textContent = "Chapter text ".repeat(70);
-        Object.defineProperty(contentDocument, "defaultView", {
-          value: { getComputedStyle: () => ({ writingMode: "horizontal-tb", direction }) },
-        });
-        return { document: contentDocument, cfiFromRange: vi.fn(() => "epubcfi(text)") };
-      };
-      display.mockImplementation(async () => {
-        layout.format(sectionContents("rtl"), undefined, "horizontal");
-      });
-      rendition.next.mockImplementation(async () => {
-        // EPUB.js renders the next section as it crosses into it.
-        layout.format(sectionContents("ltr"), undefined, "horizontal");
-        rendition.emit("relocated");
-      });
-      const changed = vi.fn();
-      const renderer = epubRendererFactory(id)();
-      expect(
-        await renderer.mount(
-          document.createElement("div"),
-          new AbortController().signal,
-          changed,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          { fontSize: 16, writingMode },
-        ),
-      ).toBe("ready");
-
-      // Its columns run right to left, so it is read right to left from its first page.
-      expect(formatted).toEqual(["rtl"]);
-      expect(rendition.settings.direction).toBe("rtl");
-      expect(manager.settings.direction).toBe("rtl");
-      expect(mapping).toEqual({ direction: "rtl" });
-      expect(stage.direction).toHaveBeenLastCalledWith("rtl");
-      // EPUB.js positions the section next; its pages are not laid out again first.
-      expect(manager.direction).not.toHaveBeenCalled();
-      expect(manager.updateLayout).not.toHaveBeenCalled();
-      expect(changed).toHaveBeenLastCalledWith(
-        expect.objectContaining({ forwardArrow: "ArrowLeft" }),
-      );
-
-      // A following section without its own direction reads in the mode's progression.
-      await renderer.advancePage();
-      expect(formatted).toEqual(["rtl", "ltr"]);
-      expect(rendition.settings.direction).toBe("ltr");
-      expect(manager.settings.direction).toBe("ltr");
-      expect(mapping).toEqual({ direction: "ltr" });
-      expect(stage.direction).toHaveBeenLastCalledWith("ltr");
-      expect(changed).toHaveBeenLastCalledWith(
-        expect.objectContaining({ forwardArrow: "ArrowRight" }),
-      );
-      renderer.dispose();
-    },
-  );
-
-  it("pages a section in its body's direction and turns its root to match", async () => {
-    const { rendition, display } = mockBook([
-      section("Text/one.xhtml", "First chapter ".repeat(70)),
-      section("Text/two.xhtml", "Second chapter ".repeat(70)),
-    ]);
-    const { manager } = rendition;
-    const formatted: string[] = [];
-    const layout = Object.assign(manager.layout, {
-      format: vi.fn((_contents: unknown, _section?: unknown, _axis?: string): unknown => {
-        formatted.push(manager.layout.settings.direction);
-        return undefined;
-      }),
-    });
-    Object.assign(manager, { stage: { direction: vi.fn() }, mapping: { direction: "ltr" } });
-    // A section whose body runs one way inside a root that runs the other (jsdom has no
-    // layout, so each element's own direction is its computed one).
-    const sectionContents = (root: "ltr" | "rtl", body: "ltr" | "rtl") => {
-      const contentDocument = document.implementation.createHTMLDocument();
-      contentDocument.documentElement.dir = root;
-      contentDocument.body.dir = body;
-      contentDocument.body.textContent = "Chapter text ".repeat(70);
-      Object.defineProperty(contentDocument, "defaultView", {
-        value: {
-          getComputedStyle: (element: HTMLElement) => ({
-            writingMode: "horizontal-tb",
-            direction: element.style.direction || element.dir,
-          }),
-        },
-      });
-      return { document: contentDocument, cfiFromRange: vi.fn(() => "epubcfi(text)") };
-    };
-    // Some books set `dir="rtl"` on the body alone.
-    const bodyRtl = sectionContents("ltr", "rtl");
-    const bodyLtr = sectionContents("rtl", "ltr");
-    display.mockImplementation(async () => {
-      layout.format(bodyRtl, undefined, "horizontal");
-    });
-    rendition.next.mockImplementation(async () => {
-      layout.format(bodyLtr, undefined, "horizontal");
-      rendition.emit("relocated");
-    });
+  it("turns pages the way a section's body runs, and turns its root to match", async () => {
+    const { rendition } = mockBook();
     const changed = vi.fn();
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -6391,216 +4395,48 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       { fontSize: 16, writingMode: "horizontal" },
     );
-
-    // EPUB.js lays the columns out on the body, so they run right to left, and the root
-    // that scrolls them runs so too: its later pages lie to the left of its first.
-    expect(formatted).toEqual(["rtl"]);
-    expect(bodyRtl.document.documentElement.style.direction).toBe("rtl");
+    // Each element's own direction is its computed one, as jsdom has no layout.
+    const shown = (root: "ltr" | "rtl", body: "ltr" | "rtl") => {
+      const document = window.document.implementation.createHTMLDocument();
+      document.documentElement.dir = root;
+      document.body.dir = body;
+      Object.defineProperty(document, "defaultView", {
+        value: {
+          getComputedStyle: (element: HTMLElement) => ({
+            writingMode: "horizontal-tb",
+            direction: element.style.direction || element.dir,
+          }),
+        },
+      });
+      return document;
+    };
+    const { follow, follows } = pageRules();
+    // Some books set `dir="rtl"` on the body alone.
+    const bodyRtl = shown("ltr", "rtl");
+    expect(follows(bodyRtl)).toBe(false);
+    follow(bodyRtl);
+    expect(bodyRtl.documentElement.style.direction).toBe("rtl");
+    // The view is about to lay the section out, so its pages are not laid out for this too.
+    expect(rendition.direction).toHaveBeenLastCalledWith("rtl", false);
+    expect(follows(bodyRtl)).toBe(true);
+    await renderer.advancePage();
     expect(changed).toHaveBeenLastCalledWith(
       expect.objectContaining({ forwardArrow: "ArrowLeft" }),
     );
-
     // A body that runs left to right inside a right-to-left root pages left to right.
+    const bodyLtr = shown("rtl", "ltr");
+    follow(bodyLtr);
+    expect(bodyLtr.documentElement.style.direction).toBe("ltr");
+    expect(rendition.direction).toHaveBeenLastCalledWith("ltr", false);
     await renderer.advancePage();
-    expect(formatted).toEqual(["rtl", "ltr"]);
-    expect(bodyLtr.document.documentElement.style.direction).toBe("ltr");
     expect(changed).toHaveBeenLastCalledWith(
       expect.objectContaining({ forwardArrow: "ArrowRight" }),
     );
+    // One read as the section before it changes nothing.
+    const turned = rendition.direction.mock.calls.length;
+    follow(shown("ltr", "ltr"));
+    expect(rendition.direction).toHaveBeenCalledTimes(turned);
     renderer.dispose();
-  });
-
-  it("keeps the page in sight until the next section's page shows when a turn crosses sections", async () => {
-    const { rendition } = mockBook([
-      section("Text/one.xhtml", "First chapter ".repeat(70)),
-      section("Text/two.xhtml", "Second chapter ".repeat(70)),
-    ]);
-    const { manager } = rendition;
-    // jsdom has no layout: the reading area, and a section scrolled to its second page.
-    const container = document.createElement("div");
-    document.body.append(container);
-    container.getBoundingClientRect = () => new DOMRect(100, 50, 1066, 780);
-    // EPUB.js's views: hidden as they render, shown once a navigation has laid them out,
-    // and removed from the page as it is cleared.
-    const sectionView = (index: number, box: DOMRect) => {
-      const element = document.createElement("div");
-      const iframe = document.createElement("iframe");
-      element.append(iframe);
-      element.getBoundingClientRect = () => box;
-      const setVisibility = (visibility: string) => {
-        element.style.visibility = visibility;
-        iframe.style.visibility = visibility;
-      };
-      const view = {
-        section: { index, prev: () => undefined, next: () => undefined },
-        element,
-        iframe,
-        displayed: true,
-        display: vi.fn(async () => undefined),
-        show: () => setVisibility("visible"),
-        hide: () => setVisibility("hidden"),
-        destroy: vi.fn(() => {
-          view.displayed = false;
-          iframe.remove();
-        }),
-      };
-      return view;
-    };
-    type SectionView = ReturnType<typeof sectionView>;
-    const views = {
-      list: [] as SectionView[],
-      all: () => views.list,
-      displayed: () => views.list.filter((view) => view.displayed),
-      append(view: SectionView) {
-        views.list.push(view);
-        container.append(view.element);
-      },
-      remove(view: SectionView) {
-        views.list.splice(views.list.indexOf(view), 1);
-        views.destroy(view);
-      },
-      destroy(view: SectionView) {
-        if (view.displayed) view.destroy();
-        container.removeChild(view.element);
-      },
-      clear() {
-        for (const view of views.list) views.destroy(view);
-        views.list = [];
-      },
-      show: () => views.displayed().forEach((view) => view.show()),
-      hide: () => views.displayed().forEach((view) => view.hide()),
-    };
-    const first = sectionView(0, new DOMRect(-966, 50, 3198, 780));
-    views.append(first);
-    Object.assign(manager, {
-      container,
-      views,
-      clear: vi.fn(() => {
-        views.hide();
-        views.clear();
-      }),
-    });
-    let loading: Record<string, unknown> = {};
-    let shown: Record<string, unknown> = {};
-    rendition.next.mockImplementation(async () => {
-      // EPUB.js clears the page, then renders the next section hidden and shows it.
-      manager.clear();
-      const second = sectionView(1, new DOMRect(100, 50, 1066, 780));
-      second.hide();
-      views.append(second);
-      loading = {
-        held: first.element.isConnected,
-        visibility: [first.element.style.visibility, first.iframe.style.visibility],
-        position: first.element.style.position,
-        place: [first.element.style.left, first.element.style.top],
-        clip: first.element.style.clipPath,
-        pointer: first.element.style.pointerEvents,
-        destroyed: first.destroy.mock.calls.length,
-        contents: views.all(),
-      };
-      await Promise.resolve();
-      views.show();
-      shown = {
-        visibility: [first.element.style.visibility, first.iframe.style.visibility],
-        destroyed: first.destroy.mock.calls.length,
-        next: second.element.style.visibility,
-      };
-      rendition.emit("relocated");
-    });
-    const renderer = epubRendererFactory(id)();
-    expect(
-      await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn()),
-    ).toBe("ready");
-    try {
-      await renderer.advancePage();
-      expect(rendition.next).toHaveBeenCalledOnce();
-      // The page in sight stays where it is, within the reading area, while the next
-      // section loads, and leaves as the new page shows; its section is torn down once
-      // that frame is drawn.
-      expect(loading).toEqual({
-        held: true,
-        visibility: ["visible", "visible"],
-        position: "fixed",
-        place: ["-966px", "50px"],
-        clip: "inset(0px 1066px 0px 1066px)",
-        pointer: "none",
-        destroyed: 0,
-        contents: [expect.objectContaining({ section: expect.objectContaining({ index: 1 }) })],
-      });
-      expect(shown).toEqual({ visibility: ["hidden", "hidden"], destroyed: 0, next: "visible" });
-      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-      expect(first.element.isConnected).toBe(false);
-      expect(first.destroy).toHaveBeenCalledOnce();
-      // Clearing the page outside a turn, as a jump does, removes it at once.
-      const second = views.list[0];
-      manager.clear();
-      expect(second.element.isConnected).toBe(false);
-      expect(second.destroy).toHaveBeenCalledOnce();
-    } finally {
-      renderer.dispose();
-      container.remove();
-    }
-  });
-
-  it("keeps both pages of a two-section spread where they were while a turn loads the next", async () => {
-    const { rendition } = mockBook([
-      section("Text/art.xhtml", "", true, '<p><img src="a.png" alt=""></p>'),
-      section("Text/story.xhtml", "Story text ".repeat(70)),
-      section("Text/next.xhtml", "Next chapter ".repeat(70)),
-    ]);
-    const { manager } = rendition;
-    const container = document.createElement("div");
-    document.body.append(container);
-    container.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 780);
-    // A row of views: the second sits beside the first until the first leaves the flow,
-    // and a fixed one sits where its style places it.
-    const element = (inFlow: () => number) => {
-      const view = document.createElement("div");
-      view.getBoundingClientRect = () =>
-        new DOMRect(
-          view.style.position === "fixed" ? parseFloat(view.style.left) : inFlow(),
-          0,
-          720,
-          780,
-        );
-      container.append(view);
-      return view;
-    };
-    const left = element(() => 0);
-    const right = element(() => (left.style.position === "fixed" ? 0 : 720));
-    const views = [left, right].map((view, index) => ({
-      section: { index },
-      element: view,
-      displayed: true,
-      destroy: vi.fn(),
-    }));
-    Object.assign(manager, {
-      container,
-      views: {
-        all: () => views,
-        displayed: () => views,
-        destroy: vi.fn(),
-        show: vi.fn(),
-        hide: vi.fn(),
-      },
-      clear: vi.fn(),
-    });
-    let held: string[] = [];
-    rendition.next.mockImplementation(async () => {
-      manager.clear();
-      held = [left.style.left, right.style.left];
-      rendition.emit("relocated");
-    });
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    try {
-      await renderer.advancePage();
-      // The text page stays on the right rather than over the image on the left.
-      expect(held).toEqual(["0px", "720px"]);
-    } finally {
-      renderer.dispose();
-      container.remove();
-    }
   });
 
   it("reads a section set right to left from the top in a chosen vertical mode", async () => {
@@ -6622,9 +4458,8 @@ describe("EPUB.js renderer adapter", () => {
     const quote = styled.createElement("p");
     quote.dir = "rtl";
     styled.body.append(quote);
-    for (const [hook] of book.spine.hooks.content.register.mock.calls)
-      await (hook as (document: Document) => unknown)(styled);
-    // Its root and body would run its lines and pages upwards, where EPUB.js cannot page
+    await runHooks(book, styled);
+    // Its root and body would run its lines and pages upwards, where the book cannot page
     // them; the elements inside keep their own direction.
     const style = styled.querySelector("style[data-komori-writing-mode]")?.textContent ?? "";
     expect(style).toContain(":root, :root body { direction: ltr !important; }");
@@ -6633,360 +4468,18 @@ describe("EPUB.js renderer adapter", () => {
 
     // A chosen horizontal mode keeps the section's own direction.
     await renderer.setPresentation?.({ fontSize: 16, writingMode: "horizontal" });
-    for (const [hook] of book.spine.hooks.content.register.mock.calls)
-      await (hook as (document: Document) => unknown)(styled);
+    await runHooks(book, styled);
     expect(styled.querySelector("style[data-komori-writing-mode]")?.textContent).not.toContain(
       "direction",
     );
     renderer.dispose();
   });
 
-  it("makes turns unavailable during reflow and ignores late location after disposal", async () => {
-    const { rendition } = mockBook();
-    const changed = vi.fn();
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(document.createElement("div"), new AbortController().signal, changed);
-    const resized = rendition.on.mock.calls.find(([name]) => name === "resized")?.[1] as () => void;
-    const relocated = rendition.on.mock.calls.find(
-      ([name]) => name === "relocated",
-    )?.[1] as () => void;
-    resized();
-    expect(changed).toHaveBeenLastCalledWith({ canAdvance: false, canRetreat: false });
-    // A turn asked for while EPUB.js lays the book out waits for the layout, not failing.
-    const turning = renderer.advancePage();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(rendition.next).not.toHaveBeenCalled();
-    relocated();
-    await turning;
-    expect(rendition.next).toHaveBeenCalledOnce();
-    await waitUntil(() =>
-      expect(changed).toHaveBeenLastCalledWith({
-        canAdvance: true,
-        canRetreat: false,
-        forwardArrow: "ArrowRight",
-      }),
-    );
-    renderer.dispose();
-    relocated();
-    expect(rendition.off).toHaveBeenCalledWith("relocated", relocated);
-  });
-
-  it.each(["horizontal-tb", undefined])(
-    "retreats to the last displayed page of the preceding %s section by its content CFI",
-    async (writingMode) => {
-      const { rendition } = mockBook();
-      const previousDocument = document.implementation.createHTMLDocument();
-      previousDocument.body.textContent = "Last words of the previous story.";
-      if (writingMode) {
-        Object.defineProperty(previousDocument, "defaultView", {
-          value: { getComputedStyle: () => ({ writingMode }) },
-        });
-      }
-      const cfiFromRange = vi.fn((_range: Range) => "epubcfi(previous-last-word)");
-      // The section being left is still shown beside it, listed last, as in a spread.
-      const leftDocument = document.implementation.createHTMLDocument();
-      leftDocument.body.textContent = "First words of the next story.";
-      rendition.getContents.mockReturnValue([
-        { document: previousDocument, sectionIndex: 0, cfiFromRange },
-        { document: leftDocument, sectionIndex: 1, cfiFromRange: () => "epubcfi(wrong)" },
-      ] as never);
-      let position = 1;
-      rendition.currentLocation.mockImplementation(() =>
-        position === 1
-          ? {
-              atStart: false,
-              atEnd: false,
-              start: { index: 1, displayed: { page: 1 } },
-              end: { index: 1, displayed: { page: 1, total: 3 } },
-            }
-          : {
-              atStart: false,
-              atEnd: false,
-              start: { index: 0, displayed: { page: position === 2 ? 4 : 1 } },
-              end: { index: 0, displayed: { page: position === 2 ? 4 : 1, total: 4 } },
-            },
-      );
-      rendition.prev.mockImplementation(async () => {
-        position = 0;
-        rendition.emit("relocated");
-      });
-      const renderer = epubRendererFactory(id)();
-      await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-      rendition.display.mockImplementation(async () => {
-        position = 2;
-        rendition.emit("relocated");
-      });
-      await renderer.retreatPage();
-      expect(rendition.prev).toHaveBeenCalledOnce();
-      expect(rendition.display).toHaveBeenLastCalledWith("epubcfi(previous-last-word)");
-      expect(rendition.next).not.toHaveBeenCalled();
-      expect(cfiFromRange.mock.calls[0]?.[0].toString()).toBe(".");
-      expect(position).toBe(2);
-      renderer.dispose();
-    },
-  );
-
-  it.each(["vertical-rl", "vertical-lr"])(
-    "retreats into a long %s section's final page in one page-height-aligned move",
-    async (writingMode) => {
-      const { rendition, display } = mockBook([
-        section("Text/one.xhtml", "一".repeat(50)),
-        section("Text/two.xhtml", "二".repeat(50)),
-      ]);
-      const next = mockSectionText(rendition, 1, "次の章".repeat(50), 0);
-      const previous = mockSectionText(rendition, 0, "前の章の最後。".repeat(2000), 0);
-      // EPUB.js keeps only the previous section after crossing the boundary.
-      rendition.getContents.mockReturnValue([next] as never);
-      // jsdom has no layout: model a vertical section whose last character is on page 55 of 55.
-      Object.defineProperty(previous.document, "defaultView", {
-        value: { getComputedStyle: () => ({ writingMode }) },
-      });
-      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      rangePrototype.getBoundingClientRect = () => ({ top: 54 * 780 + 120, height: 20 }) as DOMRect;
-      let location = { index: 1, page: 1, total: 3 };
-      let scrollTop = 0;
-      rendition.currentLocation.mockImplementation(
-        () =>
-          ({
-            atStart: false,
-            atEnd: false,
-            start: {
-              index: location.index,
-              displayed: { page: location.page, total: location.total },
-            },
-            end: {
-              index: location.index,
-              displayed: { page: location.page, total: location.total },
-            },
-          }) as never,
-      );
-      rendition.prev.mockImplementation(async () => {
-        // EPUB.js lands at an arbitrary page of the previous vertical section.
-        location = { index: 0, page: 1, total: 55 };
-        rendition.getContents.mockReturnValue([previous] as never);
-        rendition.emit("relocated");
-      });
-      rendition.next.mockImplementation(async () => {
-        location = { ...location, page: location.page + 1 };
-        rendition.emit("relocated");
-      });
-      rendition.manager.scrollBy.mockImplementation((_x, y) => {
-        scrollTop += y;
-        location = { ...location, page: Math.floor(scrollTop / 780) + 1 };
-      });
-      rendition.reportLocation.mockImplementation(async () => {
-        rendition.emit("relocated");
-      });
-      const host = document.createElement("div");
-      Object.defineProperty(host, "clientHeight", { value: 780 });
-      const binding = positionBinding();
-      const renderer = epubRendererFactory(id)();
-      try {
-        await renderer.mount(
-          host,
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          binding,
-        );
-        display.mockImplementation(async () => {
-          scrollTop = 0;
-          location = { ...location, page: 1 };
-          rendition.emit("relocated");
-        });
-        display.mockClear();
-        await renderer.retreatPage();
-        expect(rendition.prev).toHaveBeenCalledOnce();
-        expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-        expect(previous.cfiFromRange).not.toHaveBeenCalled();
-        // No per-page next() steps: one scroll by whole page heights.
-        expect(rendition.next).not.toHaveBeenCalled();
-        expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 54 * 780, true]]);
-        expect(scrollTop % 780).toBe(0);
-        expect(location).toEqual({ index: 0, page: 55, total: 55 });
-        expect(binding.onLocationChanged).toHaveBeenCalledOnce();
-        expect(binding.onLocationChanged).toHaveBeenCalledWith(
-          expect.objectContaining({ spineIndex: 0 }),
-        );
-      } finally {
-        delete rangePrototype.getBoundingClientRect;
-        renderer.dispose();
-      }
-    },
-  );
-
-  // A box reported past the section's single page, as before it is fully laid out, stays on it.
-  it.each([300, 2 * 780 + 20])(
-    "stays on a short vertical section's single page without scrolling (point at %i px)",
-    async (top) => {
-      const { rendition, display } = mockBook([
-        section("Text/one.xhtml", "一".repeat(50)),
-        section("Text/two.xhtml", "二".repeat(50)),
-      ]);
-      const next = mockSectionText(rendition, 1, "次の章".repeat(50), 0);
-      const previous = mockSectionText(rendition, 0, "短い。", 0);
-      rendition.getContents.mockReturnValue([next] as never);
-      Object.defineProperty(previous.document, "defaultView", {
-        value: { getComputedStyle: () => ({ writingMode: "vertical-rl" }) },
-      });
-      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      rangePrototype.getBoundingClientRect = () => ({ top, height: 20 }) as DOMRect;
-      let location = { index: 1, page: 1, total: 3 };
-      rendition.currentLocation.mockImplementation(
-        () =>
-          ({
-            atStart: false,
-            atEnd: false,
-            start: { index: location.index, displayed: { page: location.page, total: 1 } },
-            end: { index: location.index, displayed: { page: location.page, total: 1 } },
-          }) as never,
-      );
-      rendition.prev.mockImplementation(async () => {
-        location = { index: 0, page: 1, total: 1 };
-        rendition.getContents.mockReturnValue([previous] as never);
-        rendition.emit("relocated");
-      });
-      const host = document.createElement("div");
-      Object.defineProperty(host, "clientHeight", { value: 780 });
-      const binding = positionBinding();
-      const renderer = epubRendererFactory(id)();
-      try {
-        await renderer.mount(
-          host,
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          binding,
-        );
-        display.mockImplementation(async () => {
-          rendition.emit("relocated");
-        });
-        display.mockClear();
-        await renderer.retreatPage();
-        expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-        expect(rendition.next).not.toHaveBeenCalled();
-        expect(rendition.manager.scrollBy).not.toHaveBeenCalled();
-        expect(location).toEqual({ index: 0, page: 1, total: 1 });
-        expect(binding.onLocationChanged).toHaveBeenCalledOnce();
-        expect(binding.onLocationChanged).toHaveBeenCalledWith(
-          expect.objectContaining({ spineIndex: 0 }),
-        );
-      } finally {
-        delete rangePrototype.getBoundingClientRect;
-        renderer.dispose();
-      }
-    },
-  );
-
-  describe.each(["vertical-rl", "horizontal-tb"])("retreating into a %s section", (writingMode) => {
-    const vertical = writingMode === "vertical-rl";
-    it.each([
-      ["an illustration after its last paragraph", "image"],
-      ["text after an illustration", "text"],
-    ])("lands on the final page when the section ends with %s", async (_ending, last) => {
-      const { rendition, display } = mockBook([
-        section("Text/one.xhtml", "一".repeat(50)),
-        section("Text/two.xhtml", "二".repeat(50)),
-      ]);
-      const next = mockSectionText(rendition, 1, "次の章".repeat(50), 0);
-      const paragraph = `<p>${"あ".repeat(99)}終</p>`;
-      const previous = mockSectionText(rendition, 0, "", 0);
-      previous.document.body.innerHTML =
-        last === "image" ? `${paragraph}\n<p><img></p>\n` : `<p><img></p>\n${paragraph}\n`;
-      previous.cfiFromRange.mockImplementation((range: Range) => `epubcfi(${range.toString()})`);
-      rendition.getContents.mockReturnValue([next] as never);
-      Object.defineProperty(previous.document, "defaultView", {
-        value: { getComputedStyle: () => ({ writingMode }) },
-      });
-      // jsdom has no layout: the section has three pages, and its last content, the
-      // illustration or the final character, is on page 3; the other is on page 1 or 2.
-      const image = previous.document.querySelector("img")!;
-      image.getBoundingClientRect = () =>
-        ({
-          top: last === "image" ? 2 * 780 + 50 : 50,
-          left: 0,
-          width: 400,
-          height: 600,
-        }) as DOMRect;
-      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      rangePrototype.getBoundingClientRect = function (this: Range) {
-        if (this.startContainer.nodeType !== Node.TEXT_NODE)
-          return { top: 0, left: 0, width: 0, height: 0 } as DOMRect;
-        return { top: (last === "image" ? 780 : 2 * 780) + 120, width: 16, height: 20 } as DOMRect;
-      };
-      let location = { index: 1, page: 1, total: 3 };
-      let scrollTop = 0;
-      rendition.currentLocation.mockImplementation(
-        () =>
-          ({
-            atStart: false,
-            atEnd: false,
-            start: {
-              index: location.index,
-              displayed: { page: location.page, total: location.total },
-            },
-            end: {
-              index: location.index,
-              displayed: { page: location.page, total: location.total },
-            },
-          }) as never,
-      );
-      rendition.prev.mockImplementation(async () => {
-        // EPUB.js lands at an arbitrary page of the previous section.
-        location = { index: 0, page: 1, total: 3 };
-        rendition.getContents.mockReturnValue([previous] as never);
-        rendition.emit("relocated");
-      });
-      rendition.manager.scrollBy.mockImplementation((_x, y) => {
-        scrollTop += y;
-        location = { ...location, page: Math.floor(scrollTop / 780) + 1 };
-      });
-      rendition.reportLocation.mockImplementation(async () => {
-        rendition.emit("relocated");
-      });
-      const host = document.createElement("div");
-      Object.defineProperty(host, "clientHeight", { value: 780 });
-      const renderer = epubRendererFactory(id)();
-      try {
-        await renderer.mount(host, new AbortController().signal, vi.fn());
-        display.mockImplementation(async () => {
-          scrollTop = 0;
-          location = { ...location, page: 1 };
-          rendition.emit("relocated");
-        });
-        display.mockClear();
-        await renderer.retreatPage();
-        expect(rendition.prev).toHaveBeenCalledOnce();
-        expect(rendition.next).not.toHaveBeenCalled();
-        if (vertical) {
-          expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-          expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 2 * 780, true]]);
-          expect(location).toEqual({ index: 0, page: 3, total: 3 });
-        } else if (last === "image") {
-          // EPUB.js pages to the illustration by a temporary ID, released afterwards.
-          expect(display.mock.calls).toEqual([
-            [expect.stringMatching(/^Text\/one\.xhtml#komori-point-\d+$/)],
-          ]);
-          expect(image.hasAttribute("id")).toBe(false);
-        } else {
-          expect(display.mock.calls).toEqual([["epubcfi(終)"]]);
-        }
-      } finally {
-        delete rangePrototype.getBoundingClientRect;
-        renderer.dispose();
-      }
-    });
-  });
-
   describe.each(["horizontal-tb", "vertical-rl"])("from a text-less %s section", (writingMode) => {
     const vertical = writingMode === "vertical-rl";
 
     /**
-     * Section 1 shows only an image. EPUB.js reports no relocation after leaving it,
-     * and its new view has no location on the first read, as when that view is not
-     * sized yet in the frame EPUB.js reports from.
+     * Section 1 shows only an image, on one page.
      */
     function textlessBook() {
       const sections = [
@@ -6996,19 +4489,14 @@ describe("EPUB.js renderer adapter", () => {
       ];
       const book = mockBook(sections);
       const { rendition } = book;
-      Object.assign(book.book, { package: { metadata: { direction: vertical ? "rtl" : "ltr" } } });
+      book.book.contents.direction = vertical ? "rtl" : "ltr";
       for (const item of sections) {
         Object.defineProperty(item.document, "defaultView", {
           value: { getComputedStyle: () => ({ writingMode }) },
         });
       }
       let location = { index: 1, page: 1, total: 1 };
-      let unsizedReads = 0;
       rendition.currentLocation.mockImplementation(() => {
-        if (unsizedReads > 0) {
-          unsizedReads--;
-          return {} as never;
-        }
         const displayed = { page: location.page, total: location.total };
         return {
           atStart: false,
@@ -7023,14 +4511,11 @@ describe("EPUB.js renderer adapter", () => {
             {
               document: sections[location.index].document,
               sectionIndex: location.index,
-              cfiFromRange: vi.fn(() => "epubcfi(previous-last-character)"),
             },
           ] as never,
       );
-      // None of these navigations emits "relocated".
       const moveTo = (next: typeof location) => {
         location = next;
-        unsizedReads = 1;
       };
       rendition.next.mockImplementation(async () => {
         moveTo(
@@ -7040,15 +4525,10 @@ describe("EPUB.js renderer adapter", () => {
         );
       });
       rendition.prev.mockImplementation(async () => {
-        moveTo({ index: location.index - 1, page: 1, total: location.index === 2 ? 1 : 4 });
+        const total = location.index === 2 ? 1 : 4;
+        moveTo({ index: location.index - 1, page: total, total });
       });
-      rendition.manager.scrollBy.mockImplementation((_x, y) => {
-        moveTo({ ...location, page: location.page + y / 780 });
-      });
-      const place = (next: typeof location) => {
-        location = next;
-      };
-      return { ...book, where: () => location, moveTo, place };
+      return { ...book, where: () => location, moveTo };
     }
 
     async function mountAtPlate(book: ReturnType<typeof textlessBook>) {
@@ -7107,41 +4587,26 @@ describe("EPUB.js renderer adapter", () => {
     it("retreats one page to the previous section's final page and publishes it", async () => {
       const book = textlessBook();
       const { renderer, binding } = await mountAtPlate(book);
-      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      // jsdom has no layout: the previous section's last character is on page 4 of 4.
-      rangePrototype.getBoundingClientRect = () => ({ top: 2400, height: 20 }) as DOMRect;
-      book.display.mockImplementation(async () => {
-        const { index } = book.where();
-        book.moveTo(vertical ? { index, page: 1, total: 4 } : { index, page: 4, total: 4 });
-      });
       try {
         await promptly(renderer.retreatPage());
         expect(book.rendition.prev).toHaveBeenCalledOnce();
-        expect(book.display.mock.calls).toEqual([
-          [vertical ? "Text/one.xhtml" : "epubcfi(previous-last-character)"],
-        ]);
+        // The pages themselves find the section's end: nothing is shown again.
+        expect(book.display).not.toHaveBeenCalled();
         expect(book.rendition.next).not.toHaveBeenCalled();
-        expect(book.rendition.manager.scrollBy.mock.calls).toEqual(
-          vertical ? [[0, 3 * 780, true]] : [],
-        );
         expect(book.where()).toEqual({ index: 0, page: 4, total: 4 });
         expect(binding.onLocationChanged).toHaveBeenCalledOnce();
         expect(binding.onLocationChanged).toHaveBeenCalledWith(
           expect.objectContaining({ spineIndex: 0 }),
         );
       } finally {
-        delete rangePrototype.getBoundingClientRect;
         renderer.dispose();
       }
     });
 
     it("retreats into it from the next section and advances out of it again", async () => {
       const book = textlessBook();
-      book.place({ index: 2, page: 1, total: 3 });
+      book.moveTo({ index: 2, page: 1, total: 3 });
       const { renderer, binding } = await mountAtPlate(book);
-      book.display.mockImplementation(async () => {
-        book.moveTo({ ...book.where() });
-      });
       try {
         await promptly(renderer.retreatPage());
         expect(book.where()).toEqual({ index: 1, page: 1, total: 1 });
@@ -7160,7 +4625,7 @@ describe("EPUB.js renderer adapter", () => {
     });
   });
 
-  it("cancels a pending page relocation when the book is disposed", async () => {
+  it("ends a pending turn quietly when the book is disposed", async () => {
     const { rendition } = mockBook();
     let finish!: () => void;
     rendition.next.mockImplementation(
@@ -7176,12 +4641,6 @@ describe("EPUB.js renderer adapter", () => {
     expect(rendition.next).toHaveBeenCalledOnce();
     const calls = changed.mock.calls.length;
     renderer.dispose();
-    // The turn's wait for its relocation is released with the book, before the turn ends.
-    const listeners = (calls: unknown[][]) =>
-      calls.filter(([name]) => name === "relocated").map(([, listener]) => listener);
-    const added = listeners(rendition.on.mock.calls);
-    expect(added.length).toBeGreaterThan(1);
-    expect(listeners(rendition.off.mock.calls)).toEqual(expect.arrayContaining(added));
     finish();
     await pending;
     expect(changed).toHaveBeenCalledTimes(calls);
@@ -7224,10 +4683,10 @@ describe("EPUB.js renderer adapter", () => {
       },
     ]);
     expect(JSON.stringify(changed.mock.calls)).not.toContain("Text/");
-    mockAnchor(rendition, "morning", "epubcfi(morning)");
+    mockAnchor(rendition, "morning");
     expect(await renderer.goToContentsEntry?.("toc.0.0")).toBe(true);
     expect(rendition.display).toHaveBeenCalledWith("Text/one.xhtml#morning");
-    expect(rendition.display).toHaveBeenLastCalledWith("epubcfi(morning)");
+    expect(rendition.showBox).toHaveBeenCalledOnce();
     renderer.dispose();
   });
 
@@ -7249,19 +4708,14 @@ describe("EPUB.js renderer adapter", () => {
         ],
         toc,
       );
-      const spineLoad = mocked.book.load.getMockImplementation()!;
-      mocked.book.load.mockImplementation(async (target: string) => {
+      const spineLoad = mocked.book.document.getMockImplementation()!;
+      mocked.book.document.mockImplementation(async (target: string) => {
         if (!(target in pages)) return spineLoad(target);
         const page = window.document.implementation.createHTMLDocument();
         page.body.innerHTML = pages[target];
         return page;
       });
-      mocked.book.archive.request.mockResolvedValue(
-        new DOMParser().parseFromString(
-          `<package><guide>${guide}</guide></package>`,
-          "application/xml",
-        ),
-      );
+      mocked.book.contents.document = packageOf(`<guide>${guide}</guide>`);
       return mocked;
     }
 
@@ -7303,11 +4757,11 @@ describe("EPUB.js renderer adapter", () => {
 
     it("uses an EPUB 3 cover landmark relative to the navigation document", async () => {
       const { book, display } = offSpineBook(pages);
-      book.loaded.navigation = Promise.resolve({
-        toc: [{ label: "表紙", href: "OEBPS/part0000.xhtml" }],
+      book.navigation.mockResolvedValue({
+        toc: entriesOf([{ label: "表紙", href: "OEBPS/part0000.xhtml" }]),
         landmark: (type: string) =>
           type === "cover" ? { href: "titlepage.xhtml#cover", type } : undefined,
-      } as never);
+      });
       const { renderer, entries } = await mountContents();
       try {
         expect(entries.map((entry) => entry.navigable)).toEqual([true]);
@@ -7338,7 +4792,7 @@ describe("EPUB.js renderer adapter", () => {
 
   it("keeps an empty or missing navigation document honest", async () => {
     const { book } = mockBook();
-    book.loaded.navigation = Promise.reject(new Error("missing nav"));
+    book.navigation.mockResolvedValue({ toc: [], landmark: () => undefined });
     const changed = vi.fn();
     const renderer = epubRendererFactory(id)();
     expect(
@@ -7399,15 +4853,16 @@ describe("EPUB.js renderer adapter", () => {
       [section("xhtml/p-001.xhtml", "First chapter"), section("xhtml/p-003.xhtml", "Second")],
       toc,
     );
-    Object.assign(book.package, { navPath: "xhtml/nav.xhtml", ncxPath: "toc.ncx" });
-    // The book's own loader, before the tolerance layer wraps it.
-    const { loadNavigation } = book;
-    loadNavigation.mockResolvedValue({
-      toc: [
-        { label: "第一章", href: "xhtml/p-001.xhtml#toc-001" },
-        { label: "第二章", href: "xhtml/p-003.xhtml#toc-002" },
-      ],
-    });
+    Object.assign(book.contents, { navPath: "xhtml/nav.xhtml", ncxPath: "toc.ncx" });
+    const ncx = [
+      { label: "第一章", href: "xhtml/p-001.xhtml#toc-001" },
+      { label: "第二章", href: "xhtml/p-003.xhtml#toc-002" },
+    ];
+    const { navigation } = book;
+    const own = navigation.getMockImplementation()!;
+    navigation.mockImplementation(async (path) =>
+      path ? { ...(await own()), toc: entriesOf(ncx) } : own(),
+    );
     const changed = vi.fn();
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -7417,15 +4872,13 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       changed,
     );
-    // EPUB.js reads the NCX alone, and its links are relative to the NCX.
-    expect(loadNavigation).toHaveBeenCalledWith(
-      expect.objectContaining({ navPath: "", ncxPath: "toc.ncx" }),
-    );
+    // The NCX's links are relative to the NCX.
+    expect(navigation).toHaveBeenCalledWith("toc.ncx");
     expect(changed).toHaveBeenLastCalledWith([
       expect.objectContaining({ id: "toc.0", label: "第一章", navigable: true }),
       expect.objectContaining({ id: "toc.1", label: "第二章", navigable: true }),
     ]);
-    mockAnchor(rendition, "toc-002", "epubcfi(toc-002)");
+    mockAnchor(rendition, "toc-002");
     expect(await renderer.goToContentsEntry?.("toc.1")).toBe(true);
     expect(rendition.display).toHaveBeenCalledWith("xhtml/p-003.xhtml#toc-002");
     renderer.dispose();
@@ -7439,10 +4892,13 @@ describe("EPUB.js renderer adapter", () => {
         { label: "Missing", href: "missing.xhtml" },
       ],
     );
-    Object.assign(book.package, { navPath: "Text/nav.xhtml", ncxPath: "toc.ncx" });
-    book.loadNavigation.mockResolvedValue({
-      toc: [{ label: "NCX chapter", href: "Text/chapter.xhtml" }],
-    });
+    Object.assign(book.contents, { navPath: "Text/nav.xhtml", ncxPath: "toc.ncx" });
+    const ncx = [{ label: "NCX chapter", href: "Text/chapter.xhtml" }];
+    const { navigation } = book;
+    const own = navigation.getMockImplementation()!;
+    navigation.mockImplementation(async (path) =>
+      path ? { ...(await own()), toc: entriesOf(ncx) } : own(),
+    );
     const changed = vi.fn();
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -7467,8 +4923,7 @@ describe("EPUB.js renderer adapter", () => {
       [section("Text/chapter.xhtml", "Chapter")],
       [{ label: "Chapter", href: "chapter.xhtml" }],
     );
-    Object.assign(book.package, { navPath: "Text/nav.xhtml", ncxPath: "toc.ncx" });
-    const { loadNavigation } = book;
+    Object.assign(book.contents, { navPath: "Text/nav.xhtml", ncxPath: "toc.ncx" });
     const changed = vi.fn();
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
@@ -7478,7 +4933,7 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       changed,
     );
-    expect(loadNavigation).not.toHaveBeenCalled();
+    expect(book.navigation).not.toHaveBeenCalledWith("toc.ncx");
     expect(changed).toHaveBeenLastCalledWith([
       expect.objectContaining({ label: "Chapter", navigable: true }),
     ]);
@@ -7490,17 +4945,17 @@ describe("EPUB.js renderer adapter", () => {
       [section("Text/chapter.xhtml", "Heading and body")],
       [{ label: "Heading", href: "../Text/chapter.xhtml#part-two" }],
     );
-    book.package.navPath = "Navigation/toc.xhtml";
-    mockAnchor(rendition, "part-two", "epubcfi(part-two)");
+    book.contents.navPath = "Navigation/toc.xhtml";
+    mockAnchor(rendition, "part-two");
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
     expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
     expect(rendition.display).toHaveBeenCalledWith("Text/chapter.xhtml#part-two");
-    expect(rendition.display).toHaveBeenLastCalledWith("epubcfi(part-two)");
+    expect(rendition.showBox).toHaveBeenCalledOnce();
     renderer.dispose();
   });
 
-  it("jumps to a vertical heading holding only an image on its own page", async () => {
+  it("jumps to a heading holding only an image by the image's own box", async () => {
     const { rendition, display } = mockBook(
       [section("Text/body.xhtml", "本文。".repeat(100))],
       [
@@ -7508,11 +4963,7 @@ describe("EPUB.js renderer adapter", () => {
         { label: "見出し", href: "Text/body.xhtml#heading" },
       ],
     );
-    const contents = mockSectionText(rendition, 0, "本文。".repeat(100), 0);
-    const sectionDocument = contents.document;
-    Object.defineProperty(sectionDocument, "defaultView", {
-      value: { getComputedStyle: () => ({ writingMode: "vertical-rl" }) },
-    });
+    const sectionDocument = mockSectionText(rendition, 0, "本文。".repeat(100), 0).document;
     // An image heading mid-section, as in <h1 id="toc-001"><img/></h1>, then a text heading.
     const imageHeading = sectionDocument.createElement("h1");
     imageHeading.id = "toc-001";
@@ -7522,164 +4973,42 @@ describe("EPUB.js renderer adapter", () => {
     textHeading.id = "heading";
     textHeading.textContent = "見出し";
     sectionDocument.body.append(imageHeading, sectionDocument.createElement("p"), textHeading);
-    // jsdom has no layout: an empty range has an empty rect, as in a browser; the image
-    // is on page 11 of 32 and the text heading on page 21.
-    Object.defineProperty(image, "getBoundingClientRect", {
-      value: () => ({ top: 10 * 780 + 60, height: 700 }),
-    });
-    const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-    rangePrototype.getBoundingClientRect = function (this: Range) {
-      return (
-        this.collapsed ? { top: 0, width: 0, height: 0 } : { top: 20 * 780 + 40, height: 20 }
-      ) as DOMRect;
-    };
-    let page = 1;
-    let scrollTop = 0;
-    rendition.currentLocation.mockImplementation(
-      () =>
-        ({
-          atStart: false,
-          atEnd: false,
-          start: { index: 0, displayed: { page, total: 32 } },
-          end: { index: 0, displayed: { page, total: 32 } },
-        }) as never,
-    );
-    display.mockImplementation(async () => {
-      scrollTop = 0;
-      page = 1;
-      rendition.emit("relocated");
-    });
-    rendition.manager.scrollBy.mockImplementation((_x, y) => {
-      scrollTop += y;
-      page = Math.floor(scrollTop / 780) + 1;
-    });
-    rendition.reportLocation.mockImplementation(async () => {
-      rendition.emit("relocated");
-    });
-    const host = document.createElement("div");
-    Object.defineProperty(host, "clientHeight", { value: 780 });
+    // An empty range has an empty rect, as in a browser: the image has the only box.
+    image.getBoundingClientRect = () => new DOMRect(60, 7860, 400, 700);
+    (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>).getBoundingClientRect =
+      function (this: Range) {
+        return this.toString() ? new DOMRect(40, 15640, 20, 20) : new DOMRect();
+      };
     const binding = positionBinding();
-    const renderer = epubRendererFactory(id)();
-    try {
-      await renderer.mount(
-        host,
-        new AbortController().signal,
-        vi.fn(),
-        undefined,
-        undefined,
-        binding,
-      );
-      display.mockClear();
-      expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
-      expect(display.mock.calls).toEqual([["Text/body.xhtml#toc-001"], ["Text/body.xhtml"]]);
-      expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 10 * 780, true]]);
-      expect(rendition.next).not.toHaveBeenCalled();
-      expect(page).toBe(11);
-      expect(scrollTop % 780).toBe(0);
-      expect(binding.onLocationChanged).toHaveBeenCalledOnce();
-
-      // A text heading is still measured from its first character.
-      rendition.manager.scrollBy.mockClear();
-      expect(await renderer.goToContentsEntry?.("toc.1")).toBe(true);
-      expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 20 * 780, true]]);
-      expect(page).toBe(21);
-    } finally {
-      delete rangePrototype.getBoundingClientRect;
-      renderer.dispose();
-    }
-  });
-
-  it("jumps to a horizontal heading holding only an image by its ID, not a CFI", async () => {
-    const { rendition, display } = mockBook(
-      [section("Text/body.xhtml", "本文。".repeat(100))],
-      [
-        { label: "第一章", href: "Text/body.xhtml#toc-001" },
-        { label: "見出し", href: "Text/body.xhtml#heading" },
-      ],
-    );
-    const contents = mockSectionText(rendition, 0, "本文。".repeat(100), 0);
-    const sectionDocument = contents.document;
-    // EPUB.js builds a CFI for the start of <h1><img/></h1> that it cannot resolve itself.
-    const imageHeading = sectionDocument.createElement("h1");
-    imageHeading.id = "toc-001";
-    imageHeading.append(sectionDocument.createElement("img"));
-    const textHeading = sectionDocument.createElement("h2");
-    textHeading.id = "heading";
-    textHeading.textContent = "見出し";
-    sectionDocument.body.append(imageHeading, textHeading);
-    const renderer = epubRendererFactory(id)();
-    await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-    display.mockClear();
-    expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
-    expect(display.mock.calls).toEqual([["Text/body.xhtml#toc-001"], ["Text/body.xhtml#toc-001"]]);
-    // A text heading is still shown at its first character.
-    expect(await renderer.goToContentsEntry?.("toc.1")).toBe(true);
-    expect(display.mock.calls.slice(2)).toEqual([
-      ["Text/body.xhtml#heading"],
-      ["epubcfi(offset-0)"],
-    ]);
-
-    // An element without an ID gets a temporary one while EPUB.js locates it.
-    imageHeading.removeAttribute("id");
-    const point = sectionDocument.createRange();
-    const body = sectionDocument.body;
-    point.setStart(body, [...body.childNodes].indexOf(imageHeading));
-    let located: string | undefined;
-    display.mockImplementationOnce(async (target?: string) => {
-      located = target && sectionDocument.getElementById(target.split("#")[1]!)?.tagName;
-    });
-    rendition.currentLocation.mockReturnValue({
-      atStart: false,
-      atEnd: false,
-      start: { index: 0, cfi: "epubcfi(page-start)", displayed: { page: 2, total: 4 } },
-      end: { index: 0, displayed: { page: 2, total: 4 } },
-    } as never);
-    contents.range.mockImplementation(() => point.cloneRange());
-    rendition.getContents.mockReturnValue([{ ...contents, resizeCheck: vi.fn() }] as never);
-    display.mockClear();
-    await renderer.setPresentation?.({ fontSize: 20 });
-    expect((display.mock.calls[0] as unknown as [string])[0]).toMatch(
-      /^Text\/body\.xhtml#komori-point-\d+$/,
-    );
-    expect(located).toBe("H1");
-    expect(imageHeading.hasAttribute("id")).toBe(false);
-    renderer.dispose();
-  });
-
-  it("shows a contents entry chosen while the book is laid out after a size change once that ends", async () => {
-    const { rendition } = mockBook(undefined, [
-      { label: "Chapter", href: "Text/one.xhtml#heading" },
-    ]);
     const renderer = epubRendererFactory(id)();
     await renderer.mount(
       document.createElement("div"),
       new AbortController().signal,
       vi.fn(),
       undefined,
-      vi.fn(),
+      undefined,
+      binding,
     );
-    mockAnchor(rendition, "heading", "epubcfi(heading)");
-    const resized = rendition.on.mock.calls.find(([name]) => name === "resized")?.[1] as () => void;
-    const relocated = rendition.on.mock.calls.find(
-      ([name]) => name === "relocated",
-    )?.[1] as () => void;
-    resized();
-    rendition.display.mockClear();
-    const jumping = renderer.goToContentsEntry!("toc.0");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(rendition.display).not.toHaveBeenCalled();
-    relocated();
-    expect(await jumping).toBe(true);
-    expect(rendition.display).toHaveBeenCalledWith("Text/one.xhtml#heading");
+    const shown = () => {
+      const [, box] = rendition.showBox.mock.lastCall!;
+      return [box.left, box.top];
+    };
+    display.mockClear();
+    expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
+    expect(display.mock.calls).toEqual([["Text/body.xhtml#toc-001"]]);
+    expect(shown()).toEqual([60, 7860]);
+    expect(binding.onLocationChanged).toHaveBeenCalledOnce();
+    // A text heading is measured from its first character.
+    expect(await renderer.goToContentsEntry?.("toc.1")).toBe(true);
+    expect(shown()).toEqual([40, 15640]);
     renderer.dispose();
   });
 
   it("rejects unresolved destinations safely and serializes a jump against turns", async () => {
-    const { book, rendition } = mockBook(undefined, [
+    const { rendition } = mockBook(undefined, [
       { label: "Broken", href: "Text/missing.xhtml" },
       { label: "Chapter", href: "Text/one.xhtml#heading" },
     ]);
-    expect(book.spine.get("Text/one.xhtml#heading")).toBeTruthy();
     const renderer = epubRendererFactory(id)();
     const changed = vi.fn();
     await renderer.mount(
@@ -7691,7 +5020,7 @@ describe("EPUB.js renderer adapter", () => {
     );
     expect(changed.mock.calls[0][0]).toHaveLength(2);
     expect(await renderer.goToContentsEntry?.("toc.0")).toBe(false);
-    mockAnchor(rendition, "heading", "epubcfi(heading)");
+    mockAnchor(rendition, "heading");
     let finish!: () => void;
     rendition.display.mockImplementationOnce(
       () =>
@@ -7769,7 +5098,8 @@ describe("EPUB.js renderer adapter", () => {
       ),
     ).toBe("ready");
     // The saved text offset, not a page number, positions the reopened section.
-    expect(second.display.mock.calls).toEqual([["Text/two.xhtml"], ["epubcfi(offset-40)"]]);
+    expect(second.display.mock.calls).toEqual([["Text/two.xhtml"]]);
+    expect(shownOffsets(second.rendition)).toEqual([40]);
     reopened.dispose();
   });
 
@@ -7779,7 +5109,7 @@ describe("EPUB.js renderer adapter", () => {
   ])("restores a saved point in %s to the whole character there", async (_name, text) => {
     const sections = [section("Text/one.xhtml", "One"), section("Text/two.xhtml", "Two")];
     const { rendition, display } = mockBook(sections);
-    const contents = mockSectionText(rendition, 1, text, 0);
+    mockSectionText(rendition, 1, text, 0);
     const renderer = epubRendererFactory(id)();
     expect(
       await renderer.mount(
@@ -7791,10 +5121,9 @@ describe("EPUB.js renderer adapter", () => {
         positionBinding(Promise.resolve({ spineIndex: 1, progress: 0.4 })),
       ),
     ).toBe("ready");
-    // Index 40 starts a pair in both texts: the range EPUB.js pages to holds both halves.
-    expect(display.mock.calls).toEqual([["Text/two.xhtml"], ["epubcfi(offset-40)"]]);
-    const range = contents.cfiFromRange.mock.calls.at(-1)![0];
-    expect([range.startOffset, range.endOffset]).toEqual([40, 42]);
+    // Index 40 starts a pair in both texts, which the page shown begins with.
+    expect(display.mock.calls).toEqual([["Text/two.xhtml"]]);
+    expect(shownOffsets(rendition)).toEqual([40]);
     renderer.dispose();
   });
 
@@ -7903,10 +5232,9 @@ describe("EPUB.js renderer adapter", () => {
     mocked.rendition.getContents.mockReturnValue([]);
     adapter.setNoteHighlights!([place!]);
     expect(marked()).toBe(false);
-    mocked.rendition.getContents.mockReturnValue([
-      { document: rendered, sectionIndex: 0 },
-    ] as never);
-    mocked.rendition.emit("rendered");
+    const contents = { document: rendered, sectionIndex: 0, resizeCheck: vi.fn() };
+    mocked.rendition.getContents.mockReturnValue([contents] as never);
+    mocked.rendition.emit("rendered", source, { contents });
     await waitUntil(() => expect(marked()).toBe(true));
     // Remove while the cached hash promise is still yielding.
     adapter.setNoteHighlights!([place!]);
@@ -7937,7 +5265,7 @@ describe("EPUB.js renderer adapter", () => {
     range.selectNodeContents(rendered.body);
     rendered.getSelection()!.addRange(range);
     let finish!: (value: Document) => void;
-    mocked.book.load.mockImplementationOnce(
+    mocked.book.document.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -8007,6 +5335,7 @@ describe("EPUB.js renderer adapter", () => {
     mockSectionText(second.rendition, 0, "x".repeat(100), 0);
     second.rendition.currentLocation.mockReturnValue({
       start: { index: 0, href: "Text/one.xhtml", displayed: { page: 1, total: 5 } },
+      end: { index: 0, displayed: { page: 1, total: 5 } },
     } as never);
     const binding = positionBinding();
     const reopened = epubRendererFactory(id)();
@@ -8019,7 +5348,7 @@ describe("EPUB.js renderer adapter", () => {
       binding,
     );
     expect(await reopened.goToBookmark!(place!.locator)).toBe(true);
-    expect(second.display).toHaveBeenLastCalledWith("epubcfi(offset-40)");
+    expect(shownOffsets(second.rendition).at(-1)).toBe(40);
     expect(binding.onLocationChanged).toHaveBeenCalled();
     second.rendition.getContents.mockReturnValue([]);
     expect(await reopened.goToBookmark!(place!.locator)).toBe(false);
@@ -8043,11 +5372,12 @@ describe("EPUB.js renderer adapter", () => {
     const book = mockBook();
     book.rendition.currentLocation.mockReturnValue({
       start: { index: 0, href: "Text/one.xhtml", displayed: { page: 1, total: 2 } },
+      end: { index: 0, displayed: { page: 1, total: 2 } },
     } as never);
     const adapter = epubRendererFactory(id)();
     await adapter.mount(document.createElement("div"), new AbortController().signal, vi.fn());
     let finish!: (value: Document) => void;
-    book.book.load.mockImplementation(
+    book.book.document.mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -8100,69 +5430,6 @@ describe("EPUB.js renderer adapter", () => {
   });
 
   // 30 characters a page: the saved point's own box decides the page.
-  it.each([
-    ["vertical-rl", 0.5, 1],
-    ["vertical-rl", 0.7, 2],
-    ["vertical-lr", 0.5, 1],
-    ["vertical-lr", 0.7, 2],
-  ])(
-    "pages to a saved %s text point at %f by page height instead of display(cfi)",
-    async (writingMode, progress, pages) => {
-      const { rendition, display } = mockBook([
-        section("Text/one.xhtml", "一".repeat(50)),
-        section("Text/two.xhtml", "二".repeat(50)),
-      ]);
-      const contents = mockSectionText(rendition, 1, "本文".repeat(50), 0);
-      // jsdom has no layout: model a vertical section whose saved character is on page 3.
-      Object.defineProperty(contents.document, "defaultView", {
-        value: { getComputedStyle: () => ({ writingMode }) },
-      });
-      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      rangePrototype.getBoundingClientRect = function (this: Range) {
-        return { top: Math.floor(this.startOffset / 30) * 780 + 20, height: 20 } as DOMRect;
-      };
-      let page = 1;
-      rendition.currentLocation.mockImplementation(
-        () =>
-          ({
-            atStart: false,
-            atEnd: false,
-            start: { index: 1, displayed: { page, total: 4 } },
-            end: { index: 1, displayed: { page, total: 4 } },
-          }) as never,
-      );
-      rendition.manager.scrollBy.mockImplementation((_x, y) => {
-        page += y / 780;
-      });
-      rendition.reportLocation.mockImplementation(async () => {
-        rendition.emit("relocated");
-      });
-      const host = document.createElement("div");
-      Object.defineProperty(host, "clientHeight", { value: 780 });
-      const renderer = epubRendererFactory(id)();
-      try {
-        expect(
-          await renderer.mount(
-            host,
-            new AbortController().signal,
-            vi.fn(),
-            undefined,
-            undefined,
-            positionBinding(Promise.resolve({ spineIndex: 1, progress })),
-          ),
-        ).toBe("ready");
-        expect(display.mock.calls).toEqual([["Text/two.xhtml"], ["Text/two.xhtml"]]);
-        expect(contents.cfiFromRange).not.toHaveBeenCalled();
-        expect(rendition.next).not.toHaveBeenCalled();
-        expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, pages * 780, true]]);
-        expect(page).toBe(1 + pages);
-      } finally {
-        delete rangePrototype.getBoundingClientRect;
-        renderer.dispose();
-      }
-    },
-  );
-
   it.each(["vertical-rl", "horizontal-tb"])(
     "saves and restores an illustration page after a %s section's last paragraph",
     async (writingMode) => {
@@ -8211,12 +5478,11 @@ describe("EPUB.js renderer adapter", () => {
         Object.defineProperty(displayed, "defaultView", {
           value: { frameElement: frame, getComputedStyle: () => ({ writingMode }) },
         });
-        // EPUB.js starts the illustration page at the paragraph continuing from page 2.
+        // The illustration page starts at the paragraph continuing from page 2.
         const pages: Record<number, [number, number]> = { 1: [0, 60], 2: [60, 100], 3: [60, 100] };
         const contents = {
           document: displayed,
           sectionIndex: 0,
-          cfiFromRange: vi.fn(() => "epubcfi(point)"),
           range: vi.fn((cfi: string) => {
             const [start, end] = pages[page];
             const range = displayed.createRange();
@@ -8245,11 +5511,8 @@ describe("EPUB.js renderer adapter", () => {
           page++;
           rendition.emit("relocated");
         });
-        rendition.manager.scrollBy.mockImplementation((_x, y) => {
-          page += Math.round(y / 780);
-        });
-        rendition.reportLocation.mockImplementation(async () => {
-          rendition.emit("relocated");
+        rendition.showBox.mockImplementation((_frame, box) => {
+          page = Math.floor((vertical ? box.top : box.left) / 780) + 1;
         });
         const host = document.createElement("div");
         Object.defineProperty(host, "clientHeight", { value: 780 });
@@ -8282,14 +5545,7 @@ describe("EPUB.js renderer adapter", () => {
       // section's start.
       const second = open(Promise.resolve(saved));
       expect(await second.mounted).toBe("ready");
-      if (vertical) {
-        expect(second.page()).toBe(3);
-      } else {
-        expect(second.display).toHaveBeenLastCalledWith(
-          expect.stringMatching(/^Text\/one\.xhtml#komori-point-\d+$/),
-        );
-        expect(second.image.hasAttribute("id")).toBe(false);
-      }
+      expect(second.page()).toBe(3);
       second.renderer.dispose();
     },
   );
@@ -8299,13 +5555,16 @@ describe("EPUB.js renderer adapter", () => {
     const displayed = document.implementation.createHTMLDocument();
     // A character drawn as an image between two runs of text, with no space around it.
     displayed.body.innerHTML = "<p>あい<img>うえ</p>";
+    const shown: string[] = [];
+    (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>).getBoundingClientRect =
+      function (this: Range) {
+        shown.push(this.toString());
+        return new DOMRect(0, 0, 1, 1);
+      };
     rendition.getContents.mockReturnValue([
       {
         document: displayed,
         sectionIndex: 0,
-        cfiFromRange: vi.fn(
-          (range: Range) => `epubcfi(${range.startContainer.textContent}-${range.startOffset})`,
-        ),
       },
     ] as never);
     const renderer = epubRendererFactory(id)();
@@ -8319,7 +5578,8 @@ describe("EPUB.js renderer adapter", () => {
         positionBinding(Promise.resolve({ spineIndex: 0, progress: 0.5 })),
       ),
     ).toBe("ready");
-    expect(display).toHaveBeenLastCalledWith("epubcfi(うえ-0)");
+    expect(display).toHaveBeenLastCalledWith("Text/one.xhtml");
+    expect(shown).toEqual(["う"]);
     renderer.dispose();
   });
 
@@ -8356,18 +5616,13 @@ describe("EPUB.js renderer adapter", () => {
       undefined,
       binding,
     );
-    // EPUB.js reports an empty location until the newly displayed section relocates.
-    rendition.currentLocation.mockReturnValue({} as never);
     rendition.display.mockImplementationOnce(async () => {
-      setTimeout(() => {
-        rendition.currentLocation.mockReturnValue({
-          atStart: false,
-          atEnd: false,
-          start: { index: 0, href: "Text/one.xhtml", displayed: { page: 2, total: 4 } },
-          end: { index: 0, displayed: { page: 2, total: 4 } },
-        } as never);
-        rendition.emit("relocated");
-      }, 10);
+      rendition.currentLocation.mockReturnValue({
+        atStart: false,
+        atEnd: false,
+        start: { index: 0, href: "Text/one.xhtml", displayed: { page: 2, total: 4 } },
+        end: { index: 0, displayed: { page: 2, total: 4 } },
+      } as never);
     });
     expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
     // Without a resolvable text point, the displayed page gives an estimate.
@@ -8406,7 +5661,7 @@ describe("EPUB.js renderer adapter", () => {
       binding,
     );
     display.mockClear();
-    // EPUB.js shows the section's start for an ID it cannot find; the jump ends there.
+    // The view shows the section's start for an ID it cannot find; the jump ends there.
     expect(await renderer.goToContentsEntry?.("toc.0")).toBe(true);
     expect(display).toHaveBeenCalledOnce();
     renderer.dispose();
@@ -8489,6 +5744,70 @@ describe("EPUB.js renderer adapter", () => {
       renderer.dispose();
     });
 
+    it("counts the chapters native code measured without reading them, and reads the rest", async () => {
+      const open = async (native: boolean) => {
+        const sections = [
+          section("Text/one.xhtml", "あ".repeat(100)),
+          section("Text/notes.xhtml", "ね".repeat(50), false),
+          section(
+            "Text/two.xhtml",
+            "",
+            true,
+            `${"い".repeat(80)}<p id="二">${"う".repeat(120)}</p>`,
+          ),
+          section(
+            "Text/three.xhtml",
+            "",
+            true,
+            `${"え".repeat(30)}<p id="x">${"お".repeat(70)}</p>`,
+          ),
+        ];
+        const { book, rendition } = mockBook(sections, [
+          { label: "One", href: "Text/one.xhtml" },
+          { label: "Two", href: `Text/two.xhtml#${encodeURIComponent("二")}` },
+          { label: "Gone", href: "Text/two.xhtml#gone" },
+          { label: "Three", href: "Text/three.xhtml#x" },
+        ]);
+        if (native) {
+          numberEntries(book, sections);
+          vi.mocked(measureNativeSections).mockResolvedValueOnce([
+            nativeMeasure({ characters: 100, words: 50, cjk: 100 }),
+            nativeMeasure({
+              characters: 200,
+              words: 100,
+              cjk: 200,
+              anchors: [{ characters: 80, words: 40, raw: 80, inside: true }, null],
+            }),
+            undefined,
+          ]);
+        }
+        showPage(rendition, 0, "あ".repeat(100), 0);
+        const renderer = epubRendererFactory(id)();
+        const { mounted, onProgress } = mountWithProgress(renderer);
+        expect(await mounted).toBe("ready");
+        await waitUntil(() => expect(onProgress).toHaveBeenCalled());
+        const read = new Set(book.document.mock.calls.map(([href]) => href));
+        renderer.dispose();
+        return { read, progress: onProgress.mock.lastCall?.[0] as unknown };
+      };
+      const own = await open(false);
+      expect(own.read).toContain("/Text/two.xhtml");
+      url = `${url.slice(0, -16)}${"e".repeat(16)}`;
+      prepare.mockResolvedValue({ status: "ready", url });
+      vi.mocked(measureNativeSections).mockClear();
+      const native = await open(true);
+      // Only linear chapters are asked for, with the IDs the contents name in each.
+      expect(measureNativeSections).toHaveBeenCalledExactlyOnceWith(url, [
+        { entry: 0, ids: [] },
+        { entry: 2, ids: ["二", "gone"] },
+        { entry: 3, ids: ["x"] },
+      ]);
+      expect(native.progress).toEqual(own.progress);
+      expect(native.progress).toEqual(expect.objectContaining({ total: 400 }));
+      expect(native.read).toContain("/Text/three.xhtml");
+      expect(native.read).not.toContain("/Text/two.xhtml");
+    });
+
     it("counts a book reopened unchanged without reading its sections again", async () => {
       const sections = [
         section("Text/one.xhtml", "あ".repeat(100)),
@@ -8508,7 +5827,7 @@ describe("EPUB.js renderer adapter", () => {
         await waitUntil(() => expect(onProgress).toHaveBeenCalled());
         renderer.dispose();
         return {
-          read: book.load.mock.calls.some(([href]) => href === "/Text/two.xhtml"),
+          read: book.document.mock.calls.some(([href]) => href === "/Text/two.xhtml"),
           progress: onProgress.mock.lastCall?.[0] as unknown,
         };
       };
@@ -8539,9 +5858,9 @@ describe("EPUB.js renderer adapter", () => {
       const { mounted, onProgress, binding } = mountWithProgress(renderer);
 
       expect(await mounted).toBe("ready");
-      // The first page is displayed before any section is parsed for the count.
+      // The first page is displayed before any other section is parsed for the count.
       expect(display).toHaveBeenCalledOnce();
-      expect(book.load).not.toHaveBeenCalled();
+      expect(book.document.mock.calls).toEqual([["/Text/one.xhtml"]]);
       expect(onProgress).not.toHaveBeenCalled();
       await waitUntil(() =>
         expect(onProgress).toHaveBeenCalledWith({
@@ -8554,7 +5873,7 @@ describe("EPUB.js renderer adapter", () => {
       // Text before the first destination has no contents entry.
       expect(onProgress.mock.lastCall?.[0].chapter).not.toHaveProperty("entryId");
       // Non-linear sections are neither counted nor loaded; the initial display is not saved.
-      expect(book.load).not.toHaveBeenCalledWith("/Text/notes.xhtml");
+      expect(book.document).not.toHaveBeenCalledWith("/Text/notes.xhtml");
       expect(binding.onLocationChanged).not.toHaveBeenCalled();
 
       rendition.next.mockImplementationOnce(async () => {
@@ -8843,7 +6162,6 @@ describe("EPUB.js renderer adapter", () => {
         {
           document: sectionDocument,
           sectionIndex: 0,
-          cfiFromRange: vi.fn(() => "epubcfi(point)"),
           range: vi.fn((cfi: string) => {
             const [startId, startOffset, endId, endOffset] = pages[page];
             const range = sectionDocument.createRange();
@@ -8868,11 +6186,8 @@ describe("EPUB.js renderer adapter", () => {
         page = 1;
         rendition.emit("relocated");
       });
-      rendition.manager.scrollBy.mockImplementation((_x, y) => {
-        page += Math.round(y / 780);
-      });
-      rendition.reportLocation.mockImplementation(async () => {
-        rendition.emit("relocated");
+      rendition.showBox.mockImplementation((_frame, box) => {
+        page = Math.floor(box.top / 780) + 1;
       });
       rendition.next.mockImplementation(async () => {
         page++;
@@ -9018,12 +6333,12 @@ describe("EPUB.js renderer adapter", () => {
       [
         "empty",
         (book: ReturnType<typeof mockBook>["book"]) =>
-          book.load.mockResolvedValue(document.implementation.createHTMLDocument()),
+          book.document.mockResolvedValue(document.implementation.createHTMLDocument()),
       ],
       [
         "unreadable",
         (book: ReturnType<typeof mockBook>["book"]) =>
-          book.load.mockRejectedValue(Error("C:/private/book.epub")),
+          book.document.mockRejectedValue(Error("C:/private/book.epub")),
       ],
     ])("keeps reading without numbers when the count is %s", async (_name, arrange) => {
       const sections = [
@@ -9032,11 +6347,13 @@ describe("EPUB.js renderer adapter", () => {
       ];
       const { book, rendition } = mockBook(sections);
       arrange(book);
+      book.document.mockResolvedValueOnce(sections[0].document);
       showPage(rendition, 0, "あ".repeat(100), 0);
       const renderer = epubRendererFactory(id)();
       const { mounted, onProgress, binding } = mountWithProgress(renderer);
       expect(await mounted).toBe("ready");
-      await waitUntil(() => expect(book.load).toHaveBeenCalledTimes(2));
+      // The first section, read as the book opens, then both for the count.
+      await waitUntil(() => expect(book.document).toHaveBeenCalledTimes(3));
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       rendition.next.mockImplementationOnce(async () => {
@@ -9060,7 +6377,7 @@ describe("EPUB.js renderer adapter", () => {
       expect(await mounted).toBe("ready");
       renderer.dispose();
       await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(book.load).not.toHaveBeenCalled();
+      expect(book.document.mock.calls).toEqual([["/Text/one.xhtml"]]);
       expect(onProgress).not.toHaveBeenCalled();
     });
   });
@@ -9110,7 +6427,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("keeps one text anchor through repeated page and width reflows", async () => {
       const text = "Japanese Latin ".repeat(30);
-      const { book, rendition, display } = mockBook([section("one.xhtml", text)]);
+      const { rendition } = mockBook([section("one.xhtml", text)]);
       const pageStart = { offset: 30 };
       reflowingSection(rendition, 0, text, pageStart);
       const renderer = epubRendererFactory(id)();
@@ -9130,10 +6447,10 @@ describe("EPUB.js renderer adapter", () => {
         [600, "single"],
       ] as const) {
         await renderer.setPresentation!({ fontSize: 16, maxWidth, pageLayout });
-        expect(display).toHaveBeenLastCalledWith("epubcfi(offset-30)");
+        expect(shownOffsets(rendition).at(-1)).toBe(30);
         pageStart.offset = 5;
       }
-      expect(book.renderTo).toHaveBeenCalledOnce();
+      expect(paged.mock.calls.length + scrolled.mock.calls.length).toBe(1);
       renderer.dispose();
     });
 
@@ -9170,7 +6487,6 @@ describe("EPUB.js renderer adapter", () => {
       const contents = {
         document: contentDocument,
         sectionIndex: index,
-        cfiFromRange: vi.fn((range: Range) => `epubcfi(offset-${range.startOffset})`),
         range: vi.fn(() => {
           const range = contentDocument.createRange();
           range.setStart(paragraph.firstChild!, pageStart.offset);
@@ -9185,33 +6501,14 @@ describe("EPUB.js renderer adapter", () => {
         start: { index, cfi: "epubcfi(page-start)", displayed: { page: 2, total: 4 } },
         end: { index, displayed: { page: 2, total: 4 } },
       } as never);
+      placeCharacters();
       return contents;
     }
 
-    /**
-     * A host a vertical section pages by height in: pages of 780 px, each holding 20
-     * characters, so the point at offset 30 is on the second page.
-     */
-    function pagedByHeight() {
-      const host = document.createElement("div");
-      Object.defineProperty(host, "clientHeight", { value: 780 });
-      (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>).getBoundingClientRect =
-        function (this: Range) {
-          return { top: Math.floor(this.startOffset / 20) * 780 + 20, height: 20 } as DOMRect;
-        };
-      return host;
-    }
-    afterEach(() => {
-      delete (Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>)
-        .getBoundingClientRect;
-    });
-
     function fontSizeHook(book: ReturnType<typeof mockBook>["book"]) {
-      const hooks = book.spine.hooks.content.register.mock.calls.map(
-        ([hook]) =>
-          hook as (document: Document, section?: { url?: string }) => Promise<void> | void,
-      );
-      return hooks.at(-1)!;
+      const hook = book.onSection.mock.lastCall![0];
+      return (document: Document, section?: { url?: string }) =>
+        hook(document, { ...book.sections()[0], ...section } as never) as Promise<void>;
     }
 
     const familyStyle = (doc: Document) =>
@@ -9276,7 +6573,7 @@ describe("EPUB.js renderer adapter", () => {
         it(`reflows font choices in ${viewMode}/${writingMode} without remounting`, async () => {
           const text = "日本語 Latin ".repeat(30);
           const sections = [section("one.xhtml", text)];
-          const { book, rendition, display } = mockBook(sections);
+          const { rendition } = mockBook(sections);
           const contents = reflowingSection(rendition, 0, text, { offset: 30 });
           const binding = positionBinding();
           const renderer = epubRendererFactory(id)();
@@ -9291,7 +6588,7 @@ describe("EPUB.js renderer adapter", () => {
             },
           };
           await renderer.mount(
-            writingMode === "vertical" ? pagedByHeight() : document.createElement("div"),
+            document.createElement("div"),
             new AbortController().signal,
             vi.fn(),
             undefined,
@@ -9300,7 +6597,7 @@ describe("EPUB.js renderer adapter", () => {
             undefined,
             shown,
           );
-          display.mockClear();
+          rendition.showBox.mockClear();
           await renderer.setPresentation?.({
             ...shown,
             fontPair: {
@@ -9313,20 +6610,14 @@ describe("EPUB.js renderer adapter", () => {
             expect(familyStyle(doc)).toContain(
               '"Komori Asian", "Georgia", "Komori Western Fallback", "Komori Google zen-old-mincho", "Microsoft YaHei", "Microsoft JhengHei", "Malgun Gothic", serif',
             );
-          expect(book.renderTo).toHaveBeenCalledOnce();
-          expect(rendition.manager.clear).not.toHaveBeenCalled();
-          // A vertical page is found by height, which EPUB.js's display(cfi) can miss.
+          const views = () => paged.mock.calls.length + scrolled.mock.calls.length;
+          expect(views()).toBe(1);
+          expect(rendition.clear).not.toHaveBeenCalled();
           const reflowed = () => {
-            if (viewMode !== "paginated") return;
-            if (writingMode === "horizontal")
-              expect(display).toHaveBeenLastCalledWith("epubcfi(offset-30)");
-            else {
-              expect(display).toHaveBeenLastCalledWith("one.xhtml");
-              expect(rendition.manager.scrollBy).toHaveBeenLastCalledWith(0, 780, true);
-            }
+            if (viewMode === "paginated") expect(shownOffsets(rendition).at(-1)).toBe(30);
           };
           reflowed();
-          const calls = display.mock.calls.length;
+          const calls = rendition.showBox.mock.calls.length;
           await renderer.setPresentation?.({
             ...shown,
             fontPair: {
@@ -9335,7 +6626,7 @@ describe("EPUB.js renderer adapter", () => {
               downloaded: ["zen-old-mincho"],
             },
           });
-          expect(display).toHaveBeenCalledTimes(calls);
+          expect(rendition.showBox).toHaveBeenCalledTimes(calls);
           await renderer.setPresentation?.({
             ...shown,
             fontPair: {
@@ -9345,7 +6636,7 @@ describe("EPUB.js renderer adapter", () => {
             },
           });
           expect(familyStyle(contents.document)).not.toContain("komori-font.localhost");
-          expect(book.renderTo).toHaveBeenCalledOnce();
+          expect(views()).toBe(1);
           const uploadedId = "a".repeat(64);
           await renderer.setPresentation?.({
             ...shown,
@@ -9373,8 +6664,8 @@ describe("EPUB.js renderer adapter", () => {
               );
             expect(asianBody).toContain("/klee-one/");
           }
-          expect(book.renderTo).toHaveBeenCalledOnce();
-          expect(rendition.manager.clear).not.toHaveBeenCalled();
+          expect(views()).toBe(1);
+          expect(rendition.clear).not.toHaveBeenCalled();
           await renderer.setPresentation?.({ fontSize: 16, viewMode, writingMode });
           expect(familyStyle(contents.document)).toBeUndefined();
           reflowed();
@@ -9486,7 +6777,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("ignores font choices and font-only updates in fixed-layout books", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -9520,7 +6811,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("keeps a fixed-layout page's own geometry without the page margin", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -9575,7 +6866,7 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows a horizontal page back to its first character and keeps that point", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
@@ -9596,20 +6887,20 @@ describe("EPUB.js renderer adapter", () => {
       await waitUntil(() =>
         expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ current: 10 })),
       );
-      display.mockClear();
+      rendition.showBox.mockClear();
 
       // A larger size moves the old first character mid-page; the page now starts earlier.
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 21;
       });
       availability.mockClear();
       await renderer.setPresentation?.({ fontSize: 20 });
       const root = contents.document.documentElement;
       expect(root.style.fontSize).toBe("20px");
-      // EPUB.js keeps loaded section documents and renders them again when revisited.
+      // The book keeps loaded section documents and shows them again when revisited.
       expect(sections[0].document.documentElement.style.fontSize).toBe("20px");
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(availability.mock.calls[0][0]).toEqual({ canAdvance: false, canRetreat: false });
       expect(availability).toHaveBeenLastCalledWith(
         expect.objectContaining({ canAdvance: true, canRetreat: true }),
@@ -9621,14 +6912,14 @@ describe("EPUB.js renderer adapter", () => {
 
       // Another change returns to the same point, not to the reflowed page's start.
       await renderer.setPresentation?.({ fontSize: 24 });
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
       await renderer.setPresentation?.({ fontSize: 16 });
       expect(root.style.fontSize).toBe("16px");
       expect(sections[0].document.documentElement.style.fontSize).toBe("16px");
-      expect(display).toHaveBeenCalledTimes(3);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
       // The same size again changes nothing.
       await renderer.setPresentation?.({ fontSize: 16 });
-      expect(display).toHaveBeenCalledTimes(3);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
 
       // After a turn, the next change keeps the newly displayed first character.
       rendition.next.mockImplementationOnce(async () => {
@@ -9637,36 +6928,8 @@ describe("EPUB.js renderer adapter", () => {
       });
       await renderer.advancePage();
       await renderer.setPresentation?.({ fontSize: 18 });
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-60)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(60);
       renderer.dispose();
-    });
-
-    it("pages a vertical reflow to the first character by page height", async () => {
-      const text = "本文".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
-      const contents = reflowingSection(rendition, 0, text, { offset: 40 });
-      Object.defineProperty(contents.document, "defaultView", {
-        value: { getComputedStyle: () => ({ writingMode: "vertical-rl" }) },
-      });
-      const host = document.createElement("div");
-      Object.defineProperty(host, "clientHeight", { value: 780 });
-      const renderer = epubRendererFactory(id)();
-      expect(
-        await renderer.mount(host, new AbortController().signal, vi.fn(), undefined, undefined),
-      ).toBe("ready");
-      display.mockClear();
-      // jsdom has no layout: the larger text puts the kept character on the third page.
-      const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-      rangePrototype.getBoundingClientRect = () => ({ top: 1700, height: 20 }) as DOMRect;
-      try {
-        await renderer.setPresentation?.({ fontSize: 24 });
-        expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-        expect(contents.cfiFromRange).not.toHaveBeenCalled();
-        expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 2 * 780, true]]);
-      } finally {
-        delete rangePrototype.getBoundingClientRect;
-        renderer.dispose();
-      }
     });
 
     it.each(["horizontal-tb", "vertical-rl"])(
@@ -9674,7 +6937,7 @@ describe("EPUB.js renderer adapter", () => {
       async (writingMode) => {
         const vertical = writingMode === "vertical-rl";
         const html = `<p>${"あ".repeat(120)}</p>`;
-        const { rendition, display } = mockBook(
+        const { rendition } = mockBook(
           [section("Text/one.xhtml", "", true, html), section("Text/two.xhtml", "い".repeat(100))],
           [
             { label: "一章", href: "Text/one.xhtml" },
@@ -9707,12 +6970,12 @@ describe("EPUB.js renderer adapter", () => {
             : { top: 100, left: along, width: 20, height: 20 };
           return [box] as unknown as DOMRectList;
         };
-        // EPUB.js splits text only at spaces, so it reports the whole paragraph as the
-        // page's first and last range: its start on the previous page, its end on the next.
+        // The page's first and last ranges reach past it: the paragraph's start is on the
+        // previous page, its end on the next.
         const contents = {
           document: sectionDocument,
           sectionIndex: 0,
-          cfiFromRange: vi.fn((range: Range) => `epubcfi(${range.startOffset},${range.endOffset})`),
+          resizeCheck: vi.fn(),
           range: vi.fn((cfi: string) => {
             const range = sectionDocument.createRange();
             if (cfi === "epubcfi(page-end)") {
@@ -9756,15 +7019,11 @@ describe("EPUB.js renderer adapter", () => {
           );
 
           // A reflow shows the page holding that character and saves it.
-          display.mockClear();
+          rendition.showBox.mockClear();
           await renderer.setPresentation?.({ fontSize: 20 });
-          if (vertical) {
-            expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-            expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, 780, true]]);
-          } else {
-            // The character alone, so EPUB.js does not page to the paragraph's later end.
-            expect(display.mock.calls).toEqual([["epubcfi(75,76)"]]);
-          }
+          expect(rendition.showBox).toHaveBeenCalledOnce();
+          const box = rendition.showBox.mock.lastCall![1];
+          expect(vertical ? box.top : box.left).toBe((vertical ? 780 : 1066) + 100);
           expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
             expect.objectContaining({ spineIndex: 0, progress: 75 / 120 }),
           );
@@ -9775,7 +7034,7 @@ describe("EPUB.js renderer adapter", () => {
       },
     );
 
-    it("measures a paginated page's location and the text before its edges once a turn", async () => {
+    it("measures the text before a paginated page's edges once a turn", async () => {
       const html = `<p>${"あ".repeat(60)}</p><p>${"い".repeat(90)}</p>`;
       const { rendition } = mockBook(
         [section("Text/one.xhtml", "", true, html)],
@@ -9786,8 +7045,7 @@ describe("EPUB.js renderer adapter", () => {
       const [first, second] = [...sectionDocument.querySelectorAll("p")].map(
         (paragraph) => paragraph.firstChild as Text,
       );
-      // Five pages of 30 characters. EPUB.js measures the displayed text again on every
-      // location request, and a turn scrolls the reading area a page along.
+      // Five pages of 30 characters. A turn moves the reading area a page along.
       const starts: Array<[Text, number]> = [
         [first, 0],
         [first, 30],
@@ -9797,25 +7055,24 @@ describe("EPUB.js renderer adapter", () => {
         [second, 90],
       ];
       let page = 1;
-      const container = document.createElement("div");
-      const locate = vi.fn(() => ({
-        atStart: page === 1,
-        atEnd: false,
-        start: { index: 0, cfi: `epubcfi(start-${page})`, displayed: { page, total: 5 } },
-        end: { index: 0, cfi: `epubcfi(end-${page})`, displayed: { page, total: 5 } },
-      }));
-      const manager = Object.assign(rendition.manager, { container, currentLocation: locate });
-      rendition.currentLocation.mockImplementation(() => manager.currentLocation() as never);
+      rendition.currentLocation.mockImplementation(
+        () =>
+          ({
+            atStart: page === 1,
+            atEnd: false,
+            start: { index: 0, cfi: `epubcfi(start-${page})`, displayed: { page, total: 5 } },
+            end: { index: 0, cfi: `epubcfi(end-${page})`, displayed: { page, total: 5 } },
+          }) as never,
+      );
       rendition.next.mockImplementation(async () => {
         page++;
-        container.scrollLeft += 1066;
+        rendition.scroll = [1066 * (page - 1), 0];
         rendition.emit("relocated");
       });
       // A page's end is its last character.
       const contents = {
         document: sectionDocument,
         sectionIndex: 0,
-        cfiFromRange: vi.fn(() => "epubcfi(point)"),
         range: vi.fn((cfi: string) => {
           const [, edge, number] = /(start|end)-(\d)/.exec(cfi)!;
           const range = sectionDocument.createRange();
@@ -9845,19 +7102,16 @@ describe("EPUB.js renderer adapter", () => {
           expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ current: 0 })),
         );
         const walks = vi.spyOn(sectionDocument, "createTreeWalker");
-        locate.mockClear();
         await renderer.advancePage();
         expect(onProgress).toHaveBeenLastCalledWith(
           expect.objectContaining({ current: 30, total: 150 }),
         );
-        expect(locate).toHaveBeenCalledOnce();
         // Only the locator's measure of the section's length reads the whole section.
         expect(walks).toHaveBeenCalledOnce();
 
         // The next turn measures its own page.
         await renderer.advancePage();
         expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ current: 60 }));
-        expect(locate).toHaveBeenCalledTimes(2);
         // Text added to the section counts on the next page, scaled to the counted section.
         first.data = `う${first.data}`;
         await renderer.advancePage();
@@ -9871,12 +7125,12 @@ describe("EPUB.js renderer adapter", () => {
 
     it("ignores a change before the book is ready, during a turn, or after disposal", async () => {
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       reflowingSection(rendition, 0, text, { offset: 30 });
       const renderer = epubRendererFactory(id)();
       await renderer.setPresentation?.({ fontSize: 20 });
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-      display.mockClear();
+      rendition.showBox.mockClear();
 
       let finish!: () => void;
       rendition.next.mockImplementationOnce(
@@ -9890,16 +7144,16 @@ describe("EPUB.js renderer adapter", () => {
       );
       const turning = renderer.advancePage();
       await renderer.setPresentation?.({ fontSize: 20 });
-      expect(display).not.toHaveBeenCalled();
+      expect(rendition.showBox).not.toHaveBeenCalled();
       finish();
       await turning;
       // Ignored changes were not recorded, so the same size still applies afterwards.
       await renderer.setPresentation?.({ fontSize: 20 });
-      expect(display).toHaveBeenCalledOnce();
+      expect(rendition.showBox).toHaveBeenCalledOnce();
 
       renderer.dispose();
       await renderer.setPresentation?.({ fontSize: 22 });
-      expect(display).toHaveBeenCalledOnce();
+      expect(rendition.showBox).toHaveBeenCalledOnce();
     });
 
     it("leaves the book's line spacing by default and replaces it for all text when chosen", async () => {
@@ -9914,7 +7168,7 @@ describe("EPUB.js renderer adapter", () => {
       expect(own.querySelector("style")).toBeNull();
       renderer.dispose();
 
-      // A section loaded by EPUB.js is an XHTML document serialized again for display.
+      // A section the book loads is an XHTML document serialized again for display.
       const chosen = mockBook();
       const spaced = epubRendererFactory(id)();
       await spaced.mount(
@@ -9964,7 +7218,7 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows to the same point when the line height changes and when it returns to the book's", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
@@ -9979,8 +7233,8 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 20 },
       );
-      display.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 24;
       });
 
@@ -9990,23 +7244,23 @@ describe("EPUB.js renderer adapter", () => {
       expect(root.hasAttribute("data-komori-line-height")).toBe(true);
       expect(sections[0].document.documentElement.style.lineHeight).toBe("2");
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ progress: 24 / text.length }),
       );
 
       // Line height and font size keep the same point together, and the same choice is a no-op.
       await renderer.setPresentation?.({ fontSize: 24, lineHeight: 2 });
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
       await renderer.setPresentation?.({ fontSize: 24, lineHeight: 2 });
-      expect(display).toHaveBeenCalledTimes(2);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
 
       await renderer.setPresentation?.({ fontSize: 24 });
       expect(root.style.lineHeight).toBe("");
       expect(root.hasAttribute("data-komori-line-height")).toBe(false);
       expect(sections[0].document.documentElement.style.lineHeight).toBe("");
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-      expect(display).toHaveBeenCalledTimes(3);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
       renderer.dispose();
     });
 
@@ -10015,7 +7269,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("shifts every weight the book sets by a chosen font weight before layout", async () => {
       const { book } = mockBook();
-      book.archive.request.mockImplementation((async (path: string) =>
+      book.text.mockImplementation(async (path) =>
         path === "/Styles/base/bold.css"
           ? `@import "../book.css"; .gfont.bold { font-weight: bold }`
           : path === "/Styles/book.css"
@@ -10025,9 +7279,8 @@ describe("EPUB.js renderer adapter", () => {
              .heavy { font: 800 1em serif }
              .louder { font-weight: bolder }
              @media screen { .thin { font-weight: 200 !important } }`
-            : path.endsWith(".xhtml")
-              ? book.load(path)
-              : null) as never);
+            : "",
+      );
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10048,13 +7301,8 @@ describe("EPUB.js renderer adapter", () => {
         '<p>Body <span class="bold">bold</span> <b style="font-weight: 600">inline</b></p>';
       await hook(chapter, { url: "/Text/one.xhtml" });
 
-      // The stylesheet is read from the archive once, relative to the section.
-      expect(
-        book.archive.request.mock.calls.filter((call) => (call as unknown[])[1] === "text"),
-      ).toEqual([
-        ["/Styles/book.css", "text"],
-        ["/Styles/base/bold.css", "text"],
-      ]);
+      // Each stylesheet is read from the book once, relative to the section.
+      expect(book.text.mock.calls).toEqual([["/Styles/book.css"], ["/Styles/base/bold.css"]]);
       const rules = weightStyle(chapter)!.split("\n");
       expect(rules.slice(0, 2)).toEqual([
         "html { font-weight: 700; }",
@@ -10081,16 +7329,15 @@ describe("EPUB.js renderer adapter", () => {
 
     it("styles sections whose linked stylesheets import each other", async () => {
       const { book } = mockBook();
-      book.archive.request.mockImplementation((async (path: string) =>
+      book.text.mockImplementation(async (path) =>
         path === "/Styles/a.css"
           ? `@import "b.css"; @import "shared.css"; .a { font-weight: bold }`
           : path === "/Styles/b.css"
             ? `@import "a.css" print; @import "shared.css"; .b { font-weight: normal }`
             : path === "/Styles/shared.css"
               ? `.shared { font-weight: 800 }`
-              : path.endsWith(".xhtml")
-                ? book.load(path)
-                : null) as never);
+              : "",
+      );
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10110,7 +7357,7 @@ describe("EPUB.js renderer adapter", () => {
           .join("");
         return target;
       };
-      // A section hook that never settles keeps EPUB.js from displaying the section.
+      // A section hook that never settles keeps the section from showing.
       const settled = (styling: Promise<void> | void) =>
         Promise.race([
           Promise.resolve(styling).then(() => "styled"),
@@ -10151,19 +7398,18 @@ describe("EPUB.js renderer adapter", () => {
         expect(await settled(hook(both, { url: "/Text/three.xhtml" }))).toBe("styled");
         expect(bookRules(both)).toEqual([...bookRules(first), ...bookRules(second)]);
       }
-      expect(
-        book.archive.request.mock.calls
-          .filter((call) => (call as unknown[])[1] === "text")
-          .map(([path]) => path)
-          .sort(),
-      ).toEqual(["/Styles/a.css", "/Styles/b.css", "/Styles/shared.css"]);
+      expect(book.text.mock.calls.map(([path]) => path).sort()).toEqual([
+        "/Styles/a.css",
+        "/Styles/b.css",
+        "/Styles/shared.css",
+      ]);
       renderer.dispose();
     });
 
     it("styles a section quickly whatever its stylesheets hold", async () => {
       // Each of 31 stylesheets imports the next twice, which would expand 2^30 times.
       const { book } = mockBook();
-      book.archive.request.mockImplementation((async (path: string) => {
+      book.text.mockImplementation(async (path) => {
         const level = /^\/Styles\/s(\d+)\.css$/.exec(path)?.[1];
         if (level !== undefined) {
           const next = Number(level) + 1;
@@ -10171,8 +7417,8 @@ describe("EPUB.js renderer adapter", () => {
             ? `.deepest { font-weight: bold }`
             : `@import "s${next}.css"; @import url(s${next}.css); .s${level} { font-weight: bold }`;
         }
-        return path.endsWith(".xhtml") ? book.load(path) : null;
-      }) as never);
+        return "";
+      });
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10228,7 +7474,7 @@ describe("EPUB.js renderer adapter", () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
       sections[0].document.head.innerHTML = "<style>.bold { font-weight: bold }</style>";
-      const { book, rendition, display } = mockBook(sections);
+      const { book, rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       contents.document.body.firstElementChild!.setAttribute("style", "font-weight: 500");
@@ -10243,10 +7489,10 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 20, lineHeight: 1.5 },
       );
-      // EPUB.js loaded the section, and so collected its rules, before displaying it.
+      // The book loaded the section, and so collected its rules, before displaying it.
       await fontSizeHook(book)(sections[0].document, { url: "/Text/one.xhtml" });
-      display.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 26;
       });
 
@@ -10259,15 +7505,15 @@ describe("EPUB.js renderer adapter", () => {
       const paragraph = contents.document.querySelector("p")!;
       expect(paragraph.style.fontWeight).toBe("400");
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
 
       // Weight and the other choices keep the same point together; the same choice is a no-op.
       await renderer.setPresentation?.({ fontSize: 22, lineHeight: 1.5, fontWeight: 900 });
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
       expect(weightStyle(contents.document)).toContain(".bold { font-weight: 1000; }");
       expect(paragraph.style.fontWeight).toBe("1000");
       await renderer.setPresentation?.({ fontSize: 22, lineHeight: 1.5, fontWeight: 900 });
-      expect(display).toHaveBeenCalledTimes(2);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
 
       await renderer.setPresentation?.({ fontSize: 22, lineHeight: 1.5 });
       expect(weightStyle(contents.document)).toBeNull();
@@ -10275,8 +7521,8 @@ describe("EPUB.js renderer adapter", () => {
       expect(paragraph.style.fontWeight).toBe("500");
       expect(paragraph.hasAttribute("data-komori-own-font-weight")).toBe(false);
       expect(contents.document.documentElement.style.lineHeight).toBe("1.5");
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-      expect(display).toHaveBeenCalledTimes(3);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
       renderer.dispose();
     });
 
@@ -10289,7 +7535,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("replaces the book's paragraph indentation with a chosen one before layout", async () => {
       const { book } = mockBook();
-      book.archive.request.mockImplementation((async (path: string) =>
+      book.text.mockImplementation(async (path) =>
         path === "/Styles/book.css"
           ? `body, div, p { text-indent: 0 }
              p { text-indent: 20pt }
@@ -10298,9 +7544,8 @@ describe("EPUB.js renderer adapter", () => {
              @media screen { .note { text-indent: 1.5em } }
              .hltr .h-indent-2em { text-indent: -2em; padding-left: 2em }
              .bold { font-weight: bold }`
-          : path.endsWith(".xhtml")
-            ? book.load(path)
-            : null) as never);
+          : "",
+      );
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10375,7 +7620,7 @@ describe("EPUB.js renderer adapter", () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
       sections[0].document.head.innerHTML = "<style>p { text-indent: 20pt }</style>";
-      const { book, rendition, display } = mockBook(sections);
+      const { book, rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const narration = contents.document.createElement("p");
@@ -10394,10 +7639,10 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 20, lineHeight: 1.5, fontWeight: 600 },
       );
-      // EPUB.js loaded the section, and so collected its rules, before displaying it.
+      // The book loaded the section, and so collected its rules, before displaying it.
       await fontSizeHook(book)(sections[0].document, { url: "/Text/one.xhtml" });
-      display.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 26;
       });
 
@@ -10411,17 +7656,17 @@ describe("EPUB.js renderer adapter", () => {
       expect(spaceIndented(contents.document)).toEqual(["　Narration"]);
       expect(inline.style.textIndent).toBe("3em");
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
 
       // Indentation and the other choices keep the same point together; none indents
       // the paragraph a space already indents by taking that space back.
       await renderer.setPresentation?.({ ...chosen, fontSize: 22, paragraphIndent: 0 });
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
       expect(indentStyle(contents.document)).toContain("p { text-indent: 0em; }");
       expect(indentStyle(contents.document)).toContain("text-indent: -1em !important;");
       expect(inline.style.textIndent).toBe("0em");
       await renderer.setPresentation?.({ ...chosen, fontSize: 22, paragraphIndent: 0 });
-      expect(display).toHaveBeenCalledTimes(2);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
 
       await renderer.setPresentation?.({ ...chosen, fontSize: 22 });
       expect(indentStyle(contents.document)).toBeNull();
@@ -10430,16 +7675,10 @@ describe("EPUB.js renderer adapter", () => {
       expect(inline.style.textIndent).toBe("1.5em");
       expect(inline.hasAttribute("data-komori-own-text-indent")).toBe(false);
       expect(weightStyle(contents.document)).toContain("html { font-weight: 600; }");
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-      expect(display).toHaveBeenCalledTimes(3);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
       renderer.dispose();
     });
-
-    /** The gap EPUB.js reads for its next layout. */
-    function pageGap(book: ReturnType<typeof mockBook>["book"]): number | undefined {
-      const calls = book.renderTo.mock.calls as unknown as Array<[HTMLElement, { gap?: number }]>;
-      return calls.at(-1)?.[1].gap;
-    }
 
     const marginStyle = (target: Document) =>
       target.querySelector("style[data-komori-side-margin]")?.textContent ?? null;
@@ -10457,7 +7696,7 @@ describe("EPUB.js renderer adapter", () => {
       await fontSizeHook(book)(styled);
       expect(styled.documentElement.style.writingMode).toBe("vertical-rl");
       expect(writingModeStyle(styled)).toBeNull();
-      expect(rendition.manager.direction).not.toHaveBeenCalled();
+      expect(rendition.direction).not.toHaveBeenCalled();
       expect(rendition.settings.direction).toBe("ltr");
       expect(changed).toHaveBeenLastCalledWith(
         expect.objectContaining({ forwardArrow: "ArrowRight" }),
@@ -10472,17 +7711,8 @@ describe("EPUB.js renderer adapter", () => {
       "sets a chosen %s mode on every section before layout and turns in its direction",
       async (writingMode, progression, declared, css, direction, forwardArrow) => {
         const { book, rendition } = mockBook();
-        Object.assign(book, { package: { ...book.package, metadata: { direction: progression } } });
-        rendition.settings.direction = progression;
-        rendition.manager.layout.settings.direction = progression;
-        if (declared) {
-          book.archive.request.mockResolvedValue(
-            new DOMParser().parseFromString(
-              `<package><metadata><meta name="primary-writing-mode" content="${declared}"/></metadata></package>`,
-              "application/xml",
-            ),
-          );
-        }
+        book.contents.direction = progression;
+        if (declared) book.contents.document = declaring(declared);
         const changed = vi.fn();
         const renderer = epubRendererFactory(id)();
         await renderer.mount(
@@ -10495,10 +7725,9 @@ describe("EPUB.js renderer adapter", () => {
           undefined,
           { fontSize: 16, writingMode },
         );
-        // Every content hook runs in order, as EPUB.js loads a section.
+        // Every content hook runs in order, as when a section loads.
         const styled = document.implementation.createHTMLDocument();
-        for (const [hook] of book.spine.hooks.content.register.mock.calls)
-          await (hook as (document: Document) => unknown)(styled);
+        await runHooks(book, styled);
         const root = styled.documentElement;
         // jsdom keeps no priority for writing-mode; the app sets it as important.
         expect(root.style.getPropertyValue("writing-mode")).toBe(css);
@@ -10508,9 +7737,6 @@ describe("EPUB.js renderer adapter", () => {
           /^@layer komori-writing-mode \{ :root body, :root body \* \{ writing-mode: inherit !important;/,
         );
         expect(rendition.settings.direction).toBe(direction);
-        // EPUB.js formats each section's columns in its layout's copy of the direction.
-        expect(rendition.manager.layout.settings.direction).toBe(direction);
-        expect(rendition.manager.direction).toHaveBeenCalledWith(direction);
         expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ forwardArrow }));
         // The chosen mode survives serialization into the displayed iframe.
         const serialized = new XMLSerializer().serializeToString(styled);
@@ -10523,14 +7749,13 @@ describe("EPUB.js renderer adapter", () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
       const { rendition, display } = mockBook(sections);
-      const { manager } = rendition;
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
       const changed = vi.fn();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        pagedByHeight(),
+        document.createElement("div"),
         new AbortController().signal,
         changed,
         undefined,
@@ -10538,22 +7763,22 @@ describe("EPUB.js renderer adapter", () => {
         binding,
       );
       display.mockClear();
-      // EPUB.js renders the section afresh and reports its new axis as it does.
-      display.mockImplementationOnce(async () => {
-        manager.updateAxis("vertical");
-      });
+      // The section is shown afresh, and its new axis found as it is.
+      const turned = (axis: string) =>
+        display.mockImplementationOnce(async () => {
+          rendition.settings.axis = axis;
+          pageRules().axisChanged(rendition as never);
+        });
+      turned("vertical");
 
       await renderer.setPresentation?.({ fontSize: 16, writingMode: "vertical" });
-      // EPUB.js's cached section document takes the mode before it is rendered again.
+      // The book's own section document takes the mode before it is rendered again.
       expect(sections[0].document.documentElement.style.writingMode).toBe("vertical-rl");
       expect(contents.document.documentElement.style.writingMode).toBe("vertical-rl");
-      expect(manager.clear).toHaveBeenCalledOnce();
-      expect(manager.direction).toHaveBeenLastCalledWith("rtl");
-      // The new axis lays the pages out again and pages by height.
-      expect(manager.updateLayout).toHaveBeenCalledOnce();
-      expect(manager.layout.delta).toBe(780);
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"], ["Text/one.xhtml"]]);
-      expect(manager.scrollBy.mock.calls).toEqual([[0, 780, true]]);
+      expect(rendition.clear).toHaveBeenCalledOnce();
+      expect(rendition.settings.direction).toBe("rtl");
+      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 30 / text.length }),
       );
@@ -10562,36 +7787,30 @@ describe("EPUB.js renderer adapter", () => {
       );
 
       // The book's own mode and page direction return the same way.
-      display.mockImplementationOnce(async () => {
-        manager.updateAxis("horizontal");
-      });
+      turned("horizontal");
       await renderer.setPresentation?.({ fontSize: 16 });
       for (const target of [sections[0].document, contents.document]) {
         expect(target.documentElement.style.writingMode).toBe("");
         expect(target.documentElement.hasAttribute("data-komori-own-writing-mode")).toBe(false);
         expect(writingModeStyle(target)).toBeNull();
       }
-      expect(manager.clear).toHaveBeenCalledTimes(2);
-      expect(manager.direction).toHaveBeenLastCalledWith("ltr");
-      expect(display.mock.calls.slice(2)).toEqual([["Text/one.xhtml"], ["epubcfi(offset-30)"]]);
+      expect(rendition.clear).toHaveBeenCalledTimes(2);
+      expect(rendition.settings.direction).toBe("ltr");
+      expect(display.mock.calls.slice(1)).toEqual([["Text/one.xhtml"]]);
+      expect(shownOffsets(rendition)).toEqual([30, 30]);
       expect(changed).toHaveBeenLastCalledWith(
         expect.objectContaining({ forwardArrow: "ArrowRight" }),
       );
 
       // Other changes reflow in place, without rendering the section again.
       await renderer.setPresentation?.({ fontSize: 18 });
-      expect(manager.clear).toHaveBeenCalledTimes(2);
+      expect(rendition.clear).toHaveBeenCalledTimes(2);
       renderer.dispose();
     });
 
     it("restores a declared vertical mode when a chosen mode returns to the book's own", async () => {
       const { book } = mockBook();
-      book.archive.request.mockResolvedValue(
-        new DOMParser().parseFromString(
-          '<package><metadata><meta name="primary-writing-mode" content="vertical-rl"/></metadata></package>',
-          "application/xml",
-        ),
-      );
+      book.contents.document = declaring("vertical-rl");
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10603,9 +7822,8 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, writingMode: "horizontal" },
       );
-      const loaded = book.spine.get(0) as unknown as { document: Document };
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(loaded.document);
+      const loaded = book.sections()[0];
+      await runHooks(book, loaded.document);
       expect(loaded.document.documentElement.style.writingMode).toBe("horizontal-tb");
       await renderer.setPresentation?.({ fontSize: 16 });
       expect(loaded.document.documentElement.style.writingMode).toBe("vertical-rl");
@@ -10615,7 +7833,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("leaves a fixed-layout book's writing mode and page direction alone", async () => {
       const { book, rendition, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10631,11 +7849,11 @@ describe("EPUB.js renderer adapter", () => {
       await fontSizeHook(book)(styled);
       expect(styled.documentElement.style.writingMode).toBe("");
       expect(writingModeStyle(styled)).toBeNull();
-      expect(rendition.manager.direction).not.toHaveBeenCalled();
+      expect(rendition.direction).not.toHaveBeenCalled();
       display.mockClear();
       await renderer.setPresentation?.({ fontSize: 16, writingMode: "horizontal" });
       expect(display).not.toHaveBeenCalled();
-      expect(rendition.manager.clear).not.toHaveBeenCalled();
+      expect(rendition.clear).not.toHaveBeenCalled();
       renderer.dispose();
     });
 
@@ -10668,8 +7886,7 @@ describe("EPUB.js renderer adapter", () => {
           { fontSize: 16, textOrientation },
         );
         const styled = document.implementation.createHTMLDocument();
-        for (const [hook] of book.spine.hooks.content.register.mock.calls)
-          await (hook as (document: Document) => unknown)(styled);
+        await runHooks(book, styled);
         // The book's own orientations on the root, body, and its elements give way.
         expect(orientationStyle(styled)).toBe(
           `:root, :root body, :root body * { text-orientation: ${textOrientation} !important; ` +
@@ -10686,14 +7903,13 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows to the same point in a chosen text orientation and back to the book's own", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
-      const { manager } = rendition;
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        pagedByHeight(),
+        document.createElement("div"),
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -10702,9 +7918,9 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, writingMode: "vertical" },
       );
-      display.mockClear();
-      manager.clear.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.clear.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 24;
       });
 
@@ -10716,10 +7932,9 @@ describe("EPUB.js renderer adapter", () => {
       for (const target of [sections[0].document, contents.document])
         expect(orientationStyle(target)).toContain("text-orientation: upright !important");
       // The axis stays, so the section reflows in place rather than rendering again.
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(rendition.clear).not.toHaveBeenCalled();
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-      expect(manager.scrollBy).toHaveBeenLastCalledWith(0, 780, true);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
@@ -10731,22 +7946,21 @@ describe("EPUB.js renderer adapter", () => {
         textOrientation: "mixed",
       });
       expect(orientationStyle(contents.document)).toContain("text-orientation: mixed !important");
-      expect(display.mock.calls.at(-1)).toEqual(["Text/one.xhtml"]);
-      expect(manager.scrollBy).toHaveBeenCalledTimes(2);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
       await renderer.setPresentation?.({
         fontSize: 16,
         writingMode: "vertical",
         textOrientation: "mixed",
       });
-      expect(display).toHaveBeenCalledTimes(2);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
 
       await renderer.setPresentation?.({ fontSize: 16, writingMode: "vertical" });
       for (const target of [sections[0].document, contents.document])
         expect(orientationStyle(target)).toBeNull();
-      expect(display.mock.calls.at(-1)).toEqual(["Text/one.xhtml"]);
-      expect(manager.scrollBy).toHaveBeenCalledTimes(3);
-      expect(display).toHaveBeenCalledTimes(3);
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
+      expect(rendition.clear).not.toHaveBeenCalled();
       renderer.dispose();
     });
 
@@ -10766,10 +7980,9 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, textOrientation: "mixed" },
       );
-      // EPUB.js serialized this view's section before the change, and loads it after.
+      // This view's section was written out before the change, and loads after it.
       const stale = document.implementation.createHTMLDocument();
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(stale);
+      await runHooks(book, stale);
       await renderer.setPresentation?.({ fontSize: 18, textOrientation: "upright" });
       expect(orientationStyle(stale)).toContain("text-orientation: mixed");
       const rendered = rendition.on.mock.calls
@@ -10789,7 +8002,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("leaves a fixed-layout book's text orientation alone", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -10910,8 +8123,7 @@ describe("EPUB.js renderer adapter", () => {
       );
       const styled = document.implementation.createHTMLDocument();
       styled.body.innerHTML = "<p><ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp></ruby>字</p>";
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(styled);
+      await runHooks(book, styled);
       expect(furiganaStyle(styled)).toBe(
         ":root body rt, :root body rp { display: none !important; }",
       );
@@ -10926,14 +8138,13 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows to the same point when furigana is hidden and shown again", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
-      const { manager } = rendition;
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        pagedByHeight(),
+        document.createElement("div"),
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -10942,9 +8153,9 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, writingMode: "vertical", hideFurigana: false },
       );
-      display.mockClear();
-      manager.clear.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.clear.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 24;
       });
 
@@ -10956,10 +8167,9 @@ describe("EPUB.js renderer adapter", () => {
       for (const target of [sections[0].document, contents.document])
         expect(furiganaStyle(target)).toContain("display: none !important");
       // The axis stays, so the section reflows in place rather than rendering again.
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(rendition.clear).not.toHaveBeenCalled();
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-      expect(manager.scrollBy).toHaveBeenLastCalledWith(0, 780, true);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
@@ -10970,7 +8180,7 @@ describe("EPUB.js renderer adapter", () => {
         writingMode: "vertical",
         hideFurigana: true,
       });
-      expect(display).toHaveBeenCalledOnce();
+      expect(rendition.showBox).toHaveBeenCalledOnce();
 
       // Showing furigana again keeps the same point.
       await renderer.setPresentation?.({
@@ -10980,15 +8190,14 @@ describe("EPUB.js renderer adapter", () => {
       });
       for (const target of [sections[0].document, contents.document])
         expect(furiganaStyle(target)).toBeNull();
-      expect(display.mock.calls.at(-1)).toEqual(["Text/one.xhtml"]);
-      expect(display).toHaveBeenCalledTimes(2);
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(shownOffsets(rendition)).toEqual([30, 30]);
+      expect(rendition.clear).not.toHaveBeenCalled();
       renderer.dispose();
     });
 
     it("leaves a fixed-layout book's furigana alone", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -11034,11 +8243,10 @@ describe("EPUB.js renderer adapter", () => {
           const { rendition, book, display } = mockBook(sections, [
             { label: "Chapter", href: "Text/chapter.xhtml" },
           ]);
-          // Opening wraps destroy, so keep the engine's own.
-          const destroy = book.destroy;
+          const destroy = book.dispose;
           const shown = section("shown", "", true, sections[2].document.body.innerHTML).document;
           rendition.getContents.mockReturnValue([
-            { document: shown, sectionIndex: 2, cfiFromRange: vi.fn(), resizeCheck: vi.fn() },
+            { document: shown, sectionIndex: 2, resizeCheck: vi.fn() },
           ] as never);
           const binding = positionBinding();
           const progress = vi.fn();
@@ -11061,7 +8269,7 @@ describe("EPUB.js renderer adapter", () => {
             presentation,
           );
           for (const part of sections) {
-            for (const [hook] of book.spine.hooks.content.register.mock.calls)
+            for (const [hook] of book.onSection.mock.calls)
               await (hook as (doc: Document, section: unknown) => unknown)(part.document, part);
           }
           expect(renderer.getImageBlurBoundary?.()).toBe("available");
@@ -11083,7 +8291,7 @@ describe("EPUB.js renderer adapter", () => {
           expect(binding.onLocationChanged).not.toHaveBeenCalled();
           expect(progress).not.toHaveBeenCalled();
           // A late iframe, serialized from a document the content hooks styled before the
-          // reader blurred the image again, takes the new choice once EPUB.js reports it
+          // reader blurred the image again, takes the new choice once its view reports it
           // rendered, though its presentation key is current.
           const styled = section(
             "late",
@@ -11091,7 +8299,7 @@ describe("EPUB.js renderer adapter", () => {
             true,
             '<p>Chapter text</p><img alt="Art"><img alt="Repeated">',
           ).document;
-          for (const [hook] of book.spine.hooks.content.register.mock.calls)
+          for (const [hook] of book.onSection.mock.calls)
             await (hook as (doc: Document, section: unknown) => unknown)(styled, sections[2]);
           expect(styled.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(1);
           shown.querySelector("img")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -11104,7 +8312,6 @@ describe("EPUB.js renderer adapter", () => {
           const contents = {
             document: late,
             sectionIndex: 2,
-            cfiFromRange: vi.fn(),
             resizeCheck: vi.fn(),
           };
           rendition.getContents.mockReturnValue([contents] as never);
@@ -11140,7 +8347,7 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, blurImage: true, blurMode: "after-toc" },
       );
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
+      for (const [hook] of book.onSection.mock.calls)
         await (hook as (doc: Document, section: unknown) => unknown)(
           sections[0].document,
           sections[0],
@@ -11189,8 +8396,7 @@ describe("EPUB.js renderer adapter", () => {
         '<p>Text <img src="a.png" width="20"/> text</p>' +
         '<svg xmlns="http://www.w3.org/2000/svg"><image href="b.png"/></svg>';
       styled.body.innerHTML = markup;
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(styled);
+      await runHooks(book, styled);
       // An outer svg blurs as a whole, so the images inside it are not blurred twice.
       expect(blurStyle(styled)).toContain("filter: blur(20px) !important");
       expect(styled.querySelectorAll("[data-komori-image-blurred]")).toHaveLength(2);
@@ -11207,7 +8413,6 @@ describe("EPUB.js renderer adapter", () => {
         const text = "ab ".repeat(50);
         const sections = [section("Text/one.xhtml", text)];
         const { rendition, display } = mockBook(sections);
-        const { manager } = rendition;
         const contents = reflowingSection(rendition, 0, text, { offset: 30 });
         sections[0].document.body.insertAdjacentHTML("beforeend", '<img src="a.png">');
         contents.document.body.insertAdjacentHTML("beforeend", '<img src="a.png">');
@@ -11224,7 +8429,7 @@ describe("EPUB.js renderer adapter", () => {
           { fontSize: 16, viewMode, blurImage: false },
         );
         display.mockClear();
-        manager.clear.mockClear();
+        rendition.clear.mockClear();
         binding.onLocationChanged.mockClear();
 
         await renderer.setPresentation?.({ fontSize: 16, viewMode, blurImage: true });
@@ -11232,7 +8437,7 @@ describe("EPUB.js renderer adapter", () => {
           expect(blurStyle(target)).toContain("filter: blur(20px) !important");
         // A blur changes no layout: nothing is displayed, measured, or published.
         expect(display).not.toHaveBeenCalled();
-        expect(manager.clear).not.toHaveBeenCalled();
+        expect(rendition.clear).not.toHaveBeenCalled();
         expect(contents.resizeCheck).not.toHaveBeenCalled();
         expect(binding.onLocationChanged).not.toHaveBeenCalled();
 
@@ -11262,17 +8467,14 @@ describe("EPUB.js renderer adapter", () => {
         const toc = [{ label: "Chapter", href: "Text/one.xhtml#chapter" }];
         const { book } = mockBook(sections, toc);
         if (kind === "landmark")
-          book.loaded.navigation = Promise.resolve({
-            toc,
+          book.navigation.mockResolvedValue({
+            toc: entriesOf(toc),
             landmark: (type: string) =>
               type === "toc" ? { href: "Text/one.xhtml#contents" } : undefined,
           } as never);
         else
-          book.archive.request.mockResolvedValue(
-            new DOMParser().parseFromString(
-              '<package><guide><reference type="toc" href="Text/one.xhtml#contents"/></guide></package>',
-              "application/xml",
-            ),
+          book.contents.document = packageOf(
+            '<guide><reference type="toc" href="Text/one.xhtml#contents"/></guide>',
           );
         const renderer = epubRendererFactory(id)();
         await renderer.mount(
@@ -11285,7 +8487,7 @@ describe("EPUB.js renderer adapter", () => {
           undefined,
           { fontSize: 16, blurImage: true, blurMode: "after-toc" },
         );
-        for (const [hook] of book.spine.hooks.content.register.mock.calls)
+        for (const [hook] of book.onSection.mock.calls)
           await (hook as (doc: Document, section: unknown) => unknown)(
             sections[0].document,
             sections[0],
@@ -11303,7 +8505,7 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows a blur changed with another setting to the kept point", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
+      const { rendition } = mockBook(sections);
       const contents = reflowingSection(rendition, 0, text, { offset: 30 });
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
@@ -11316,18 +8518,18 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, blurImage: false },
       );
-      display.mockClear();
+      rendition.showBox.mockClear();
       contents.document.body.insertAdjacentHTML("beforeend", '<img src="a.png">');
       await renderer.setPresentation?.({ fontSize: 18, blurImage: true });
       expect(blurStyle(contents.document)).not.toBeNull();
       expect(contents.document.documentElement.style.fontSize).toBe("18px");
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       renderer.dispose();
     });
 
     it("leaves a fixed-layout book's images unblurred", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -11393,8 +8595,7 @@ describe("EPUB.js renderer adapter", () => {
         '<p style="color: #000">Dark <span class="red">text</span> ' +
         '<a href="#note">link</a> <img src="a.png"></p>';
       styled.body.innerHTML = markup;
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(styled);
+      await runHooks(book, styled);
       // In a layer, the important colors outrank the book's own important ones.
       expect(colorStyle(styled)).toBe(
         [
@@ -11417,7 +8618,7 @@ describe("EPUB.js renderer adapter", () => {
       expect(styled.body.innerHTML).toBe(markup);
       const serialized = new XMLSerializer().serializeToString(styled);
       expect(serialized).toContain("data-komori-colors");
-      // EPUB.js shows the section from that XHTML serialization, parsed again as HTML, where
+      // The frame shows the section from that XHTML serialization, parsed again as HTML, where
       // an escaped character would stay literal in the style.
       const shown = new DOMParser().parseFromString(serialized, "text/html");
       expect(colorStyle(shown)).toBe(colorStyle(styled));
@@ -11454,7 +8655,6 @@ describe("EPUB.js renderer adapter", () => {
         const text = "ab ".repeat(50);
         const sections = [section("Text/one.xhtml", text)];
         const { rendition, display } = mockBook(sections);
-        const { manager } = rendition;
         const contents = reflowingSection(rendition, 0, text, { offset: 30 });
         const binding = positionBinding();
         const renderer = epubRendererFactory(id)();
@@ -11470,7 +8670,7 @@ describe("EPUB.js renderer adapter", () => {
           { fontSize: 16, viewMode, ...paper },
         );
         display.mockClear();
-        manager.clear.mockClear();
+        rendition.clear.mockClear();
         binding.onLocationChanged.mockClear();
 
         await renderer.setPresentation?.({
@@ -11487,7 +8687,7 @@ describe("EPUB.js renderer adapter", () => {
         }
         // Colors change no layout: nothing is displayed, measured, or published.
         expect(display).not.toHaveBeenCalled();
-        expect(manager.clear).not.toHaveBeenCalled();
+        expect(rendition.clear).not.toHaveBeenCalled();
         expect(contents.resizeCheck).not.toHaveBeenCalled();
         expect(binding.onLocationChanged).not.toHaveBeenCalled();
 
@@ -11546,7 +8746,7 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows colors changed with another setting to the kept point", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
+      const { rendition } = mockBook(sections);
       const contents = reflowingSection(rendition, 0, text, { offset: 30 });
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
@@ -11559,17 +8759,17 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16 },
       );
-      display.mockClear();
+      rendition.showBox.mockClear();
       await renderer.setPresentation?.({ fontSize: 18, textColor: "#5b4636" });
       expect(colorStyle(contents.document)).toContain("color: #5b4636 !important");
       expect(contents.document.documentElement.style.fontSize).toBe("18px");
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       renderer.dispose();
     });
 
     it("leaves a fixed-layout book's colors alone", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -11630,8 +8830,7 @@ describe("EPUB.js renderer adapter", () => {
         );
         const styled = document.implementation.createHTMLDocument();
         styled.body.innerHTML = imageMarkup;
-        for (const [hook] of book.spine.hooks.content.register.mock.calls)
-          await (hook as (document: Document) => unknown)(styled);
+        await runHooks(book, styled);
         // Blocks holding only images, however wrapped, center their lines; images in
         // running text, ruby, and headings keep the book's own placement.
         expect(centered(styled)).toEqual(["alone", "", "cover"]);
@@ -11665,12 +8864,12 @@ describe("EPUB.js renderer adapter", () => {
     it("centers images in displayed and cached sections once across reflows", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text, true, `<p>${text}</p>${imageMarkup}`)];
-      const { rendition, display } = mockBook(sections);
+      const { rendition } = mockBook(sections);
       const contents = reflowingSection(rendition, 0, text, { offset: 30 });
       contents.document.body.insertAdjacentHTML("beforeend", imageMarkup);
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
-        pagedByHeight(),
+        document.createElement("div"),
         new AbortController().signal,
         vi.fn(),
         undefined,
@@ -11679,14 +8878,10 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, writingMode: "vertical" },
       );
-      display.mockClear();
+      rendition.showBox.mockClear();
       await renderer.setPresentation?.({ fontSize: 18, writingMode: "vertical" });
       await renderer.setPresentation?.({ fontSize: 20, writingMode: "vertical" });
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"], ["Text/one.xhtml"]]);
-      expect(rendition.manager.scrollBy.mock.calls).toEqual([
-        [0, 780, true],
-        [0, 780, true],
-      ]);
+      expect(shownOffsets(rendition)).toEqual([30, 30]);
       for (const target of [sections[0].document, contents.document]) {
         expect(centerImagesStyles(target)).toHaveLength(1);
         expect(target.querySelectorAll("[data-komori-image-block]")).toHaveLength(3);
@@ -11697,7 +8892,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("leaves a fixed-layout book's images where the book places them", async () => {
       const { book } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
       const styled = document.implementation.createHTMLDocument();
@@ -11730,14 +8925,6 @@ describe("EPUB.js renderer adapter", () => {
         target.querySelectorAll("style[data-komori-center-headings]"),
         (style) => style.textContent,
       );
-    async function runHooks(
-      book: ReturnType<typeof mockBook>["book"],
-      target: Document,
-      item?: ReturnType<typeof section>,
-    ) {
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document, section?: unknown) => unknown)(target, item);
-    }
 
     it.each(
       (["paginated", "continuous", "semi-continuous"] as const).flatMap((viewMode) =>
@@ -12116,12 +9303,7 @@ describe("EPUB.js renderer adapter", () => {
         ],
       );
       const blob = new Blob(["image"]);
-      book.archive.request.mockImplementation((async (path: string) =>
-        path === "/Images/title.png"
-          ? blob
-          : path.endsWith(".xhtml")
-            ? book.load(path)
-            : null) as never);
+      book.blob.mockResolvedValue(blob);
       vi.mocked(imageInkShift).mockResolvedValue({ x: -0.05, y: 0.25 });
       const renderer = epubRendererFactory(id)();
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
@@ -12135,11 +9317,7 @@ describe("EPUB.js renderer adapter", () => {
           "--komori-ink-y: 25%",
         );
       }
-      expect(
-        book.archive.request.mock.calls.filter(
-          (call: unknown[]) => call[0] === "/Images/title.png",
-        ),
-      ).toHaveLength(1);
+      expect(book.blob.mock.calls).toEqual([["/Images/title.png"]]);
       expect(imageInkShift).toHaveBeenCalledExactlyOnceWith(blob);
       vi.mocked(imageInkShift).mockReset();
       renderer.dispose();
@@ -12148,7 +9326,7 @@ describe("EPUB.js renderer adapter", () => {
     it("leaves a fixed-layout book's headings where the book places them", async () => {
       const one = section("Text/one.xhtml", "", true, headingMarkup);
       const { book } = mockBook([one], headingToc);
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
       await runHooks(book, one.document, one);
@@ -12170,6 +9348,8 @@ describe("EPUB.js renderer adapter", () => {
           const text = "ab ".repeat(50);
           const sections = [section("Text/one.xhtml", text), section("Text/two.xhtml", text)];
           const { book, rendition } = mockBook(sections);
+          paged.mockClear();
+          scrolled.mockClear();
           const contents = reflowingSection(rendition, 0, text, { offset: 30 });
           const renderer = epubRendererFactory(id)();
           const presentation: ReaderPresentation = { fontSize: 16, viewMode, writingMode };
@@ -12203,11 +9383,13 @@ describe("EPUB.js renderer adapter", () => {
             .filter(([name]) => name === "rendered")
             .map(([, listener]) => listener as (section: unknown, view: unknown) => void);
           const view = { contents: { document: stale, sectionIndex: 0, resizeCheck: vi.fn() } };
+          // A page is measured again; a scrolled section is measured next anyway.
+          const measured = viewMode === "paginated" ? 1 : 0;
           for (const listener of rendered) listener(sections[0], view);
           expect(paragraphLayoutStyle(stale)).toContain("text-wrap: pretty !important");
-          expect(view.contents.resizeCheck).toHaveBeenCalledOnce();
+          expect(view.contents.resizeCheck).toHaveBeenCalledTimes(measured);
           for (const listener of rendered) listener(sections[0], view);
-          expect(view.contents.resizeCheck).toHaveBeenCalledOnce();
+          expect(view.contents.resizeCheck).toHaveBeenCalledTimes(measured);
           // A section loaded after both changes gets the current choices immediately.
           const late = document.implementation.createHTMLDocument();
           late.body.innerHTML = "<p>日本語<ruby>漢<rt>かん</rt></ruby> Latin text.</p>";
@@ -12221,7 +9403,7 @@ describe("EPUB.js renderer adapter", () => {
           expect(paragraphLayoutStyle(contents.document)).toContain("text-wrap: pretty");
           await renderer.setPresentation?.(presentation);
           expect(paragraphLayoutStyle(contents.document)).toBeNull();
-          expect(book.renderTo).toHaveBeenCalledOnce();
+          expect(paged.mock.calls.length + scrolled.mock.calls.length).toBe(1);
           renderer.dispose();
         }
       },
@@ -12229,7 +9411,7 @@ describe("EPUB.js renderer adapter", () => {
 
     it("keeps a paginated reading anchor across repeated paragraph choices, publishes and ignores equal choices", async () => {
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
@@ -12246,9 +9428,9 @@ describe("EPUB.js renderer adapter", () => {
         { fontSize: 16 },
         selection,
       );
-      display.mockClear();
+      rendition.showBox.mockClear();
       selection.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 24;
       });
       for (const options of [
@@ -12259,17 +9441,17 @@ describe("EPUB.js renderer adapter", () => {
       ]) {
         const presentation = { fontSize: 16, ...options };
         await renderer.setPresentation?.(presentation);
-        expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-        const calls = display.mock.calls.length;
+        expect(shownOffsets(rendition).at(-1)).toBe(30);
+        const calls = rendition.showBox.mock.calls.length;
         await renderer.setPresentation?.(presentation);
-        expect(display).toHaveBeenCalledTimes(calls);
+        expect(rendition.showBox).toHaveBeenCalledTimes(calls);
       }
       expect(contents.resizeCheck).toHaveBeenCalledTimes(4);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
       expect(selection).not.toHaveBeenCalled();
-      expect(rendition.manager.clear).not.toHaveBeenCalled();
+      expect(rendition.clear).not.toHaveBeenCalled();
       renderer.dispose();
     });
 
@@ -12300,9 +9482,7 @@ describe("EPUB.js renderer adapter", () => {
       expect(one.document.querySelector("[data-komori-image-block]")).not.toBeNull();
       renderer.dispose();
       const fixed = mockBook([section("Text/one.xhtml", "", true, "<p>Original page</p>")]);
-      Object.assign(fixed.book, {
-        package: { ...fixed.book.package, metadata: { layout: "pre-paginated" } },
-      });
+      fixed.book.fixedLayout = true;
       const page = epubRendererFactory(id)();
       await page.mount(
         document.createElement("div"),
@@ -12323,59 +9503,49 @@ describe("EPUB.js renderer adapter", () => {
       page.dispose();
     });
 
-    it.each(["rendition:layout", "iBooks display options"])(
-      "keeps a fixed-layout book's typography and spreads when %s declare it",
-      async (declaration) => {
-        const { book, display } = mockBook();
-        Object.assign(
-          book,
-          declaration === "rendition:layout"
-            ? { package: { ...book.package, metadata: { layout: "pre-paginated" } } }
-            : { displayOptions: { fixedLayout: "true" } },
-        );
-        const renderer = epubRendererFactory(id)();
-        await renderer.mount(
-          document.createElement("div"),
-          new AbortController().signal,
-          vi.fn(),
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          {
-            fontSize: 40,
-            lineHeight: 3,
-            fontWeight: 900,
-            paragraphIndent: 8,
-            pageLayout: "double",
-            viewMode: "continuous",
-          },
-        );
-        const options = (book.renderTo.mock.calls as unknown[][])[0][1] as Record<string, unknown>;
-        expect(options.manager).toBeUndefined();
-        expect(options.spread).toBeUndefined();
-        const page = document.implementation.createHTMLDocument();
-        page.documentElement.style.fontSize = "12px";
-        page.body.innerHTML = '<p style="font-weight: 700">Page</p>';
-        await runHooks(book, page);
-        expect(page.documentElement.style.fontSize).toBe("12px");
-        expect(page.documentElement.style.lineHeight).toBe("");
-        expect(page.documentElement.hasAttribute("data-komori-line-height")).toBe(false);
-        expect(page.querySelector("style[data-komori-font-weight]")).toBeNull();
-        expect(page.querySelector("style[data-komori-paragraph-indent]")).toBeNull();
-        expect(page.querySelector("p")!.style.fontWeight).toBe("700");
-        display.mockClear();
-        await renderer.setPresentation?.({
-          fontSize: 20,
-          lineHeight: 1.5,
-          fontWeight: 300,
-          paragraphIndent: 2,
-          pageLayout: "single",
-        });
-        expect(display).not.toHaveBeenCalled();
-        renderer.dispose();
-      },
-    );
+    it("keeps a fixed-layout book's typography and spreads", async () => {
+      const { book, display } = mockBook();
+      book.fixedLayout = true;
+      const renderer = epubRendererFactory(id)();
+      await renderer.mount(
+        document.createElement("div"),
+        new AbortController().signal,
+        vi.fn(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          fontSize: 40,
+          lineHeight: 3,
+          fontWeight: 900,
+          paragraphIndent: 8,
+          pageLayout: "double",
+          viewMode: "continuous",
+        },
+      );
+      expect(pageRules()).toMatchObject({ fixed: true });
+      const page = document.implementation.createHTMLDocument();
+      page.documentElement.style.fontSize = "12px";
+      page.body.innerHTML = '<p style="font-weight: 700">Page</p>';
+      await runHooks(book, page);
+      expect(page.documentElement.style.fontSize).toBe("12px");
+      expect(page.documentElement.style.lineHeight).toBe("");
+      expect(page.documentElement.hasAttribute("data-komori-line-height")).toBe(false);
+      expect(page.querySelector("style[data-komori-font-weight]")).toBeNull();
+      expect(page.querySelector("style[data-komori-paragraph-indent]")).toBeNull();
+      expect(page.querySelector("p")!.style.fontWeight).toBe("700");
+      display.mockClear();
+      await renderer.setPresentation?.({
+        fontSize: 20,
+        lineHeight: 1.5,
+        fontWeight: 300,
+        paragraphIndent: 2,
+        pageLayout: "single",
+      });
+      expect(display).not.toHaveBeenCalled();
+      renderer.dispose();
+    });
 
     const textSpacingStyle = (target: Document) =>
       target.querySelector("style[data-komori-text-spacing]")?.textContent ?? null;
@@ -12383,8 +9553,7 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows to the same point at chosen letter and word spacing and back to the book's own", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
-      const { manager } = rendition;
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
@@ -12401,8 +9570,8 @@ describe("EPUB.js renderer adapter", () => {
       );
       // 0 keeps the book's own spacing.
       expect(textSpacingStyle(contents.document)).toBeNull();
-      display.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 20;
       });
 
@@ -12415,9 +9584,9 @@ describe("EPUB.js renderer adapter", () => {
         expect(rule).toContain(":root body rt, :root body rp { letter-spacing: normal !important");
         expect(target.head.firstElementChild?.hasAttribute("data-komori-text-spacing")).toBe(true);
       }
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(rendition.clear).not.toHaveBeenCalled();
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 20 / text.length }),
       );
@@ -12426,26 +9595,24 @@ describe("EPUB.js renderer adapter", () => {
       expect(textSpacingStyle(contents.document)).toContain(
         "letter-spacing: -2px !important; word-spacing: 12px !important;",
       );
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
       // The same spacing is a no-op; out-of-range values are clamped.
       await renderer.setPresentation?.({ fontSize: 16, letterSpacing: -2, wordSpacing: 12 });
-      expect(display).toHaveBeenCalledTimes(2);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
       await renderer.setPresentation?.({ fontSize: 16, letterSpacing: 900, wordSpacing: 12 });
       expect(textSpacingStyle(contents.document)).toContain("letter-spacing: 60px !important;");
 
       await renderer.setPresentation?.({ fontSize: 16, letterSpacing: 0, wordSpacing: 0 });
       for (const target of [sections[0].document, contents.document])
         expect(textSpacingStyle(target)).toBeNull();
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.clear).not.toHaveBeenCalled();
       renderer.dispose();
     });
 
     it("keeps a fixed-layout book's own text spacing", async () => {
       const fixed = mockBook([section("Text/one.xhtml", "", true, "<p>Original page</p>")]);
-      Object.assign(fixed.book, {
-        package: { ...fixed.book.package, metadata: { layout: "pre-paginated" } },
-      });
+      fixed.book.fixedLayout = true;
       const page = epubRendererFactory(id)();
       await page.mount(
         document.createElement("div"),
@@ -12493,8 +9660,7 @@ describe("EPUB.js renderer adapter", () => {
         { fontSize: 16, paragraphMargin: 0 },
       );
       const styled = document.implementation.createHTMLDocument();
-      for (const [hook] of book.spine.hooks.content.register.mock.calls)
-        await (hook as (document: Document) => unknown)(styled);
+      await runHooks(book, styled);
       // Only paragraphs, along their own block direction in either writing mode.
       expect(paragraphMarginStyle(styled)).toBe(
         ":root body p { margin-block-start: 0px !important; margin-block-end: 0px !important; }",
@@ -12507,8 +9673,7 @@ describe("EPUB.js renderer adapter", () => {
     it("reflows to the same point at a chosen paragraph margin and back to the book's own", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { rendition, display } = mockBook(sections);
-      const { manager } = rendition;
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
@@ -12523,8 +9688,8 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16 },
       );
-      display.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 24;
       });
 
@@ -12532,9 +9697,9 @@ describe("EPUB.js renderer adapter", () => {
       for (const target of [sections[0].document, contents.document])
         expect(paragraphMarginStyle(target)).toContain("margin-block-start: 24px !important");
       // The axis stays, so the section reflows in place rather than rendering again.
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(rendition.clear).not.toHaveBeenCalled();
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
@@ -12542,22 +9707,22 @@ describe("EPUB.js renderer adapter", () => {
       // A smaller margin keeps the same point, and the same margin is a no-op.
       await renderer.setPresentation?.({ fontSize: 16, paragraphMargin: 8 });
       expect(paragraphMarginStyle(contents.document)).toContain("margin-block-end: 8px !important");
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
       await renderer.setPresentation?.({ fontSize: 16, paragraphMargin: 8 });
-      expect(display).toHaveBeenCalledTimes(2);
+      expect(rendition.showBox).toHaveBeenCalledTimes(2);
 
       await renderer.setPresentation?.({ fontSize: 16 });
       for (const target of [sections[0].document, contents.document])
         expect(paragraphMarginStyle(target)).toBeNull();
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-      expect(display).toHaveBeenCalledTimes(3);
-      expect(manager.clear).not.toHaveBeenCalled();
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(3);
+      expect(rendition.clear).not.toHaveBeenCalled();
       renderer.dispose();
     });
 
     it("leaves a fixed-layout book's paragraph margins alone", async () => {
       const { book, display } = mockBook();
-      Object.assign(book, { package: { ...book.package, metadata: { layout: "pre-paginated" } } });
+      book.fixedLayout = true;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -12578,11 +9743,11 @@ describe("EPUB.js renderer adapter", () => {
       renderer.dispose();
     });
 
-    it("keeps EPUB.js's automatic margins by default", async () => {
+    it("keeps the automatic margins by default", async () => {
       const { book } = mockBook();
       const renderer = epubRendererFactory(id)();
       await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
-      expect(pageGap(book)).toBeUndefined();
+      expect(pageRules().gap()).toBeUndefined();
       const styled = document.implementation.createHTMLDocument();
       await fontSizeHook(book)(styled);
       expect(marginStyle(styled)).toBeNull();
@@ -12602,19 +9767,19 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, sideMargin: 60 },
       );
-      // Horizontal columns have half of EPUB.js's gap on each side, so both pages of a
+      // Horizontal columns have half of the gap on each side, so both pages of a
       // spread have the margin on their left and right.
-      expect(pageGap(book)).toBe(120);
+      expect(pageRules().gap()).toBe(120);
       // A 533px page of a spread keeps at least half its width for text.
       await renderer.setPresentation?.({ fontSize: 16, sideMargin: 200 });
-      expect(pageGap(book)).toBe(266);
+      expect(pageRules().gap()).toBe(266);
       // The gap follows each layout, such as one for a narrower window with single pages.
-      rendition.manager._stageSize.width = 700;
-      expect(pageGap(book)).toBe(350);
-      rendition.manager._stageSize.width = 1920;
-      expect(pageGap(book)).toBe(400);
+      rendition.area.width = 700;
+      expect(pageRules().gap()).toBe(350);
+      rendition.area.width = 1920;
+      expect(pageRules().gap()).toBe(400);
 
-      // Vertical pages' sides are the body's padding, which EPUB.js sets to 20px.
+      // Vertical pages' sides are the body's padding, 20px unless chosen.
       const styled = document.implementation.createHTMLDocument();
       await fontSizeHook(book)(styled);
       expect(marginStyle(styled)).toBe(
@@ -12624,10 +9789,8 @@ describe("EPUB.js renderer adapter", () => {
     });
 
     it("keeps a vertical section's automatic gap, the space above and below its pages", async () => {
-      // Most vertical books say so only in their CSS, which EPUB.js finds as each
-      // section loads, after its layout and before formatting the section.
+      // Most vertical books say so only in their CSS, found as each section loads.
       const { book, rendition } = mockBook();
-      const { manager } = rendition;
       const renderer = epubRendererFactory(id)();
       await renderer.mount(
         document.createElement("div"),
@@ -12639,38 +9802,35 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         { fontSize: 16, sideMargin: 60 },
       );
-      expect(pageGap(book)).toBe(120);
-      manager.updateLayout.mockClear();
+      expect(pageRules().gap()).toBe(120);
+      // The pages ask for the gap again as they take a section's axis.
+      const follow = (axis: "horizontal" | "vertical") => {
+        rendition.settings.axis = axis;
+        pageRules().axisChanged(axis);
+      };
 
-      // A vertical section lays the pages out again with the automatic gap first.
-      manager.updateAxis("vertical");
-      expect(manager.settings.axis).toBe("vertical");
-      expect(pageGap(book)).toBeUndefined();
-      expect(manager.updateLayout).toHaveBeenCalledOnce();
-      expect(manager.layout.delta).toBe(780);
-      manager.updateAxis("vertical");
-      expect(manager.updateLayout).toHaveBeenCalledOnce();
+      follow("vertical");
+      expect(pageRules().gap()).toBeUndefined();
       const styled = document.implementation.createHTMLDocument();
       await fontSizeHook(book)(styled);
       expect(marginStyle(styled)).toContain("padding-left: min(60px, 25vw) !important;");
 
       // A horizontal section after it takes the margin's gap again.
-      manager.updateAxis("horizontal");
-      expect(pageGap(book)).toBe(120);
-      expect(manager.updateLayout).toHaveBeenCalledTimes(2);
+      follow("horizontal");
+      expect(pageRules().gap()).toBe(120);
 
-      // Automatic margins need no second layout when the axis changes.
+      // Automatic margins leave it to the pages on either axis.
       await renderer.setPresentation?.({ fontSize: 16 });
-      manager.updateLayout.mockClear();
-      manager.updateAxis("vertical");
-      expect(manager.updateLayout).not.toHaveBeenCalled();
+      expect(pageRules().gap()).toBeUndefined();
+      follow("vertical");
+      expect(pageRules().gap()).toBeUndefined();
       renderer.dispose();
     });
 
     it("reflows to the same point when the margin changes and when it returns to automatic", async () => {
       const text = "ab ".repeat(50);
       const sections = [section("Text/one.xhtml", text)];
-      const { book, rendition, display } = mockBook(sections);
+      const { rendition } = mockBook(sections);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const binding = positionBinding();
@@ -12686,38 +9846,38 @@ describe("EPUB.js renderer adapter", () => {
         undefined,
         chosen,
       );
-      display.mockClear();
-      display.mockImplementationOnce(async () => {
+      rendition.showBox.mockClear();
+      rendition.showBox.mockImplementationOnce(() => {
         pageStart.offset = 24;
       });
 
       await renderer.setPresentation?.({ ...chosen, sideMargin: 80 });
-      expect(pageGap(book)).toBe(160);
-      // EPUB.js lays the displayed pages out again with the new gap before the reflow.
-      expect(rendition.manager.updateLayout).toHaveBeenCalledOnce();
+      expect(pageRules().gap()).toBe(160);
+      // The displayed pages are laid out again with the new gap before the reflow.
+      expect(rendition.updateLayout).toHaveBeenCalledOnce();
       for (const target of [contents.document, sections[0].document])
         expect(marginStyle(target)).toContain("min(80px, 25vw)");
       expect(contents.resizeCheck).toHaveBeenCalledOnce();
-      expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+      expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
       );
 
       // The margin and the Typography choices keep the same point together.
       await renderer.setPresentation?.({ ...chosen, fontSize: 22, sideMargin: 80 });
-      expect(rendition.manager.updateLayout).toHaveBeenCalledOnce();
+      expect(rendition.updateLayout).toHaveBeenCalledOnce();
       await renderer.setPresentation?.({ ...chosen, fontSize: 22, sideMargin: 0 });
-      expect(pageGap(book)).toBe(0);
+      expect(pageRules().gap()).toBe(0);
       expect(marginStyle(contents.document)).toContain("min(0px, 25vw)");
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
 
       await renderer.setPresentation?.({ ...chosen, fontSize: 22 });
-      expect(pageGap(book)).toBeUndefined();
+      expect(pageRules().gap()).toBeUndefined();
       expect(marginStyle(contents.document)).toBeNull();
       expect(marginStyle(sections[0].document)).toBeNull();
-      expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(3);
-      expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
-      expect(display).toHaveBeenCalledTimes(4);
+      expect(rendition.updateLayout).toHaveBeenCalledTimes(3);
+      expect(shownOffsets(rendition).at(-1)).toBe(30);
+      expect(rendition.showBox).toHaveBeenCalledTimes(4);
       renderer.dispose();
     });
 
@@ -12734,7 +9894,7 @@ describe("EPUB.js renderer adapter", () => {
         },
       );
       const text = "ab ".repeat(50);
-      const { book, rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       const pageStart = { offset: 30 };
       reflowingSection(rendition, 0, text, pageStart);
       // The Reader's stylesheet caps the host at the chosen height.
@@ -12743,9 +9903,9 @@ describe("EPUB.js renderer adapter", () => {
       Object.defineProperty(host, "clientWidth", { get: () => 1066 });
       Object.defineProperty(host, "clientHeight", { get: () => Math.min(780, cap()) });
       let heightAtRender: string | undefined;
-      book.renderTo.mockImplementationOnce(() => {
+      paged.mockImplementationOnce(function () {
         heightAtRender = host.style.getPropertyValue("--reader-max-height");
-        return rendition;
+        return rendition as never;
       });
       const binding = positionBinding();
       const renderer = epubRendererFactory(id)();
@@ -12760,49 +9920,44 @@ describe("EPUB.js renderer adapter", () => {
           undefined,
           { fontSize: 16, maxHeight: 600 },
         );
-        // EPUB.js measures the capped host as its view manager attaches.
+        // The pages measure the capped host as they start.
         expect(heightAtRender).toBe("600px");
-        // A layout sizes new views to the host; a displayed view keeps its height until sized.
-        const view = { size: vi.fn() };
-        const manager = Object.assign(rendition.manager, {
-          views: { all: () => [view], displayed: () => [view], remove: vi.fn() },
-          viewSettings: { width: 1066, height: 600 },
+        const heights: number[] = [];
+        rendition.updateLayout.mockImplementation(() => {
+          heights.push(host.clientHeight);
         });
-        manager.updateLayout.mockImplementation(() => {
-          manager.viewSettings = { width: host.clientWidth, height: host.clientHeight };
-        });
-        display.mockClear();
-        rendition.manager.updateLayout.mockClear();
-        display.mockImplementationOnce(async () => {
+        rendition.showBox.mockClear();
+        rendition.updateLayout.mockClear();
+        rendition.showBox.mockImplementationOnce(() => {
           pageStart.offset = 24;
         });
 
         await renderer.setPresentation?.({ fontSize: 16, maxHeight: 400 });
         expect(host.style.getPropertyValue("--reader-max-height")).toBe("400px");
-        // EPUB.js lays the pages out again at the new height, then shows the kept point.
-        expect(rendition.manager.updateLayout).toHaveBeenCalledOnce();
-        expect(view.size).toHaveBeenLastCalledWith(1066, 400);
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+        // The pages are laid out again at the new height, then show the kept point.
+        expect(rendition.updateLayout).toHaveBeenCalledOnce();
+        expect(heights).toEqual([400]);
+        expect(shownOffsets(rendition)).toEqual([30]);
         expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
           expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
         );
         // The margin keeps its own job.
-        expect(pageGap(book)).toBeUndefined();
+        expect(pageRules().gap()).toBeUndefined();
 
         // The host's observer finds the book already laid out at the new height.
         observers[0]();
         await new Promise((resolve) => setTimeout(resolve, 250));
-        expect(rendition.manager.updateLayout).toHaveBeenCalledOnce();
-        expect(display).toHaveBeenCalledOnce();
+        expect(rendition.updateLayout).toHaveBeenCalledOnce();
+        expect(rendition.showBox).toHaveBeenCalledOnce();
 
         // Consecutive changes keep the same point, and Auto removes the cap.
         await renderer.setPresentation?.({ fontSize: 16, maxHeight: 400, sideMargin: 40 });
         await renderer.setPresentation?.({ fontSize: 16, sideMargin: 40 });
         expect(host.style.getPropertyValue("--reader-max-height")).toBe("");
-        expect(view.size).toHaveBeenLastCalledWith(1066, 780);
-        expect(pageGap(book)).toBe(80);
-        expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(3);
-        expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-30)"]);
+        expect(heights.at(-1)).toBe(780);
+        expect(pageRules().gap()).toBe(80);
+        expect(rendition.updateLayout).toHaveBeenCalledTimes(3);
+        expect(shownOffsets(rendition).at(-1)).toBe(30);
 
         await renderer.setPresentation?.({ fontSize: 16, sideMargin: 40, maxHeight: 500 });
         expect(host.style.getPropertyValue("--reader-max-height")).toBe("500px");
@@ -12828,7 +9983,7 @@ describe("EPUB.js renderer adapter", () => {
         },
       );
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       const pageStart = { offset: 30 };
       reflowingSection(rendition, 0, text, pageStart);
       const host = document.createElement("div");
@@ -12847,43 +10002,36 @@ describe("EPUB.js renderer adapter", () => {
           binding,
         );
         expect(observers).toHaveLength(1);
-        display.mockClear();
-        rendition.manager.updateLayout.mockClear();
+        rendition.showBox.mockClear();
+        rendition.updateLayout.mockClear();
         const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
 
         // The host's size is unchanged.
         observers[0]();
         await settle();
-        expect(rendition.manager.updateLayout).not.toHaveBeenCalled();
-        expect(display).not.toHaveBeenCalled();
+        expect(rendition.updateLayout).not.toHaveBeenCalled();
+        expect(rendition.showBox).not.toHaveBeenCalled();
 
-        // A window resize: EPUB.js lays the pages out and shows the start of the
-        // paragraph it last reported, pages before the reading point. The kept point
-        // follows once EPUB.js has relocated.
+        // A window resize shows the kept point again in the new layout.
         size.height = 700;
-        rendition.emit("resized");
-        pageStart.offset = 3;
-        observers[0]();
-        await settle();
-        expect(display).not.toHaveBeenCalled();
-        display.mockImplementationOnce(async () => {
+        rendition.showBox.mockImplementationOnce(() => {
           pageStart.offset = 27;
         });
-        rendition.emit("relocated");
+        observers[0]();
         await waitUntil(() =>
           expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
             expect.objectContaining({ spineIndex: 0, progress: 27 / text.length }),
           ),
         );
-        expect(rendition.manager.updateLayout).toHaveBeenCalledOnce();
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+        expect(rendition.updateLayout).toHaveBeenCalledOnce();
+        expect(shownOffsets(rendition)).toEqual([30]);
 
         // Pinning the sidebar narrows the host. Reading the location afterwards would
         // already give the narrower layout's page, so the same point is kept, as it is
         // across consecutive resizes until a turn.
         pageStart.offset = 45;
         size.width = 640;
-        display.mockImplementationOnce(async () => {
+        rendition.showBox.mockImplementationOnce(() => {
           pageStart.offset = 24;
         });
         observers[0]();
@@ -12893,8 +10041,8 @@ describe("EPUB.js renderer adapter", () => {
             expect.objectContaining({ spineIndex: 0, progress: 24 / text.length }),
           ),
         );
-        expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(2);
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"], ["epubcfi(offset-30)"]]);
+        expect(rendition.updateLayout).toHaveBeenCalledTimes(2);
+        expect(shownOffsets(rendition)).toEqual([30, 30]);
         renderer.dispose();
         expect(disconnect).toHaveBeenCalled();
       } finally {
@@ -12916,7 +10064,7 @@ describe("EPUB.js renderer adapter", () => {
         },
       );
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       const pageStart = { offset: 30 };
       reflowingSection(rendition, 0, text, pageStart);
       const host = document.createElement("div");
@@ -12933,15 +10081,15 @@ describe("EPUB.js renderer adapter", () => {
           undefined,
           positionBinding(),
         );
-        display.mockClear();
-        rendition.manager.updateLayout.mockClear();
+        rendition.showBox.mockClear();
+        rendition.updateLayout.mockClear();
         const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
 
         // A resize reflows to the page shown.
         size.width = 900;
         observers[0]();
-        await waitUntil(() => expect(display).toHaveBeenCalledOnce());
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
+        await waitUntil(() => expect(rendition.showBox).toHaveBeenCalledOnce());
+        expect(shownOffsets(rendition)).toEqual([30]);
         await settle();
 
         // A completed turn: the next resize keeps the page the turn reached.
@@ -12952,8 +10100,8 @@ describe("EPUB.js renderer adapter", () => {
         await renderer.advancePage();
         size.width = 800;
         observers[0]();
-        await waitUntil(() => expect(display).toHaveBeenCalledTimes(2));
-        expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-60)"]);
+        await waitUntil(() => expect(rendition.showBox).toHaveBeenCalledTimes(2));
+        expect(shownOffsets(rendition).at(-1)).toBe(60);
         await settle();
 
         // A resize while a turn is still showing its page waits for it, then keeps that page.
@@ -12969,17 +10117,17 @@ describe("EPUB.js renderer adapter", () => {
             }),
         );
         const turning = renderer.advancePage();
-        const layouts = rendition.manager.updateLayout.mock.calls.length;
+        const layouts = rendition.updateLayout.mock.calls.length;
         size.width = 700;
         observers[0]();
         await settle();
-        expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(layouts);
-        expect(display).toHaveBeenCalledTimes(2);
+        expect(rendition.updateLayout).toHaveBeenCalledTimes(layouts);
+        expect(rendition.showBox).toHaveBeenCalledTimes(2);
         release();
         await turning;
-        await waitUntil(() => expect(display).toHaveBeenCalledTimes(3));
-        expect(display.mock.calls.at(-1)).toEqual(["epubcfi(offset-90)"]);
-        expect(rendition.manager.updateLayout).toHaveBeenCalledTimes(layouts + 1);
+        await waitUntil(() => expect(rendition.showBox).toHaveBeenCalledTimes(3));
+        expect(shownOffsets(rendition).at(-1)).toBe(90);
+        expect(rendition.updateLayout).toHaveBeenCalledTimes(layouts + 1);
       } finally {
         renderer.dispose();
         vi.unstubAllGlobals();
@@ -12999,7 +10147,7 @@ describe("EPUB.js renderer adapter", () => {
         },
       );
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       const pageStart = { offset: 30 };
       reflowingSection(rendition, 0, text, pageStart);
       const host = document.createElement("div");
@@ -13020,103 +10168,16 @@ describe("EPUB.js renderer adapter", () => {
           { fontSize: 16 },
         );
         await new Promise((resolve) => setTimeout(resolve, 250));
-        display.mockClear();
-        // A window resize: EPUB.js shows the paragraph start pages before the reading point,
-        // and a font size chosen before the size settles must not take that as its anchor.
+        rendition.showBox.mockClear();
+        // The pages of a resized window start elsewhere until the point is shown again, and
+        // a font size chosen before the size settles must not take that as its anchor.
         size.height = 700;
-        rendition.emit("resized");
         pageStart.offset = 3;
         await renderer.setPresentation?.({ fontSize: 20 });
         observers[0]();
-        rendition.emit("relocated");
         await new Promise((resolve) => setTimeout(resolve, 250));
-        await waitUntil(() => expect(display).toHaveBeenCalled());
-        expect(
-          new Set((display.mock.calls as unknown as [unknown][]).map(([target]) => target)),
-        ).toEqual(new Set(["epubcfi(offset-30)"]));
-      } finally {
-        renderer.dispose();
-        vi.unstubAllGlobals();
-      }
-    });
-
-    it("follows a window resize whose EPUB.js display reports no location", async () => {
-      const observers: Array<() => void> = [];
-      vi.stubGlobal(
-        "ResizeObserver",
-        class {
-          constructor(callback: () => void) {
-            observers.push(callback);
-          }
-          observe() {}
-          disconnect() {}
-        },
-      );
-      const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
-      // EPUB.js's queue runs its displays and location reports one after another.
-      let tail: Promise<unknown> = Promise.resolve();
-      const enqueue = (task: () => unknown) => {
-        const run = tail.then(task);
-        tail = run.catch(() => undefined);
-        return run;
-      };
-      Object.assign(rendition, { q: { enqueue } });
-      const pageStart = { offset: 30 };
-      reflowingSection(rendition, 0, text, pageStart);
-      const host = document.createElement("div");
-      const size = { width: 1066, height: 780 };
-      Object.defineProperty(host, "clientWidth", { get: () => size.width });
-      Object.defineProperty(host, "clientHeight", { get: () => size.height });
-      const turns = vi.fn();
-      const binding = positionBinding();
-      const renderer = epubRendererFactory(id)();
-      try {
-        await renderer.mount(
-          host,
-          new AbortController().signal,
-          turns,
-          undefined,
-          undefined,
-          binding,
-        );
-        display.mockClear();
-
-        // A window drag: EPUB.js shows the paragraph start it last reported, and its
-        // report after that display finds no location while the views resize, so it
-        // never relocates.
-        size.width = 900;
-        let shown!: () => void;
-        rendition.emit("resized");
-        void enqueue(
-          () =>
-            new Promise<void>((resolve) => {
-              shown = () => {
-                pageStart.offset = 3;
-                void enqueue(() => undefined);
-                resolve();
-              };
-            }),
-        );
-        observers[0]();
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        expect(display).not.toHaveBeenCalled();
-        expect(turns).toHaveBeenLastCalledWith({ canAdvance: false, canRetreat: false });
-
-        // Once EPUB.js's display and report are done, the kept point follows.
-        display.mockImplementationOnce(async () => {
-          pageStart.offset = 27;
-        });
-        shown();
-        await waitUntil(() =>
-          expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
-            expect.objectContaining({ spineIndex: 0, progress: 27 / text.length }),
-          ),
-        );
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
-        await waitUntil(() =>
-          expect(turns).toHaveBeenLastCalledWith(expect.objectContaining({ canAdvance: true })),
-        );
+        await waitUntil(() => expect(rendition.showBox).toHaveBeenCalled());
+        expect(new Set(shownOffsets(rendition))).toEqual(new Set([30]));
       } finally {
         renderer.dispose();
         vi.unstubAllGlobals();
@@ -13135,83 +10196,38 @@ describe("EPUB.js renderer adapter", () => {
           disconnect() {}
         },
       );
-      // Frames run only when the test runs them, so each step's order is fixed.
-      const frames: FrameRequestCallback[] = [];
-      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-        frames.push(callback);
-        return frames.length;
-      });
-      const frame = () => {
-        for (const callback of frames.splice(0)) callback(performance.now());
-      };
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
-      let tail: Promise<unknown> = Promise.resolve();
-      const enqueue = (task: () => unknown) => {
-        const run = tail.then(task);
-        tail = run.catch(() => undefined);
-        return run;
-      };
-      Object.assign(rendition, { q: { enqueue } });
-      const pageStart = { offset: 30 };
-      reflowingSection(rendition, 0, text, pageStart);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
+      reflowingSection(rendition, 0, text, { offset: 30 });
       const host = document.createElement("div");
       const size = { width: 1066, height: 780 };
       Object.defineProperty(host, "clientWidth", { get: () => size.width });
       Object.defineProperty(host, "clientHeight", { get: () => size.height });
-      const turns = vi.fn();
       const renderer = epubRendererFactory(id)();
-      // One resize step of a drag: EPUB.js announces it and queues its own display.
-      const resize = (width: number) => {
-        size.width = width;
-        let shown!: () => void;
-        rendition.emit("resized");
-        void enqueue(
-          () =>
-            new Promise<void>((resolve) => {
-              shown = () => {
-                pageStart.offset = 3;
-                resolve();
-              };
-            }),
-        );
-        return () => shown();
-      };
       try {
         await renderer.mount(
           host,
           new AbortController().signal,
-          turns,
+          vi.fn(),
           undefined,
           undefined,
           positionBinding(),
         );
-        display.mockClear();
-        const first = resize(900);
-        observers[0]();
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        // The first step's display and report end; the second step comes before the frame
-        // that would end the first's layout.
-        first();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const second = resize(800);
-        observers[0]();
-        frame();
+        rendition.showBox.mockClear();
+        rendition.updateLayout.mockClear();
+        const widths: number[] = [];
+        rendition.updateLayout.mockImplementation(() => {
+          widths.push(size.width);
+        });
+        for (const width of [900, 850, 800]) {
+          size.width = width;
+          observers[0]();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await waitUntil(() => expect(rendition.showBox).toHaveBeenCalled());
         await new Promise((resolve) => setTimeout(resolve, 250));
-        frame();
-        // The first step's end leaves the layout to the second, whose display still runs.
-        expect(display).not.toHaveBeenCalled();
-        expect(turns).toHaveBeenLastCalledWith({ canAdvance: false, canRetreat: false });
-        second();
-        await waitUntil(() => {
-          frame();
-          expect(display).toHaveBeenCalled();
-        });
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"]]);
-        await waitUntil(() => {
-          frame();
-          expect(turns).toHaveBeenLastCalledWith(expect.objectContaining({ canAdvance: true }));
-        });
+        expect(widths).toEqual([800]);
+        expect(shownOffsets(rendition)).toEqual([30]);
       } finally {
         renderer.dispose();
         vi.unstubAllGlobals();
@@ -13231,7 +10247,7 @@ describe("EPUB.js renderer adapter", () => {
         },
       );
       const text = "ab ".repeat(50);
-      const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
+      const { rendition } = mockBook([section("Text/one.xhtml", text)]);
       const pageStart = { offset: 30 };
       const contents = reflowingSection(rendition, 0, text, pageStart);
       const host = document.createElement("div");
@@ -13249,98 +10265,28 @@ describe("EPUB.js renderer adapter", () => {
           undefined,
           binding,
         );
-        display.mockClear();
-        // Pinning the sidebar narrows the host, and its reflow is still showing the kept
-        // point when a setting changes.
-        let release!: () => void;
-        display.mockImplementationOnce(
-          () =>
-            new Promise<undefined>((resolve) => {
-              release = () => {
-                pageStart.offset = 24;
-                resolve(undefined);
-              };
-            }),
-        );
+        rendition.showBox.mockClear();
+        // Pinning the sidebar narrows the host, and a setting changes in the middle of the
+        // reflow, which moves what the pages start with until the kept point shows.
+        const root = contents.document.documentElement;
+        let during: string | undefined;
+        rendition.updateLayout.mockImplementationOnce(() => {
+          pageStart.offset = 24;
+          void renderer.setPresentation?.({ fontSize: 16, lineHeight: 2 });
+          during = root.style.lineHeight;
+        });
         size.width = 640;
         observers[0]();
-        await waitUntil(() => expect(display).toHaveBeenCalledOnce());
-
-        const root = contents.document.documentElement;
-        await renderer.setPresentation?.({ fontSize: 16, lineHeight: 2 });
-        expect(root.style.lineHeight).toBe("");
-
-        release();
         await waitUntil(() => expect(root.style.lineHeight).toBe("2"));
-        await waitUntil(() => expect(display).toHaveBeenCalledTimes(2));
-        expect(display.mock.calls).toEqual([["epubcfi(offset-30)"], ["epubcfi(offset-30)"]]);
+        expect(during).toBe("");
+        await waitUntil(() => expect(rendition.showBox).toHaveBeenCalledTimes(2));
+        expect(shownOffsets(rendition)).toEqual([30, 30]);
         renderer.dispose();
       } finally {
         renderer.dispose();
         vi.unstubAllGlobals();
       }
     });
-
-    // The kept character's box is 1700 px down: three pages of 500, two of 780.
-    it.each([
-      ["narrower", 640, 780, 2],
-      ["shorter", 1066, 500, 3],
-    ])(
-      "pages a vertical book back to its first character after a %s window",
-      async (_name, width, height, pages) => {
-        const observers: Array<() => void> = [];
-        vi.stubGlobal(
-          "ResizeObserver",
-          class {
-            constructor(callback: () => void) {
-              observers.push(callback);
-            }
-            observe() {}
-            disconnect() {}
-          },
-        );
-        const text = "本文".repeat(50);
-        const { rendition, display } = mockBook([section("Text/one.xhtml", text)]);
-        const contents = reflowingSection(rendition, 0, text, { offset: 40 });
-        Object.defineProperty(contents.document, "defaultView", {
-          value: { getComputedStyle: () => ({ writingMode: "vertical-rl" }) },
-        });
-        const host = document.createElement("div");
-        const size = { width: 1066, height: 780 };
-        Object.defineProperty(host, "clientWidth", { get: () => size.width });
-        Object.defineProperty(host, "clientHeight", { get: () => size.height });
-        const renderer = epubRendererFactory(id)();
-        const rangePrototype = Range.prototype as Partial<Pick<Range, "getBoundingClientRect">>;
-        try {
-          expect(
-            await renderer.mount(host, new AbortController().signal, vi.fn(), undefined, undefined),
-          ).toBe("ready");
-          display.mockClear();
-          // EPUB.js lays its pages out at the stage's size, which fills the host.
-          rendition.manager.updateLayout.mockImplementation(() => {
-            rendition.manager._stageSize = { width: size.width, height: size.height };
-            rendition.manager.layout.height = size.height;
-            rendition.manager.layout.delta = size.width;
-          });
-          // A smaller window: EPUB.js shows its own, earlier page. jsdom has no layout:
-          // the kept character is now further on.
-          size.width = width;
-          size.height = height;
-          rendition.emit("resized");
-          rendition.emit("relocated");
-          rangePrototype.getBoundingClientRect = () => ({ top: 1700, height: 20 }) as DOMRect;
-          observers[0]();
-          await waitUntil(() => expect(rendition.manager.scrollBy).toHaveBeenCalled());
-          expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
-          expect(contents.cfiFromRange).not.toHaveBeenCalled();
-          expect(rendition.manager.scrollBy.mock.calls).toEqual([[0, pages * height, true]]);
-        } finally {
-          delete rangePrototype.getBoundingClientRect;
-          renderer.dispose();
-          vi.unstubAllGlobals();
-        }
-      },
-    );
   });
 
   describe("text selection", () => {
@@ -13357,10 +10303,34 @@ describe("EPUB.js renderer adapter", () => {
       contentDocument.body.innerHTML = html;
       iframe.getBoundingClientRect = () => domRect({ left: 40, top: 30, right: 1540, bottom: 430 });
       rendition.getContents.mockReturnValue([
-        { document: contentDocument, sectionIndex: 0, cfiFromRange: vi.fn() },
+        { document: contentDocument, sectionIndex: 0, resizeCheck: vi.fn() },
       ] as never);
       const host = document.createElement("div");
       host.getBoundingClientRect = () => domRect({ left: 0, top: 0, right: 500, bottom: 400 });
+      rendition.container.getBoundingClientRect = host.getBoundingClientRect;
+      let width = 500;
+      Object.defineProperty(host, "clientWidth", { get: () => width });
+      let followHost = () => {};
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            followHost = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      /** Resize the window, which the book follows once its size settles. */
+      const resize = async () => {
+        width -= 100;
+        const laidOut = rendition.updateLayout.mock.calls.length;
+        followHost();
+        await waitUntil(() =>
+          expect(rendition.updateLayout.mock.calls.length).toBeGreaterThan(laidOut),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
       const selected = vi.fn();
       const renderer = epubRendererFactory(id)();
       renderer.setLookupTriggers?.({ ...defaultLookupTriggers, readerPopupMouseSelection: true });
@@ -13395,7 +10365,7 @@ describe("EPUB.js renderer adapter", () => {
         contentDocument.dispatchEvent(new Event("pointerup"));
         await new Promise((resolve) => setTimeout(resolve, 0));
       };
-      return { contentDocument, iframe, renderer, rendition, selected, select, release };
+      return { contentDocument, iframe, renderer, rendition, selected, select, release, resize };
     }
 
     /** Simulate the browser's caret hit-testing and character geometry, not a selection. */
@@ -13528,7 +10498,7 @@ describe("EPUB.js renderer adapter", () => {
         match(secondId, 0);
         expect(paint()).toEqual([]);
         match(secondId, 1);
-        view.rendition.emit("resized");
+        await view.resize();
         expect(paint()).toEqual([]);
         match(secondId, 1);
         expect(paint()).toEqual([]);
@@ -13554,7 +10524,7 @@ describe("EPUB.js renderer adapter", () => {
       const view = await mountSelectable("<p>本を読む</p>");
       const page = document.createElement("div");
       page.getBoundingClientRect = () => domRect({ left: 40, top: 30, right: 480, bottom: 400 });
-      (view.rendition.manager as { container?: HTMLElement }).container = page;
+      (view.rendition as { container?: HTMLElement }).container = page;
       try {
         const node = view.contentDocument.querySelector("p")!.firstChild!;
         pointAt(view, node, 2);
@@ -13737,8 +10707,8 @@ describe("EPUB.js renderer adapter", () => {
         view.select([text, 0], [text, 2]);
         await view.release();
         expect(view.selected).toHaveBeenCalledTimes(1);
-        view.rendition.emit("resized");
-        view.rendition.emit("resized");
+        await view.resize();
+        await view.resize();
         expect(view.selected).toHaveBeenCalledTimes(2);
         expect(view.selected).toHaveBeenLastCalledWith(null);
         // Releasing a key in the old range cannot reopen the popup at a stale rectangle.

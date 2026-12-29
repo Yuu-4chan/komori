@@ -654,8 +654,8 @@ export function ReaderShell({
   const onContentDocument = useCallback(
     (document: Document) => {
       if (contentCleanups.current.has(document)) return;
-      // Every displayed section brings a new iframe document. Drop the ones EPUB.js has
-      // already discarded so a long reading session does not keep old sections alive.
+      // Every displayed section brings a new iframe document. Drop the ones the views have
+      // already let go so a long reading session does not keep old sections alive.
       for (const [previous, cleanup] of contentCleanups.current) {
         if (previous.defaultView) continue;
         cleanup();

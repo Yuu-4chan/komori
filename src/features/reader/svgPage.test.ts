@@ -48,7 +48,7 @@ describe("SVG spine pages", () => {
     ).toBe("../Image/art.jpg");
   });
 
-  it("serializes to an XHTML page whose drawing stays SVG, as EPUB.js shows it", () => {
+  it("serializes to an XHTML page whose drawing stays SVG, as its frame shows it", () => {
     const output = new XMLSerializer().serializeToString(
       svgPageDocument(svg(drawn)).documentElement,
     );
