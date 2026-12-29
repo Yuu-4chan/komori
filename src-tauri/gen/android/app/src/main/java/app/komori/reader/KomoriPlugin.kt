@@ -89,6 +89,12 @@ class BookSelectionArgs {
 }
 
 @InvokeArg
+class MovePressArgs {
+  var x: Double = 0.0
+  var y: Double = 0.0
+}
+
+@InvokeArg
 class AnkiArgs {
   lateinit var action: String
 }
@@ -170,6 +176,16 @@ class KomoriPlugin(private val activity: Activity) : Plugin(activity) {
   fun bookSelection(invoke: Invoke) {
     BookSelection.own = invoke.parseArgs(BookSelectionArgs::class.java).own
     invoke.resolve()
+  }
+
+  /** Moves the finger held on the page, so its long press selects the word it is on. */
+  @Command
+  fun movePress(invoke: Invoke) {
+    val args = invoke.parseArgs(MovePressArgs::class.java)
+    activity.runOnUiThread {
+      (activity as? MainActivity)?.movePress(args.x.toFloat(), args.y.toFloat())
+      invoke.resolve()
+    }
   }
 
   /** The phone's name as its owner set it, for the PC's list of paired devices. */

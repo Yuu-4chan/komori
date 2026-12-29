@@ -23,6 +23,7 @@ import type {
 } from "../features/reader/renderer";
 import type { useBookmarks } from "../features/reader/useBookmarks";
 import type { useNotes } from "../features/reader/useNotes";
+import { longPressShift } from "../features/reader/longPress";
 import type { ReadingSpeed } from "../features/statistics/readingSession";
 import type { MobileReaderTools } from "./MobileReader";
 
@@ -30,6 +31,7 @@ const invoke = vi.hoisted(() =>
   vi.fn(async (_command: string, _args?: unknown): Promise<unknown> => undefined),
 );
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => false }));
+vi.mock("../features/reader/longPress", () => ({ longPressShift: vi.fn(() => null) }));
 
 const { MobileReader } = await import("./MobileReader");
 
@@ -363,7 +365,7 @@ describe("the Reader by touch", () => {
     expect(rtl.onTurn.mock.calls).toEqual([["advance"], ["retreat"]]);
   });
 
-  it("turns by a swipe in paginated view only, and leaves links and long presses to the book", () => {
+  it("turns by a swipe in paginated view, not a scrolled one, and leaves links and long presses to the book", () => {
     const paginated = reader();
     swipe(paginated.viewport, 700, 400);
     swipe(paginated.viewport, 400, 700);
@@ -622,6 +624,50 @@ describe("the Reader by touch", () => {
       expect(await screen.findByRole("banner")).toBeInTheDocument();
       cleanup();
     }
+  });
+
+  it("turns a VN book by a sideways swipe, first showing the rest of the group", async () => {
+    const { viewport, onTurn, onReadOn } = reader({
+      pageTurns: {
+        canAdvance: true,
+        canRetreat: true,
+        forwardArrow: "ArrowRight",
+        scrollAxis: "vertical",
+      },
+      preferences: { readerViewMode: "vn", readerTouchPageTurns: false },
+    });
+    await shown();
+    // The text still appears: the swipe only shows the rest of it.
+    onReadOn.mockReturnValueOnce(true);
+    swipe(viewport, 700, 400);
+    expect(onReadOn.mock.calls).toEqual([[true]]);
+    expect(onTurn).not.toHaveBeenCalled();
+    onReadOn.mockReturnValue(false);
+    swipe(viewport, 700, 400);
+    swipe(viewport, 400, 700);
+    expect(onTurn.mock.calls).toEqual([["advance"], ["retreat"]]);
+    expect(onReadOn).toHaveBeenCalledTimes(2);
+    // A drag along the text scrolls a group too long for the page.
+    drag(viewport, { x: 400, y: 700 }, { x: 410, y: 300 });
+    expect(onTurn).toHaveBeenCalledTimes(2);
+  });
+
+  it("turns a VN book of vertical text by a swipe only from the group's edge", async () => {
+    const { viewport, onTurn, onChapterEdge } = reader({
+      pageTurns: {
+        canAdvance: true,
+        canRetreat: true,
+        forwardArrow: "ArrowLeft",
+        scrollAxis: "horizontal",
+      },
+      preferences: { readerViewMode: "vn" },
+    });
+    await shown();
+    swipe(viewport, 400, 700);
+    expect(onTurn).not.toHaveBeenCalled();
+    onChapterEdge.mockReturnValue(true);
+    swipe(viewport, 400, 700);
+    expect(onTurn.mock.calls).toEqual([["advance"]]);
   });
 
   it("shows the controls from a tap anywhere on a continuous book, whole or a chapter alone", async () => {
@@ -1168,6 +1214,39 @@ describe("the Reader by touch", () => {
     expect(invoke).toHaveBeenLastCalledWith("book_selection", { own: true });
     fireEvent.touchStart(document.body, { touches: [{ clientX: 10, clientY: 10 }] });
     expect(invoke).toHaveBeenLastCalledWith("book_selection", { own: false });
+  });
+
+  it("moves a finger held on a word's end back onto the word, and no tap or swipe", () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(longPressShift).mockReturnValue({ x: 0, y: -8 });
+      const { touchRef } = reader();
+      const book = document.implementation.createHTMLDocument("page").createElement("p");
+      const touch = (type: string) => {
+        const event = Object.assign(new Event(type), {
+          touches: type === "touchstart" ? [{}] : [],
+          changedTouches: [{ clientX: 10, clientY: 10 }],
+        }) as unknown as TouchEvent;
+        Object.defineProperty(event, "target", { value: book });
+        act(() => touchRef.current(event));
+      };
+      const moved = () =>
+        vi.mocked(invoke).mock.calls.filter(([command]) => command === "move_press");
+      for (const end of ["touchend", "touchcancel"]) {
+        touch("touchstart");
+        act(() => vi.advanceTimersByTime(100));
+        touch(end);
+        act(() => vi.advanceTimersByTime(500));
+      }
+      expect(moved()).toEqual([]);
+      touch("touchstart");
+      act(() => vi.advanceTimersByTime(150));
+      expect(longPressShift).toHaveBeenCalledWith(book.ownerDocument, 10, 10);
+      const scale = window.devicePixelRatio;
+      expect(moved()).toEqual([["move_press", { x: 0, y: -8 * scale }]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks where to continue a book read on the PC and here since they last synced", async () => {

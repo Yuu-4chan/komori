@@ -356,6 +356,17 @@ pub async fn book_selection(own: bool) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// Moves the finger held on the page by this many screen pixels, so its long press selects there.
+#[tauri::command]
+pub async fn move_press(x: f64, y: f64) -> Result<(), String> {
+    plugin()
+        .map_err(|error| error.to_string())?
+        .run_mobile_plugin_async::<Value>("movePress", json!({ "x": x, "y": y }))
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 /// Opens a web link, already checked as plain http(s), in the phone's browser.
 pub(crate) async fn open_link(url: &str) -> Result<(), String> {
     plugin()

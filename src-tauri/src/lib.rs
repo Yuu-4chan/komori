@@ -255,6 +255,8 @@ pub fn run() {
             #[cfg(mobile)]
             android::book_selection,
             #[cfg(mobile)]
+            android::move_press,
+            #[cfg(mobile)]
             android::copy_text,
             #[cfg(mobile)]
             android::allow_ankidroid,

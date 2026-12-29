@@ -41,6 +41,7 @@ import {
   ReaderImagesPanel,
   type ReaderImagesPanelProps,
 } from "../features/reader/ReaderImagesPanel";
+import { longPressShift } from "../features/reader/longPress";
 import { noteAtPoint } from "../features/reader/noteHighlights";
 import { ReaderNotesPanel, type ReaderNotesPanelProps } from "../features/reader/ReaderNotesPanel";
 import { ReaderReadingStatus } from "../features/reader/ReaderReadingStatus";
@@ -74,6 +75,7 @@ import "./mobileReader.css";
 import { MobileSheet } from "./MobileSheet";
 import {
   onVolumeKey,
+  movePress,
   ownBookSelection,
   showSystemBars,
   systemBarIcons,
@@ -152,6 +154,8 @@ export interface MobileReaderProps {
 // A tap moves less than this, in CSS pixels, and lifts within `tapTime` milliseconds.
 const tapSlop = 10;
 const tapTime = 500;
+// A finger down this long, in milliseconds, is no quick tap or swipe: it may be a long press.
+const pressTime = 120;
 // The left and right parts of the page that turn it, as a fraction of its width.
 const sideZone = 0.2;
 const swipeDistance = 40;
@@ -159,7 +163,7 @@ const swipeDistance = 40;
 const closingPress = 300;
 
 /**
- * The Reader by touch: the side parts of the page turn it, a swipe turns it in paginated view,
+ * The Reader by touch: the side parts of the page turn it, as a swipe does in paginated and VN view,
  * and the center, the clock or the footer show the controls over the book.
  */
 export function MobileReader({
@@ -324,6 +328,7 @@ export function MobileReader({
     // Taps turn only pages: a continuous book, whole or a chapter at a time, has none.
     tapTurns: readerViewMode === "paginated" || readerViewMode === "vn",
     chapterView: readerViewMode === "semi-continuous",
+    vnView: readerViewMode === "vn",
     chapterSwipes: readerChapterWheelThreshold,
   };
   const latest = useRef(current);
@@ -345,17 +350,27 @@ export function MobileReader({
       y: number;
       at: number;
       now: number;
-      /** Where a chapter shown alone was at its edge when the touch began. */
+      /** Where a chapter or VN group shown alone was at its edge when the touch began. */
       edges?: { advance: boolean; retreat: boolean };
     } | null = null;
+    let holding: ReturnType<typeof setTimeout> | undefined;
     const touched = (event: TouchEvent) => {
+      clearTimeout(holding);
       const touch = event.changedTouches[0];
       if (!touch) return;
       const point = screenPoint(event, touch);
       if (event.type === "touchstart") {
         // A long press here selects the book's text, which shows Komori's toolbar.
-        ownBookSelection((event.target as Node | null)?.ownerDocument !== document);
-        const { pageTurns, chapterView, onChapterEdge, onScroll } = latest.current;
+        const owner = (event.target as Node | null)?.ownerDocument;
+        const inBook = !!owner && owner !== document;
+        ownBookSelection(inBook);
+        // A finger that moves to scroll cancels its touch, and the wait with it.
+        if (inBook && event.touches.length === 1)
+          holding = setTimeout(() => {
+            const shift = longPressShift(owner, touch.clientX, touch.clientY);
+            if (shift) movePress(shift);
+          }, pressTime);
+        const { pageTurns, chapterView, vnView, onChapterEdge, onScroll } = latest.current;
         start =
           event.touches.length === 1
             ? {
@@ -363,7 +378,7 @@ export function MobileReader({
                 at: event.timeStamp,
                 now: performance.now(),
                 edges:
-                  chapterView && pageTurns.scrollAxis
+                  (chapterView || vnView) && pageTurns.scrollAxis
                     ? { advance: onChapterEdge("advance"), retreat: onChapterEdge("retreat") }
                     : undefined,
               }
@@ -384,6 +399,7 @@ export function MobileReader({
         tapLookup,
         touchTurns,
         tapTurns,
+        vnView,
       } = latest.current;
       if (event.type !== "touchend" || !began || event.touches.length || !ready) return;
       const dx = point.x - began.x;
@@ -428,7 +444,7 @@ export function MobileReader({
       // Swipes turn whatever Tap to turn pages says: it is about taps alone. A continuous book
       // scrolls under the finger instead; a chapter shown alone turns to
       // its neighbour when the finger reads on from the chapter's edge.
-      if (pageTurns.scrollAxis) {
+      if (pageTurns.scrollAxis && !vnView) {
         const vertical = pageTurns.scrollAxis === "vertical";
         const along = vertical ? dy : dx;
         const across = vertical ? dx : dy;
@@ -443,6 +459,14 @@ export function MobileReader({
       }
       if (Math.abs(dx) < swipeDistance || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       const direction = leftAdvances === dx > 0 ? "advance" : "retreat";
+      // VN view turns its groups as a tap on the page's side does: reading on first shows the
+      // rest of the group. A group of vertical text too wide for the page scrolls sideways
+      // under the finger, and turns once it was at its edge.
+      if (pageTurns.scrollAxis) {
+        if (pageTurns.scrollAxis === "horizontal" && !began.edges?.[direction]) return;
+        if (direction === "retreat" || !onReadOn(true)) onTurn(direction);
+        return;
+      }
       const crossing =
         direction === "advance" ? pageTurns.advanceChapter : pageTurns.retreatChapter;
       if (!crossing) edgeSwipes = { direction: "", count: 0 };
@@ -455,6 +479,7 @@ export function MobileReader({
     for (const type of types)
       viewport?.addEventListener(type, touched, { passive: type === "touchstart" });
     return () => {
+      clearTimeout(holding);
       touchRef.current = () => {};
       for (const type of types) viewport?.removeEventListener(type, touched);
     };
