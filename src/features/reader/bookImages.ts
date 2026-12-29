@@ -1,3 +1,5 @@
+import { DRAWING_PROPERTIES } from "./drawingStyles";
+
 /** Bounds apply before archive decompression, before drawing and to the output. */
 export const IMAGE_LIMIT = 500;
 export const IMAGE_BYTES = 16 * 1024 * 1024;
@@ -117,10 +119,14 @@ export function isSpacerRaster(bytes: Uint8Array): boolean {
   return !!size && Math.min(size.width, size.height) <= 4;
 }
 
-/** Rebuild a drawing from an inert SVG subset. No authored CSS or active content survives. */
+/**
+ * Rebuild a drawing from an inert SVG subset. No authored CSS or active content survives: how
+ * the book's styles draw each part (`drawingStyles`) becomes that part's own attributes.
+ */
 export async function inertSvg(
   source: Element,
   readRaster: (href: string) => Promise<string>,
+  styles?: Map<Element, Map<string, string>>,
 ): Promise<Blob> {
   const tags = new Set([
     "svg",
@@ -166,26 +172,10 @@ export async function inertSvg(
     "points",
     "transform",
     "preserveAspectRatio",
-    "fill",
-    "fill-rule",
-    "fill-opacity",
-    "stroke",
-    "stroke-width",
-    "stroke-opacity",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "opacity",
-    "clip-path",
-    "mask",
     "offset",
-    "stop-color",
-    "stop-opacity",
     "gradientUnits",
     "gradientTransform",
-    "font-size",
-    "font-family",
-    "font-weight",
-    "text-anchor",
+    ...DRAWING_PROPERTIES,
     "dx",
     "dy",
   ]);
@@ -201,6 +191,7 @@ export async function inertSvg(
       if (/url\s*\(/i.test(attr.value) && !/^url\(#[\w.-]+\)$/.test(attr.value)) continue;
       result.setAttribute(attr.name, attr.value);
     }
+    for (const [name, value] of styles?.get(element) ?? []) result.setAttribute(name, value);
     const href = element.getAttribute("href") ?? element.getAttribute("xlink:href");
     if (element.localName === "image") {
       if (!href || ++resources > 8) throw Error("Drawing resource unavailable");

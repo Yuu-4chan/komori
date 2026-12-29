@@ -35,6 +35,7 @@ import {
 import { vnBlocks, vnGroupStarts, type VnBlock } from "./vnGroups";
 import { VnReveal } from "./vnReveal";
 import { applyParagraphLayout } from "./paragraphLayout";
+import { drawingSheets, drawingStyles } from "./drawingStyles";
 import { fitDropCaps } from "./dropCaps";
 import { applyHangingIndentLayout } from "./hangingIndentLayout";
 import { prepareReaderContent } from "./contentApi";
@@ -1276,10 +1277,24 @@ class EpubRenderer implements ReaderRenderer {
     // A drawing that only frames one picture, as books wrap their illustrations, copies
     // and saves as that picture at its own resolution.
     let framed: Blob | undefined;
-    const svg = (element: Element, base: string) => {
+    const styles = async (element: Element, base: string) => {
+      const texts = await Promise.all(
+        drawingSheets(element.ownerDocument).map(async (sheet) => {
+          if ("text" in sheet) return sheet.text;
+          const path = imageArchivePath(sheet.href, base);
+          const size = path ? this.book?.entry(path)?.size : undefined;
+          // A stylesheet that is missing or too long leaves the drawing without its styles.
+          if (!path || !size || size > IMAGE_DOCUMENT_BYTES) return "";
+          return (await this.book?.text(path).catch(() => "")) ?? "";
+        }),
+      );
+      check();
+      return drawingStyles(element, texts);
+    };
+    const svg = async (element: Element, base: string) => {
       const single =
         element.querySelectorAll("image").length === 1 && !element.querySelector(SVG_DRAWING);
-      return inertSvg(element, async (href) => {
+      const embedded = async (href: string) => {
         const blob = await raster(await read(href, base));
         if (single) framed = blob;
         // A tiny SVG viewBox can wrap a huge raster. Bound that raster's decoded
@@ -1292,7 +1307,9 @@ class EpubRenderer implements ReaderRenderer {
         for (let offset = 0; offset < bytes.length; offset += 8192)
           binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
         return `data:${blob.type};base64,${btoa(binary)}`;
-      });
+      };
+      // A frame around one picture draws nothing the styles could change.
+      return inertSvg(element, embedded, single ? undefined : await styles(element, base));
     };
     // Scrolling back to a card or opening the list again shows the thumbnail it already made.
     const key = `${destination.spineIndex}:${destination.ordinal}`;
