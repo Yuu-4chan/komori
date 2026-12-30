@@ -56,7 +56,7 @@ describe("heading image ink", () => {
   });
 
   it("moves a picture with its own background only as a strip with one long blank end", () => {
-    // A title banner twice as wide as tall, its drawing on the right, as in Almark.
+    // A title banner twice as wide as tall, its drawing on the right.
     const drawing = [{ x: 144, y: 0, width: 48, height: 100 }];
     expect(inkShift(pixels(200, 100, white, drawing), 200, 100)).toBeUndefined();
     expect(inkShift(pixels(200, 100, [0, 0, 0, 0], drawing), 200, 100)?.x).toBeCloseTo(-0.34);
