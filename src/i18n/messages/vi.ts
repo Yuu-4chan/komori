@@ -1807,6 +1807,7 @@ export const vi: MessageCatalog = {
   "images.none": "Không tìm thấy ảnh nào.",
   "images.count_other": "{count} ảnh",
   "images.retry": "Tải lại ảnh",
+  "images.showMinor": "Ảnh nhỏ và ảnh lặp lại",
   "images.truncated": "Chỉ hiện những ảnh đầu tiên.",
   "images.sectionsFailed": "Không thể đọc một số phần.",
   "images.open": "Mở ảnh {index}: {name}",

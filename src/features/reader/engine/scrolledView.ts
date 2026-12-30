@@ -565,7 +565,7 @@ export class ScrolledView {
   }
 
   /** Scroll to a section's start, once it is laid out. */
-  display(target?: string): Promise<unknown> {
+  display(target?: string | number): Promise<unknown> {
     return this.queue(async () => {
       if (!this.area.width) this.readArea();
       const section = this.source.section(target);

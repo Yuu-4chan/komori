@@ -6,7 +6,9 @@ import {
   imageAlt,
   imageSize,
   inertSvg,
-  isSpacerRaster,
+  galleryImages,
+  isMinorImage,
+  isSpacer,
   rasterDimensions,
   rasterType,
   renderBookImage,
@@ -99,10 +101,31 @@ describe("book image safety and bounds", () => {
     expect(rasterDimensions(jpeg(831, 1173))).toEqual({ width: 831, height: 1173 });
     expect(rasterDimensions(new TextEncoder().encode("<svg/>"))).toBeUndefined();
     expect(rasterDimensions(bytes([255, 216, 255]))).toBeUndefined();
-    expect(isSpacerRaster(jpeg(1, 1))).toBe(true);
-    expect(isSpacerRaster(gif(600, 2))).toBe(true);
-    expect(isSpacerRaster(png(16, 16))).toBe(false);
-    expect(isSpacerRaster(new Uint8Array(4))).toBe(false);
+    expect(isSpacer({ width: 1, height: 1 })).toBe(true);
+    expect(isSpacer({ width: 600, height: 2 })).toBe(true);
+    expect(isSpacer({ width: 16, height: 16 })).toBe(false);
+  });
+  it("tells icons, title strips and ornaments from illustrations", () => {
+    const minor = (width: number, height: number, uses = 1) =>
+      isMinorImage({ width, height }, uses);
+    expect(minor(128, 128)).toBe(true);
+    expect(minor(163, 2048)).toBe(true);
+    expect(minor(1650, 512)).toBe(true);
+    expect(minor(961, 1356)).toBe(false);
+    expect(minor(2000, 1428)).toBe(false);
+    // The ornament between scenes; a map shown again in each part is still a map.
+    expect(minor(566, 251)).toBe(false);
+    expect(minor(566, 251, 16)).toBe(true);
+    expect(minor(1600, 1175, 3)).toBe(false);
+  });
+  it("lists illustrations alone unless asked, and every image of a book without any", () => {
+    const item = (id: string, minor?: true) => ({ id, alt: "", label: "", section: 1, minor });
+    const mixed = [item("a"), item("b", true), item("c")];
+    expect(galleryImages(mixed, false).map(({ id }) => id)).toEqual(["a", "c"]);
+    expect(galleryImages(mixed, false)).toBe(galleryImages(mixed, false));
+    expect(galleryImages(mixed, true)).toBe(mixed);
+    const icons = [item("a", true), item("b", true)];
+    expect(galleryImages(icons, false)).toBe(icons);
   });
   it("sizes a drawing set in percentages by its viewBox, keeping absolute sizes", async () => {
     const rebuilt = async (attributes: string) => {

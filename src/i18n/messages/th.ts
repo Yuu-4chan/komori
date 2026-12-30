@@ -1793,6 +1793,7 @@ export const th: MessageCatalog = {
   "images.none": "ไม่พบรูปภาพ",
   "images.count_other": "รูปภาพ {count} รูป",
   "images.retry": "ลองโหลดรูปภาพอีกครั้ง",
+  "images.showMinor": "รูปภาพขนาดเล็กและรูปที่ซ้ำกัน",
   "images.truncated": "แสดงเฉพาะรูปภาพแรก ๆ เท่านั้น",
   "images.sectionsFailed": "อ่านบางส่วนไม่ได้",
   "images.open": "เปิดรูปภาพ {index}: {name}",

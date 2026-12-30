@@ -1976,6 +1976,7 @@ export const fr: MessageCatalog = {
   "images.count_other": "{count} images",
   "images.count_many": "{count} images",
   "images.retry": "Recharger les images",
+  "images.showMinor": "Petites images et images répétées",
   "images.truncated": "Seules les premières images sont affichées.",
   "images.sectionsFailed": "Certaines sections n’ont pas pu être lues.",
   "images.open": "Ouvrir l’image {index} : {name}",

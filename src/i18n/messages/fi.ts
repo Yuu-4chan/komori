@@ -1894,6 +1894,7 @@ export const fi: MessageCatalog = {
   "images.count_one": "{count} kuva",
   "images.count_other": "{count} kuvaa",
   "images.retry": "Lataa kuvat uudelleen",
+  "images.showMinor": "Pienet ja toistuvat kuvat",
   "images.truncated": "Vain ensimmäiset kuvat näytetään.",
   "images.sectionsFailed": "Joitakin osioita ei voitu lukea.",
   "images.open": "Avaa kuva {index}: {name}",

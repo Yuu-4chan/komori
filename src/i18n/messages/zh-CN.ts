@@ -1721,6 +1721,7 @@ export const zhCN: MessageCatalog = {
   "images.none": "未找到图片。",
   "images.count_other": "{count}张图片",
   "images.retry": "重新加载图片",
+  "images.showMinor": "小图片和重复图片",
   "images.truncated": "仅显示前面的部分图片。",
   "images.sectionsFailed": "部分章节无法读取。",
   "images.open": "打开图片{index}：{name}",

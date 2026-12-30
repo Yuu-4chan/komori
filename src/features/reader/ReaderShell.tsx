@@ -112,6 +112,7 @@ import type { ContextMenuItem } from "../../components/ui/ContextMenu";
 import { ContextToolbar } from "../../components/ui/ContextToolbar";
 import { DeleteConfirm } from "./DeleteConfirm";
 import { copyBookImage, imageBlob, saveBookImage } from "./bookImageActions";
+import { galleryImages } from "./bookImages";
 import {
   CopyIcon,
   DownloadSimpleIcon,
@@ -597,6 +598,8 @@ export function ReaderShell({
     setReaderHideFurigana,
     readerFuriganaStyle,
     setReaderFuriganaStyle,
+    readerMinorImages,
+    setReaderMinorImages,
     readerBlurImage,
     readerBlurMode,
     setReaderBlurMode,
@@ -969,12 +972,16 @@ export function ReaderShell({
     void imageAt(element, controller.signal).then(
       (selection) => {
         if (controller.signal.aborted) return;
-        if (selection)
+        if (selection) {
+          // Browse what the Images panel lists, unless the image is one it leaves out.
+          const chosen = selection.items[selection.index];
+          const listed = galleryImages(selection.items, readerMinorImages);
+          const items = listed.includes(chosen) ? listed : selection.items;
           setImageViewer({
             factory: rendererFactory,
-            session: { ...selection, signal: controller.signal },
+            session: { items, index: items.indexOf(chosen), signal: controller.signal },
           });
-        else showFeedback(i18n().t("reader.imageUnavailable"));
+        } else showFeedback(i18n().t("reader.imageUnavailable"));
       },
       () => {
         if (!controller.signal.aborted) showFeedback(i18n().t("reader.imageFailed"));
@@ -1879,7 +1886,12 @@ export function ReaderShell({
             },
       );
     },
-    current: dockedViewer ? imageViewer?.shown : undefined,
+    current:
+      dockedViewer && imageViewer?.shown !== undefined
+        ? imageViewer.session.items[imageViewer.shown]?.id
+        : undefined,
+    showMinor: readerMinorImages,
+    onShowMinorChange: setReaderMinorImages,
   };
   const searchPanel: ReaderSearchPanelProps = {
     searchFor: searchRequest,

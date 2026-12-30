@@ -275,6 +275,8 @@ export interface AppearancePreferences
   /** Whether the Reader hides every book's furigana (ruby annotations). */
   readerHideFurigana: boolean;
   readerFuriganaStyle: ReaderFuriganaStyle;
+  /** Whether the Images panel lists small and repeated images with the illustrations. */
+  readerMinorImages: boolean;
   /** Whether the Reader blurs every book's images. */
   readerBlurImage: boolean;
   readerBackgroundBlur: boolean;
@@ -372,6 +374,7 @@ export const defaultAppearance: AppearancePreferences = {
   readerBookFormatting: false,
   readerHideFurigana: false,
   readerFuriganaStyle: "hide",
+  readerMinorImages: false,
   readerBlurImage: false,
   readerBackgroundBlur: false,
   readerBackgroundBlurLevel: backgroundBlurLevel.default,
@@ -476,6 +479,7 @@ export function normalizeAppearancePreferences(value: unknown): Partial<Appearan
     readerBookFormatting,
     readerHideFurigana,
     readerFuriganaStyle,
+    readerMinorImages,
     readerBlurImage,
     readerBackgroundBlur,
     readerBackgroundBlurLevel,
@@ -628,6 +632,7 @@ export function normalizeAppearancePreferences(value: unknown): Partial<Appearan
     ...(typeof readerBookFormatting === "boolean" && { readerBookFormatting }),
     ...(typeof readerHideFurigana === "boolean" && { readerHideFurigana }),
     ...(isFuriganaStyle(readerFuriganaStyle) && { readerFuriganaStyle }),
+    ...(typeof readerMinorImages === "boolean" && { readerMinorImages }),
     ...(typeof readerBlurImage === "boolean" && { readerBlurImage }),
     ...(typeof readerBackgroundBlur === "boolean" && { readerBackgroundBlur }),
     ...(isBackgroundBlurLevel(readerBackgroundBlurLevel) && { readerBackgroundBlurLevel }),

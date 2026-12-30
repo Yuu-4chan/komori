@@ -1920,6 +1920,7 @@ export const de: MessageCatalog = {
   "images.count_one": "{count} Bild",
   "images.count_other": "{count} Bilder",
   "images.retry": "Bilder erneut laden",
+  "images.showMinor": "Kleine und wiederholte Bilder",
   "images.truncated": "Nur die ersten Bilder werden angezeigt.",
   "images.sectionsFailed": "Einige Abschnitte konnten nicht gelesen werden.",
   "images.open": "Bild {index} öffnen: {name}",

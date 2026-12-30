@@ -1945,6 +1945,7 @@ export const en = {
   "images.count_one": "{count} image",
   "images.count_other": "{count} images",
   "images.retry": "Load the images again",
+  "images.showMinor": "Small and repeated images",
   "images.truncated": "Showing only the first images.",
   "images.sectionsFailed": "Some sections could not be read.",
   "images.open": "Open image {index}: {name}",

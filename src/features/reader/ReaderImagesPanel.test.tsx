@@ -1,6 +1,69 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReaderImagesPanel } from "./ReaderImagesPanel";
+
+type Item = { id: string; label: string; alt: string; section: number; minor?: true };
+
+describe("ReaderImagesPanel list", () => {
+  const picture = (id: string, minor?: true): Item => ({
+    id,
+    label: "Chapter 1",
+    alt: id,
+    section: 1,
+    ...(minor && { minor }),
+  });
+  function Panel({ items, onOpen = () => {} }: { items: Item[]; onOpen?: () => void }) {
+    const [showMinor, setShowMinor] = useState(false);
+    const [listImages] = useState(() => async () => ({
+      items,
+      truncated: false,
+      minorTruncated: true,
+      failedSections: 0,
+    }));
+    return (
+      <ReaderImagesPanel
+        ready
+        listImages={listImages}
+        loadImage={async () => ({ url: "blob:thumb", width: 10, height: 10 })}
+        releaseImage={() => {}}
+        onOpen={onOpen}
+        showMinor={showMinor}
+        onShowMinorChange={setShowMinor}
+      />
+    );
+  }
+  const names = () =>
+    screen.getAllByRole("button", { name: /^Open image/ }).map((card) => card.ariaLabel);
+
+  it("lists the illustrations, and the small and repeated images when asked", async () => {
+    const onOpen = vi.fn();
+    const items = [picture("Cover"), picture("Icon", true), picture("Plate")];
+    render(<Panel items={items} onOpen={onOpen} />);
+    expect(await screen.findByText("2 images")).toBeInTheDocument();
+    expect(names()).toEqual(["Open image 1: Cover", "Open image 2: Plate"]);
+    expect(screen.queryByText("Showing only the first images.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open image 2: Plate" }));
+    expect(onOpen).toHaveBeenLastCalledWith([items[0], items[2]], 1, expect.anything());
+
+    fireEvent.click(screen.getByRole("switch", { name: "Small and repeated images" }));
+    expect(screen.getByText("3 images")).toBeInTheDocument();
+    expect(names()).toHaveLength(3);
+    expect(screen.getByText("Showing only the first images.")).toBeInTheDocument();
+  });
+
+  it("offers no switch where it would change nothing", async () => {
+    const { unmount } = render(<Panel items={[picture("Cover"), picture("Plate")]} />);
+    expect(await screen.findByText("2 images")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    unmount();
+    // A book of small images alone still shows them.
+    render(<Panel items={[picture("Icon", true), picture("Mark", true)]} />);
+    expect(await screen.findByText("2 images")).toBeInTheDocument();
+    expect(names()).toHaveLength(2);
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+});
 
 describe("ReaderImagesPanel thumbnails", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -32,6 +95,8 @@ describe("ReaderImagesPanel thumbnails", () => {
           loadImage={loadImage}
           releaseImage={() => {}}
           onOpen={() => {}}
+          showMinor={false}
+          onShowMinorChange={() => {}}
         />
       </section>,
     );

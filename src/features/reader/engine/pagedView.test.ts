@@ -11,6 +11,8 @@ interface Options {
   rules?: Partial<PageRules>;
   readiesLast?: boolean;
   markup?: (index: number) => Promise<string>;
+  /** The file of a section, where the spine repeats one. */
+  href?: (index: number) => string;
 }
 
 let host: HTMLElement;
@@ -49,10 +51,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open({ count = 5, rules, readiesLast = true, markup }: Options = {}) {
+function open({
+  count = 5,
+  rules,
+  readiesLast = true,
+  markup,
+  href = (index) => `${index}.xhtml`,
+}: Options = {}) {
   const sections: BookSection[] = Array.from({ length: count }, (_, index) => ({
     index,
-    href: `${index}.xhtml`,
+    href: href(index),
     properties: [],
     linear: true,
     prev: () => sections[index - 1],
@@ -116,6 +124,14 @@ describe("Komori's own pages", () => {
     });
     await expect(view.display("missing.xhtml")).rejects.toThrow();
     expect(shown(view)).toEqual([2]);
+  });
+
+  it("shows the copy asked for by number of a document the spine repeats", async () => {
+    const { view } = open({ href: (index) => `${index % 2}.xhtml` });
+    await view.display(2);
+    expect(shown(view)).toEqual([2]);
+    await view.display("0.xhtml");
+    expect(shown(view)).toEqual([0]);
   });
 
   it("lays out the sections on each side ahead, and shows them without loading again", async () => {

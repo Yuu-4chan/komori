@@ -1990,6 +1990,7 @@ export const ru: MessageCatalog = {
   "images.count_many": "{count} изображений",
   "images.count_other": "{count} изображения",
   "images.retry": "Повторить загрузку изображений",
+  "images.showMinor": "Маленькие и повторяющиеся изображения",
   "images.truncated": "Показаны только первые изображения.",
   "images.sectionsFailed": "Некоторые разделы не удалось прочитать.",
   "images.open": "Открыть изображение {index}: {name}",

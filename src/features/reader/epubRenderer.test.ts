@@ -136,7 +136,7 @@ function mockBook(
   toc: unknown[] = [],
 ) {
   sections.forEach((item, index) => (item.index = index));
-  const display = vi.fn(async (_target?: string): Promise<void> => undefined);
+  const display = vi.fn(async (_target?: string | number): Promise<void> => undefined);
   const listeners = new Map<string, Set<(...given: unknown[]) => void>>();
   const container = document.createElement("div");
   const rendition = {
@@ -637,7 +637,7 @@ describe("reader renderer", () => {
     );
     try {
       // Once counted, the page shown alone is shown again beside its partner.
-      await waitUntil(() => expect(display).toHaveBeenLastCalledWith("Text/one.xhtml"));
+      await waitUntil(() => expect(display).toHaveBeenLastCalledWith(1));
       expect(display).toHaveBeenCalledTimes(2);
       expect(shown).toEqual([1, 2]);
       // The cover is alone, and the odd page of a run stands beside the chapter after it.
@@ -651,7 +651,7 @@ describe("reader renderer", () => {
       // applies when it ends.
       await renderer.setPresentation!({ fontSize: 16, pageLayout: "single" });
       await waitUntil(() => expect(shown).toEqual([1]));
-      expect(display).toHaveBeenLastCalledWith("Text/one.xhtml");
+      expect(display).toHaveBeenLastCalledWith(1);
       expect(partners(7)).toEqual(Array(7).fill(undefined));
     } finally {
       renderer.dispose();
@@ -872,17 +872,26 @@ describe("reader renderer", () => {
         '<img src="../Images/private.png" alt="Cover"><svg><image href="../Images/private.png"/></svg>',
       ),
       section("Text/nonlinear.xhtml", "", false, '<img src="private.png">'),
-      section("Text/many.xhtml", "", true, '<img src="image.png">'.repeat(501)),
+      section(
+        "Text/many.xhtml",
+        "",
+        true,
+        Array.from({ length: 500 }, (_, index) => `<img src="${index}.png">`).join(""),
+      ),
     ];
     const { book, display } = mockBook(sections, [{ label: "Opening", href: "Text/one.xhtml" }]);
-    // Pictures too large to be spacers are never read while listing.
-    book.entry.mockReturnValue({ name: "picture", size: 64 * 1024 });
+    // Pictures too large to be icons are never read while listing.
+    book.entry.mockReturnValue({ name: "picture", size: 256 * 1024 });
     const renderer = epubRendererFactory(id)();
     await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
     const calls = display.mock.calls.length;
     const images = await renderer.listImages!(new AbortController().signal);
-    expect(images.items).toHaveLength(500);
+    // 500 illustrations, and the first one's second place, which counts apart.
+    expect(images.items.filter((item) => !item.minor)).toHaveLength(500);
+    expect(images.items).toHaveLength(501);
+    expect(images.items[1].minor).toBe(true);
     expect(images.truncated).toBe(true);
+    expect(images.minorTruncated).toBeUndefined();
     expect(images.items[0]).toEqual({
       id: expect.any(String),
       alt: "Cover",
@@ -924,7 +933,61 @@ describe("reader renderer", () => {
       vi.stubGlobal("Blob", NativeBlob);
       const images = await renderer.listImages!(new AbortController().signal);
       expect(images.items.map((item) => item.section)).toEqual([1, 1, 2, 2]);
-      expect(book.blob.mock.calls).toEqual([["/spacer.jpeg"], ["/mark.gif"]]);
+      expect(images.items.map((item) => !!item.minor)).toEqual([false, true, false, true]);
+      expect(book.blob.mock.calls).toEqual([
+        ["/spacer.jpeg"],
+        ["/art.jpeg"],
+        ["/mark.gif"],
+        ["/plate.jpeg"],
+      ]);
+    } finally {
+      renderer.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lists every illustration of a book with more icons than the list holds", async () => {
+    const gif = (width: number, height: number) => [
+      71,
+      73,
+      70,
+      56,
+      57,
+      97,
+      width & 255,
+      width >> 8,
+      height & 255,
+      height >> 8,
+    ];
+    const sections = [
+      section("talk.xhtml", "", true, '<img src="face.gif">'.repeat(600)),
+      section("title.xhtml", "", true, '<img src="strip.gif">'),
+      section("plate.xhtml", "", true, '<svg><image href="plate.gif"/></svg><img src="map.gif">'),
+      section("again.xhtml", "", true, '<img src="map.gif"><img src="map.gif">'),
+    ];
+    const { book } = mockBook(sections);
+    const files: Record<string, number[]> = {
+      "face.gif": gif(64, 64),
+      "strip.gif": gif(100, 1200),
+      "plate.gif": gif(900, 1200),
+      "map.gif": gif(1200, 900),
+    };
+    book.entry.mockImplementation((path) => ({ name: path, size: 100 }));
+    book.blob.mockImplementation(
+      async (path) => new NativeBlob([new Uint8Array(files[path.slice(1)])]) as never,
+    );
+    const renderer = epubRendererFactory(id)();
+    try {
+      await renderer.mount(document.createElement("div"), new AbortController().signal, vi.fn());
+      vi.stubGlobal("Blob", NativeBlob);
+      const images = await renderer.listImages!(new AbortController().signal);
+      // The illustrations, each once, though 600 faces come before them.
+      expect(images.items.filter((item) => !item.minor).map((item) => item.section)).toEqual([
+        3, 3,
+      ]);
+      expect(images.items.filter((item) => item.minor)).toHaveLength(500);
+      expect(images).toMatchObject({ truncated: false, minorTruncated: true });
+      expect(book.blob).toHaveBeenCalledTimes(4);
     } finally {
       renderer.dispose();
       vi.unstubAllGlobals();
@@ -1250,7 +1313,7 @@ describe("reader renderer", () => {
     expect(await renderer.goToImage!(images.items[0].id, new AbortController().signal)).toBe(true);
     expect(display.mock.calls.length).toBeGreaterThan(calls);
     // The page holding the image's own box is shown.
-    expect(display).toHaveBeenLastCalledWith("one.xhtml");
+    expect(display).toHaveBeenLastCalledWith(0);
     expect(rendition.showBox).toHaveBeenCalledExactlyOnceWith(
       contents,
       expect.objectContaining({ left: 1200, top: 40 }),
@@ -1409,7 +1472,7 @@ describe("reader renderer", () => {
       const jumped = renderer.goToSearchResult!(result.matches[0].id, controller.signal);
       await vi.advanceTimersByTimeAsync(0);
       expect(await jumped).toBe(true);
-      expect(display.mock.calls).toEqual([["one.xhtml"]]);
+      expect(display.mock.calls).toEqual([[0]]);
       expect(rendition.showBox).toHaveBeenCalledOnce();
       expect(shown).toBe("読");
       // The page the match shows on, which starts at it: "before " of the section's text,
@@ -2516,7 +2579,7 @@ describe("reader renderer", () => {
     await renderer.setPresentation?.({ fontSize: 16 });
     expect(destroyRendition).toHaveBeenCalledOnce();
     expect(paged).toHaveBeenCalledOnce();
-    expect(display).toHaveBeenCalledWith("Text/one.xhtml");
+    expect(display).toHaveBeenCalledWith(0);
     expect(rendition.showBox).toHaveBeenCalledOnce();
     expect(rendition.showBox.mock.lastCall![1].top).toBe(60);
 
@@ -3843,7 +3906,7 @@ describe("reader renderer", () => {
       book.rendition.display.mockClear();
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "paginated" });
       expect(paged).toHaveBeenCalledOnce();
-      expect(book.rendition.display).toHaveBeenCalledWith("Text/s1.xhtml");
+      expect(book.rendition.display).toHaveBeenCalledWith(1);
 
       // Back from pages, the book is rendered scrolled again and clipped to the point's chapter.
       await renderer.setPresentation?.({ fontSize: 16, viewMode: "semi-continuous" });
@@ -5098,7 +5161,7 @@ describe("reader renderer", () => {
       ),
     ).toBe("ready");
     // The saved text offset, not a page number, positions the reopened section.
-    expect(second.display.mock.calls).toEqual([["Text/two.xhtml"]]);
+    expect(second.display.mock.calls).toEqual([[1]]);
     expect(shownOffsets(second.rendition)).toEqual([40]);
     reopened.dispose();
   });
@@ -5122,7 +5185,7 @@ describe("reader renderer", () => {
       ),
     ).toBe("ready");
     // Index 40 starts a pair in both texts, which the page shown begins with.
-    expect(display.mock.calls).toEqual([["Text/two.xhtml"]]);
+    expect(display.mock.calls).toEqual([[1]]);
     expect(shownOffsets(rendition)).toEqual([40]);
     renderer.dispose();
   });
@@ -5578,7 +5641,7 @@ describe("reader renderer", () => {
         positionBinding(Promise.resolve({ spineIndex: 0, progress: 0.5 })),
       ),
     ).toBe("ready");
-    expect(display).toHaveBeenLastCalledWith("Text/one.xhtml");
+    expect(display).toHaveBeenLastCalledWith(0);
     expect(shown).toEqual(["う"]);
     renderer.dispose();
   });
@@ -5600,7 +5663,7 @@ describe("reader renderer", () => {
         positionBinding(Promise.resolve({ spineIndex: 1, progress: 0.5 })),
       ),
     ).toBe("ready");
-    expect(display.mock.calls).toEqual([["Text/two.xhtml"], ["Text/one.xhtml"]]);
+    expect(display.mock.calls).toEqual([[1], ["Text/one.xhtml"]]);
     renderer.dispose();
   });
 
@@ -7777,7 +7840,7 @@ describe("reader renderer", () => {
       expect(contents.document.documentElement.style.writingMode).toBe("vertical-rl");
       expect(rendition.clear).toHaveBeenCalledOnce();
       expect(rendition.settings.direction).toBe("rtl");
-      expect(display.mock.calls).toEqual([["Text/one.xhtml"]]);
+      expect(display.mock.calls).toEqual([[0]]);
       expect(shownOffsets(rendition)).toEqual([30]);
       expect(binding.onLocationChanged).toHaveBeenLastCalledWith(
         expect.objectContaining({ spineIndex: 0, progress: 30 / text.length }),
@@ -7796,7 +7859,7 @@ describe("reader renderer", () => {
       }
       expect(rendition.clear).toHaveBeenCalledTimes(2);
       expect(rendition.settings.direction).toBe("ltr");
-      expect(display.mock.calls.slice(1)).toEqual([["Text/one.xhtml"]]);
+      expect(display.mock.calls.slice(1)).toEqual([[0]]);
       expect(shownOffsets(rendition)).toEqual([30, 30]);
       expect(changed).toHaveBeenLastCalledWith(
         expect.objectContaining({ forwardArrow: "ArrowRight" }),

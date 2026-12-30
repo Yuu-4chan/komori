@@ -1882,6 +1882,7 @@ export const nb: MessageCatalog = {
   "images.count_one": "{count} bilde",
   "images.count_other": "{count} bilder",
   "images.retry": "Last inn bildene på nytt",
+  "images.showMinor": "Små og gjentatte bilder",
   "images.truncated": "Bare de første bildene vises.",
   "images.sectionsFailed": "Noen deler kunne ikke leses.",
   "images.open": "Åpne bilde {index}: {name}",

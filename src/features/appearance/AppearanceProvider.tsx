@@ -312,6 +312,9 @@ interface AppearanceContextValue
   /** Which book images blur while enabled. */
   readerBlurMode: ReaderBlurMode;
   setReaderBlurMode: (mode: ReaderBlurMode) => void;
+  /** Whether the Images panel lists small and repeated images too. */
+  readerMinorImages: boolean;
+  setReaderMinorImages: (show: boolean) => void;
   /** Whether book images blur within the selected scope. */
   readerBlurImage: boolean;
   readerBackgroundBlur: boolean;
@@ -547,6 +550,7 @@ export function AppearanceProvider({
     readerBookFormatting,
     readerHideFurigana,
     readerFuriganaStyle,
+    readerMinorImages,
     readerBlurImage,
     readerBackgroundBlur,
     readerBackgroundBlurLevel,
@@ -882,6 +886,7 @@ export function AppearanceProvider({
         if (typeof own === "boolean") update({ readerBookFormatting: own });
       },
       setReaderHideFurigana: (hide: boolean) => update({ readerHideFurigana: hide === true }),
+      readerMinorImages,
       readerBlurImage,
       readerBackgroundBlur,
       readerBackgroundBlurLevel,
@@ -895,6 +900,7 @@ export function AppearanceProvider({
       setReaderBackgroundBlur: (blur: boolean) => {
         if (typeof blur === "boolean") update({ readerBackgroundBlur: blur });
       },
+      setReaderMinorImages: (show: boolean) => update({ readerMinorImages: show === true }),
       setReaderBlurImage: (blur: boolean) => update({ readerBlurImage: blur === true }),
       readerPageLayout,
       setReaderPageLayout: (layout: ReaderPageLayout) => {
@@ -1029,6 +1035,7 @@ export function AppearanceProvider({
       readerPrettyTextWrap,
       readerBookFormatting,
       readerHideFurigana,
+      readerMinorImages,
       readerBlurImage,
       readerFuriganaStyle,
       readerBackgroundBlur,

@@ -1828,6 +1828,7 @@ export const id: MessageCatalog = {
   "images.none": "Tidak ada gambar ditemukan.",
   "images.count_other": "{count} gambar",
   "images.retry": "Muat ulang gambar",
+  "images.showMinor": "Gambar kecil dan berulang",
   "images.truncated": "Hanya gambar pertama yang ditampilkan.",
   "images.sectionsFailed": "Beberapa bagian tidak dapat dibaca.",
   "images.open": "Buka gambar {index}: {name}",
