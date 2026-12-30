@@ -10,6 +10,13 @@ export interface InkShift {
 
 /** A shift smaller than this share of an axis is left alone. */
 const MINIMUM_SHIFT = 0.01;
+/**
+ * A picture with a background of its own shows its edges on the page, so moving its content
+ * cuts it visibly. Only a strip, this many times as long as it is wide, moves, along its
+ * length, and only by at least this share: a title at one end of a page-tall strip.
+ */
+const STRIP = 3;
+const SOLID_MINIMUM_SHIFT = 0.05;
 /** How far a channel may differ from the background and still count as background. */
 const TOLERANCE = 32;
 /** The longest side an image is measured at; a larger one is scaled down first. */
@@ -51,12 +58,14 @@ export function inkShift(
     }
   }
   if (right < 0) return undefined;
-  const shift = (start: number, end: number, size: number) => {
+  const solid = data[background + 3] >= TOLERANCE;
+  const shift = (start: number, end: number, size: number, across: number) => {
+    if (solid && size < across * STRIP) return 0;
     const share = (size - 1 - end - start) / 2 / size;
-    return Math.abs(share) < MINIMUM_SHIFT ? 0 : share;
+    return Math.abs(share) < (solid ? SOLID_MINIMUM_SHIFT : MINIMUM_SHIFT) ? 0 : share;
   };
-  const x = shift(left, right, width);
-  const y = shift(top, bottom, height);
+  const x = shift(left, right, width, height);
+  const y = shift(top, bottom, height, width);
   return x || y ? { x, y } : undefined;
 }
 
