@@ -7,7 +7,9 @@
 //! had and whether it is (or was) in the Library. A scan imports only files it has not met, so a
 //! book removed from the Library is not imported again; a file that failed (a copy still being
 //! written, say) is tried again once its size or modified time change. Removing a folder forgets
-//! the files it met that are not in the Library, so adding it again brings them back. Both tables
+//! the files it met that are not in the Library, so adding it again brings them back. A book
+//! imported while its file was still being written may lack its cover, so a scan reads a book
+//! without one again once its file has changed. Both tables
 //! are additive and created without a schema bump. Folders and their files are only read.
 //!
 //! On the phone a folder is the link Android's folder picker grants, whose read permission
@@ -25,12 +27,14 @@ use std::{
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::{
-    book_details::source_stamp,
+    book_details::{source_stamp, DETAILS_EVENT},
     bulk_progress::BatchProgress,
-    library::{import_paths, open_catalog, storage_error, CatalogState, ImportResult},
+    library::{
+        import_paths, open_catalog, reread_coverless, storage_error, CatalogState, ImportResult,
+    },
 };
 
 const MAX_FOLDERS: i64 = 64;
@@ -227,12 +231,21 @@ pub async fn scan_library_folders(
     catalog: State<'_, CatalogState>,
     operation_id: Option<String>,
 ) -> Result<Vec<ImportResult>, String> {
-    let mut progress = BatchProgress::for_app(app, operation_id)?;
+    let mut progress = BatchProgress::for_app(app.clone(), operation_id)?;
     let database = catalog.database.clone();
     let write_lock = Arc::clone(&catalog.write_lock);
     tauri::async_runtime::spawn_blocking(move || {
         let mut connection = open_catalog(&database)?;
-        scan_all_with_progress(&mut connection, &write_lock, &mut progress)
+        let results = scan_all_with_progress(&mut connection, &write_lock, &mut progress)?;
+        // The scan's own books are in the Library whatever comes of the covers.
+        match find_late_covers(&mut connection, &write_lock) {
+            Ok(0) => {}
+            Ok(_) => {
+                let _ = app.emit(DETAILS_EVENT, ());
+            }
+            Err(error) => eprintln!("Komori covers could not be read again: {error}"),
+        }
+        Ok(results)
     })
     .await
     .map_err(|error| format!("Folder scan failed: {error}"))?
@@ -406,6 +419,43 @@ fn scan_all_with_progress(
         rows.collect::<Result<_, _>>().map_err(storage_error)?
     };
     scan_paths(connection, &paths, write_lock, progress)
+}
+
+/// Reads the folders' books without a cover again where their file changed since it was read, as
+/// one imported while it was still downloading has. Returns how many have their cover now.
+fn find_late_covers(connection: &mut Connection, write_lock: &Mutex<()>) -> Result<usize, String> {
+    let coverless: Vec<(String, String, Option<String>)> = {
+        let mut statement = connection
+            .prepare(
+                "SELECT books.id, books.source_path, files.stamp
+                   FROM books JOIN library_folder_files AS files ON files.path = books.source_path
+                  WHERE books.cover_bytes IS NULL",
+            )
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .map_err(storage_error)?;
+        rows.collect::<Result<_, _>>().map_err(storage_error)?
+    };
+    let mut found = 0;
+    for (id, path, met) in coverless {
+        // Taken before the file is read: one still being written changes again and is read again.
+        let Some(stamp) = source_stamp(&path).filter(|stamp| met.as_ref() != Some(stamp)) else {
+            continue;
+        };
+        let _writing = writing(write_lock);
+        let Some(cover) = reread_coverless(connection, &id, &path, &stamp)? else {
+            continue;
+        };
+        connection
+            .execute(
+                "UPDATE library_folder_files SET stamp = ?1 WHERE path = ?2",
+                [&stamp, &path],
+            )
+            .map_err(storage_error)?;
+        found += usize::from(cover);
+    }
+    Ok(found)
 }
 
 /// The scan lock: one scan at a time, and no folder removed during one. Taken before the
@@ -840,6 +890,43 @@ mod tests {
             5
         );
         assert_eq!(list_from_catalog(&connection).unwrap().len(), 5);
+    }
+
+    #[test]
+    fn a_book_imported_before_its_file_was_whole_gets_its_cover_later() {
+        let directory = tempdir().unwrap();
+        let books = directory.path().join("Books");
+        std::fs::create_dir_all(&books).unwrap();
+        let (late, plain) = (books.join("late.epub"), books.join("plain.epub"));
+        fixture(&late, Some("Late"), None, false);
+        fixture(&plain, Some("Plain"), None, false);
+        let mut connection = open_catalog(&directory.path().join("library.sqlite3")).unwrap();
+        let lock = Mutex::new(());
+        add_folder(&mut connection, &books).unwrap();
+        let covers = |connection: &Connection| {
+            let mut statement = connection
+                .prepare("SELECT cover_bytes IS NOT NULL FROM books ORDER BY file_name")
+                .unwrap();
+            let rows = statement
+                .query_map([], |row| row.get::<_, bool>(0))
+                .unwrap();
+            rows.collect::<Result<Vec<_>, _>>().unwrap()
+        };
+        assert_eq!(find_late_covers(&mut connection, &lock).unwrap(), 0);
+
+        // A file that cannot be read yet is tried again.
+        std::fs::write(&late, "still downloading").unwrap();
+        assert_eq!(find_late_covers(&mut connection, &lock).unwrap(), 0);
+        fixture(&late, Some("Late"), None, true);
+        let whole = digest(&late);
+        assert_eq!(find_late_covers(&mut connection, &lock).unwrap(), 1);
+        assert_eq!(covers(&connection), [true, false]);
+        assert_eq!(digest(&late), whole);
+
+        // Once read, it is left alone, and nothing is imported twice.
+        assert_eq!(find_late_covers(&mut connection, &lock).unwrap(), 0);
+        assert!(scan_all(&mut connection).unwrap().is_empty());
+        assert_eq!(list_from_catalog(&connection).unwrap().len(), 2);
     }
 
     #[test]

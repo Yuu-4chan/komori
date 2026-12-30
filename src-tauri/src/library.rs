@@ -25,7 +25,7 @@ use crate::{
 };
 
 const SCHEMA_VERSION: i64 = 8;
-const COVER_RESOLVER_VERSION: i64 = 3;
+const COVER_RESOLVER_VERSION: i64 = 4;
 const CATALOG_FILE_NAME: &str = "library.sqlite3";
 
 #[derive(Debug)]
@@ -1711,42 +1711,69 @@ fn backfill_missing_covers_in_chunks(
         let transaction = connection.transaction().map_err(storage_error)?;
         let mut found = 0;
         for (id, metadata) in resolved {
-            match metadata.cover {
-                Some(cover) => {
-                    transaction
-                        .execute(
-                            "UPDATE books
-                                SET cover_mime = ?1, cover_bytes = ?2, cover_discovery = ?3,
-                                    cover_resolver_version = ?4, cover_revision = cover_revision + 1
-                              WHERE id = ?5 AND cover_bytes IS NULL",
-                            params![
-                                cover.mime,
-                                cover.bytes,
-                                cover.discovery,
-                                COVER_RESOLVER_VERSION,
-                                id
-                            ],
-                        )
-                        .map_err(storage_error)?;
-                    found += 1;
-                }
-                None => {
-                    transaction
-                        .execute(
-                            "UPDATE books
-                                SET cover_discovery = ?1, cover_resolver_version = ?2
-                              WHERE id = ?3 AND cover_bytes IS NULL",
-                            params![metadata.cover_diagnostic.code(), COVER_RESOLVER_VERSION, id],
-                        )
-                        .map_err(storage_error)?;
-                }
-            }
+            found += usize::from(save_missing_cover(&transaction, id, &metadata)?);
         }
         transaction.commit().map_err(storage_error)?;
         refreshed += found;
         committed(found);
     }
     Ok(refreshed)
+}
+
+/// Saves the cover found for a book that has none, or why there is none. Whether one was found.
+fn save_missing_cover(
+    connection: &Connection,
+    id: &str,
+    metadata: &epub::EpubMetadata,
+) -> Result<bool, String> {
+    let Some(cover) = &metadata.cover else {
+        connection
+            .execute(
+                "UPDATE books
+                    SET cover_discovery = ?1, cover_resolver_version = ?2
+                  WHERE id = ?3 AND cover_bytes IS NULL",
+                params![metadata.cover_diagnostic.code(), COVER_RESOLVER_VERSION, id],
+            )
+            .map_err(storage_error)?;
+        return Ok(false);
+    };
+    connection
+        .execute(
+            "UPDATE books
+                SET cover_mime = ?1, cover_bytes = ?2, cover_discovery = ?3,
+                    cover_resolver_version = ?4, cover_revision = cover_revision + 1
+              WHERE id = ?5 AND cover_bytes IS NULL",
+            params![
+                cover.mime,
+                cover.bytes,
+                cover.discovery,
+                COVER_RESOLVER_VERSION,
+                id
+            ],
+        )
+        .map(|_| true)
+        .map_err(storage_error)
+}
+
+/// Reads a book without a cover again, its file having changed since: the cover it has now, and
+/// its details with it. `None` while the file cannot be read as an EPUB; else whether it has one.
+pub(crate) fn reread_coverless(
+    connection: &mut Connection,
+    id: &str,
+    source_path: &str,
+    stamp: &str,
+) -> Result<Option<bool>, String> {
+    let Some(metadata) = crate::book_source::open(source_path)
+        .ok()
+        .and_then(|source| epub::read(source).ok())
+    else {
+        return Ok(None);
+    };
+    let transaction = connection.transaction().map_err(storage_error)?;
+    let found = save_missing_cover(&transaction, id, &metadata)?;
+    book_details::store(&transaction, id, &metadata.details, Some(stamp))?;
+    transaction.commit().map_err(storage_error)?;
+    Ok(Some(found))
 }
 
 pub(crate) fn remove_book_from_catalog(connection: &Connection, id: &str) -> Result<bool, String> {
