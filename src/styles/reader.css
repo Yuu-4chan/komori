@@ -2106,7 +2106,7 @@
   width: 1.8rem;
   height: 1.8rem;
 }
-.reader-search-scope {
+.reader-panel-scope {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-1);
@@ -2116,7 +2116,7 @@
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-md);
 }
-.reader-search-scope button {
+.reader-panel-scope button {
   min-height: 34px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -2126,11 +2126,11 @@
   font: inherit;
   font-size: 12px;
 }
-.reader-search-scope button:not([aria-pressed="true"]):hover {
+.reader-panel-scope button:not([aria-pressed="true"]):hover {
   color: var(--text-primary);
   background: color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
-.reader-search-scope button[aria-pressed="true"] {
+.reader-panel-scope button[aria-pressed="true"] {
   color: var(--accent-ink);
   background: var(--surface-card);
   font-weight: 700;

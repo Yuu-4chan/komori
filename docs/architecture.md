@@ -1351,8 +1351,8 @@ place, including repeated uses of one resource; nested SVG is not counted twice.
 An `img` whose raster is at most 4 px on either side (the 1 × 1 spacer Calibre conversions
 put on every page, or a drawn line) is left out.
 
-The panel lists the illustrations, and Small and repeated images (`readerMinorImages`, off by
-default, saved with the appearance record) lists the rest among them. The adapter marks as
+The panel lists the Illustrations or All images (`readerMinorImages`, off by default, saved
+with the appearance record), a two-way choice shown only for a book that has both kinds. The adapter marks as
 `minor` every place after a picture's first, and a picture whose longer side is under 300 px
 (an icon), is at least three times its shorter (a chapter's title drawn as a strip), or is
 under 600 px while the book shows it three times or more (the ornament between scenes); a

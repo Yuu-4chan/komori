@@ -2,7 +2,6 @@ import { useI18n } from "../../i18n/i18n";
 import { ReaderPanelHeading } from "./ReaderPanelHeading";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
-import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { galleryImages } from "./bookImages";
 import type {
   ReaderImage,
@@ -27,7 +26,7 @@ export interface ReaderImagesPanelProps extends ImageResourceProps {
   onOpen: (items: ReaderImage[], index: number, signal: AbortSignal) => void;
   /** The image the docked viewer shows, marked among the thumbnails. */
   current?: string;
-  /** Whether small and repeated images are listed with the illustrations. */
+  /** Whether every image is listed, not the illustrations alone. */
   showMinor: boolean;
   onShowMinorChange: (show: boolean) => void;
 }
@@ -75,6 +74,20 @@ export function ReaderImagesPanel({
         eyebrow={t("images.eyebrow")}
         title={t("sidebar.images")}
       />
+      {mixed && (
+        <div className="reader-panel-scope" role="group" aria-label={t("sidebar.images")}>
+          {[false, true].map((value) => (
+            <button
+              key={String(value)}
+              type="button"
+              aria-pressed={showMinor === value}
+              onClick={() => onShowMinorChange(value)}
+            >
+              {t(value ? "images.all" : "images.illustrations")}
+            </button>
+          ))}
+        </div>
+      )}
       <p role="status">
         {!ready
           ? t("images.needsBook")
@@ -90,13 +103,6 @@ export function ReaderImagesPanel({
         <Button tone="secondary" onClick={() => setRetry((value) => value + 1)}>
           {t("images.retry")}
         </Button>
-      )}
-      {mixed && (
-        <ToggleSetting
-          label={t("images.showMinor")}
-          checked={showMinor}
-          onChange={onShowMinorChange}
-        />
       )}
       {truncated && <p>{t("images.truncated")}</p>}
       {!!result?.failedSections && <p role="status">{t("images.sectionsFailed")}</p>}

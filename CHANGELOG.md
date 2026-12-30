@@ -4,7 +4,7 @@ All notable changes to Komori are listed here. Versions follow [Semantic Version
 
 ## 2.10.1
 
-- The Reader's Images list leaves out small and repeated images. A switch above the list shows them, and your choice is saved.
+- The Reader's Images list leaves out small and repeated images. Choose All images above the list to see them; your choice is saved.
 - Books that opened with blank pages show their text, and Next page no longer stops at some chapters.
 - A damaged chapter shows the text that can still be read.
 - Title pictures with a background of their own are no longer cut off.

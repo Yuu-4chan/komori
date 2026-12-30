@@ -134,7 +134,7 @@ export function ReaderSearchPanel({
             {t("search.find")}
           </Button>
         </div>
-        <div className="reader-search-scope" role="group" aria-label={t("search.scope")}>
+        <div className="reader-panel-scope" role="group" aria-label={t("search.scope")}>
           {(["book", "chapter"] as const).map((value) => (
             <button
               key={value}
