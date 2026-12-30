@@ -2,6 +2,18 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.10.1
+
+- The Reader's Images list leaves out small and repeated images. A switch above the list shows them, and your choice is saved.
+- Books that opened with blank pages show their text, and Next page no longer stops at some chapters.
+- A damaged chapter shows the text that can still be read.
+- Title pictures with a background of their own are no longer cut off.
+- A book added while it is still downloading gets its cover once the file is complete. Komori also looks once more for the covers of books without one.
+- Comics and picture books that use images as their pages open.
+- When a book offers a replacement for a file Komori cannot show, Komori shows the replacement.
+- Pages with a fixed size no longer show what lies outside them.
+- When a book repeats a chapter, links lead to its first copy, and your place stays in the copy you are reading.
+
 ## 2.10.0
 
 - Komori now reads and draws books with its own engine, on the PC and on the phone, in place of EPUB.js. Your places, bookmarks and notes stay where they were.
