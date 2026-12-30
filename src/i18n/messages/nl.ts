@@ -1938,6 +1938,7 @@ export const nl: MessageCatalog = {
   "images.count_one": "{count} afbeelding",
   "images.count_other": "{count} afbeeldingen",
   "images.retry": "Afbeeldingen opnieuw laden",
+  "images.showMinor": "Kleine en herhaalde afbeeldingen",
   "images.truncated": "Alleen de eerste afbeeldingen worden getoond.",
   "images.sectionsFailed": "Sommige gedeelten konden niet worden gelezen.",
   "images.open": "Afbeelding {index} openen: {name}",

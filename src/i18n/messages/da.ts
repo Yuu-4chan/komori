@@ -1874,6 +1874,7 @@ export const da: MessageCatalog = {
   "images.count_one": "{count} billede",
   "images.count_other": "{count} billeder",
   "images.retry": "Indlæs billederne igen",
+  "images.showMinor": "Små og gentagne billeder",
   "images.truncated": "Kun de første billeder vises.",
   "images.sectionsFailed": "Nogle afsnit kunne ikke læses.",
   "images.open": "Åbn billede {index}: {name}",

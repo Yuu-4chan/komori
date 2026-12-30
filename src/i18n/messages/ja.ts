@@ -1809,6 +1809,7 @@ export const ja: MessageCatalog = {
   "images.none": "画像が見つかりません。",
   "images.count_other": "{count}枚の画像",
   "images.retry": "画像を再読み込み",
+  "images.showMinor": "小さい画像と重複した画像",
   "images.truncated": "最初の画像だけを表示しています。",
   "images.sectionsFailed": "一部のセクションを読み込めませんでした。",
   "images.open": "画像{index}を開く：{name}",

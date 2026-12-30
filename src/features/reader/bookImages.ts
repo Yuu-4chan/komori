@@ -1,4 +1,5 @@
 import { DRAWING_PROPERTIES } from "./drawingStyles";
+import type { ReaderImage } from "./renderer";
 
 /** Bounds apply before archive decompression, before drawing and to the output. */
 export const IMAGE_LIMIT = 500;
@@ -60,11 +61,17 @@ export function rasterType(bytes: Uint8Array): string | undefined {
   return undefined;
 }
 
-/** A raster file no larger than this is read while listing, to tell a spacer by its size. */
-export const SPACER_BYTES = 4096;
+/** A raster file no larger than this is read while listing, for its size in pixels: icons and
+ * title strips are small files, and a larger one is taken for an illustration. */
+export const MEASURED_BYTES = 128 * 1024;
+
+interface PixelSize {
+  width: number;
+  height: number;
+}
 
 /** A raster's pixel size from its header, for the formats `rasterType` knows but AVIF. */
-export function rasterDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
+export function rasterDimensions(bytes: Uint8Array): PixelSize | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const size = (width: number, height: number) =>
     width > 0 && height > 0 ? { width, height } : undefined;
@@ -114,9 +121,32 @@ export function rasterDimensions(bytes: Uint8Array): { width: number; height: nu
 }
 
 /** A picture of a few pixels, as books hold space or draw a line with, is no illustration. */
-export function isSpacerRaster(bytes: Uint8Array): boolean {
-  const size = rasterDimensions(bytes);
-  return !!size && Math.min(size.width, size.height) <= 4;
+export function isSpacer({ width, height }: PixelSize): boolean {
+  return Math.min(width, height) <= 4;
+}
+
+/**
+ * Whether a picture is no illustration, by its size and how often the book shows it: an icon,
+ * a chapter's title drawn as a strip, or the ornament between scenes.
+ */
+export function isMinorImage({ width, height }: PixelSize, uses: number): boolean {
+  const long = Math.max(width, height);
+  return long < 300 || long >= Math.min(width, height) * 3 || (uses >= 3 && long < 600);
+}
+
+const illustrations = new WeakMap<readonly ReaderImage[], ReaderImage[]>();
+
+/** The images a gallery lists: the illustrations alone, or every one when the reader asks for
+ * them or the book has nothing else. The same list each time, so an open viewer keeps it. */
+export function galleryImages(items: ReaderImage[], showMinor: boolean): ReaderImage[] {
+  if (showMinor) return items;
+  let main = illustrations.get(items);
+  if (!main) {
+    main = items.filter((item) => !item.minor);
+    if (!main.length || main.length === items.length) main = items;
+    illustrations.set(items, main);
+  }
+  return main;
 }
 
 /**

@@ -2,6 +2,8 @@ import { useI18n } from "../../i18n/i18n";
 import { ReaderPanelHeading } from "./ReaderPanelHeading";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
+import { ToggleSetting } from "../../components/ui/ToggleSetting";
+import { galleryImages } from "./bookImages";
 import type {
   ReaderImage,
   ReaderImageResource,
@@ -24,7 +26,10 @@ export interface ReaderImagesPanelProps extends ImageResourceProps {
   listImages: (signal: AbortSignal) => Promise<ReaderImages>;
   onOpen: (items: ReaderImage[], index: number, signal: AbortSignal) => void;
   /** The image the docked viewer shows, marked among the thumbnails. */
-  current?: number;
+  current?: string;
+  /** Whether small and repeated images are listed with the illustrations. */
+  showMinor: boolean;
+  onShowMinorChange: (show: boolean) => void;
 }
 
 export function ReaderImagesPanel({
@@ -33,6 +38,8 @@ export function ReaderImagesPanel({
   listImages,
   onOpen,
   current,
+  showMinor,
+  onShowMinorChange,
   ...resources
 }: ReaderImagesPanelProps) {
   const [result, setResult] = useState<ReaderImages | null>(null);
@@ -56,6 +63,11 @@ export function ReaderImagesPanel({
     return () => controller.abort();
   }, [ready, session, listImages, retry]);
   const { t, tp } = useI18n();
+  const items = result ? galleryImages(result.items, showMinor) : [];
+  // Offered only where it changes something: a book of illustrations alone has no minor ones,
+  // and one of nothing else lists them either way.
+  const mixed = !!result && galleryImages(result.items, false) !== result.items;
+  const truncated = result?.truncated || (items === result?.items && result.minorTruncated);
   return (
     <section className="reader-images-panel" aria-labelledby="reader-images-heading">
       <ReaderPanelHeading
@@ -72,26 +84,33 @@ export function ReaderImagesPanel({
               ? t("images.finding")
               : !result.items.length
                 ? t("images.none")
-                : tp("images.count", result.items.length)}
+                : tp("images.count", items.length)}
       </p>
       {error && (
         <Button tone="secondary" onClick={() => setRetry((value) => value + 1)}>
           {t("images.retry")}
         </Button>
       )}
-      {result?.truncated && <p>{t("images.truncated")}</p>}
+      {mixed && (
+        <ToggleSetting
+          label={t("images.showMinor")}
+          checked={showMinor}
+          onChange={onShowMinorChange}
+        />
+      )}
+      {truncated && <p>{t("images.truncated")}</p>}
       {!!result?.failedSections && <p role="status">{t("images.sectionsFailed")}</p>}
       <div className="reader-image-stack">
-        {result?.items.map((item, index) => (
+        {items.map((item, index) => (
           <ImageCard
             key={item.id}
             item={item}
             index={index}
-            current={index === current}
+            current={item.id === current}
             {...resources}
             onOpen={() => {
               const signal = request.current?.signal;
-              if (signal && !signal.aborted) onOpen(result.items, index, signal);
+              if (signal && !signal.aborted) onOpen(items, index, signal);
             }}
           />
         ))}

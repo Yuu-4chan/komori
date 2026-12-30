@@ -2,16 +2,20 @@ import {
   EpubResourceLimit,
   InvalidEpubDocument,
   isUnreadable,
+  parseEpubHtml,
   parseEpubXml,
+  salvageXhtml,
   unreadablePage,
   validDocument,
   XML_BYTES,
 } from "../epubTolerance";
+import { rasterDimensions } from "../bookImages";
 import type { NativeEntry, NativeZip } from "../nativeArchive";
 import { svgPageDocument } from "../svgPage";
 import { assetType, BookAssets, type AssetReader } from "./bookAssets";
 import { archivePath, decodedPath, extensionOf, folderOf, relativePath } from "./bookPaths";
 import type { BookSection, BookSource } from "./bookSource";
+import { fixImagePage, imagePageDocument } from "./imagePage";
 import {
   containerPackagePath,
   declaresFixedLayout,
@@ -106,8 +110,12 @@ class BookFiles implements AssetReader {
     return this.zip.text(this.open(path));
   }
 
+  bytes(path: string): Promise<Uint8Array> {
+    return this.zip.bytes(this.open(path));
+  }
+
   async blob(path: string): Promise<Blob> {
-    const bytes = await this.zip.bytes(this.open(path));
+    const bytes = await this.bytes(path);
     return new Blob([bytes as BlobPart], { type: assetType(path, this.typeOf(path)) });
   }
 
@@ -124,7 +132,7 @@ export class EpubBook implements BookSource {
   /** Whether the pages keep their own size, as the package or Apple's options declare. */
   fixedLayout = false;
   private readonly spine: EpubSection[];
-  /** The section at each decoded path; the last one, where the spine repeats a document. */
+  /** The section at each decoded path; the first one, where the spine repeats a document. */
   private readonly places = new Map<string, number>();
   private readonly loading = new Map<EpubSection, Promise<Document>>();
   private readonly hooks: SectionHook[] = [];
@@ -142,7 +150,8 @@ export class EpubBook implements BookSource {
       // One the manifest lacks keeps its place, as a page that cannot be read.
       const href = item?.href || idref;
       const url = this.resolve(href);
-      this.places.set(decodedPath(url), index);
+      const path = decodedPath(url);
+      if (!this.places.has(path)) this.places.set(path, index);
       const beside = (step: 1 | -1) => () => (linear ? this.beside(index, step) : undefined);
       return { index, href, url, linear, properties, prev: beside(-1), next: beside(1) };
     });
@@ -233,34 +242,52 @@ export class EpubBook implements BookSource {
 
   /**
    * A document of the book, parsed afresh: a page's body and text are the same each time.
-   * A chapter that is missing, damaged or does not parse reads as a page that says so, so
-   * one broken chapter leaves the rest of the book readable.
+   * A chapter that is missing, damaged or holds no text that can be read is a page that
+   * says so, so one broken chapter leaves the rest of the book readable.
    */
   async document(path: string): Promise<Document> {
     const url = this.resolve(path);
+    if (this.isImage(url) && this.files.entry(url)) return imagePageDocument(url);
     // Check the declared size before reading, then the actual UTF-8 bytes.
     if ((this.files.entry(url)?.size ?? 0) > XML_BYTES) throw new EpubResourceLimit();
     const inSpine = this.places.has(decodedPath(url));
     try {
       if (!this.files.entry(url)) throw new InvalidEpubDocument();
-      return this.parse(await this.files.text(url), url);
+      return this.parse(await this.files.text(url), url, inSpine);
     } catch (error) {
       if (!(error instanceof InvalidEpubDocument) || !inSpine) throw error;
       return unreadablePage(this.unreadable);
     }
   }
 
-  private parse(text: string, url: string): Document {
+  /** Whether a section is an image itself, not a document that shows one. */
+  private isImage(url: string): boolean {
+    const path = decodedPath(url);
+    return (
+      this.places.has(path) &&
+      !/^(?:x?html?|xml|svg)$/.test(extensionOf(url)) &&
+      /^image\/(?:jpe?g|png|gif|webp|avif)$/.test(assetType(url, this.types.get(path)))
+    );
+  }
+
+  private parse(text: string, url: string, inSpine: boolean): Document {
     const named = extensionOf(url);
     const type = this.types.get(decodedPath(url));
     if (named === "ncx" || type === "application/x-dtbncx+xml") return parseEpubXml(text, "ncx");
     // Many converters name XHTML chapters `.html`; those parse as HTML, which reads more
     // of them, and so do their places.
-    if (named === "html" || named === "htm")
-      return new DOMParser().parseFromString(text, "text/html");
+    if (named === "html" || named === "htm") return parseEpubHtml(text);
     if (named === "svg" || (named !== "xhtml" && type === "image/svg+xml"))
       return svgPageDocument(parseEpubXml(text, "svg"));
-    return parseEpubXml(text, "xhtml");
+    if (!inSpine) return parseEpubXml(text, "xhtml");
+    // A chapter that is no valid XHTML still shows the text an HTML parser finds in it.
+    try {
+      const document = parseEpubXml(text, "xhtml");
+      if ("style" in document.documentElement) return document;
+    } catch (error) {
+      if (!(error instanceof InvalidEpubDocument)) throw error;
+    }
+    return salvageXhtml(text);
   }
 
   /** The contents and landmarks of a navigation document, which is optional: one that is
@@ -293,6 +320,10 @@ export class EpubBook implements BookSource {
 
   private async ready(section: EpubSection): Promise<Document> {
     const document = await this.document(section.url);
+    if (this.fixedLayout && this.isImage(section.url)) {
+      const size = await this.files.bytes(section.url).then(rasterDimensions, () => undefined);
+      if (size) fixImagePage(document, size);
+    }
     // Links and names that are no asset's still resolve from the section's own path.
     let base = document.querySelector("head > base");
     if (!base) {
@@ -322,21 +353,23 @@ export class EpubBook implements BookSource {
    * only the others are read here.
    */
   async check(signal: AbortSignal, read: ReadonlySet<string> = new Set()): Promise<void> {
-    const urls = this.spine.flatMap(({ linear, url }) => (linear ? [url] : []));
-    if (urls.length > SPINE_SECTIONS) throw new EpubResourceLimit();
+    const linear = this.spine.flatMap(({ linear, url }) => (linear ? [url] : []));
+    if (linear.length > SPINE_SECTIONS) throw new EpubResourceLimit();
+    // An image that is a page holds no document to check, and is read when it is shown.
+    const urls = linear.filter((url) => !this.isImage(url) || !this.files.entry(url));
     const sizes = urls.map((url) => this.files.entry(url)?.size ?? 0);
     // A book within the budget has its documents read ahead, in a few requests.
     if (!signal.aborted && sizes.reduce((total, size) => total + size, 0) <= SPINE_BYTES)
       this.files.prefetch(urls.filter((url) => !read.has(url)));
     let bytes = 0;
-    let readable = 0;
+    let readable = linear.length - urls.length;
     for (const [index, url] of urls.entries()) {
       if (signal.aborted) return;
       bytes += sizes[index]!;
       if (bytes > SPINE_BYTES) throw new EpubResourceLimit();
       if (read.has(url) || !isUnreadable(await this.document(url))) readable += 1;
     }
-    if (urls.length && !readable) throw new InvalidEpubDocument();
+    if (linear.length && !readable) throw new InvalidEpubDocument();
   }
 
   /** Release the URLs made for the book's pages. */

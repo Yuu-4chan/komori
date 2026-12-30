@@ -1903,6 +1903,7 @@ export const hi: MessageCatalog = {
   "images.count_one": "{count} इमेज",
   "images.count_other": "{count} इमेज",
   "images.retry": "इमेज फिर से लोड करें",
+  "images.showMinor": "छोटी और दोहराई गई इमेज",
   "images.truncated": "सिर्फ़ शुरुआती इमेज दिखाई जा रही हैं।",
   "images.sectionsFailed": "कुछ भाग पढ़े नहीं जा सके।",
   "images.open": "इमेज {index} खोलें: {name}",

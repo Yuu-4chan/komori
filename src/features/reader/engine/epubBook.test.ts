@@ -6,7 +6,7 @@ import { EpubBook } from "./epubBook";
 const limits = { entryBytes: 64 * 1024, totalBytes: 256 * 1024 };
 const chapter =
   '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body><p>Text</p></body></html>';
-const broken = '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Cut';
+const broken = '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>';
 const notice = "This chapter could not be shown.";
 
 type Files = Record<string, string>;
@@ -178,8 +178,8 @@ describe("a book's package", () => {
 
     expect(book.section()).toBe(book.section(0));
     expect(book.section("three b.xhtml#part")).toBe(book.section(3));
-    // A document the spine repeats is the last of its places.
-    expect(book.section("chapter.xhtml")).toBe(book.section(4));
+    // A link to a document the spine repeats leads to the first of its places.
+    expect(book.section("chapter.xhtml")).toBe(book.section(0));
     for (const target of ["", "#part", "other.xhtml"]) expect(book.section(target)).toBeUndefined();
     expect(book.section(9)).toBeUndefined();
   });
@@ -593,6 +593,75 @@ describe("a book's documents and files", () => {
         epub({}, { more: { "two.xhtml": chapter.replace("Text", "a".repeat(2 * 1024 * 1024)) } }),
       ),
     ).rejects.toThrow(EpubResourceLimit);
+  });
+
+  it("shows images in the spine as pages, and the fallbacks of what no page can show", async () => {
+    const png = (width: number, height: number) =>
+      `\u0000PNG----------${String.fromCharCode(0, 0, 0, width, 0, 0, 0, height)}`;
+    const items =
+      '<item id="art" href="Art/a%201.png" media-type="image/png" fallback="c"/>' +
+      '<item id="data" href="data.json" media-type="application/json" fallback="odd"/>' +
+      '<item id="odd" href="odd.psd" media-type="image/psd" fallback="page"/>' +
+      '<item id="page" href="page.xhtml" media-type="application/xhtml+xml"/>' +
+      '<item id="loop" href="loop.dat" media-type="application/x-one" fallback="loop"/>' +
+      '<item id="star" href="star.psd" media-type="image/psd" fallback="art"/>';
+    const spine = ["art", "data", "loop", "c"].map((id) => `<itemref idref="${id}"/>`).join("");
+    const files = {
+      ...epub({}, { items, spine, body: chapter.replace("Text", '<img src="star.psd"/>') }),
+      "OPS/Art/a 1.png": png(60, 90),
+      "OPS/data.json": "{}",
+      "OPS/page.xhtml": chapter,
+      "OPS/loop.dat": "data",
+      "OPS/star.psd": "psd",
+    };
+    const book = await open(files);
+    // The image is not read to open the book, only to show it.
+    expect(requests.join()).not.toContain("a 1.png");
+    expect(book.sections().map(({ href }) => href)).toEqual([
+      "Art/a%201.png",
+      "page.xhtml",
+      "loop.dat",
+      "chapter.xhtml",
+    ]);
+    expect(await shown(book)).toMatch(/<body><img src="blob:[^"]+" alt=""\s*\/><\/body>/);
+    expect(await shown(book, 1)).toContain("Text");
+    expect(said(await shown(book, 2))).toBe(notice);
+    // An image no page can show is its fallback, here the same file as the first page.
+    const url = /src="(blob:[^"]+)"/;
+    expect(url.exec(await shown(book, 3))?.[1]).toBe(url.exec(await shown(book))?.[1]);
+
+    // One the archive lacks says so, and a book of images alone opens.
+    const lacking = await open(without(files, "OPS/Art/a 1.png"));
+    expect(said(await shown(lacking))).toBe(notice);
+    const comic = await open(epub({}, { type: "image/png", href: "1.png", body: png(60, 90) }));
+    expect(await shown(comic)).toContain("<img");
+  });
+
+  it("shows what a damaged chapter still holds, and one with no namespace", async () => {
+    const bare = chapter.replace(/ xmlns="[^"]*"/, "");
+    const book = await open(
+      epub(
+        {},
+        {
+          more: {
+            "cut.xhtml": '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Cut sho',
+            "bare.xhtml": bare,
+            "kobo.html": chapter.replace("<body", '<script src="kobo.js"/><body'),
+          },
+        },
+      ),
+    );
+    expect(bare).not.toBe(chapter);
+    for (const [index, text] of [
+      [1, "Cut sho"],
+      [2, "Text"],
+      [3, "Text"],
+    ] as const) {
+      const markup = await shown(book, index);
+      expect(said(markup)).toBeUndefined();
+      expect(markup).toContain(`<p>${text}</p>`);
+      expect(book.section(index)!.document!.documentElement.style).toBeDefined();
+    }
   });
 
   it("treats a chapter named .html like any other chapter", async () => {

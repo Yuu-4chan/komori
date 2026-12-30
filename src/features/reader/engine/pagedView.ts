@@ -512,15 +512,15 @@ export class PagedView {
     return result;
   }
 
-  /** Show a section, or the element in it that a target's fragment names. */
-  display(target?: string): Promise<unknown> {
+  /** Show a section, by its place in the spine or its path, or what a path's fragment names. */
+  display(target?: string | number): Promise<unknown> {
     return this.queue(async () => {
       if (!this.area.width) this.sizePages();
       const section = this.source.section(target);
       if (!section) throw new Error("No such section");
       const place = (frames: SectionFrame[]) => {
         const frame = frames.find((shown) => shown.section.index === section.index) ?? frames[0];
-        const id = fragment(target);
+        const id = typeof target === "string" ? fragment(target) : undefined;
         const boxes = id ? frame.document.getElementById(id)?.getClientRects() : undefined;
         if (!boxes?.length || this.rules.fixed) return frame.start;
         return Math.min(...Array.from(boxes, (box) => this.placeOf(frame, box)));

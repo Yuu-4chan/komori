@@ -176,7 +176,8 @@ export class SectionFrame {
 
   /**
    * Fit a fixed-layout page whole in a width and height, `side` of its spare width (from 0
-   * to 1) on its left and centered from top to bottom. One without a size is left as it is.
+   * to 1) on its left and centered from top to bottom, without what the book puts outside the
+   * page. One without a size is left as it is.
    */
   layOutFixed(width: number, height: number, side: number): void {
     this.setSize(width, height);
@@ -192,6 +193,7 @@ export class SectionFrame {
     const pixels = (value: number) => `${Math.round(value * 100) / 100}px`;
     style.width = `${page.width}px`;
     style.height = `${page.height}px`;
+    style.setProperty("overflow", "hidden", "important");
     style.transformOrigin = "top left";
     style.transform = `scale(${scale})`;
     // A background is not scaled with the page.

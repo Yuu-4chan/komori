@@ -1,4 +1,5 @@
 import { archivePath, decodedPath, extensionOf } from "./bookPaths";
+import { showsImage, shownFallback, type ManifestItem } from "./epubPackage";
 
 const ARCHIVE_ORIGIN = "https://komori-book.invalid";
 
@@ -95,6 +96,8 @@ export class BookAssets {
   /** The assets' own archive paths, by their decoded ones. */
   private readonly paths = new Map<string, string>();
   private readonly stylesheets = new Set<string>();
+  /** The image shown in place of a file no page can show, as the manifest offers it. */
+  private readonly instead = new Map<string, string>();
   /** Files being read, or read, by their decoded archive paths. */
   private readonly pending = new Map<string, Promise<void>>();
   private readonly styled = new Set<string>();
@@ -105,15 +108,20 @@ export class BookAssets {
 
   constructor(
     folder: string,
-    manifest: ReadonlyArray<{ href: string; type: string }>,
+    manifest: ReadonlyArray<ManifestItem>,
     private readonly read: AssetReader,
   ) {
-    for (const { href, type } of manifest) {
+    for (const item of manifest) {
+      const { href, type } = item;
       if (!href || type === "application/xhtml+xml" || type === "text/html") continue;
       const path = archivePath(folder, href);
       const name = decodedPath(path);
       if (!this.paths.has(name)) this.paths.set(name, path);
       if (type === "text/css") this.stylesheets.add(name);
+      else if (item.fallback && !showsImage(item) && !/^(?:audio|video|font)\//.test(type)) {
+        const image = shownFallback(item, showsImage);
+        if (image) this.instead.set(name, decodedPath(archivePath(folder, image.href)));
+      }
     }
   }
 
@@ -140,11 +148,17 @@ export class BookAssets {
     return this.withUrls(text, true, path);
   }
 
+  /** The archive path of the file a reference shows. */
+  private shown(reference: string, path: string): string | undefined {
+    const name = referencedPath(reference, path);
+    return name === undefined ? undefined : (this.instead.get(name) ?? name);
+  }
+
   /** The assets a text names from a path. */
   private named(text: string, markup: boolean, path: string): string[] {
     const names = new Set<string>();
     rewriteReferences(text, markup, (reference) => {
-      const name = referencedPath(reference, path);
+      const name = this.shown(reference, path);
       if (name !== undefined && this.paths.has(name)) names.add(name);
       return undefined;
     });
@@ -153,7 +167,7 @@ export class BookAssets {
 
   private withUrls(text: string, markup: boolean, path: string): string {
     return rewriteReferences(text, markup, (reference) => {
-      const name = referencedPath(reference, path);
+      const name = this.shown(reference, path);
       return name === undefined ? undefined : this.urls.get(name);
     });
   }

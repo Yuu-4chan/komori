@@ -93,13 +93,20 @@ import {
   imageElements,
   imageAlt,
   imageArchivePath,
-  isSpacerRaster,
+  isMinorImage,
+  isSpacer,
+  rasterDimensions,
   rasterType,
   inertSvg,
   renderBookImage,
-  SPACER_BYTES,
+  MEASURED_BYTES,
 } from "./bookImages";
-import type { ReaderImages, ReaderImageResource, ReaderScrollMetrics } from "./renderer";
+import type {
+  ReaderImage,
+  ReaderImages,
+  ReaderImageResource,
+  ReaderScrollMetrics,
+} from "./renderer";
 import { normalizeReaderLocator } from "./readingPosition";
 import { normalizeBookmarkLocator } from "./bookmarks";
 import { notePassage } from "./noteCapture";
@@ -1087,17 +1094,26 @@ class EpubRenderer implements ReaderRenderer {
     if (!entry || entry.size > limit) throw Error("Image entry unavailable");
   }
 
-  /** Whether an `img` shows a spacer: a small raster file of a few pixels. */
-  private async spacerImage(element: Element, base: string): Promise<boolean> {
-    if (element.localName !== "img") return false;
-    const path = imageArchivePath(element.getAttribute("src") ?? "", base);
-    const entry = path && this.book?.entry(path);
-    if (!entry || entry.size > SPACER_BYTES) return false;
+  /** The archive path of the one picture an `img`, or a drawing that only frames it, shows. */
+  private picturePath(element: Element, base: string): string | undefined {
+    if (element.localName === "img")
+      return imageArchivePath(element.getAttribute("src") ?? "", base);
+    const [image, ...others] = element.querySelectorAll("image");
+    if (!image || others.length || element.querySelector(SVG_DRAWING)) return undefined;
+    const href = image.getAttribute("href") ?? image.getAttribute("xlink:href") ?? "";
+    return imageArchivePath(href, base);
+  }
+
+  /** A small raster file's size in pixels; undefined for a larger or unknown one. */
+  private async pictureSize(path: string) {
+    const entry = this.book?.entry(path);
+    if (!entry || entry.size > MEASURED_BYTES) return undefined;
     try {
       const blob = await this.book?.blob(path);
-      return blob instanceof Blob && isSpacerRaster(new Uint8Array(await blob.arrayBuffer()));
+      if (!(blob instanceof Blob)) return undefined;
+      return rasterDimensions(new Uint8Array(await blob.arrayBuffer()));
     } catch {
-      return false;
+      return undefined;
     }
   }
 
@@ -1118,8 +1134,14 @@ class EpubRenderer implements ReaderRenderer {
     };
     const sections = book.sections();
     const result: ReaderImages = { items: [], truncated: false, failedSections: 0 };
-    // Books repeat one spacer on every page: read each small file once.
-    const spacers = new Map<string, Promise<boolean>>();
+    // What a picture is depends on how often the whole book shows it, so every place is found
+    // before any is listed.
+    const places: {
+      item: Omit<ReaderImage, "id">;
+      path?: string;
+      at: { spineIndex: number; ordinal: number; base: string; element: Element };
+    }[] = [];
+    const uses = new Map<string, number>();
     let bytes = 0;
     for (const [spineIndex, section] of sections.entries()) {
       check();
@@ -1139,27 +1161,8 @@ class EpubRenderer implements ReaderRenderer {
           break;
         }
         for (const [ordinal, element] of imageElements(document).entries()) {
-          if (result.items.length === IMAGE_LIMIT) {
-            result.truncated = true;
-            this.imageCatalog = result;
-            return result;
-          }
-          if (element.localName === "img") {
-            const key = imageArchivePath(element.getAttribute("src") ?? "", section.url) ?? "";
-            let spacer = spacers.get(key);
-            if (!spacer) spacers.set(key, (spacer = this.spacerImage(element, section.url)));
-            const skip = await spacer;
-            check();
-            if (skip) continue;
-          }
-          const id = `image-${revision}-${result.items.length}`;
-          this.imageDestinations.set(id, {
-            spineIndex,
-            ordinal,
-            base: section.url,
-            element,
-            signal,
-          });
+          const path = this.picturePath(element, section.url);
+          if (path) uses.set(path, (uses.get(path) ?? 0) + 1);
           // The chapter is the last contents entry at or before the image: one in its own
           // section whose anchor precedes it, else the last in the nearest earlier section.
           let label = i18n().t("reader.section", { number: spineIndex + 1 });
@@ -1188,7 +1191,11 @@ class EpubRenderer implements ReaderRenderer {
             label = this.searchLabels.get(entryId) ?? label;
             labelSection = index;
           }
-          result.items.push({ id, alt: imageAlt(element), label, section: spineIndex + 1 });
+          places.push({
+            item: { alt: imageAlt(element), label, section: spineIndex + 1 },
+            path,
+            at: { spineIndex, ordinal, base: section.url, element },
+          });
         }
       } catch {
         check();
@@ -1196,7 +1203,34 @@ class EpubRenderer implements ReaderRenderer {
       }
       await nextTask();
     }
+    // Each small file is read once, in a few requests.
+    const measured = [...uses.keys()];
+    book.prefetch(measured.filter((path) => (book.entry(path)?.size ?? 0) <= MEASURED_BYTES));
+    const sizes = new Map(
+      await Promise.all(
+        measured.map(async (path) => [path, await this.pictureSize(path)] as const),
+      ),
+    );
     check();
+    const listed = new Set<string>();
+    const count = { main: 0, minor: 0 };
+    for (const { item, path, at } of places) {
+      const size = path ? sizes.get(path) : undefined;
+      if (size && isSpacer(size) && at.element.localName === "img") continue;
+      const minor =
+        !!path && (listed.has(path) || (!!size && isMinorImage(size, uses.get(path) ?? 1)));
+      if (path) listed.add(path);
+      const kind = minor ? "minor" : "main";
+      if (count[kind] === IMAGE_LIMIT) {
+        if (minor) result.minorTruncated = true;
+        else result.truncated = true;
+        continue;
+      }
+      count[kind]++;
+      const id = `image-${revision}-${result.items.length}`;
+      this.imageDestinations.set(id, { ...at, signal });
+      result.items.push({ id, ...item, ...(minor && { minor }) });
+    }
     this.imageCatalog = result;
     return result;
   }
@@ -1398,7 +1432,7 @@ class EpubRenderer implements ReaderRenderer {
     try {
       const section = book.section(destination!.spineIndex);
       if (!section?.href) return false;
-      await rendition.display(section.href);
+      await rendition.display(section.index);
       if (!valid()) return false;
       if (this.continuous) await this.scrollSettled();
       if (!valid()) return false;
@@ -1412,7 +1446,7 @@ class EpubRenderer implements ReaderRenderer {
         const range = contents.document.createRange();
         range.selectNode(image);
         range.collapse(true);
-        await this.displayPoint(contents, range, section.href, valid);
+        await this.displayPoint(contents, range, valid);
       }
       if (!valid()) return false;
       await this.refreshPageTurns();
@@ -1653,7 +1687,7 @@ class EpubRenderer implements ReaderRenderer {
           destination.text
       )
         return false;
-      await rendition.display(section.href);
+      await rendition.display(section.index);
       if (!valid()) return false;
       if (this.continuous) await this.scrollSettled();
       if (!valid()) return false;
@@ -1669,7 +1703,7 @@ class EpubRenderer implements ReaderRenderer {
         return false;
       this.jumpedEntryId = undefined;
       this.reflowAnchor = undefined;
-      await this.displayPoint(contents, point, section.href, valid);
+      await this.displayPoint(contents, point, valid);
       if (!valid()) return false;
       await this.refreshPageTurns();
       if (!valid()) return false;
@@ -1922,7 +1956,7 @@ class EpubRenderer implements ReaderRenderer {
           range.collapse(true);
           if (this.continuous && !anchor.textContent?.trim())
             await this.scrollToPoint(contents, anchor);
-          else await this.displayPoint(contents, range, destination.split("#")[0]);
+          else await this.displayPoint(contents, range);
         } else if (this.continuous && section.index !== undefined) {
           // A fragment the section lacks opens the section's start, where the count puts it.
           if (!(await this.showSectionStart(rendition, section.index))) return false;
@@ -2045,10 +2079,9 @@ class EpubRenderer implements ReaderRenderer {
       for (const contents of displayed)
         this.styleSectionDocument(contents.document, contents.sectionIndex);
       if (engineChanged && host) {
-        const href = shownIndex === undefined ? undefined : book.section(shownIndex)?.href;
         const shown = this.renderAgain(book, host);
-        if (href) {
-          await shown.display(href);
+        if (shownIndex !== undefined) {
+          await shown.display(shownIndex);
           if (this.disposed) return;
         }
         if (!anchor && this.continuous && shownIndex !== undefined)
@@ -2064,9 +2097,8 @@ class EpubRenderer implements ReaderRenderer {
         const axisChanged = this.followScrollAxis();
         if (insetChanged || axisChanged || heightChanged || hostMoved) this.layOutAgain();
         this.followWritingMode();
-        const href = shownIndex === undefined ? undefined : book.section(shownIndex)?.href;
-        if (href) {
-          await rendition.display(href);
+        if (shownIndex !== undefined) {
+          await rendition.display(shownIndex);
           if (this.disposed) return;
         }
       } else {
@@ -2391,21 +2423,20 @@ class EpubRenderer implements ReaderRenderer {
   /** Show the page holding a reflow's reading point, which later reflows keep too. */
   private async displayAnchor(rendition: BookView, book: EpubBook, anchor: ReflowAnchor) {
     this.reflowAnchor = anchor;
-    const href = book.section(anchor.spineIndex)?.href;
     // A continuous book may have its target beyond the loaded viewport after a
     // view change or reflow. Bring that section on screen before aligning its
     // saved character; otherwise an unloaded iframe silently leaves the old point.
-    if (this.continuous && href) {
+    if (this.continuous && book.section(anchor.spineIndex)) {
       if (!this.scroll?.views.all().some((view) => view.section.index === anchor.spineIndex))
-        await rendition.display(href);
+        await rendition.display(anchor.spineIndex);
       if (this.disposed || !(await this.showSectionStart(rendition, anchor.spineIndex))) return;
     }
     const contents = sectionContents(rendition, anchor.spineIndex);
     const point =
       contents &&
       (anchorPoint(contents, anchor) ?? pointAtProgress(contents.document, anchor.progress));
-    if (contents && point && href) {
-      await this.displayPoint(contents, point, href);
+    if (contents && point) {
+      await this.displayPoint(contents, point);
     }
   }
 
@@ -2684,10 +2715,9 @@ class EpubRenderer implements ReaderRenderer {
     if (partner === undefined && views.length === 1) return;
     if (expected.length === shown.length && expected.every((index, i) => index === shown[i]))
       return;
-    const href = this.book?.section(expected[0])?.href;
-    if (!href) return;
+    if (!this.book?.section(expected[0])) return;
     pages.clear();
-    await pages.display(href);
+    await pages.display(expected[0]);
   }
 
   private releaseScrolling(): void {
@@ -3927,7 +3957,7 @@ class EpubRenderer implements ReaderRenderer {
     // After a relink, the same spine position may hold a different section.
     if (locator.sectionKey && locator.sectionKey !== sectionKey(section.href)) return false;
     try {
-      await rendition.display(section.href);
+      await rendition.display(locator.spineIndex);
       if (this.disposed) return false;
       if (this.continuous && !(await this.showSectionStart(rendition, locator.spineIndex)))
         return false;
@@ -3936,7 +3966,7 @@ class EpubRenderer implements ReaderRenderer {
         contents && locator.progress > 0 && pointAtProgress(contents.document, locator.progress);
       // Resume retains its authored-start fallback. A bookmark must resolve its point.
       if (strict && (!contents || (locator.progress > 0 && !point))) return false;
-      if (point) await this.displayPoint(contents, point, section.href);
+      if (point) await this.displayPoint(contents, point);
       this.restoredPlace = {
         anchor: { spineIndex: locator.spineIndex, progress: locator.progress },
       };
@@ -3950,7 +3980,6 @@ class EpubRenderer implements ReaderRenderer {
   private async displayPoint(
     contents: SectionFrame,
     point: Range,
-    sectionHref: string,
     valid: () => boolean = () => !this.disposed,
   ): Promise<void> {
     if (!valid()) return;
@@ -3961,7 +3990,7 @@ class EpubRenderer implements ReaderRenderer {
     }
     const frame = pages.getContents().find((shown) => shown.document === contents.document);
     if (this.fixedLayout || !frame) {
-      await pages.display(sectionHref);
+      await pages.display(contents.sectionIndex);
       return;
     }
     const box = pointRect(point);

@@ -1879,6 +1879,7 @@ export const sv: MessageCatalog = {
   "images.count_one": "{count} bild",
   "images.count_other": "{count} bilder",
   "images.retry": "Läs in bilderna igen",
+  "images.showMinor": "Små och upprepade bilder",
   "images.truncated": "Bara de första bilderna visas.",
   "images.sectionsFailed": "Vissa avsnitt kunde inte läsas.",
   "images.open": "Öppna bild {index}: {name}",

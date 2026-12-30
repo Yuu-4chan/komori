@@ -489,6 +489,8 @@ pub struct AppearancePreferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_furigana_style: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    reader_minor_images: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_blur_image: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_background_blur: Option<bool>,
@@ -1106,6 +1108,7 @@ impl AppearancePreferences {
                 "readerFuriganaStyle",
                 &["hide", "partial", "toggle", "full"],
             ),
+            reader_minor_images: value.get("readerMinorImages").and_then(Value::as_bool),
             reader_blur_image: value.get("readerBlurImage").and_then(Value::as_bool),
             reader_background_blur: value.get("readerBackgroundBlur").and_then(Value::as_bool),
             reader_background_blur_level: number("readerBackgroundBlurLevel")
@@ -1835,6 +1838,7 @@ mod tests {
             reader_book_formatting: None,
             reader_hide_furigana: None,
             reader_furigana_style: None,
+            reader_minor_images: None,
             reader_blur_image: None,
             reader_background_blur: None,
             reader_background_blur_level: None,
@@ -3235,6 +3239,20 @@ mod tests {
             }))
             .is_err()
         );
+
+        // Listing small and repeated images is kept, as is leaving them out again.
+        for minor in [true, false] {
+            let images = AppearancePreferences {
+                reader_minor_images: Some(minor),
+                ..preferences("dark", "#2f8f83", 200, 20)
+            };
+            assert!(save(&database, &images).unwrap());
+            assert_eq!(load(&database).unwrap(), images);
+            assert_eq!(
+                serde_json::to_value(&images).unwrap()["readerMinorImages"],
+                serde_json::json!(minor)
+            );
+        }
 
         // A chosen paragraph margin is kept, and returning to the book's own removes it.
         for margin in [0, 24] {

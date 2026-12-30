@@ -1873,6 +1873,7 @@ export const tr: MessageCatalog = {
   "images.count_one": "{count} resim",
   "images.count_other": "{count} resim",
   "images.retry": "Resimleri yeniden yükle",
+  "images.showMinor": "Küçük ve yinelenen resimler",
   "images.truncated": "Yalnızca ilk resimler gösteriliyor.",
   "images.sectionsFailed": "Bazı kısımlar okunamadı.",
   "images.open": "Resmi aç {index}: {name}",

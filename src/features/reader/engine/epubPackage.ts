@@ -8,6 +8,8 @@ export interface ManifestItem {
   href: string;
   type: string;
   properties: string[];
+  /** What the book offers readers that cannot show this item. */
+  fallback?: ManifestItem;
 }
 
 export interface SpineItem {
@@ -58,6 +60,31 @@ export function containerPackagePath(container: Document): string {
   return path;
 }
 
+/** The image types every page can show. */
+const IMAGES = new Set(
+  "image/jpeg image/jpg image/png image/gif image/webp image/avif image/svg+xml".split(" "),
+);
+/** The document types a section can be, the older ones as converters still write them. */
+const PAGES = new Set(
+  "application/xhtml+xml text/html text/x-oeb1-document application/x-dtbook+xml".split(" "),
+);
+export const showsImage = ({ type }: ManifestItem) => IMAGES.has(type.trim().toLowerCase());
+const showsPage = (item: ManifestItem) =>
+  PAGES.has(item.type.trim().toLowerCase()) || showsImage(item);
+
+/** The first of an item's fallbacks, each with its own, that can be shown. */
+export function shownFallback(
+  item: ManifestItem,
+  shows: (item: ManifestItem) => boolean,
+): ManifestItem | undefined {
+  const met = new Set([item]);
+  for (let next = item.fallback; next && !met.has(next); next = next.fallback) {
+    if (shows(next)) return next;
+    met.add(next);
+  }
+  return undefined;
+}
+
 export function readPackage(document: Document): EpubPackage {
   const metadata = document.querySelector("metadata");
   const manifestNode = document.querySelector("manifest");
@@ -74,6 +101,10 @@ export function readPackage(document: Document): EpubPackage {
       properties: words(node.getAttribute("properties")),
     });
   }
+  for (const [id, item] of items) {
+    const fallback = items.get(byId.get(id)?.getAttribute("fallback") ?? "");
+    if (fallback) item.fallback = fallback;
+  }
   const property = (name: string) =>
     metadata.querySelector(`meta[property~='${name}']`)?.firstChild?.nodeValue ?? "";
   // An NCX of another type is the one the spine names.
@@ -85,7 +116,9 @@ export function readPackage(document: Document): EpubPackage {
     manifest: [...items.values()],
     spine: [...spineNode.querySelectorAll("itemref")].map((node) => {
       const idref = node.getAttribute("idref") ?? "";
-      const item = items.get(idref);
+      const own = items.get(idref);
+      // A section no reader shows, such as a data file, is the page the book offers for it.
+      const item = own && !showsPage(own) ? (shownFallback(own, showsPage) ?? own) : own;
       return {
         idref,
         item,

@@ -1957,6 +1957,7 @@ export const es: MessageCatalog = {
   "images.count_other": "{count} imágenes",
   "images.count_many": "{count} imágenes",
   "images.retry": "Volver a cargar las imágenes",
+  "images.showMinor": "Imágenes pequeñas y repetidas",
   "images.truncated": "Solo se muestran las primeras imágenes.",
   "images.sectionsFailed": "Algunas secciones no se pudieron leer.",
   "images.open": "Abrir la imagen {index}: {name}",

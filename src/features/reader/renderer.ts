@@ -159,11 +159,15 @@ export interface ReaderImage {
   alt: string;
   label: string;
   section: number;
+  /** No illustration: a small picture, a title strip, or one already listed. */
+  minor?: true;
 }
 
 export interface ReaderImages {
+  /** In reading order. The bound applies to illustrations and to the minor ones apart. */
   items: ReaderImage[];
   truncated: boolean;
+  minorTruncated?: boolean;
   failedSections: number;
 }
 

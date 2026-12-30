@@ -2025,6 +2025,7 @@ export const ar: MessageCatalog = {
   "images.count_many": "{count} صورة",
   "images.count_other": "{count} صورة",
   "images.retry": "إعادة تحميل الصور",
+  "images.showMinor": "الصور الصغيرة والمتكررة",
   "images.truncated": "تُعرض الصور الأولى فقط.",
   "images.sectionsFailed": "تعذّرت قراءة بعض الأقسام.",
   "images.open": "فتح الصورة {index}: {name}",

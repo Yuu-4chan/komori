@@ -55,6 +55,19 @@ describe("heading image ink", () => {
     expect(inkShift(colored, 10, 100)).toEqual({ x: 0, y: 0.36 });
   });
 
+  it("moves a picture with its own background only as a strip with one long blank end", () => {
+    // A title banner twice as wide as tall, its drawing on the right.
+    const drawing = [{ x: 144, y: 0, width: 48, height: 100 }];
+    expect(inkShift(pixels(200, 100, white, drawing), 200, 100)).toBeUndefined();
+    expect(inkShift(pixels(200, 100, [0, 0, 0, 0], drawing), 200, 100)?.x).toBeCloseTo(-0.34);
+    // A long banner whose art runs to its right edge, with a little space on the left.
+    const banner = pixels(400, 120, white, [{ x: 26, y: 0, width: 374, height: 120 }]);
+    expect(inkShift(banner, 400, 120)).toBeUndefined();
+    // Across a strip nothing moves, only along it.
+    const strip = pixels(20, 200, white, [{ x: 8, y: 2, width: 12, height: 98 }]);
+    expect(inkShift(strip, 20, 200)).toEqual({ x: 0, y: 0.245 });
+  });
+
   it("leaves centered, blank, unclear, and unreadable images alone", () => {
     expect(
       inkShift(pixels(10, 100, white, [{ x: 2, y: 20, width: 6, height: 60 }]), 10, 100),
