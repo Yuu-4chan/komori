@@ -2,6 +2,10 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Books that list their illustrator before their author show the author. Books already in your library are corrected the next time Komori starts, as are authors you changed in the files themselves.
+
 ## 2.10.1
 
 - The Reader's Images list leaves out small and repeated images. Choose All images above the list to see them; your choice is saved.

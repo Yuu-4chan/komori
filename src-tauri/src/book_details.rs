@@ -24,8 +24,12 @@ use crate::{
     library::{open_catalog, storage_error, CatalogState},
 };
 
-/// Bump to count every book again after the counting rules change.
-pub(crate) const DETAILS_VERSION: i64 = 7;
+/// Bump to read every book's package metadata again after its rules change (version 8: the
+/// labelled author).
+pub(crate) const DETAILS_VERSION: i64 = 8;
+/// The details version whose text counts still hold; set it to a new `DETAILS_VERSION` to also
+/// count every book again after the counting rules change.
+const COUNTS_VERSION: i64 = 7;
 /// Tells the Library that more books have their details.
 pub(crate) const DETAILS_EVENT: &str = "library-details-updated";
 const MAX_SERIES_IDS: usize = 10_000;
@@ -163,6 +167,20 @@ pub(crate) fn stamp(metadata: &std::fs::Metadata) -> Option<String> {
     Some(format!("{}:{modified}", metadata.len()))
 }
 
+/// Gives a book the author its package names; one that names none keeps what it had.
+fn store_author(connection: &Connection, id: &str, author: Option<&str>) -> Result<(), String> {
+    let Some(author) = author else {
+        return Ok(());
+    };
+    connection
+        .execute(
+            "UPDATE books SET author = ?2 WHERE id = ?1 AND author IS NOT ?2",
+            params![id, author],
+        )
+        .map(|_| ())
+        .map_err(storage_error)
+}
+
 /// Saves a book's details and the stamp of the source they were read from; a book removed
 /// meanwhile gets none.
 pub(crate) fn store(
@@ -218,8 +236,9 @@ pub(crate) fn store(
 
 /// Reads the details of every book that has none for the current version or whose source
 /// changed since, newest imports first, telling the Library as books are done. Checking for
-/// changes reads only file attributes. A missing or unreadable source is tried again at the
-/// next start; an invalid EPUB is stored with no details.
+/// changes reads only file attributes, and a book whose counts still hold has only its package
+/// read, for its author. A missing or unreadable source is tried again at the next start; an
+/// invalid EPUB is stored with no details.
 pub(crate) fn build_missing(database: &Path, app: Option<&AppHandle>) -> Result<usize, String> {
     let connection = open_catalog(database)?;
     type Row = (String, String, Option<i64>, Option<String>);
@@ -238,9 +257,10 @@ pub(crate) fn build_missing(database: &Path, app: Option<&AppHandle>) -> Result<
         .into_iter()
         .filter_map(|(id, source_path, version, stored)| {
             let stamp = source_stamp(&source_path)?;
-            let current = version.is_some_and(|version| version >= DETAILS_VERSION)
-                && stored.as_deref() == Some(stamp.as_str());
-            (!current).then_some((id, source_path, stamp))
+            let version = version.filter(|_| stored.as_deref() == Some(stamp.as_str()));
+            let current = version.is_some_and(|version| version >= DETAILS_VERSION);
+            let counted = version.is_some_and(|version| version >= COUNTS_VERSION);
+            (!current).then_some((id, source_path, stamp, counted))
         });
     let notify = || {
         if let Some(app) = app {
@@ -249,16 +269,28 @@ pub(crate) fn build_missing(database: &Path, app: Option<&AppHandle>) -> Result<
     };
     let mut built = 0;
     let mut last_notice = Instant::now();
-    for (id, source_path, stamp) in pending {
+    for (id, source_path, stamp, counted) in pending {
         let Ok(source) = crate::book_source::open(&source_path) else {
             continue;
         };
-        let details = epub::read_details(source).unwrap_or_else(|_| BookDetails {
-            package: Default::default(),
-            text: None,
-            words: None,
-        });
-        store(&connection, &id, &details, Some(&stamp))?;
+        if counted {
+            let package = epub::read_package_details(source).unwrap_or_default();
+            store_author(&connection, &id, package.author.as_deref())?;
+            connection
+                .execute(
+                    "UPDATE book_details SET details_version = ?2 WHERE book_id = ?1",
+                    params![id, DETAILS_VERSION],
+                )
+                .map_err(storage_error)?;
+        } else {
+            let details = epub::read_details(source).unwrap_or_else(|_| BookDetails {
+                package: Default::default(),
+                text: None,
+                words: None,
+            });
+            store_author(&connection, &id, details.package.author.as_deref())?;
+            store(&connection, &id, &details, Some(&stamp))?;
+        }
         built += 1;
         if last_notice.elapsed().as_millis() >= 1500 {
             notify();
@@ -915,6 +947,70 @@ mod tests {
             .unwrap();
         std::fs::remove_file(&source).unwrap();
         assert_eq!(build_missing(&database, None).unwrap(), 0);
+    }
+
+    #[test]
+    fn books_imported_with_their_illustrator_get_their_author_without_a_recount() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("book.epub");
+        let database = directory.path().join("library.sqlite3");
+        let mut archive = ZipWriter::new(File::create(&source).unwrap());
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        for (name, content) in [
+            (
+                "META-INF/container.xml",
+                r#"<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>"#,
+            ),
+            (
+                "book.opf",
+                r##"<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Book</dc:title><dc:creator id="a">絵師</dc:creator><dc:creator id="b">作家</dc:creator><meta refines="#a" property="role">ill</meta><meta refines="#b" property="role">aut</meta></metadata><manifest><item id="body" href="body.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="body"/></spine></package>"##,
+            ),
+            (
+                "body.xhtml",
+                "<html><body><p>日本語の本。</p></body></html>",
+            ),
+        ] {
+            archive.start_file(name, options).unwrap();
+            archive.write_all(content.as_bytes()).unwrap();
+        }
+        archive.finish().unwrap();
+        let mut connection = open_catalog(&database).unwrap();
+        import_paths(&mut connection, std::slice::from_ref(&source));
+        assert_eq!(listed(&connection)[0]["author"], "作家");
+
+        // As version 7 stored it. Its count is marked, to show whether it is read again.
+        let old = |version: i64| {
+            connection
+                .execute_batch(&format!(
+                    "UPDATE books SET author = '絵師';
+                     UPDATE book_details SET details_version = {version}, characters = 99;"
+                ))
+                .unwrap();
+        };
+        old(7);
+        assert_eq!(build_missing(&database, None).unwrap(), 1);
+        assert_eq!(listed(&connection)[0]["author"], "作家");
+        assert_eq!(listed(&connection)[0]["characters"], 99);
+        assert_eq!(build_missing(&database, None).unwrap(), 0);
+
+        // Older counts are redone, with the author.
+        old(6);
+        assert_eq!(build_missing(&database, None).unwrap(), 1);
+        assert_eq!(listed(&connection)[0]["author"], "作家");
+        assert_eq!(listed(&connection)[0]["characters"], 5);
+
+        // An author set by hand stays shown.
+        old(7);
+        connection
+            .execute(
+                "INSERT INTO book_authors (book_id, author) SELECT id, 'By hand' FROM books",
+                [],
+            )
+            .unwrap();
+        assert_eq!(build_missing(&database, None).unwrap(), 1);
+        let book = &listed(&connection)[0];
+        assert_eq!(book["author"], "By hand");
+        assert_eq!(book["ownAuthor"], "作家");
     }
 
     #[test]

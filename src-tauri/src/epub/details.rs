@@ -29,6 +29,9 @@ const MAX_BOOK_TEXT_BYTES: usize = 512 * 1024 * 1024;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct PackageDetails {
+    /// The `dc:creator` the book labels as its author, else the first one it labels as nothing
+    /// else, else the first one.
+    pub(crate) author: Option<String>,
     /// The first `dc:language`, normalized (`ja`, `zh-TW`, `en`), when it names a language.
     pub(crate) language: Option<String>,
     pub(crate) series: Option<String>,
@@ -135,10 +138,52 @@ pub(super) fn package_details(document: &Document<'_>) -> PackageDetails {
         .or_else(|| collection_series(metadata))
         .map_or((None, None), |(series, index)| (Some(series), index));
     PackageDetails {
+        author: author(metadata),
         language,
         series,
         series_index,
     }
+}
+
+/// Books can list their illustrator before their author, so the MARC relator label decides:
+/// EPUB 2's `opf:role` on the creator, or EPUB 3's `role` refining it.
+fn author(metadata: Node<'_, '_>) -> Option<String> {
+    let creators: Vec<(&str, Vec<&str>)> = metadata
+        .children()
+        .filter(|node| node.tag_name().name() == "creator")
+        .filter_map(|node| {
+            let name = node.text().map(str::trim).filter(|name| !name.is_empty())?;
+            let own = node
+                .attributes()
+                .filter(|attribute| attribute.name() == "role")
+                .map(|attribute| attribute.value());
+            let id = node.attribute("id").filter(|id| !id.is_empty());
+            let refined = metadata
+                .children()
+                .filter(|meta| {
+                    meta.tag_name().name() == "meta"
+                        && meta.attribute("property") == Some("role")
+                        && id.is_some()
+                        && meta
+                            .attribute("refines")
+                            .map(|refines| refines.trim_start_matches('#'))
+                            == id
+                })
+                .filter_map(|meta| meta.text());
+            let roles = own
+                .chain(refined)
+                .map(str::trim)
+                .filter(|role| !role.is_empty())
+                .collect();
+            Some((name, roles))
+        })
+        .collect();
+    creators
+        .iter()
+        .find(|(_, roles)| roles.iter().any(|role| role.eq_ignore_ascii_case("aut")))
+        .or_else(|| creators.iter().find(|(_, roles)| roles.is_empty()))
+        .or_else(|| creators.first())
+        .map(|(name, _)| (*name).to_owned())
 }
 
 fn calibre_series(metadata: Node<'_, '_>) -> Option<(String, Option<f64>)> {
@@ -1245,6 +1290,57 @@ mod tests {
         }
         assert_eq!(normalize_language("Japanese"), None);
         assert_eq!(normalize_language(""), None);
+    }
+
+    #[test]
+    fn the_author_is_the_creator_labelled_as_one() {
+        let author = |metadata: &str| {
+            let package = format!(
+                r#"<package xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf"><metadata>{metadata}</metadata></package>"#
+            );
+            package_details(&Document::parse(&package).unwrap()).author
+        };
+        for (metadata, expected) in [
+            // EPUB 3 labels, wherever they stand, and EPUB 2's.
+            (
+                r##"<meta refines="#w" property="role">aut</meta><dc:creator id="i">Artist</dc:creator><dc:creator id="w">Writer</dc:creator><meta refines="#i" property="role" scheme="marc:relators">ill</meta>"##,
+                Some("Writer"),
+            ),
+            (
+                r#"<dc:creator opf:role="ill">Artist</dc:creator><dc:creator opf:role="aut"> Writer </dc:creator>"#,
+                Some("Writer"),
+            ),
+            // One person can be both.
+            (
+                r##"<dc:creator id="b">Both</dc:creator><meta refines="#b" property="role">ill</meta><meta refines="#b" property="role">aut</meta><dc:creator opf:role="aut">Second</dc:creator>"##,
+                Some("Both"),
+            ),
+            // Without an author's label, a creator labelled as nothing else, then the first.
+            (
+                r#"<dc:creator opf:role="ill">Artist</dc:creator><dc:creator>Writer</dc:creator>"#,
+                Some("Writer"),
+            ),
+            (
+                r#"<dc:creator opf:role="ill">Artist</dc:creator><dc:creator opf:role="edt">Editor</dc:creator>"#,
+                Some("Artist"),
+            ),
+            (
+                "<dc:creator>First</dc:creator><dc:creator>Second</dc:creator>",
+                Some("First"),
+            ),
+            // A label that names no creator labels none, and an empty creator is no one.
+            (
+                r##"<dc:creator>First</dc:creator><dc:creator id="s">Second</dc:creator><meta refines="#" property="role">ill</meta><meta property="role">ill</meta>"##,
+                Some("First"),
+            ),
+            (
+                r#"<dc:creator opf:role="aut"> </dc:creator><dc:creator>Second</dc:creator>"#,
+                Some("Second"),
+            ),
+            ("", None),
+        ] {
+            assert_eq!(author(metadata).as_deref(), expected, "{metadata}");
+        }
     }
 
     #[test]

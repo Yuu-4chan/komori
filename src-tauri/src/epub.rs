@@ -11,7 +11,7 @@ use std::{fs::File, io::Read};
 use zip::ZipArchive;
 
 pub(crate) use cover::{CoverDiagnostic, ResolvedCover};
-pub(crate) use details::BookDetails;
+pub(crate) use details::{BookDetails, PackageDetails};
 use package::{parse_package, read_package, Budget, Entries};
 #[cfg(test)]
 use package::{recover_package, MAX_XML_BYTES};
@@ -36,7 +36,6 @@ pub(crate) fn read(source: File) -> Result<EpubMetadata, String> {
     let title = metadata_node
         .and_then(|metadata| field(metadata, "title"))
         .and_then(|title| crate::title_cleaning::clean(&title));
-    let author = metadata_node.and_then(|metadata| field(metadata, "creator"));
     let cover_resolution = cover::discover(
         &mut archive,
         &entries,
@@ -53,7 +52,7 @@ pub(crate) fn read(source: File) -> Result<EpubMetadata, String> {
 
     Ok(EpubMetadata {
         title,
-        author,
+        author: details.package.author.clone(),
         cover: cover_resolution.cover,
         cover_diagnostic: cover_resolution.diagnostic,
         details,
@@ -73,6 +72,14 @@ pub(crate) fn read_details(source: File) -> Result<BookDetails, String> {
         text,
         words,
     })
+}
+
+/// What the package document alone says of the book, without reading its text.
+pub(crate) fn read_package_details(source: File) -> Result<PackageDetails, String> {
+    let mut archive = open_archive(source)?;
+    let entries = Entries::new(&mut archive);
+    let (_, package) = read_package(&mut archive, &entries)?;
+    Ok(details::package_details(&parse_package(&package)?))
 }
 
 /// Checks the archive, container, and package document without resolving or decoding a cover.
