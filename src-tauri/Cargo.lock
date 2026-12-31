@@ -2368,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "komori"
-version = "2.10.1"
+version = "2.10.2"
 dependencies = [
  "base64 0.22.1",
  "flate2",

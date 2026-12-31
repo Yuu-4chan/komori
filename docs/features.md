@@ -77,7 +77,7 @@ or not, with Roman numerals and numeral signs anywhere beside Japanese text (`�
 (Continue reading stays while selecting) with bulk removal,
 relink and import with native progress. Drop EPUB files from Windows Explorer anywhere
 on the Library to add them; a drag overlay shows the accepted file type or a busy
-operation, and imports report progress and per-file outcomes. Links or text dropped anywhere but a text field do nothing. Authors show in full, wrapping long names.
+operation, and imports report progress and per-file outcomes. Links or text dropped anywhere but a text field do nothing. A book shows the author it labels as one, not an illustrator it lists first. Authors show in full, wrapping long names.
 Titles drop store, edition and bonus tags in brackets, such as 【電子版】, (Kindle版), (HJ文庫), (学研ムック), [雑誌], 【単行本版特典ペーパー付き】 or
 (Light Novel), in full- or half-width brackets (even mixed, as in （電子版)), keeping a title's own
 bracketed words such as （上）. Edit… in a card's menu or the selection opens a wide dialog, fitting long titles, that shows books under a title and author of your own, kept
