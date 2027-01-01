@@ -35,6 +35,16 @@
   view-transition-name: komori-sidebar;
 }
 
+/* The glass of a captured part is drawn by its group, which has square corners of its own. */
+::view-transition-group(komori-sidebar) {
+  z-index: 1;
+  border-radius: 26px;
+}
+
+::view-transition-group(komori-dock) {
+  border-radius: 1.35rem;
+}
+
 ::view-transition-group(komori-page) {
   overflow: clip;
 }
@@ -66,10 +76,6 @@
 :root[data-motion-kind="turn-slide"]::view-transition-new(komori-page) {
   animation-name: motion-slide-in;
   mix-blend-mode: normal;
-}
-
-::view-transition-group(komori-sidebar) {
-  z-index: 1;
 }
 
 /* Between the application's pages: the page shifts under a still top bar and dock. */
