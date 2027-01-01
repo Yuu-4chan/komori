@@ -17,6 +17,7 @@ import { Select } from "../../components/ui/Select";
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { ankiChanged } from "../anki/ankiApi";
 import { libraryCache } from "../library/libraryCache";
+import { statisticsCache } from "../statistics/statisticsCache";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import { formatSize } from "../storage/formatSize";
 import { i18n, useI18n, type MessageKey } from "../../i18n/i18n";
@@ -250,8 +251,9 @@ export function BackupSettings() {
       setPreview(null);
       // Anki actions read the restored setup instead of the one they cached.
       window.dispatchEvent(new Event(ankiChanged));
-      // The Library lists the restored catalog rather than showing its listing from before.
+      // The Library and Statistics show the restored catalog rather than what they showed before.
       libraryCache.forgetCatalog();
+      statisticsCache.forget();
       // A failed reload keeps saving blocked until the restored appearance is read.
       await reloadAppearance().catch(() => undefined);
       await loadSettings();

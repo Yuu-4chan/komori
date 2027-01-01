@@ -23,7 +23,6 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { MenuButton } from "../components/ui/MenuButton";
 import { useAppearance } from "../features/appearance/AppearanceProvider";
 import { onLibraryDetailsUpdated, type LibraryBook } from "../features/library/libraryApi";
-import { libraryCache } from "../features/library/libraryCache";
 import { formatDuration } from "../features/statistics/readingSession";
 import {
   DailyActivityEditor,
@@ -59,9 +58,8 @@ import {
   listReadingDevices,
   listReadingSessions,
   type LibraryKanji,
-  type ReadingDevice,
-  type StoredReadingSession,
 } from "../features/statistics/statisticsApi";
+import { type LoadedStatistics, statisticsCache } from "../features/statistics/statisticsCache";
 import { StatisticsSourceContext } from "../features/statistics/statisticsSource";
 import {
   ActivityCalendar,
@@ -86,14 +84,6 @@ const rangeOptions = [
   { value: "all", label: "statistics.all", description: "statistics.allHint" },
 ] as const;
 
-type Loaded = {
-  books: LibraryBook[];
-  sessions: StoredReadingSession[];
-  devices: ReadingDevice[];
-  /** When they were read, which a range still going is compared up to. */
-  at: Date;
-};
-
 export function StatisticsPage() {
   const navigate = useNavigate();
   const MobileHeader = useContext(MobileHeaderContext);
@@ -105,8 +95,19 @@ export function StatisticsPage() {
     setStatistics,
   } = useAppearance();
   const { t, tp, language } = useI18n();
-  const [data, setData] = useState<Loaded | "loading" | "failed">("loading");
-  const [kanji, setKanji] = useState<LibraryKanji[] | null | "failed">(null);
+  const [data, setData] = useState<LoadedStatistics | "loading" | "failed">(
+    () => statisticsCache.data(source) ?? "loading",
+  );
+  const [kanji, setKanji] = useState<LibraryKanji[] | null | "failed">(
+    () => statisticsCache.kanji(source) ?? null,
+  );
+  // The next opening starts from what this one showed last, its edits included.
+  useEffect(() => {
+    if (typeof data === "object") statisticsCache.setData(source, data);
+  }, [data, source]);
+  useEffect(() => {
+    if (Array.isArray(kanji)) statisticsCache.setKanji(source, kanji);
+  }, [kanji, source]);
   const now = useToday();
   const [selectedDay, setSelectedDay] = useState(() => dayKey(now));
   // The month a Month range shows and the days a Custom range spans (the last week at first).
@@ -133,8 +134,7 @@ export function StatisticsPage() {
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
-    const cached = libraryCache.books();
-    setData((current) => (current === "failed" || !cached ? "loading" : current));
+    setData((current) => (current === "failed" ? "loading" : current));
     try {
       const [books, sessions, devices] = await Promise.all([
         source.books(),

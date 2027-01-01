@@ -6,6 +6,7 @@ import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import type { AppearancePreferences } from "../appearance/appearancePreferences";
 import { StatisticsSettings } from "./StatisticsSettings";
 import { deleteReadingSessions, getStatisticsCounts } from "./statisticsApi";
+import { statisticsCache } from "./statisticsCache";
 
 vi.mock("./statisticsApi", () => ({
   getStatisticsCounts: vi.fn(),
@@ -95,12 +96,16 @@ describe("Settings > Statistics", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(deleteReadingSessions).not.toHaveBeenCalled();
 
+    const source = { books: async () => [], kanji: async () => [] };
+    statisticsCache.setData(source, { books: [], sessions: [], devices: [], at: new Date() });
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }),
     );
     await waitFor(() => expect(deleteReadingSessions).toHaveBeenCalledWith(true));
     expect(await screen.findByText("Deleted 3 sessions.")).toBeInTheDocument();
+    // Statistics does not show the deleted sessions first when it opens again.
+    expect(statisticsCache.data(source)).toBeUndefined();
     expect(screen.getByText(/Every recorded session belongs to a book/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete all" }));

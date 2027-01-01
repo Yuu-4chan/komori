@@ -22,6 +22,8 @@ import {
 } from "./backupApi";
 import { BackupSettings } from "./BackupSettings";
 import { libraryCache } from "../library/libraryCache";
+import { statisticsCache } from "../statistics/statisticsCache";
+import { libraryStatisticsSource } from "../statistics/statisticsSource";
 
 vi.mock("./backupApi", async (original) => ({
   ...(await original<typeof import("./backupApi")>()),
@@ -296,6 +298,7 @@ describe("Backup settings", () => {
 
     // The Library's session listing from before the restore.
     libraryCache.setBooks([]);
+    statisticsCache.setKanji(libraryStatisticsSource, []);
     libraryCache.setPlace("", { scrollTop: 400 });
     const ankiChanges = vi.fn();
     window.addEventListener("komori-anki-changed", ankiChanges);
@@ -309,8 +312,9 @@ describe("Backup settings", () => {
     );
     // Anki actions forget the setup they cached before the restore.
     expect(ankiChanges).toHaveBeenCalledOnce();
-    // The Library lists the restored catalog instead of showing the old listing first.
+    // The Library and Statistics list the restored catalog instead of showing the old listing first.
     expect(libraryCache.books()).toBeNull();
+    expect(statisticsCache.kanji(libraryStatisticsSource)).toBeUndefined();
     expect(libraryCache.place("")).toBeUndefined();
     window.removeEventListener("komori-anki-changed", ankiChanges);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

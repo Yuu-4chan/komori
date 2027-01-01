@@ -21,6 +21,7 @@ import {
   type StoredReadingSession,
   DailyActivityConflict,
 } from "../features/statistics/statisticsApi";
+import { statisticsCache } from "../features/statistics/statisticsCache";
 import { StatisticsPage } from "./StatisticsPage";
 
 vi.mock("../features/library/libraryApi", () => ({
@@ -110,6 +111,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date(2026, 9, 15, 21, 0));
   libraryCache.reset();
+  statisticsCache.forget();
   vi.mocked(listLibrary).mockResolvedValue(books);
   vi.mocked(listReadingSessions).mockResolvedValue([
     session(JA, new Date(2026, 8, 12, 9), 30, 6_000),
@@ -799,6 +801,7 @@ describe("Statistics", () => {
       .mockResolvedValueOnce([...books, nightTrain(new Date(2026, 9, 12, 12))])
       .mockResolvedValueOnce([...books, nightTrain(new Date(2026, 9, 11, 12))]);
     libraryCache.reset();
+    statisticsCache.forget();
     page = renderPage();
     const marked = await screen.findByRole("region", { name: "Books Read" });
     await waitFor(() =>
@@ -1017,6 +1020,36 @@ describe("Statistics", () => {
     expect(within(calendar).getByRole("complementary", { name: "Books Read" })).toHaveTextContent(
       "A removed book",
     );
+  });
+
+  it("opens again with what it showed last, while it reads it again", async () => {
+    const view = renderPage();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading statistics");
+    const activity = () => screen.getByRole("region", { name: "Reading Activity" });
+    const sessions = () => within(activity()).getByText("Sessions").closest("article");
+    await screen.findByRole("region", { name: "Reading Activity" });
+    await screen.findByRole("button", { name: /^日: in 2 books/ });
+    expect(sessions()).toHaveTextContent("2");
+    view.unmount();
+
+    // A book read meanwhile: the last statistics show at once, then the new ones.
+    const before = await vi.mocked(listReadingSessions).mock.results[0].value;
+    vi.mocked(listReadingSessions).mockResolvedValue([
+      ...before,
+      session(JA, new Date(2026, 9, 15, 20), 10, 1_000),
+    ]);
+    const again = renderPage();
+    expect(screen.queryByText("Loading statistics…")).not.toBeInTheDocument();
+    expect(sessions()).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: /^日: in 2 books/ })).toBeInTheDocument();
+    await waitFor(() => expect(sessions()).toHaveTextContent("3"));
+    again.unmount();
+
+    // Deleted statistics or a restored backup show nothing from before.
+    statisticsCache.forget();
+    renderPage();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading statistics");
+    await screen.findByRole("region", { name: "Reading Activity" });
   });
 
   it("is honest when nothing was read and when loading fails", async () => {
