@@ -1,3 +1,4 @@
+import { crossfade } from "../motion/transitions"; // motion-test
 import { isBackgroundBlurLevel } from "../reader/backgroundAppearance";
 import { normalizeWordAudioSources, type WordAudioSource } from "../dictionary/wordAudio";
 import {
@@ -713,7 +714,7 @@ export function AppearanceProvider({
         if (isAccentColor(color)) update({ accentColor: color });
       },
       setTheme: (next: AppTheme) => {
-        if (isAppTheme(next)) update({ theme: next });
+        if (isAppTheme(next)) crossfade(() => update({ theme: next })); // motion-test
       },
       theme,
       themeBase: shownTheme.base,
@@ -921,10 +922,14 @@ export function AppearanceProvider({
       setReaderSidebarPinned: (pinned: boolean) => update({ readerSidebarPinned: pinned === true }),
       readerTheme,
       setReaderTheme: (theme: string) =>
-        update((current) =>
-          isPresetThemeId(theme) || current.readerCustomThemes.some((custom) => custom.id === theme)
-            ? { readerTheme: theme }
-            : null,
+        // motion-test: back to the update alone
+        crossfade(() =>
+          update((current) =>
+            isPresetThemeId(theme) ||
+            current.readerCustomThemes.some((custom) => custom.id === theme)
+              ? { readerTheme: theme }
+              : null,
+          ),
         ),
       readerCustomThemes,
       wordAudioSources,

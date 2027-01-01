@@ -7,9 +7,47 @@ import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import {
   motionDuration,
   motionSupported,
+  type MotionSwitch,
   updateMotionSettings,
   useMotionSettings,
 } from "./motionSettings";
+
+const rows: readonly (readonly [MotionSwitch, string])[] = [
+  ["drag", "Dragging pages"],
+  ["scrolling", "Smooth scrolling"],
+  ["pages", "Changing pages"],
+  ["popup", "Lookup popup"],
+  ["cards", "Sorting and filtering books"],
+  ["covers", "Loading covers"],
+  ["statistics", "Statistics"],
+  ["themes", "Changing themes"],
+];
+
+interface ChoiceProps<Value extends string> {
+  label: string;
+  value: Value;
+  options: Record<Value, string>;
+  onChange: (value: Value) => void;
+}
+
+function Choice<Value extends string>({ label, value, options, onChange }: ChoiceProps<Value>) {
+  return (
+    <div className="settings-row motion-row">
+      <div aria-hidden="true">
+        <strong>{label}</strong>
+      </div>
+      <SegmentedControl
+        label={label}
+        value={value}
+        options={(Object.keys(options) as Value[]).map((key) => ({
+          value: key,
+          label: options[key],
+        }))}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
 
 /**
  * Settings > General's Animations card. Its text is in English only, and the settings search does
@@ -36,36 +74,26 @@ export function MotionSettingsCard() {
         />
         {settings.enabled ? (
           <>
-            <div className="settings-row motion-row">
-              <div aria-hidden="true">
-                <strong>Page turns</strong>
-              </div>
-              <SegmentedControl
-                label="Page turns"
-                value={settings.turns}
-                options={[
-                  { value: "slide", label: "Slide" },
-                  { value: "fade", label: "Fade" },
-                  { value: "none", label: "Off" },
-                ]}
-                onChange={(turns) => updateMotionSettings({ turns })}
-              />
-            </div>
-            <ToggleSetting
-              label="Smooth scrolling"
-              checked={settings.scrolling}
-              onChange={(scrolling) => updateMotionSettings({ scrolling })}
+            <Choice
+              label="Page turns"
+              value={settings.turns}
+              options={{ slide: "Slide", fade: "Fade", none: "Off" }}
+              onChange={(turns) => updateMotionSettings({ turns })}
             />
-            <ToggleSetting
+            <Choice
               label="Opening and closing books"
-              checked={settings.books}
+              value={settings.books}
+              options={{ page: "Page", cover: "Cover", fade: "Fade", none: "Off" }}
               onChange={(books) => updateMotionSettings({ books })}
             />
-            <ToggleSetting
-              label="Changing pages"
-              checked={settings.pages}
-              onChange={(pages) => updateMotionSettings({ pages })}
-            />
+            {rows.map(([key, label]) => (
+              <ToggleSetting
+                key={key}
+                label={label}
+                checked={settings[key]}
+                onChange={(on) => updateMotionSettings({ [key]: on })}
+              />
+            ))}
             <div className="settings-field">
               <Stepper
                 label="Duration"

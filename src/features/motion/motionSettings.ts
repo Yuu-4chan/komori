@@ -5,12 +5,29 @@ import { isAndroid } from "../../app/platform";
 /** How a page of a book turns. */
 export type TurnStyle = "slide" | "fade" | "none";
 
-export interface MotionSettings {
+/** How a book opens from its card: as its page, as its cover, or by a plain fade. */
+export type BookStyle = "page" | "cover" | "fade" | "none";
+
+const turnStyles: readonly unknown[] = ["slide", "fade", "none"];
+const bookStyles: readonly unknown[] = ["page", "cover", "fade", "none"];
+
+/** The animations that are only on or off. */
+const switches = [
+  "drag",
+  "scrolling",
+  "pages",
+  "covers",
+  "cards",
+  "popup",
+  "statistics",
+  "themes",
+] as const;
+export type MotionSwitch = (typeof switches)[number];
+
+export interface MotionSettings extends Record<MotionSwitch, boolean> {
   enabled: boolean;
   turns: TurnStyle;
-  scrolling: boolean;
-  books: boolean;
-  pages: boolean;
+  books: BookStyle;
   /** How long an animation takes, in milliseconds. */
   duration: number;
 }
@@ -36,9 +53,15 @@ function defaults(): MotionSettings {
     // Until the reader chooses, Komori does as Windows does.
     enabled: !reducedMotion(),
     turns: "slide",
+    books: "page",
+    drag: true,
     scrolling: true,
-    books: true,
     pages: true,
+    covers: true,
+    cards: true,
+    popup: true,
+    statistics: true,
+    themes: true,
     duration: 220,
   };
 }
@@ -51,15 +74,15 @@ export function readMotionSettings(text: string | null): MotionSettings {
   } catch {
     // An unreadable record is as none.
   }
-  const flag = (key: "enabled" | "scrolling" | "books" | "pages") =>
+  const flag = (key: "enabled" | MotionSwitch) =>
     typeof saved[key] === "boolean" ? saved[key] : base[key];
-  const { duration, turns } = saved;
+  const { books, duration, turns } = saved;
   return {
+    ...base,
+    ...Object.fromEntries(switches.map((key) => [key, flag(key)])),
     enabled: flag("enabled"),
-    turns: turns === "slide" || turns === "fade" || turns === "none" ? turns : base.turns,
-    scrolling: flag("scrolling"),
-    books: flag("books"),
-    pages: flag("pages"),
+    turns: turnStyles.includes(turns) ? (turns as TurnStyle) : base.turns,
+    books: bookStyles.includes(books) ? (books as BookStyle) : base.books,
     duration:
       typeof duration === "number" && Number.isFinite(duration)
         ? Math.min(motionDuration.max, Math.max(motionDuration.min, Math.round(duration)))
@@ -86,8 +109,11 @@ function apply(): void {
     root.style.removeProperty("--motion-duration");
     return;
   }
-  const on = ["on", settings.books && "books", settings.pages && "pages"];
-  root.setAttribute("data-motion", on.filter(Boolean).join(" "));
+  const on = switches.filter((key) => settings[key]);
+  root.setAttribute(
+    "data-motion",
+    ["on", ...(settings.books === "none" ? [] : ["books"]), ...on].join(" "),
+  );
   root.style.setProperty("--motion-duration", `${settings.duration}ms`);
 }
 apply();
@@ -97,9 +123,9 @@ export function motionSettings(): MotionSettings {
 }
 
 /** Whether one kind of animation plays. */
-export function motionOn(kind: "turns" | "scrolling" | "books" | "pages"): boolean {
+export function motionOn(kind: "turns" | "books" | MotionSwitch): boolean {
   if (!motionSupported || !settings.enabled) return false;
-  return kind === "turns" ? settings.turns !== "none" : settings[kind];
+  return kind === "turns" || kind === "books" ? settings[kind] !== "none" : settings[kind];
 }
 
 export function updateMotionSettings(change: Partial<MotionSettings>): void {

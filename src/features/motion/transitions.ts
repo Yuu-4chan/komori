@@ -1,10 +1,13 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, type Location } from "react-router-dom";
 
 import { navigationItems } from "../../app/navigation";
 import type { ReaderScrollMetrics } from "../reader/renderer";
 import { glidePages } from "./glide";
-import { motionOn, motionSettings } from "./motionSettings";
+import { animateLibrary } from "./library";
+import { countNumbers } from "./numbers";
+import { motionOn, motionSettings, motionSupported } from "./motionSettings";
 import "./motion.css";
 
 /*
@@ -22,6 +25,8 @@ async function animate(
   kind: string,
   update: () => Promise<void>,
   cleanup: () => void = noop,
+  /** Called as the animation would start, or with null where there is none. */
+  started: (running: Animation[] | null) => void = noop,
 ): Promise<void> {
   const root = document.documentElement;
   const transition = document.startViewTransition(update);
@@ -36,7 +41,17 @@ async function animate(
   // The old screen is captured at the next frame, so this still names its parts.
   root.dataset.motionKind = kind;
   // A skipped transition rejects `ready`; the change itself is made all the same.
-  transition.ready.catch(noop);
+  transition.ready.then(
+    () =>
+      started(
+        document
+          .getAnimations()
+          .filter(({ effect }) =>
+            (effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"),
+          ),
+      ),
+    () => started(null),
+  );
   transition.finished.then(stop, stop);
   await transition.updateCallbackDone;
 }
@@ -81,13 +96,95 @@ export function sharedPart({ x, y }: { x: number; y: number }): string {
   return x > 0 ? `inset(0 ${share} 0 0)` : `inset(0 0 0 ${share})`;
 }
 
+/** A turn that follows the pointer: its page is turned already, under a picture held part-way. */
+export interface HeldTurn {
+  to: (share: number) => void;
+  /** Let the page fall where it was going. */
+  finish: () => Promise<void>;
+  /** Let it fall back, then have `turnBack` return the book to the old page under it. */
+  undo: (turnBack: () => Promise<void>) => Promise<void>;
+}
+
+let hold: ((turn: HeldTurn | null) => void) | null = null;
+/** Whether the next turn shows nothing of itself, as it only undoes a held one. */
+let quiet = false;
+
+/** Have the next page turn wait for the pointer rather than play. */
+export function holdNextTurn(): { turn: Promise<HeldTurn | null>; forget: () => void } {
+  const turn = new Promise<HeldTurn | null>((resolve) => (hold = resolve));
+  return {
+    turn,
+    forget: () => {
+      hold?.(null);
+      hold = null;
+    },
+  };
+}
+
+function heldTurn(running: Animation[]): HeldTurn {
+  const stop = stopCurrent;
+  const length = Math.max(...running.map(({ effect }) => Number(effect?.getTiming().duration)));
+  let shown = 0;
+  const to = (share: number) => {
+    shown = share;
+    // Just short of its end, where the browser would take the pictures away.
+    for (const animation of running) animation.currentTime = Math.min(share, 0.999) * length;
+  };
+  for (const animation of running) animation.pause();
+  to(0);
+  const fall = (target: number) =>
+    new Promise<void>((resolve) => {
+      let last = performance.now();
+      const step = (time: number) => {
+        const elapsed = Math.min(50, Math.max(4, time - last));
+        last = time;
+        const next =
+          target + (shown - target) * Math.exp((-5 * elapsed) / motionSettings().duration);
+        if (Math.abs(next - target) < 0.004) {
+          to(target);
+          return resolve();
+        }
+        to(next);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  return {
+    to,
+    finish: async () => {
+      await fall(1);
+      stop();
+    },
+    undo: async (turnBack) => {
+      await fall(0);
+      quiet = true;
+      await turnBack();
+      quiet = false;
+      stop();
+    },
+  };
+}
+
+/** The color of the book's paper, for the picture of a book as it opens and closes. */
+function paperOf(element: HTMLElement | null): string {
+  const color = element && getComputedStyle(element).getPropertyValue("--reader-page").trim();
+  return color || "transparent";
+}
+
 /** Turn a page of a book, animated as the reader chose. */
 export async function animateTurn(page: TurningPage, turn: () => Promise<void>): Promise<void> {
   const { host } = page;
-  if (!host || !motionOn("turns")) return turn();
+  if (quiet) return turn();
+  const held = hold;
+  hold = null;
+  if (!host || !motionOn("turns")) {
+    held?.(null);
+    return turn();
+  }
   stopCurrent();
   const before = page.metrics();
   host.style.viewTransitionName = "komori-page";
+  setVariables({ "--motion-turn-ease": held ? "linear" : "cubic-bezier(0.22, 0.8, 0.3, 1)" });
   await animate(
     `turn-${motionSettings().turns}`,
     async () => {
@@ -100,7 +197,21 @@ export async function animateTurn(page: TurningPage, turn: () => Promise<void>):
       });
     },
     () => host.style.removeProperty("view-transition-name"),
+    held ? (running) => held(running?.length ? heldTurn(running) : null) : undefined,
   );
+}
+
+/** How long the open book may take to put on a new theme with the rest of the screen. */
+const REPAINT_MS = 40;
+
+/** Change a theme, the old colors fading into the new ones. */
+export function crossfade(change: () => void): void {
+  if (!motionOn("themes")) return change();
+  stopCurrent();
+  void animate("theme", async () => {
+    flushSync(change);
+    await new Promise((resolve) => setTimeout(resolve, REPAINT_MS));
+  });
 }
 
 type RouteMotion = "open" | "close" | "page";
@@ -159,18 +270,6 @@ function coverOf({ pathname }: Location): HTMLElement | null {
   );
 }
 
-/** Name a cover for its flight to or from the middle of the window. */
-function nameCover(cover: HTMLElement | null): void {
-  if (!cover) return;
-  const box = cover.getBoundingClientRect();
-  cover.style.viewTransitionName = "komori-cover";
-  setVariables({
-    "--motion-cover-x": `${innerWidth / 2 - (box.left + box.width / 2)}px`,
-    "--motion-cover-y": `${innerHeight / 2 - (box.top + box.height / 2)}px`,
-    "--motion-cover-scale": String((innerHeight * 0.8) / box.height),
-  });
-}
-
 async function animateRoute(
   motion: RouteMotion,
   from: Location,
@@ -179,16 +278,32 @@ async function animateRoute(
 ): Promise<void> {
   stopCurrent();
   let cover: HTMLElement | null = null;
-  if (motion === "open") nameCover((cover = coverOf(to)));
+  let kind: string = motion;
+  const setPaper = () =>
+    setVariables({ "--motion-paper": paperOf(document.querySelector(".reader-shell")) });
+  if (motion !== "page") {
+    // The cover and the book share a name, so the browser grows one into the other. A book
+    // without its card in view has nothing to grow from, and comes and goes on its own.
+    const { books } = motionSettings();
+    if (motion === "open" && books !== "fade") cover = coverOf(to);
+    if (cover) cover.style.viewTransitionName = "komori-book";
+    kind = `${motion}-${motion === "open" && books !== "fade" && !cover ? "alone" : books}`;
+    if (motion === "close") setPaper();
+  }
   if (motion === "page") {
     const inline = getComputedStyle(document.documentElement).direction === "rtl" ? -1 : 1;
     setVariables({ "--motion-x": `${(isForward(from, to) ? 32 : -32) * inline}px` });
   }
   await animate(
-    motion,
+    kind,
     async () => {
       await commit();
-      if (motion === "close") nameCover((cover = coverOf(from)));
+      if (motion === "open") setPaper();
+      if (motion !== "close" || kind === "close-fade") return;
+      cover = coverOf(from);
+      if (cover) cover.style.viewTransitionName = "komori-book";
+      else if (document.documentElement.dataset.motionKind === kind)
+        document.documentElement.dataset.motionKind = "close-alone";
     },
     () => cover?.style.removeProperty("view-transition-name"),
   );
@@ -239,6 +354,14 @@ export function useMotion(): Location {
       if (latest.current.location === location) await animateRoute(motion!, from, location, commit);
     })();
   }, [held, motion, location]);
+
+  const { pathname } = held ? shown : location;
+  useEffect(() => {
+    const content = document.getElementById("main-content");
+    if (!content || !motionSupported) return;
+    if (pathname === "/library") return animateLibrary(content);
+    if (pathname === "/statistics") return countNumbers(content);
+  }, [pathname]);
 
   return held ? shown : location;
 }

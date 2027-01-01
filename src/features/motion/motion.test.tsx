@@ -4,7 +4,10 @@ import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Glide, useBookGlide } from "./glide";
+import { rearranged } from "./library";
 import { readMotionSettings } from "./motionSettings";
+import { countedText } from "./numbers";
+import { popupOrigin } from "./popup";
 import {
   animateTurn,
   isForward,
@@ -27,6 +30,37 @@ describe("motion settings", () => {
     expect(
       readMotionSettings('{"enabled":false,"turns":"spin","scrolling":1,"duration":5000}'),
     ).toEqual({ ...readMotionSettings(null), enabled: false, duration: 1000 });
+  });
+});
+
+describe("the Library's cards", () => {
+  it("tells a new order or other books from the same list drawn again", () => {
+    expect(rearranged(["a", "b", "c"], ["a", "b", "c"])).toBe(false);
+    // More rows come in below without moving anything.
+    expect(rearranged(["a", "b"], ["a", "b", "c"])).toBe(false);
+    expect(rearranged(["a", "b", "c"], ["c", "b", "a"])).toBe(true);
+    expect(rearranged(["a", "b", "c"], ["a", "c"])).toBe(true);
+  });
+});
+
+describe("counting numbers", () => {
+  it("keeps each number's separators and decimals", () => {
+    expect(countedText("1,234", 0.5)).toBe("617");
+    expect(countedText("12,345 read", 0.5)).toBe("6,173 read");
+    expect(countedText("12.5", 0.5)).toBe("6.3");
+    expect(countedText("8.1M", 0)).toBe("0.0M");
+    expect(countedText("2h 30m", 0.5)).toBe("1h 15m");
+    expect(countedText("1.234.567", 1)).toBe("1.234.567");
+    expect(countedText("\u2014", 0.5)).toBe("\u2014");
+  });
+});
+
+describe("the lookup popup", () => {
+  const popup = { left: 100, top: 200, width: 400, height: 300 };
+  it("grows from the side its word is on", () => {
+    expect(popupOrigin({ left: 150, right: 170, top: 170, bottom: 190 }, popup)).toBe("60px 0%");
+    expect(popupOrigin({ left: 520, right: 540, top: 250, bottom: 290 }, popup)).toBe("100% 70px");
+    expect(popupOrigin({ left: 150, right: 170, top: 510, bottom: 530 }, popup)).toBe("60px 100%");
   });
 });
 

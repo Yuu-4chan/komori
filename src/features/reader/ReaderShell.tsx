@@ -129,6 +129,8 @@ import type { NotePassage, NoteStore } from "./notes";
 import { commandTarget, escapeReturnWindow, matchesModifiers, shortcutCommand } from "./shortcuts";
 import { popupShortcut } from "./popupShortcuts";
 import { useBookGlide } from "../motion/glide"; // motion-test
+import { dragPages, usePageDrag } from "../motion/pageDrag"; // motion-test
+import { usePopupOrigin } from "../motion/popup"; // motion-test
 import { libraryCache, libraryReturn } from "../library/libraryCache";
 import { amountOf } from "../../i18n/amounts";
 import { bookLinkOf } from "./bookLinks";
@@ -770,7 +772,9 @@ export function ReaderShell({
       // The book's tooltips, menus and browser keys are Komori's too.
       const unguard = guardDocument(document);
       autoscroll.current?.addDocument(document);
+      const undrag = dragPages(document); // motion-test
       contentCleanups.current.set(document, () => {
+        undrag(); // motion-test
         autoscroll.current?.removeDocument(document);
         document.defaultView?.removeEventListener("blur", blur);
         unguard();
@@ -874,6 +878,8 @@ export function ReaderShell({
     fontsKnown,
   );
   const glide = useBookGlide({ scrollBy, scrollWithin, chapterEdge }); // motion-test
+  usePageDrag({ host: hostRef, turnPage, pageTurns }); // motion-test
+  usePopupOrigin(lookups[0]); // motion-test
   highlightPointerMatchRef.current = highlightPointerMatch;
   const bookReady = status === "ready";
   useEffect(() => {
