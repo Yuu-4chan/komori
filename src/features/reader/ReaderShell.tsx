@@ -128,6 +128,7 @@ import { ReaderWikipediaPopup } from "./ReaderWikipediaPopup";
 import type { NotePassage, NoteStore } from "./notes";
 import { commandTarget, escapeReturnWindow, matchesModifiers, shortcutCommand } from "./shortcuts";
 import { popupShortcut } from "./popupShortcuts";
+import { useBookGlide } from "../motion/glide"; // motion-test
 import { libraryCache, libraryReturn } from "../library/libraryCache";
 import { amountOf } from "../../i18n/amounts";
 import { bookLinkOf } from "./bookLinks";
@@ -872,6 +873,7 @@ export function ReaderShell({
     readerFuriganaStyle,
     fontsKnown,
   );
+  const glide = useBookGlide({ scrollBy, scrollWithin, chapterEdge }); // motion-test
   highlightPointerMatchRef.current = highlightPointerMatch;
   const bookReady = status === "ready";
   useEffect(() => {
@@ -1566,7 +1568,7 @@ export function ReaderShell({
         const extent =
           (scrollAxis === "horizontal" ? viewport?.clientWidth : viewport?.clientHeight) ?? 0;
         const distance = arrowScrollDistance(extent);
-        if (!scrollBy(direction === "advance" ? distance : -distance)) return;
+        if (!glide.scrollBy(direction === "advance" ? distance : -distance)) return; // motion-test
         closeLookup();
       } else {
         stopWheelTurns();
@@ -1602,7 +1604,7 @@ export function ReaderShell({
         // A chapter shown alone turns to its neighbour only after the saved number of wheel
         // steps at its edge, as paginated pages do.
         if (readerViewMode === "semi-continuous") {
-          const scrolled = crossingChapter.current ? "edge" : scrollWithin(distance);
+          const scrolled = crossingChapter.current ? "edge" : glide.scrollWithin(distance); // motion-test
           if (scrolled === "unavailable") return;
           event.preventDefault();
           if (scrolled === "scrolled") {
@@ -1629,7 +1631,7 @@ export function ReaderShell({
           retreatSidebar();
           return;
         }
-        if (!scrollBy(distance)) return;
+        if (!glide.scrollBy(distance)) return; // motion-test
         closeLookup();
         event.preventDefault();
         retreatSidebar();

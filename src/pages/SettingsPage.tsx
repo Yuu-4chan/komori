@@ -37,6 +37,7 @@ import {
   type SettingsMatch,
   type SettingsSectionId,
 } from "../features/settings/settingsSearch";
+import { MotionSettingsCard } from "../features/motion/MotionSettingsCard"; // motion-test
 import { GeneralSettings } from "../features/startup/GeneralSettings";
 import { ShortcutSettings } from "../features/reader/ShortcutSettings";
 import { useI18n } from "../i18n/i18n";
@@ -292,6 +293,7 @@ export function SettingsPage() {
                   <AppThemeSettings />
                   <LibrarySettings />
                   <GeneralSettings />
+                  <MotionSettingsCard /> {/* motion-test */}
                 </>
               )}
               {section === "storage" && <StorageSettings />}
