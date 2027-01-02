@@ -1,4 +1,4 @@
-/* The animations experiment. The root carries data-motion while it is on, and data-motion-kind
+/* Komori's animations. The root carries data-motion while it is on, and data-motion-kind
    while a View Transition runs; transitions.ts sets the --motion-* values. */
 
 :root {
@@ -362,11 +362,11 @@
 
 /* The card's segmented choice, as wide as the other rows' controls. */
 .motion-row > .segmented-control {
-  width: 18rem;
-  grid-auto-columns: minmax(0, 1fr);
+  min-width: 18rem;
+  grid-auto-columns: minmax(max-content, 1fr);
 }
 
 .motion-row > .segmented-control button {
   min-height: 1.9rem;
-  padding: 0;
+  padding: 0 0.6rem;
 }

@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-
 import { isAndroid } from "../../app/platform";
 
 /** How a page of a book turns. */
@@ -24,18 +22,51 @@ const switches = [
 ] as const;
 export type MotionSwitch = (typeof switches)[number];
 
-export interface MotionSettings extends Record<MotionSwitch, boolean> {
-  enabled: boolean;
+/** The saved choices of Settings > General's Animations card. */
+export interface AnimationPreferences extends Record<MotionSwitch, boolean> {
+  /** Absent until the reader chooses: Komori then does as Windows' "Animation effects" does. */
+  enabled?: boolean;
   turns: TurnStyle;
   books: BookStyle;
   /** How long an animation takes, in milliseconds. */
   duration: number;
 }
 
+/** Keep in step with `ANIMATION_DURATIONS` in `appearance_preferences.rs`. */
 export const motionDuration = { min: 50, max: 1000, step: 10 } as const;
 
-/** Kept apart from the saved appearance record, so removing the experiment leaves no trace there. */
-const KEY = "komori.motion-test";
+export const defaultAnimations: AnimationPreferences = {
+  turns: "slide",
+  books: "page",
+  drag: true,
+  scrolling: true,
+  pages: true,
+  covers: true,
+  cards: true,
+  popup: true,
+  statistics: true,
+  themes: true,
+  duration: 220,
+};
+
+/** The valid fields of `value`, each on its own. */
+export function validAnimations(value: unknown): Partial<AnimationPreferences> {
+  if (!value || typeof value !== "object") return {};
+  const record = value as Record<string, unknown>;
+  const { books, duration, turns } = record;
+  return {
+    ...Object.fromEntries(
+      ["enabled", ...switches].flatMap((key) =>
+        typeof record[key] === "boolean" ? [[key, record[key]]] : [],
+      ),
+    ),
+    ...(turnStyles.includes(turns) && { turns: turns as TurnStyle }),
+    ...(bookStyles.includes(books) && { books: books as BookStyle }),
+    ...(Number.isInteger(duration) &&
+      (duration as number) >= motionDuration.min &&
+      (duration as number) <= motionDuration.max && { duration: duration as number }),
+  };
+}
 
 /** The phone draws its own motion, and a browser without View Transitions has none to offer. */
 export const motionSupported =
@@ -43,68 +74,29 @@ export const motionSupported =
   typeof document !== "undefined" &&
   typeof document.startViewTransition === "function";
 
+const reducedMotionQuery = () => window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
 /** Whether Windows' "Animation effects" are off. */
 export function reducedMotion(): boolean {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  return reducedMotionQuery()?.matches ?? false;
 }
 
-function defaults(): MotionSettings {
-  return {
-    // Until the reader chooses, Komori does as Windows does.
-    enabled: !reducedMotion(),
-    turns: "slide",
-    books: "page",
-    drag: true,
-    scrolling: true,
-    pages: true,
-    covers: true,
-    cards: true,
-    popup: true,
-    statistics: true,
-    themes: true,
-    duration: 220,
-  };
+/** Calls `listener` when Windows' "Animation effects" are switched, until the returned stop. */
+export function onReducedMotion(listener: () => void): () => void {
+  const query = reducedMotionQuery();
+  query?.addEventListener?.("change", listener);
+  return () => query?.removeEventListener?.("change", listener);
 }
 
-export function readMotionSettings(text: string | null): MotionSettings {
-  const base = defaults();
-  let saved: Partial<Record<keyof MotionSettings, unknown>> = {};
-  try {
-    saved = (JSON.parse(text ?? "{}") as typeof saved | null) ?? {};
-  } catch {
-    // An unreadable record is as none.
-  }
-  const flag = (key: "enabled" | MotionSwitch) =>
-    typeof saved[key] === "boolean" ? saved[key] : base[key];
-  const { books, duration, turns } = saved;
-  return {
-    ...base,
-    ...Object.fromEntries(switches.map((key) => [key, flag(key)])),
-    enabled: flag("enabled"),
-    turns: turnStyles.includes(turns) ? (turns as TurnStyle) : base.turns,
-    books: bookStyles.includes(books) ? (books as BookStyle) : base.books,
-    duration:
-      typeof duration === "number" && Number.isFinite(duration)
-        ? Math.min(motionDuration.max, Math.max(motionDuration.min, Math.round(duration)))
-        : base.duration,
-  };
-}
+/** What plays now. The code that animates runs outside React as well, so it is kept here. */
+let settings = defaultAnimations;
 
-function load(): MotionSettings {
-  try {
-    return readMotionSettings(localStorage.getItem(KEY));
-  } catch {
-    return readMotionSettings(null);
-  }
-}
+const animating = () => motionSupported && (settings.enabled ?? !reducedMotion());
 
-let settings = load();
-const listeners = new Set<() => void>();
-
-/** The stylesheet reads what is on from the root element; nothing there is as before. */
-function apply(): void {
+/** The stylesheet reads what is on from the root element; nothing there is no animation. */
+function markRoot(): void {
   const root = document.documentElement;
-  if (!motionSupported || !settings.enabled) {
+  if (!animating()) {
     root.removeAttribute("data-motion");
     root.style.removeProperty("--motion-duration");
     return;
@@ -116,32 +108,20 @@ function apply(): void {
   );
   root.style.setProperty("--motion-duration", `${settings.duration}ms`);
 }
-apply();
 
-export function motionSettings(): MotionSettings {
+/** Puts the saved choices to use, following Windows while the reader has not chosen. */
+export function applyAnimations(next: AnimationPreferences): () => void {
+  settings = next;
+  markRoot();
+  return motionSupported ? onReducedMotion(markRoot) : () => {};
+}
+
+export function motionSettings(): AnimationPreferences {
   return settings;
 }
 
 /** Whether one kind of animation plays. */
 export function motionOn(kind: "turns" | "books" | MotionSwitch): boolean {
-  if (!motionSupported || !settings.enabled) return false;
+  if (!animating()) return false;
   return kind === "turns" || kind === "books" ? settings[kind] !== "none" : settings[kind];
-}
-
-export function updateMotionSettings(change: Partial<MotionSettings>): void {
-  settings = { ...settings, ...change };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    // It still holds until Komori closes.
-  }
-  apply();
-  for (const listener of listeners) listener();
-}
-
-export function useMotionSettings(): MotionSettings {
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, motionSettings);
 }

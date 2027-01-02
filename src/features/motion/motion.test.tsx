@@ -1,11 +1,18 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AppearanceProvider } from "../appearance/AppearanceProvider";
+import {
+  normalizeAppearancePreferences,
+  type AppearancePreferences,
+} from "../appearance/appearancePreferences";
 import { Glide, useBookGlide } from "./glide";
 import { rearranged } from "./library";
-import { readMotionSettings } from "./motionSettings";
+import { defaultAnimations } from "./motionSettings";
+import { MotionSettingsCard } from "./MotionSettingsCard";
 import { countedText } from "./numbers";
 import { popupOrigin } from "./popup";
 import {
@@ -22,14 +29,95 @@ const at = (path: string) => {
   return { pathname, search: search ? `?${search}` : "" };
 };
 
+/** Windows' "Animation effects", off or on, as the browser reports them. */
+function stubReducedMotion(reduced: boolean) {
+  const listeners = new Set<() => void>();
+  const query = {
+    matches: reduced,
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  };
+  vi.stubGlobal("matchMedia", () => query);
+  return (next: boolean) => {
+    query.matches = next;
+    for (const listener of listeners) listener();
+  };
+}
+
 describe("motion settings", () => {
-  it("follows the system until a choice is saved, and ignores a broken record", () => {
-    expect(readMotionSettings(null)).toMatchObject({ enabled: true, turns: "slide" });
-    expect(readMotionSettings("{")).toEqual(readMotionSettings(null));
-    expect(readMotionSettings("null")).toEqual(readMotionSettings(null));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    Reflect.deleteProperty(document, "startViewTransition");
+    document.documentElement.removeAttribute("data-motion");
+  });
+
+  it("keeps each valid saved choice and the defaults for the rest", () => {
+    expect(normalizeAppearancePreferences({ animations: null })).toEqual({});
+    expect(normalizeAppearancePreferences({ animations: "on" })).toEqual({});
     expect(
-      readMotionSettings('{"enabled":false,"turns":"spin","scrolling":1,"duration":5000}'),
-    ).toEqual({ ...readMotionSettings(null), enabled: false, duration: 1000 });
+      normalizeAppearancePreferences({
+        animations: { enabled: false, turns: "curl", books: "cover", drag: 1, duration: 5000 },
+      }),
+    ).toEqual({ animations: { ...defaultAnimations, enabled: false, books: "cover" } });
+  });
+
+  it("follows Windows until the reader chooses, then saves every choice", async () => {
+    const switchWindows = stubReducedMotion(true);
+    const saved: AppearancePreferences[] = [];
+    const user = userEvent.setup();
+    render(
+      <AppearanceProvider
+        store={{ load: async () => ({}), save: async (next) => void saved.push(next) }}
+      >
+        <MotionSettingsCard />
+      </AppearanceProvider>,
+    );
+    const enable = await screen.findByRole("switch", { name: "Enable animations" });
+    expect(enable).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText("Page turns")).not.toBeInTheDocument();
+    act(() => switchWindows(false));
+    expect(enable).toHaveAttribute("aria-checked", "true");
+    act(() => switchWindows(true));
+    expect(enable).toHaveAttribute("aria-checked", "false");
+
+    await user.click(enable);
+    const turns = screen.getByRole("group", { name: "Page turns" });
+    await user.click(within(turns).getByRole("button", { name: "Fade" }));
+    await user.click(screen.getByRole("switch", { name: "Reader popup" }));
+    await user.click(screen.getByRole("button", { name: "Increase Duration" }));
+    await waitFor(() =>
+      expect(saved.at(-1)?.animations).toEqual({
+        ...defaultAnimations,
+        enabled: true,
+        turns: "fade",
+        popup: false,
+        duration: 230,
+      }),
+    );
+  });
+
+  it("marks the root with what plays, and plays nothing while off", async () => {
+    const switchWindows = stubReducedMotion(true);
+    Object.assign(document, { startViewTransition: () => {} });
+    vi.resetModules();
+    const { applyAnimations, motionOn } = await import("./motionSettings");
+    const root = document.documentElement;
+    let stop = applyAnimations({ ...defaultAnimations, popup: false, books: "none" });
+    expect(root).not.toHaveAttribute("data-motion");
+    expect(motionOn("turns")).toBe(false);
+    switchWindows(false);
+    expect(root.dataset.motion).toBe("on drag scrolling pages covers cards statistics themes");
+    expect([motionOn("turns"), motionOn("books"), motionOn("popup")]).toEqual([true, false, false]);
+    stop();
+    // A choice of the reader's own holds over Windows.
+    stop = applyAnimations({ ...defaultAnimations, enabled: false });
+    expect(root).not.toHaveAttribute("data-motion");
+    switchWindows(true);
+    stop();
+    stop = applyAnimations({ ...defaultAnimations, enabled: true });
+    expect(root).toHaveAttribute("data-motion");
+    stop();
   });
 });
 

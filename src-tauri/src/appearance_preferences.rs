@@ -255,6 +255,86 @@ impl AppCustomTheme {
     }
 }
 
+/// How a page of a book turns, how a book opens from its card, and an animation's length in
+/// milliseconds. Keep in step with `src/features/motion/motionSettings.ts`.
+const ANIMATION_TURNS: [&str; 3] = ["slide", "fade", "none"];
+const ANIMATION_BOOKS: [&str; 4] = ["page", "cover", "fade", "none"];
+const ANIMATION_DURATIONS: std::ops::RangeInclusive<i64> = 50..=1000;
+
+/// What moves in the Windows app. Without `enabled`, Komori does as Windows does.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Animations {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    turns: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    books: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    drag: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    scrolling: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pages: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    covers: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cards: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    popup: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    statistics: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    themes: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    duration: Option<i64>,
+}
+
+impl Animations {
+    fn is_valid(&self) -> bool {
+        self.turns
+            .as_deref()
+            .is_none_or(|style| ANIMATION_TURNS.contains(&style))
+            && self
+                .books
+                .as_deref()
+                .is_none_or(|style| ANIMATION_BOOKS.contains(&style))
+            && self
+                .duration
+                .is_none_or(|duration| ANIMATION_DURATIONS.contains(&duration))
+    }
+
+    /// Keep each valid field of a stored record and drop the rest.
+    fn from_stored(value: &Value) -> Self {
+        let flag = |name: &str| value.get(name).and_then(Value::as_bool);
+        let choice = |name: &str, choices: &[&str]| {
+            value
+                .get(name)
+                .and_then(Value::as_str)
+                .filter(|chosen| choices.contains(chosen))
+                .map(str::to_owned)
+        };
+        Self {
+            enabled: flag("enabled"),
+            turns: choice("turns", &ANIMATION_TURNS),
+            books: choice("books", &ANIMATION_BOOKS),
+            drag: flag("drag"),
+            scrolling: flag("scrolling"),
+            pages: flag("pages"),
+            covers: flag("covers"),
+            cards: flag("cards"),
+            popup: flag("popup"),
+            statistics: flag("statistics"),
+            themes: flag("themes"),
+            duration: value
+                .get("duration")
+                .and_then(Value::as_i64)
+                .filter(|duration| ANIMATION_DURATIONS.contains(duration)),
+        }
+    }
+}
+
 /// The fonts picked while reading a Chinese, Japanese or Korean book, kept apart from the Asian font.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -431,6 +511,8 @@ pub struct AppearancePreferences {
     accent_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reader_wheel_step: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    animations: Option<Animations>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     middle_click_autoscroll: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -682,6 +764,7 @@ impl AppearancePreferences {
                 .app_icon
                 .as_deref()
                 .is_none_or(|icon| crate::app_icon::APP_ICONS.contains(&icon))
+            && self.animations.as_ref().is_none_or(Animations::is_valid)
             && self
                 .reader_popup_hover_delay
                 .is_none_or(|delay| POPUP_HOVER_DELAYS.contains(&delay))
@@ -994,6 +1077,10 @@ impl AppearancePreferences {
                 .filter(|color| valid_accent(color))
                 .map(str::to_owned),
             reader_wheel_step: number("readerWheelStep").filter(|step| valid_wheel_step(*step)),
+            animations: value
+                .get("animations")
+                .filter(|stored| stored.is_object())
+                .map(Animations::from_stored),
             middle_click_autoscroll: value.get("middleClickAutoscroll").and_then(Value::as_bool),
             reader_chapter_wheel_threshold: number("readerChapterWheelThreshold")
                 .filter(|steps| (1..=20).contains(steps)),
@@ -1805,6 +1892,7 @@ mod tests {
             reader_asian_font_by_language: None,
             accent_color: Some(accent.into()),
             reader_wheel_step: Some(wheel_step),
+            animations: None,
             middle_click_autoscroll: None,
             reader_chapter_wheel_threshold: None,
             reader_font_size: Some(font_size),
@@ -2002,6 +2090,66 @@ mod tests {
             assert_eq!(loaded.interface_language, None);
             assert_eq!(loaded.theme.as_deref(), Some("dark"));
             assert_eq!(interface_language(&database), "en");
+        }
+    }
+
+    #[test]
+    fn animations_persist_and_validate_independently() {
+        let directory = tempdir().unwrap();
+        let database = directory.path().join("library.sqlite3");
+        let chosen = AppearancePreferences {
+            animations: Some(Animations {
+                enabled: Some(true),
+                turns: Some("fade".into()),
+                books: Some("cover".into()),
+                popup: Some(false),
+                duration: Some(300),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(save(&database, &chosen).unwrap());
+        assert_eq!(load(&database).unwrap(), chosen);
+        assert_eq!(
+            serde_json::to_value(&chosen).unwrap()["animations"],
+            serde_json::json!({
+                "enabled": true, "turns": "fade", "books": "cover", "popup": false, "duration": 300
+            })
+        );
+        for invalid in [
+            serde_json::json!({"turns": "curl"}),
+            serde_json::json!({"books": "slide"}),
+            serde_json::json!({"duration": 49}),
+            serde_json::json!({"duration": 1001}),
+        ] {
+            let animations = Some(serde_json::from_value(invalid).unwrap());
+            let refused = AppearancePreferences {
+                animations,
+                ..Default::default()
+            };
+            assert!(!save(&database, &refused).unwrap());
+            assert_eq!(load(&database).unwrap(), chosen);
+        }
+        let connection = open_catalog(&database).unwrap();
+        for (record, kept) in [
+            (
+                r#"{"animations":{"enabled":1,"turns":"curl","books":"fade","drag":false,"duration":5000}}"#,
+                Some(Animations {
+                    books: Some("fade".into()),
+                    drag: Some(false),
+                    ..Default::default()
+                }),
+            ),
+            (r#"{"animations":true}"#, None),
+            (r#"{"theme":"dark"}"#, None),
+        ] {
+            connection
+                .execute(
+                    "UPDATE preferences SET value = ?1 WHERE name = 'appearance'",
+                    [record],
+                )
+                .unwrap();
+            assert_eq!(load_from(&connection).unwrap().animations, kept);
         }
     }
 

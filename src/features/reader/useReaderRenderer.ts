@@ -11,7 +11,7 @@ import {
   type ReaderViewMode,
   type ReaderWritingMode,
 } from "./presentation";
-import { animateTurn } from "../motion/transitions"; // motion-test
+import { animateTurn } from "../motion/transitions";
 import { ReaderPositionSaver } from "./readingPosition";
 import { registerWindowFlush } from "../../app/windowLifecycle";
 import type { LookupTriggerPreferences } from "./lookupTriggers";
@@ -666,7 +666,6 @@ export function useReaderRenderer(
     setState((current) => (current.factory === factory ? { ...current, turning: true } : current));
     void (async () => {
       try {
-        // motion-test: back to awaiting `turn()` alone
         const turn = () =>
           direction === "advance" ? active.renderer.advancePage() : active.renderer.retreatPage();
         await animateTurn(

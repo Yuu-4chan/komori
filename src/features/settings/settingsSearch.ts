@@ -21,6 +21,18 @@ export const settingsIndex = {
     "startup.checkForUpdates",
     "autoscroll.label",
     "updates.title",
+    "motion.enable",
+    "motion.turns",
+    "motion.books",
+    "motion.drag",
+    "motion.scrolling",
+    "motion.pages",
+    "motion.popup",
+    "motion.cards",
+    "motion.covers",
+    "motion.statistics",
+    "motion.themes",
+    "motion.duration",
   ],
   storage: [
     "storage.title",
@@ -208,6 +220,11 @@ const rowSelector = [
   "tr",
   ".settings-card__heading",
 ].join(", ");
+
+/** The switch marked in place of a setting whose row shows only while that switch is on. */
+export function switchOf(setting: MessageKey): MessageKey | null {
+  return setting.startsWith("motion.") ? "motion.enable" : null;
+}
 
 /** The row in `content` carrying `label`, once its section shows it. */
 export function settingRow(content: HTMLElement, label: string): HTMLElement | null {

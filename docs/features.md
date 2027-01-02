@@ -288,7 +288,10 @@ Nine categories in three groups (Application: General, Storage, Shortcuts; Readi
   custom theme, initially Hojicha), Library (card size and book folders) and Startup and behavior (launch
   at startup, start in tray, restore last book, remember window size and position, minimize to tray, middle-click
   autoscroll, check for updates automatically) with an Updates row (version, Check for
-  updates). A found update opens a dialog with its changes, Later and Install and restart. The interface reads in English, Japanese, Simplified or Traditional
+  updates) and Animations (one switch for all, initially as Windows' animation effects are; then page turns as
+  slide or fade, books opening as their page, cover or a fade, and a switch each for dragging pages, smooth
+  scrolling, switching screens, the reader popup, sorting and filtering, loading covers, Statistics and themes,
+  with one duration). A found update opens a dialog with its changes, Later and Install and restart. The interface reads in English, Japanese, Simplified or Traditional
   Chinese, Korean, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Dutch, Polish,
   Swedish, Norwegian, Danish, Finnish, Greek, Turkish, Arabic (the interface mirrors, right to
   left), Hindi, Thai, Vietnamese or Indonesian; books, dictionaries and Anki data keep their own

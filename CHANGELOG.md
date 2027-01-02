@@ -2,6 +2,12 @@
 
 All notable changes to Komori are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Animations for turning pages, opening and closing books, switching screens, scrolling, the lookup popup, the Library, Statistics and themes, on the PC. Settings > General > Animations switches each on or off and sets how long they take. They start on or off as Windows' own animation effects are.
+- Pages can be dragged with the mouse, from beside the text or from a picture, while animations are on.
+- Statistics opens at once with what it showed last, in place of loading on every visit.
+
 ## 2.10.2
 
 - Books that list their illustrator before their author show the author. Books already in your library are corrected the next time Komori starts, as are authors you changed in the files themselves.

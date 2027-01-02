@@ -128,9 +128,9 @@ import { ReaderWikipediaPopup } from "./ReaderWikipediaPopup";
 import type { NotePassage, NoteStore } from "./notes";
 import { commandTarget, escapeReturnWindow, matchesModifiers, shortcutCommand } from "./shortcuts";
 import { popupShortcut } from "./popupShortcuts";
-import { useBookGlide } from "../motion/glide"; // motion-test
-import { dragPages, usePageDrag } from "../motion/pageDrag"; // motion-test
-import { usePopupOrigin } from "../motion/popup"; // motion-test
+import { useBookGlide } from "../motion/glide";
+import { dragPages, usePageDrag } from "../motion/pageDrag";
+import { usePopupOrigin } from "../motion/popup";
 import { libraryCache, libraryReturn } from "../library/libraryCache";
 import { amountOf } from "../../i18n/amounts";
 import { bookLinkOf } from "./bookLinks";
@@ -772,9 +772,9 @@ export function ReaderShell({
       // The book's tooltips, menus and browser keys are Komori's too.
       const unguard = guardDocument(document);
       autoscroll.current?.addDocument(document);
-      const undrag = dragPages(document); // motion-test
+      const undrag = dragPages(document);
       contentCleanups.current.set(document, () => {
-        undrag(); // motion-test
+        undrag();
         autoscroll.current?.removeDocument(document);
         document.defaultView?.removeEventListener("blur", blur);
         unguard();
@@ -877,9 +877,9 @@ export function ReaderShell({
     readerFuriganaStyle,
     fontsKnown,
   );
-  const glide = useBookGlide({ scrollBy, scrollWithin, chapterEdge }); // motion-test
-  usePageDrag({ host: hostRef, turnPage, pageTurns }); // motion-test
-  usePopupOrigin(lookups[0]); // motion-test
+  const glide = useBookGlide({ scrollBy, scrollWithin, chapterEdge });
+  usePageDrag({ host: hostRef, turnPage, pageTurns });
+  usePopupOrigin(lookups[0]);
   highlightPointerMatchRef.current = highlightPointerMatch;
   const bookReady = status === "ready";
   useEffect(() => {
@@ -1574,7 +1574,7 @@ export function ReaderShell({
         const extent =
           (scrollAxis === "horizontal" ? viewport?.clientWidth : viewport?.clientHeight) ?? 0;
         const distance = arrowScrollDistance(extent);
-        if (!glide.scrollBy(direction === "advance" ? distance : -distance)) return; // motion-test
+        if (!glide.scrollBy(direction === "advance" ? distance : -distance)) return;
         closeLookup();
       } else {
         stopWheelTurns();
@@ -1610,7 +1610,7 @@ export function ReaderShell({
         // A chapter shown alone turns to its neighbour only after the saved number of wheel
         // steps at its edge, as paginated pages do.
         if (readerViewMode === "semi-continuous") {
-          const scrolled = crossingChapter.current ? "edge" : glide.scrollWithin(distance); // motion-test
+          const scrolled = crossingChapter.current ? "edge" : glide.scrollWithin(distance);
           if (scrolled === "unavailable") return;
           event.preventDefault();
           if (scrolled === "scrolled") {
@@ -1637,7 +1637,7 @@ export function ReaderShell({
           retreatSidebar();
           return;
         }
-        if (!glide.scrollBy(distance)) return; // motion-test
+        if (!glide.scrollBy(distance)) return;
         closeLookup();
         event.preventDefault();
         retreatSidebar();
