@@ -57,7 +57,7 @@ Reader lookup stays within the reading area beside the selected or scanned text.
 
 Most hierarchy comes from surface color, spacing, and internal dividers. Reusable low and medium shadows support cards, menus, and dialogs. Covers have their own offset shadows and a small hover lift. Lookup is a borderless floating sheet: soft offset shadows separate it from the book, including in dark themes; it has no perimeter ring.
 
-Fast control transitions use the shared fast duration and easing; cover transitions use the normal duration. Existing reduced-motion styles disable transitions and reduce animations to a single short iteration. Shadow and motion values remain defined in the application styles.
+Fast control transitions use the shared fast duration and easing; cover transitions use the normal duration. Reduced-motion styles disable transitions and reduce animations to a single short iteration, unless the reader switches Komori's own animations on (Settings > General > Animations). Those share one saved duration, `--motion-duration` (220 ms by default), which each scales. Shadow and motion values remain defined in the application styles.
 
 ## Shapes
 

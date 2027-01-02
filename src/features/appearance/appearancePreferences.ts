@@ -1,5 +1,10 @@
 import { type AppIconId, defaultAppIcon, isAppIcon } from "../../brand/appIcons";
 import {
+  defaultAnimations,
+  validAnimations,
+  type AnimationPreferences,
+} from "../motion/motionSettings";
+import {
   defaultWordAudioSources,
   normalizeWordAudioSources,
   type WordAudioSource,
@@ -230,6 +235,8 @@ export interface AppearancePreferences
   librarySeriesFromTitles: boolean;
   /** How far one mouse wheel step scrolls a continuous book, in CSS pixels. */
   readerWheelStep: number;
+  /** What moves in the Windows app, and for how long. */
+  animations: AnimationPreferences;
   middleClickAutoscroll: boolean;
   readerChapterWheelThreshold: number;
   /** The Reader's base font size in CSS pixels. */
@@ -348,6 +355,7 @@ export const defaultAppearance: AppearancePreferences = {
   libraryCardSize: libraryCardSize.default,
   librarySeriesFromTitles: true,
   readerWheelStep: readerWheelStep.default,
+  animations: defaultAnimations,
   middleClickAutoscroll: true,
   readerChapterWheelThreshold: readerChapterWheelThreshold.default,
   readerFontSize: readerFontSize.default,
@@ -453,6 +461,7 @@ export function normalizeAppearancePreferences(value: unknown): Partial<Appearan
     libraryCardSize: savedCardSize,
     librarySeriesFromTitles,
     readerWheelStep,
+    animations,
     middleClickAutoscroll,
     readerChapterWheelThreshold,
     readerFontSize,
@@ -579,6 +588,10 @@ export function normalizeAppearancePreferences(value: unknown): Partial<Appearan
     ...(isLibraryCardSize(savedCardSize) && { libraryCardSize: savedCardSize }),
     ...(typeof librarySeriesFromTitles === "boolean" && { librarySeriesFromTitles }),
     ...(isWheelStep(readerWheelStep) && { readerWheelStep }),
+    ...(animations !== null &&
+      typeof animations === "object" && {
+        animations: { ...defaultAnimations, ...validAnimations(animations) },
+      }),
     ...(typeof middleClickAutoscroll === "boolean" && { middleClickAutoscroll }),
     ...(isChapterWheelThreshold(readerChapterWheelThreshold) && { readerChapterWheelThreshold }),
     ...(isFontSize(readerFontSize) && { readerFontSize }),

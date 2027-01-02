@@ -15,9 +15,11 @@
   /* Transitions are instant rather than 1ms: every element transitions all its
      properties by default, so any positive duration would apply every style change,
      such as the size a page's frame is given before it is scrolled, a frame late. */
-  *,
-  *::before,
-  *::after {
+  /* The root has data-motion while Komori's own animations are switched on, over Windows. */
+  :root:not([data-motion]),
+  :root:not([data-motion]) *,
+  :root:not([data-motion]) *::before,
+  :root:not([data-motion]) *::after {
     scroll-behavior: auto !important;
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;

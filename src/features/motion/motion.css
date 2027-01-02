@@ -1,0 +1,372 @@
+/* Komori's animations. The root carries data-motion while it is on, and data-motion-kind
+   while a View Transition runs; transitions.ts sets the --motion-* values. */
+
+:root {
+  --motion-duration: 220ms;
+  --motion-x: 0px;
+  --motion-y: 0px;
+  --motion-shared: none;
+  --motion-paper: transparent;
+  --motion-turn-ease: ease-out;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Page turns: only the book's pages move, clipped to the reading area, under an open sidebar. */
+:root[data-motion-kind^="turn"] {
+  view-transition-name: none;
+}
+
+:root[data-motion-kind^="turn"] .reader-sidebar:not(.reader-sidebar--hidden) {
+  view-transition-name: komori-sidebar;
+}
+
+/* The glass of a captured part is drawn by its group, which has square corners of its own. */
+::view-transition-group(komori-sidebar) {
+  z-index: 1;
+  border-radius: 26px;
+}
+
+::view-transition-group(komori-dock) {
+  border-radius: 1.35rem;
+}
+
+::view-transition-group(komori-page) {
+  overflow: clip;
+}
+
+::view-transition-old(komori-page),
+::view-transition-new(komori-page) {
+  animation-duration: var(--motion-duration);
+  animation-timing-function: var(--motion-turn-ease);
+}
+
+@keyframes motion-slide-in {
+  from {
+    transform: translate(var(--motion-x), var(--motion-y));
+  }
+}
+
+@keyframes motion-slide-out {
+  to {
+    transform: translate(calc(var(--motion-x) * -1), calc(var(--motion-y) * -1));
+  }
+}
+
+:root[data-motion-kind="turn-slide"]::view-transition-old(komori-page) {
+  animation-name: motion-slide-out;
+  clip-path: var(--motion-shared);
+  mix-blend-mode: normal;
+}
+
+:root[data-motion-kind="turn-slide"]::view-transition-new(komori-page) {
+  animation-name: motion-slide-in;
+  mix-blend-mode: normal;
+}
+
+/* Between the application's pages: the page shifts under a still top bar and dock. */
+:root[data-motion-kind="page"] {
+  view-transition-name: none;
+}
+
+:root[data-motion-kind="page"] .app-shell__content {
+  view-transition-name: komori-content;
+}
+
+:root[data-motion-kind="page"] .app-topbar {
+  view-transition-name: komori-topbar;
+}
+
+:root[data-motion-kind="page"] .app-dock {
+  view-transition-name: komori-dock;
+}
+
+::view-transition-group(komori-topbar),
+::view-transition-group(komori-dock),
+::view-transition-old(komori-topbar),
+::view-transition-new(komori-topbar) {
+  animation-duration: var(--motion-duration);
+}
+
+/* The dock shows as it is: its chosen icon grows by itself. */
+::view-transition-old(komori-dock) {
+  display: none;
+}
+
+::view-transition-new(komori-dock) {
+  animation: none;
+}
+
+::view-transition-old(komori-content) {
+  mix-blend-mode: normal;
+  animation: motion-page-out calc(var(--motion-duration) * 0.5) ease-in both;
+}
+
+::view-transition-new(komori-content) {
+  mix-blend-mode: normal;
+  animation: motion-page-in calc(var(--motion-duration) * 1.2) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes motion-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--motion-x));
+  }
+}
+
+@keyframes motion-page-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-x) * -0.5));
+  }
+}
+
+/* The page's own arrival would move it a second time. */
+:root[data-motion~="pages"] .page > * {
+  animation: none;
+}
+
+/* Books: a card grows into the open book over a still Library, and shrinks back into it. */
+:root:is([data-motion-kind$="-page"], [data-motion-kind$="-cover"]) .reader-shell,
+:root[data-motion-kind="close-alone"] .reader-shell {
+  view-transition-name: komori-book;
+}
+
+:root:is([data-motion-kind$="-page"], [data-motion-kind$="-cover"])
+  :is(.app-topbar__window, .reader-window-controls) {
+  view-transition-name: komori-window;
+}
+
+/* The pointer's hint is not part of the cover that grows. */
+:root[data-motion-kind^="open"] .library-book__open-hint {
+  display: none;
+}
+
+:root[data-motion-kind^="open-"]::view-transition-old(root),
+:root[data-motion-kind^="close-"]::view-transition-new(root) {
+  animation: none;
+}
+
+:root:is([data-motion-kind="open-page"], [data-motion-kind="open-cover"])::view-transition-new(
+    root
+  ),
+:root:is(
+    [data-motion-kind="close-page"],
+    [data-motion-kind="close-cover"],
+    [data-motion-kind="close-alone"]
+  )::view-transition-old(root) {
+  display: none;
+}
+
+:root:is([data-motion-kind="open-fade"], [data-motion-kind="close-fade"])::view-transition-old(
+    root
+  ) {
+  animation: motion-fade-out calc(var(--motion-duration) * 1.2) ease-out both;
+}
+
+:root:is([data-motion-kind="open-fade"], [data-motion-kind="close-fade"])::view-transition-new(
+    root
+  ) {
+  animation: motion-fade-in calc(var(--motion-duration) * 1.2) ease-out both;
+}
+
+::view-transition-group(komori-book) {
+  animation-duration: calc(var(--motion-duration) * 1.8);
+  animation-timing-function: cubic-bezier(0.3, 0.05, 0.1, 1);
+}
+
+::view-transition-image-pair(komori-book) {
+  overflow: clip;
+  background: var(--motion-paper);
+}
+
+:root[data-motion-kind^="open-"]::view-transition-image-pair(komori-book) {
+  animation: motion-round calc(var(--motion-duration) * 1.8) ease-in both;
+}
+
+:root[data-motion-kind^="close-"]::view-transition-image-pair(komori-book) {
+  animation: motion-round calc(var(--motion-duration) * 1.8) ease-in reverse both;
+}
+
+@keyframes motion-round {
+  from {
+    border-radius: var(--radius-md);
+  }
+  to {
+    border-radius: 0;
+  }
+}
+
+::view-transition-old(komori-book),
+::view-transition-new(komori-book) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+  animation: none;
+}
+
+/* The cover stays whole at any shape the growing card takes. */
+:root[data-motion-kind^="open-"]::view-transition-old(komori-book),
+:root[data-motion-kind^="close-"]::view-transition-new(komori-book) {
+  object-fit: contain;
+}
+
+:root[data-motion-kind^="open-"]::view-transition-old(komori-book) {
+  z-index: 1;
+}
+
+/* As its page: the cover gives way early and comes back late. One goes before the other comes, as
+   a book open at its own cover would show it twice. */
+:root[data-motion-kind="open-page"]::view-transition-old(komori-book) {
+  animation: motion-fade-out calc(var(--motion-duration) * 0.6) ease-out both;
+}
+
+:root[data-motion-kind="open-page"]::view-transition-new(komori-book) {
+  animation: motion-fade-in calc(var(--motion-duration) * 0.6) ease-out
+    calc(var(--motion-duration) * 0.25) both;
+}
+
+:root[data-motion-kind="close-page"]::view-transition-old(komori-book) {
+  animation: motion-fade-out calc(var(--motion-duration) * 0.55) ease-in both;
+}
+
+:root[data-motion-kind="close-page"]::view-transition-new(komori-book) {
+  animation: motion-fade-in calc(var(--motion-duration) * 0.55) ease-out
+    calc(var(--motion-duration) * 0.45) both;
+}
+
+/* As its cover: on the book's paper until it is as tall as the window. */
+:root[data-motion-kind="open-cover"]::view-transition-old(komori-book) {
+  animation: motion-fade-out calc(var(--motion-duration) * 0.7) ease-in-out var(--motion-duration)
+    both;
+}
+
+:root[data-motion-kind="open-cover"]::view-transition-new(komori-book) {
+  animation: motion-fade-in calc(var(--motion-duration) * 0.7) ease-in-out var(--motion-duration)
+    both;
+}
+
+:root[data-motion-kind="close-cover"]::view-transition-old(komori-book) {
+  animation: motion-fade-out calc(var(--motion-duration) * 0.3) ease-out both;
+}
+
+:root[data-motion-kind="close-cover"]::view-transition-new(komori-book) {
+  animation: motion-fade-in calc(var(--motion-duration) * 0.4) ease-out
+    calc(var(--motion-duration) * 0.1) both;
+}
+
+/* Without its card in view. */
+:root[data-motion-kind="open-alone"]::view-transition-new(root) {
+  animation: motion-alone calc(var(--motion-duration) * 1.2) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+:root[data-motion-kind="close-alone"]::view-transition-old(komori-book) {
+  animation: motion-alone var(--motion-duration) ease-in reverse both;
+}
+
+:root[data-motion-kind="close-alone"]::view-transition-image-pair(komori-book) {
+  background: none;
+  animation: none;
+}
+
+@keyframes motion-alone {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* The book's first page; only its opacity changes, so nothing measures it out of place. */
+:root[data-motion~="books"] .reader-viewport__host[aria-hidden="false"] {
+  animation: motion-fade-in var(--motion-duration) ease-out;
+}
+
+:root[data-motion-kind^="open"] .reader-viewport__message[role="status"] {
+  visibility: hidden;
+}
+
+/* Themes. */
+:root[data-motion-kind="theme"]::view-transition-old(root),
+:root[data-motion-kind="theme"]::view-transition-new(root) {
+  animation-duration: calc(var(--motion-duration) * 1.5);
+}
+
+/* The lookup popup grows out of the word it is for. */
+:root[data-motion~="popup"] .reader-lookup:not(.reader-lookup--preview) {
+  transform-origin: var(--motion-origin, top);
+  animation: motion-popup-in calc(var(--motion-duration) * 0.8) cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@keyframes motion-popup-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+/* The Statistics chart's bars rise, and change height with what they count. */
+:root[data-motion~="statistics"] .reading-chart__bar {
+  transform-origin: bottom;
+  transition: height calc(var(--motion-duration) * 1.6) cubic-bezier(0.16, 1, 0.3, 1);
+  animation: motion-bar-in calc(var(--motion-duration) * 2.4) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes motion-bar-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Dialogs. */
+:root[data-motion] .confirm-dialog[open] {
+  animation: motion-dialog-in var(--motion-duration) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-motion] .confirm-dialog[open]::backdrop {
+  animation: motion-fade-in var(--motion-duration) ease-out;
+}
+
+@keyframes motion-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.97);
+  }
+}
+
+/* The card's name has no line under it, so it sits beside its icon. */
+.motion-card > .settings-card__heading {
+  align-items: center;
+}
+
+.settings-list > .motion-row + .toggle-setting {
+  border-top: 1px solid var(--border-soft);
+}
+
+/* The card's segmented choice, as wide as the other rows' controls. */
+.motion-row > .segmented-control {
+  min-width: 18rem;
+  grid-auto-columns: minmax(max-content, 1fr);
+}
+
+.motion-row > .segmented-control button {
+  min-height: 1.9rem;
+  padding: 0 0.6rem;
+}

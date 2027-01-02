@@ -50,6 +50,12 @@ import {
   lookupPopupHeight,
   type LookupPopupStyle,
 } from "../reader/lookupPopup";
+import {
+  applyAnimations,
+  validAnimations,
+  type AnimationPreferences,
+} from "../motion/motionSettings";
+import { crossfade } from "../motion/transitions";
 import { normalizeLookupTriggers, type LookupTriggerPreferences } from "../reader/lookupTriggers";
 
 import {
@@ -240,6 +246,8 @@ interface AppearanceContextValue
   /** How far one mouse wheel step scrolls a continuous book, in CSS pixels. */
   readerWheelStep: number;
   setReaderWheelStep: (step: number) => void;
+  animations: AnimationPreferences;
+  setAnimations: (patch: Partial<AnimationPreferences>) => void;
   middleClickAutoscroll: boolean;
   setMiddleClickAutoscroll: (enabled: boolean) => void;
   readerChapterWheelThreshold: number;
@@ -524,6 +532,7 @@ export function AppearanceProvider({
     libraryCardSize,
     librarySeriesFromTitles,
     readerWheelStep,
+    animations,
     middleClickAutoscroll,
     readerChapterWheelThreshold,
     readerFontSize,
@@ -713,7 +722,7 @@ export function AppearanceProvider({
         if (isAccentColor(color)) update({ accentColor: color });
       },
       setTheme: (next: AppTheme) => {
-        if (isAppTheme(next)) update({ theme: next });
+        if (isAppTheme(next)) crossfade(() => update({ theme: next }));
       },
       theme,
       themeBase: shownTheme.base,
@@ -767,6 +776,12 @@ export function AppearanceProvider({
         }),
       readerWheelStep,
       setReaderWheelStep: (step: number) => update({ readerWheelStep: normalizeWheelStep(step) }),
+      animations,
+      setAnimations: (patch: Partial<AnimationPreferences>) => {
+        const valid = validAnimations(patch);
+        if (Object.keys(valid).length)
+          update((current) => ({ animations: { ...current.animations, ...valid } }));
+      },
       middleClickAutoscroll,
       setMiddleClickAutoscroll: (enabled: boolean) => {
         if (typeof enabled === "boolean") update({ middleClickAutoscroll: enabled });
@@ -921,10 +936,13 @@ export function AppearanceProvider({
       setReaderSidebarPinned: (pinned: boolean) => update({ readerSidebarPinned: pinned === true }),
       readerTheme,
       setReaderTheme: (theme: string) =>
-        update((current) =>
-          isPresetThemeId(theme) || current.readerCustomThemes.some((custom) => custom.id === theme)
-            ? { readerTheme: theme }
-            : null,
+        crossfade(() =>
+          update((current) =>
+            isPresetThemeId(theme) ||
+            current.readerCustomThemes.some((custom) => custom.id === theme)
+              ? { readerTheme: theme }
+              : null,
+          ),
         ),
       readerCustomThemes,
       wordAudioSources,
@@ -1010,6 +1028,7 @@ export function AppearanceProvider({
       libraryCardLanguage,
       libraryCardLastRead,
       readerWheelStep,
+      animations,
       middleClickAutoscroll,
       readerChapterWheelThreshold,
       readerFontSize,
@@ -1053,6 +1072,8 @@ export function AppearanceProvider({
       update,
     ],
   );
+
+  useLayoutEffect(() => applyAnimations(animations), [animations]);
 
   // The language and its direction are set before the first paint, so fonts, line breaking and
   // the mirrored layout match it at once.

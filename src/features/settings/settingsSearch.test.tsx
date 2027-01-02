@@ -110,6 +110,21 @@ describe("settings search", () => {
     });
   });
 
+  it("marks the animations switch where an animation's row is hidden", async () => {
+    const user = userEvent.setup();
+    const { container } = renderSettings();
+    const enable = screen.getByRole("switch", { name: text("motion.enable") });
+    await user.click(enable);
+    expect(screen.queryByText(text("motion.turns"))).not.toBeInTheDocument();
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search settings" }),
+      "page turns{Enter}",
+    );
+    await waitFor(() =>
+      expect(container.querySelector("[data-found]")).toHaveTextContent(text("motion.enable")),
+    );
+  });
+
   it("says when nothing matches, and Escape or a category puts the section back", async () => {
     const user = userEvent.setup();
     renderSettings("anki");

@@ -8,6 +8,7 @@ import { Stepper } from "../../components/ui/Stepper";
 import { ToggleSetting } from "../../components/ui/ToggleSetting";
 import { useAppearance } from "../appearance/AppearanceProvider";
 import { deleteReadingSessions, getStatisticsCounts, type StatisticsCounts } from "./statisticsApi";
+import { statisticsCache } from "./statisticsCache";
 import {
   sessionStartModes,
   statisticsIdleMinutes,
@@ -63,6 +64,7 @@ export function StatisticsSettings({ recorded = true }: { recorded?: boolean } =
     setDialogError(null);
     try {
       const deleted = await deleteReadingSessions(confirming === "orphans");
+      statisticsCache.forget();
       setDeleted(deleted);
       setConfirming(null);
       await readCounts();

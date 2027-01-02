@@ -13,6 +13,7 @@ import { lookupLanguageOf } from "./features/dictionary/lookupLanguage";
 import { useStarterDictionaryNotifications } from "./features/dictionary/useStarterDictionaries";
 import { UpdatesProvider } from "./features/updates/updates";
 import { refreshReaderFonts } from "./features/reader/readerFonts";
+import { useMotion } from "./features/motion/transitions";
 import { onOpenedFile, openedFileRoute, takeOpenedFile } from "./features/reader/openedFiles";
 
 // A book opened from a folder starts Komori in the Reader; otherwise a new installation
@@ -100,6 +101,7 @@ export function App() {
   // A book opened from a folder while Komori runs opens in its window.
   const navigate = useNavigate();
   useEffect(() => onOpenedFile((id) => navigate(openedFileRoute(id))), [navigate]);
+  const location = useMotion();
   return (
     <LibraryImportContext.Provider value={imports}>
       <UpdatesProvider>
@@ -108,7 +110,7 @@ export function App() {
             React would hold on screen for at least 300 ms. Only a first render shows it. */}
         <Suspense fallback={<div className="reader-shell" aria-busy="true" />}>
           {mobile ? <mobile.System /> : null}
-          <Routes>
+          <Routes location={mobile ? undefined : location}>
             <Route index element={<StartupRoute />} />
             <Route element={mobile ? <mobile.Shell /> : <AppShell />}>
               <Route path="library" element={mobile ? <mobile.Library /> : <LibraryPage />} />

@@ -34,9 +34,11 @@ import { SettingsSearchResults } from "../features/settings/SettingsSearchResult
 import {
   searchSettings,
   settingRow,
+  switchOf,
   type SettingsMatch,
   type SettingsSectionId,
 } from "../features/settings/settingsSearch";
+import { MotionSettingsCard } from "../features/motion/MotionSettingsCard";
 import { GeneralSettings } from "../features/startup/GeneralSettings";
 import { ShortcutSettings } from "../features/reader/ShortcutSettings";
 import { useI18n } from "../i18n/i18n";
@@ -160,14 +162,15 @@ export function SettingsPage() {
     if (searching && window.innerWidth <= 960) headingRef.current?.scrollIntoView?.();
   }, [searching]);
   // The setting chosen in the results: found once its section shows it, scrolled to and marked.
-  const [wanted, setWanted] = useState<{ section: SectionId; label: string } | null>(null);
+  const [wanted, setWanted] = useState<{ section: SectionId; labels: string[] } | null>(null);
   useEffect(() => {
     const content = contentRef.current;
     if (wanted?.section !== section || !content) return;
     let row: HTMLElement | null = null;
     let timer: ReturnType<typeof setTimeout>;
     const find = () => {
-      row = settingRow(content, wanted.label);
+      row = null;
+      for (const label of wanted.labels) row ??= settingRow(content, label);
       if (!row) return;
       observer.disconnect();
       clearTimeout(timer);
@@ -191,7 +194,10 @@ export function SettingsPage() {
   }, [section, wanted]);
   function openMatch({ section: id, setting }: SettingsMatch) {
     setSection(id);
-    setWanted(setting ? { section: id, label: t(setting) } : null);
+    const shownBy = setting && switchOf(setting);
+    setWanted(
+      setting ? { section: id, labels: shownBy ? [t(setting), t(shownBy)] : [t(setting)] } : null,
+    );
   }
   // A short window scrolls the sticky categories; keep the chosen one in view there, including
   // a section opened by its URL.
@@ -292,6 +298,7 @@ export function SettingsPage() {
                   <AppThemeSettings />
                   <LibrarySettings />
                   <GeneralSettings />
+                  <MotionSettingsCard />
                 </>
               )}
               {section === "storage" && <StorageSettings />}

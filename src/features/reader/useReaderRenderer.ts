@@ -11,6 +11,7 @@ import {
   type ReaderViewMode,
   type ReaderWritingMode,
 } from "./presentation";
+import { animateTurn } from "../motion/transitions";
 import { ReaderPositionSaver } from "./readingPosition";
 import { registerWindowFlush } from "../../app/windowLifecycle";
 import type { LookupTriggerPreferences } from "./lookupTriggers";
@@ -665,8 +666,17 @@ export function useReaderRenderer(
     setState((current) => (current.factory === factory ? { ...current, turning: true } : current));
     void (async () => {
       try {
-        if (direction === "advance") await active.renderer.advancePage();
-        else await active.renderer.retreatPage();
+        const turn = () =>
+          direction === "advance" ? active.renderer.advancePage() : active.renderer.retreatPage();
+        await animateTurn(
+          {
+            host: hostRef.current,
+            direction,
+            reversed: visible.availability.forwardArrow === "ArrowLeft",
+            metrics: () => active.renderer.scrollMetrics?.(),
+          },
+          turn,
+        );
       } catch {
         if (activeRef.current === active) {
           activeRef.current = null;
